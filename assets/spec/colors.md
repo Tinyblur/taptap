@@ -1,4 +1,4 @@
-# 《叠叠消》v1 配色与视觉规范
+# 《消消星球》v1 配色与视觉规范
 
 - 作者：游戏美术
 - 依据：docs/design.md v1、FACTORY.md 技术约束
@@ -62,7 +62,7 @@
 
 - 字体栈：`"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif`。
 - 字号（逻辑像素，750 宽基准）：LOGO 96 / 按钮 40 / 槽位与弹窗正文 32 / 说明小字 26。
-- LOGO《叠叠消》建议：96px 粗体、主色 `#FF9F43`、深棕描边 6px，置于 start_bg 牌匾内。
+- LOGO《消消星球》（v1 定名，原《叠叠消》因商标风险弃用）：按 ued-spec.md §3.1 现行规格——112 bold、主色 `#FF9F43`、可加 4px `#5D4037` 描边，置于 start_bg 牌匾内，两侧各 1 张装饰小卡。**新名为 4 字（旧名 3 字）**，112 bold 下总宽约 448px、贴近牌匾内宽，牌匾适配规格以 UED 并行复核后的 ued-spec 为准（如需扩牌匾或降字号，由 UED 结论驱动，届时改 generate_assets.py 重跑）。
 
 ## 7. 动效参数（design.md 第 5 节对应）
 

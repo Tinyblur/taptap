@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-《叠叠消》v1 视觉资产生成脚本
+《消消星球》v1 视觉资产生成脚本
 ================================
 全部资产程序化自绘（几何图形 + 参数化配色），无第三方素材、无版权风险。
 
@@ -331,7 +331,7 @@ def start_png():
         t = t.rotate(rot, expand=True, resample=Image.BICUBIC)
         img.alpha_composite(t, (int(px * PNG_SCALE - t.width / 2),
                                 int(py * PNG_SCALE - t.height / 2)))
-    # 中央 LOGO 牌匾（《叠叠消》文字由游戏端 fillText 叠加，避免资产内嵌字体）
+    # 中央 LOGO 牌匾（《消消星球》文字由游戏端 fillText 叠加，避免资产内嵌字体）
     pw, ph = 470, 170
     px0, py0 = (START_W - pw) / 2, 400
 
@@ -711,7 +711,7 @@ def preview_all(items_tiles, items_dark, extras):
         d.text((x, y), text, fill=rgba(C_TEXT, 230), font=font)
 
     y = 30
-    label(40, y, "《叠叠消》v1 视觉资产总览（程序化生成 preview_all.png）")
+    label(40, y, "《消消星球》v1 视觉资产总览（程序化生成 preview_all.png）")
     y += 60
     label(40, y, "牌面 · 明牌（8 种图案）")
     y += 40
