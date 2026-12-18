@@ -5,7 +5,8 @@
  * 前置：本机 Chrome + python3。静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）。
  *
  * 覆盖 GDD 第 7 节验收标准 + ued-spec 检查点的真实浏览器流程：
- *   主界面（含启动页合规落位：12+ 适龄标识 / 健康游戏忠告，compliance.md 4.1/4.3）
+ *   主界面（含启动页合规落位：12+ 适龄标识 / 健康游戏忠告 compliance.md 4.1/4.3；
+ *   隐私政策入口与弹层逐字文案 compliance.md §3.1/5.2-G3）
  *   → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
  *   → 刷新页面进度保留 → 失败结算 → 道具（提示/撤销/洗牌/移出）→ 挽救 → 暂停/规则弹窗
  *   → 退出确认 → 连续快速点击。
@@ -41,6 +42,19 @@ function check(name, cond, extra) {
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+/** 从 docs/compliance.md §3.1 提取隐私政策逐字文案（去 markdown 引用符/加粗标记，与游戏内文案同源比对） */
+function privacyPolicyFromDocs() {
+  const doc = fs.readFileSync(path.join(ROOT, 'docs', 'compliance.md'), 'utf8');
+  const m = doc.match(/### 3\.1[^\n]*\n([\s\S]*?)\n### 3\.2/);
+  if (!m) throw new Error('docs/compliance.md 未找到 §3.1 隐私政策条款');
+  const lines = [];
+  for (let ln of m[1].split('\n')) {
+    ln = ln.replace(/^>\s?/, '').replace(/\*\*/g, '').trim();
+    if (ln) lines.push(ln);
+  }
+  return lines;
 }
 
 // ---------------------------------------------------------------- CDP
@@ -317,6 +331,55 @@ async function main() {
       compliancePix.adviceInk > 800,
       JSON.stringify(compliancePix)
     );
+
+    // ---------------- G3 隐私政策入口（compliance.md 5.2 裁定：启动页底部文字链接 + 页内弹层） ----------------
+    const privacyDocs = privacyPolicyFromDocs();
+    const privacyPage = await cdp.eval('window.__ddx.scenes.compliance.privacyPolicy');
+    check(
+      '隐私政策文案与 compliance.md §3.1 逐字一致',
+      Array.isArray(privacyPage) && JSON.stringify(privacyPage) === JSON.stringify(privacyDocs),
+      JSON.stringify(privacyPage)
+    );
+    await cdp.touchAt('privacyEntry');
+    await sleep(300); // 弹层 pop 动画 200ms
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('启动页底部「隐私政策」链接打开弹层', sceneState.dialog === 'privacy', JSON.stringify(sceneState));
+    const privacyGeom = await cdp.eval(`(() => {
+      const L = window.__ddx.scenes._internals.getLayout();
+      const lay = window.__ddx.scenes._internals.getPrivacyLayout();
+      const px = (L.W - lay.panelW) / 2;
+      const py = (L.logicalH - lay.h) / 2;
+      return { logicalH: L.logicalH, panelW: lay.panelW, panelH: lay.h, px, py, bottom: py + lay.h, bodyH: lay.bodyH };
+    })()`);
+    check(
+      '隐私弹层面板完整位于屏幕内（不裁切）',
+      privacyGeom.px >= 0 && privacyGeom.py >= 0 && privacyGeom.bottom <= privacyGeom.logicalH,
+      JSON.stringify(privacyGeom)
+    );
+    const privacyPix = await cdp.eval(`(() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const L = window.__ddx.scenes._internals.getLayout();
+      const lay = window.__ddx.scenes._internals.getPrivacyLayout();
+      const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+      const px = (L.W - lay.panelW) / 2;
+      const py = (L.logicalH - lay.h) / 2;
+      // 面板内部（跳过标题行与底部按钮区）扫描正文 #5D4037 文字像素
+      const x0 = Math.floor((px + 40) * k), y0 = Math.floor((py + lay.bodyTop) * k);
+      const x1 = Math.ceil((px + lay.panelW - 40) * k), y1 = Math.ceil((py + lay.bodyTop + lay.bodyH) * k);
+      const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i+1], b = d[i+2];
+        if (Math.abs(r-93) <= 42 && Math.abs(g-64) <= 42 && Math.abs(b-55) <= 42) n++;
+      }
+      return { ink: n, area: (x1-x0)*(y1-y0) };
+    })()`);
+    check('隐私弹层 §3.1 条款已实际绘制（正文区含文字像素）', privacyPix.ink > 2000, JSON.stringify(privacyPix));
+    await cdp.touchAt('dialog', 'privacyCloseBtn');
+    await sleep(200);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('弹层「关闭」返回启动页', sceneState.dialog === null && sceneState.screen === 'menu', JSON.stringify(sceneState));
 
     // 规则弹窗
     await cdp.touchAt('rulesEntry');

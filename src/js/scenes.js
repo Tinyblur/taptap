@@ -29,6 +29,20 @@
   ];
   const AGE_RATING = '12+';
 
+  // G3 隐私政策入口（compliance.md 5.2 法务裁定：启动页底部文字链接 + 页内弹层展示 §3.1 全文；
+  // 不新建设置页，暂停菜单维持不变）。文案逐字引用 docs/compliance.md §3.1（仅去除 markdown
+  // 引用符/加粗标记，文字一字未改）；第 0 段为弹层标题，其余为正文条款。
+  const PRIVACY_PARAGRAPHS = [
+    '隐私政策（草案 v1）',
+    '本游戏（以下简称「本游戏」）为单机休闲小游戏，我们高度重视用户隐私：',
+    '1. 不收集个人信息：本游戏不联网、不注册、不登录，不收集您的姓名、手机号、位置信息、设备标识符等任何个人信息。',
+    '2. 本地数据：游戏进度、最高分等数据仅保存在您的设备本地（浏览器本地存储），我们无法访问。卸载或清除浏览器数据后该数据将被删除。',
+    '3. 不申请敏感权限：本游戏不申请摄像头、麦克风、通讯录、位置等任何系统权限。',
+    '4. 第三方 SDK：本游戏当前未接入任何第三方 SDK（含广告、统计、支付 SDK）。',
+    '5. 政策更新：如本政策发生重大变化（如新增联网功能），我们将通过游戏内公告及商店页更新说明提前告知。',
+    '发布日期：［待定］ · 版本：v1',
+  ];
+
   function create(opts) {
     const { canvas, engine, assets, audio, storage, levels } = opts;
     const ctx = canvas.getContext('2d');
@@ -324,9 +338,25 @@
         openDialog('rules');
       });
 
-      // 底部栏：TapTap 标识位 + 音效开关（§3.1）
+      // 底部栏：TapTap 标识位 + 隐私政策入口 + 音效开关（§3.1）
       const bottomY = L.logicalH - L.safeBottomL - 76;
       text('TapTap', 40, bottomY + 32, { size: 28, color: '#B8AFA3', align: 'left' });
+      // 「隐私政策」文字链接（G3 法务裁定：启动页底部；居中排布，与左右两端元素不重叠）
+      const pvLabel = '隐私政策';
+      const pvW = textWidth(pvLabel, 28);
+      text(pvLabel, L.W / 2, bottomY + 32, { size: 28, color: '#8D6E63' });
+      ctx.save(); // 下划线示链接
+      ctx.strokeStyle = '#8D6E63';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(L.W / 2 - pvW / 2, bottomY + 32 + 19);
+      ctx.lineTo(L.W / 2 + pvW / 2, bottomY + 32 + 19);
+      ctx.stroke();
+      ctx.restore();
+      addRegion('privacyEntry', L.W / 2 - pvW / 2 - 24, bottomY - 12, pvW + 48, 88, () => {
+        audio.play('button');
+        openDialog('privacy');
+      });
       iconButton(
         'soundMenu',
         { x: L.W - 40 - 64, y: bottomY, w: 64, h: 64 },
@@ -375,6 +405,54 @@
           color: isTitle ? '#5D4037' : '#8D6E63',
         });
       });
+    }
+
+    // ------------------------------------------------------------ G3 隐私政策弹层排版
+    // 行首标点禁排（中文排版惯例）：溢出的标点随上行尾，不单起一行
+    const NO_LINE_START = '。，、；：！？）》」』】…·';
+
+    function wrapParagraph(str, maxW, size) {
+      ctx.save();
+      ctx.font = size + 'px ' + FONT;
+      const out = [];
+      let cur = '';
+      for (const ch of str) {
+        if (cur && ctx.measureText(cur + ch).width > maxW) {
+          if (NO_LINE_START.indexOf(ch) >= 0) {
+            out.push(cur + ch); // 标点挂尾（允许微量超宽），不放行首
+            cur = '';
+          } else {
+            out.push(cur);
+            cur = ch;
+          }
+        } else {
+          cur += ch;
+        }
+      }
+      if (cur) out.push(cur);
+      ctx.restore();
+      return out;
+    }
+
+    // 隐私弹层排版（静态文案，首帧计算后缓存）：面板宽 640（同规则弹窗），正文 26px（ued-spec §6.2 下限）
+    let privacyLay = null;
+    function privacyLayout() {
+      if (privacyLay) return privacyLay;
+      const size = 26;
+      const lineH = 36;
+      const panelW = 640;
+      const padX = 48;
+      const maxW = panelW - padX * 2;
+      const blocks = PRIVACY_PARAGRAPHS.slice(1).map((p, idx) => ({
+        lines: wrapParagraph(p, maxW, size),
+        gapBefore: idx > 0 ? 14 : 0, // 段间距（引言/条款/落款之间）
+      }));
+      const bodyH = blocks.reduce((h, b) => h + b.gapBefore + b.lines.length * lineH, 0);
+      const bodyTop = 124; // 标题区高度
+      const btnH = 88;
+      const h = bodyTop + bodyH + 28 + btnH + 32;
+      privacyLay = { size, lineH, panelW, padX, bodyTop, btnH, blocks, bodyH, h };
+      return privacyLay;
     }
 
     function drawLevelCircle(i, cx, cy, d, now) {
@@ -855,19 +933,29 @@
           if (ln) text(ln, L.W / 2, py + 170 + i * 52, { size: 30, color: '#5D4037' });
         });
         // 关闭 56×56
-        iconButton('rulesClose', { x: px + pw - 76, y: py + 20, w: 56, h: 56 }, null, (cx, cy) => {
-          ctx.save();
-          ctx.strokeStyle = '#5D4037';
-          ctx.lineWidth = 4;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(cx - 12, cy - 12);
-          ctx.lineTo(cx + 12, cy + 12);
-          ctx.moveTo(cx + 12, cy - 12);
-          ctx.lineTo(cx - 12, cy + 12);
-          ctx.stroke();
-          ctx.restore();
-        }, () => {
+        iconButton('rulesClose', { x: px + pw - 76, y: py + 20, w: 56, h: 56 }, null, drawDialogCloseX, () => {
+          audio.play('button');
+          dialog = null;
+        });
+      } else if (dialog === 'privacy') {
+        // G3 隐私政策弹层：§3.1 条款全文（逐字），标题 + 左对齐正文 + 关闭按钮（ued-spec §3.4 弹窗规范）
+        const lay = privacyLayout();
+        text(PRIVACY_PARAGRAPHS[0], L.W / 2, py + 66, { size: 44, weight: 'bold' });
+        let ly = py + lay.bodyTop;
+        lay.blocks.forEach((b) => {
+          ly += b.gapBefore;
+          b.lines.forEach((ln) => {
+            text(ln, px + lay.padX, ly + lay.lineH / 2, { size: lay.size, color: '#5D4037', align: 'left' });
+            ly += lay.lineH;
+          });
+        });
+        // 关闭 56×56（右上，同规则弹窗）
+        iconButton('privacyClose', { x: px + pw - 76, y: py + 20, w: 56, h: 56 }, null, drawDialogCloseX, () => {
+          audio.play('button');
+          dialog = null;
+        });
+        // 底部「关闭」按钮（移动端可点区域 ≥88，§7）
+        imgButton('privacyCloseBtn', L.W / 2 - 150, py + conf.h - lay.btnH - 32, 300, lay.btnH, '关闭', 'secondary', () => {
           audio.play('button');
           dialog = null;
         });
@@ -913,8 +1001,26 @@
       ctx.restore();
     }
 
+    function drawDialogCloseX(cx, cy) {
+      ctx.save();
+      ctx.strokeStyle = '#5D4037';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 12, cy - 12);
+      ctx.lineTo(cx + 12, cy + 12);
+      ctx.moveTo(cx + 12, cy - 12);
+      ctx.lineTo(cx - 12, cy + 12);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function dialogConf() {
       if (dialog === 'rules') return { w: 640, h: 900, radius: 32 };
+      if (dialog === 'privacy') {
+        const lay = privacyLayout();
+        return { w: lay.panelW, h: lay.h, radius: 32 };
+      }
       if (dialog === 'confirmQuit') return { w: 560, h: 340, radius: 28 };
       return { w: 560, h: 560, radius: 28 };
     }
@@ -1104,6 +1210,10 @@
       }
       if (kind === 'start') return toClient(375, 760);
       if (kind === 'rulesEntry') return toClient(375, 1196);
+      if (kind === 'privacyEntry') {
+        const bottomY = layout.logicalH - layout.safeBottomL - 76;
+        return toClient(layout.W / 2, bottomY + 32);
+      }
       if (kind === 'item') {
         const i = ITEM_ORDER.indexOf(arg);
         const bw = Layout.ITEM_BTN;
@@ -1228,9 +1338,18 @@
       resize,
       clientPos,
       showToast,
-      // 启动页合规落位内容（E2E/自检断言用：适龄标识与忠告文案）
-      compliance: { ageRating: AGE_RATING, healthAdvice: HEALTH_ADVICE },
-      _internals: { fx, getLayout: () => layout, getSave: () => save },
+      // 启动页合规落位内容（E2E/自检断言用：适龄标识、忠告文案、隐私政策条款）
+      compliance: {
+        ageRating: AGE_RATING,
+        healthAdvice: HEALTH_ADVICE,
+        privacyPolicy: PRIVACY_PARAGRAPHS,
+      },
+      _internals: {
+        fx,
+        getLayout: () => layout,
+        getSave: () => save,
+        getPrivacyLayout: () => privacyLayout(),
+      },
     };
   }
 
