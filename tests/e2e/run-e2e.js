@@ -333,6 +333,99 @@ async function main() {
       JSON.stringify(compliancePix)
     );
 
+    // ---------------- 启动页 LOGO 牌匾适配（定名《消消星球》4 字，旧名 3 字；改名任务） ----------------
+    // 牌匾为 start_bg 资产元素（图像 rect 140,400 470×170 → 中心 375,485），背景 cover 缩放
+    // （竖屏高宽比 > 基准时牌匾放大下移），按同一变换计算牌匾屏幕矩形后在牌匾区内像素扫描：
+    // 橙填充（#FF9F43）存在且不溢出牌匾、水平居中、深棕描边（#5D4037）完整包裹填充四边。
+    // 容差说明：牌匾边框/内框为半透明橙混色（与纯 #FF9F43 差 ≥59），三角图案橙 (255,165,2)
+    // 差 71、星金 (255,201,60) 差 49，均不会被 40/60 容差误报；装饰卡与星在牌匾 x 范围之外。
+    // 牌匾圆角处重采样可能产生个别越界混色像素（实测与 #FF9F43 差 38~40），用 3×3 邻域
+    // 腐蚀（≥3 邻域才计入）剔除孤立噪点，不影响稠密文字区 bbox。
+    const logoPix = await cdp.eval(`(() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const L = window.__ddx.scenes._internals.getLayout();
+      const bg = window.__ddx.assets.start_bg;
+      const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+      const nw = bg.width / 2, nh = bg.height / 2;
+      const s = Math.max(L.W / nw, L.logicalH / nh);
+      const ox = (L.W - nw * s) / 2, oy = (L.logicalH - nh * s) / 2;
+      const plx = ox + 140 * s, ply = oy + 400 * s, plw = 470 * s, plh = 170 * s;
+      const x0 = Math.max(0, Math.floor((plx + L.offX) * k));
+      const y0 = Math.max(0, Math.floor((ply + L.offY) * k));
+      const x1 = Math.min(canvas.width, Math.ceil((plx + plw + L.offX) * k));
+      const y1 = Math.min(canvas.height, Math.ceil((ply + plh + L.offY) * k));
+      if (x1 <= x0 || y1 <= y0) return null;
+      const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      const sw = x1 - x0, sh = y1 - y0;
+      const fillMask = new Uint8Array(sw * sh);
+      const strokeMask = new Uint8Array(sw * sh);
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const r = d[i], g = d[i+1], b = d[i+2];
+        if (Math.abs(r-255) + Math.abs(g-159) + Math.abs(b-67) <= 40) fillMask[p] = 1;
+        else if (Math.abs(r-93) + Math.abs(g-64) + Math.abs(b-55) <= 60) strokeMask[p] = 1;
+      }
+      // 3×3 邻域腐蚀：孤立噪点（牌匾圆角重采样混色）剔除，稠密文字区保留
+      function erode(mask) {
+        const out = new Uint8Array(mask.length);
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const i = y * sw + x;
+            if (!mask[i]) continue;
+            let n = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                if (!dx && !dy) continue;
+                const nx = x + dx, ny = y + dy;
+                if (nx >= 0 && nx < sw && ny >= 0 && ny < sh && mask[ny * sw + nx]) n++;
+              }
+            }
+            if (n >= 3) out[i] = 1;
+          }
+        }
+        return out;
+      }
+      function bboxOf(mask) {
+        let n = 0, minX = 1e9, minY = 1e9, maxX = -1, maxY = -1;
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            if (!mask[y * sw + x]) continue;
+            n++;
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+        return { n, minX, minY, maxX, maxY };
+      }
+      const f = bboxOf(erode(fillMask));
+      const st = bboxOf(erode(strokeMask));
+      const toS = (v) => v / k; // 设备像素 → 牌匾内相对逻辑像素
+      return {
+        plaqueW: plw, plaqueH: plh, coverScale: s,
+        fill: { n: f.n, l: toS(f.minX), t: toS(f.minY), r: toS(f.maxX + 1), b: toS(f.maxY + 1) },
+        stroke: { n: st.n, l: toS(st.minX), t: toS(st.minY), r: toS(st.maxX + 1), b: toS(st.maxY + 1) },
+      };
+    })()`);
+    check(
+      '启动页 LOGO《消消星球》橙填充已绘制且完整落在牌匾内（4 字不溢出，边距 ≥6）',
+      !!logoPix && logoPix.fill.n > 800 &&
+        logoPix.fill.l >= 6 && logoPix.fill.r <= logoPix.plaqueW - 6 &&
+        logoPix.fill.t >= 6 && logoPix.fill.b <= logoPix.plaqueH - 6,
+      JSON.stringify(logoPix)
+    );
+    check(
+      '启动页 LOGO 水平居中于牌匾（中心偏差 ≤6 逻辑像素）',
+      !!logoPix && Math.abs((logoPix.fill.l + logoPix.fill.r) / 2 - logoPix.plaqueW / 2) <= 6,
+      logoPix ? 'centerX=' + ((logoPix.fill.l + logoPix.fill.r) / 2).toFixed(1) + ' plaqueW/2=' + (logoPix.plaqueW / 2).toFixed(1) : 'null'
+    );
+    check(
+      '启动页 LOGO 深棕描边完整（描边像素存在且包裹填充四边，±3 容差）',
+      !!logoPix && logoPix.stroke.n > 400 &&
+        logoPix.stroke.l <= logoPix.fill.l + 3 && logoPix.stroke.r >= logoPix.fill.r - 3 &&
+        logoPix.stroke.t <= logoPix.fill.t + 3 && logoPix.stroke.b >= logoPix.fill.b - 3,
+      logoPix ? JSON.stringify(logoPix.stroke) : 'null'
+    );
+
     // ---------------- 底部栏：自绘「TapTap」标识移除（法务终审建议，compliance.md 清单第 15 项） ----------------
     // 原标识为左对齐 x=40、bottomY+32 垂直居中、28px #B8AFA3 文字（构建 848ad51 起）。
     // 扫描其原墨迹范围框：移除后该区域只余背景渐变（奶油白红通道 255，与 #B8AFA3 红通道差 71，容差 42 下不误报）。

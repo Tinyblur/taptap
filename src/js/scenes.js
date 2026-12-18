@@ -262,14 +262,17 @@
     function drawMenu(now) {
       const L = layout;
       const bg = assets.start_bg;
+      // start_bg cover 变换（背景自带牌匾与装饰卡）：nw/nh 为资产逻辑尺寸（@2x ÷2），
+      // bgS/bgOx/bgOy 为图像元素（牌匾等）在场景坐标中的实际落位——竖屏高宽比大于基准
+      // 750×1334 时 bgS>1，牌匾随背景整体放大下移；无资产回退时保持恒等变换。
+      let bgS = 1, bgOx = 0, bgOy = 0;
       if (bg) {
-        // cover 铺满（背景自带牌匾与装饰卡）
         const nw = bg.width / 2;
         const nh = bg.height / 2;
-        const s = Math.max(L.W / nw, L.logicalH / nh);
-        const w = nw * s;
-        const h = nh * s;
-        ctx.drawImage(bg, (L.W - w) / 2, (L.logicalH - h) / 2, w, h);
+        bgS = Math.max(L.W / nw, L.logicalH / nh);
+        bgOx = (L.W - nw * bgS) / 2;
+        bgOy = (L.logicalH - nh * bgS) / 2;
+        ctx.drawImage(bg, bgOx, bgOy, nw * bgS, nh * bgS);
       } else {
         gradBackground();
       }
@@ -280,13 +283,18 @@
       // 启动页合规落位：健康游戏忠告 + 「12+」适龄标识（compliance.md 4.1/4.3，整改 G1/G2）
       drawCompliance();
 
-      // LOGO（start_bg 牌匾 rect 140,400 470×170 → 中心 375,485；colors.md §6：96 bold 主色+深棕描边）
-      text('叠叠消', 375, 487, {
-        size: 96,
+      // LOGO（牌匾为 start_bg 资产元素：图像 rect 140,400 470×170 → 中心 375,485；
+      // colors.md §6：主色 + 深棕描边）。背景 cover 缩放使牌匾随屏比放大下移，LOGO 跟随
+      // 牌匾屏幕中心并按 bgS 等比缩放以保持设计比例；基准 750×1334（bgS=1）时即原
+      // (375,487) 96 bold + 6 描边，像素不变。定名「消消星球」为 4 字（旧名 3 字）：
+      // 4×96=384px < 牌匾宽 470px，两侧各余约 40px（含 6px 描边）；
+      // 多分辨率牌匾适配校验见 tests/e2e/run-e2e.js 启动页 LOGO 断言。
+      text('消消星球', bgOx + 375 * bgS, bgOy + 487 * bgS, {
+        size: 96 * bgS,
         weight: 'bold',
         color: '#FF9F43',
         stroke: '#5D4037',
-        strokeW: 6,
+        strokeW: 6 * bgS,
       });
 
       // 卖点（GDD §1）
