@@ -66,6 +66,13 @@
     scenes.start();
     if (loadingEl) loadingEl.hidden = true;
 
+    // 切后台自动暂停（QA P2 / test-plan E-02）：对局进行中页面 hidden → 复用暂停流程
+    // （引擎暂停 + 暂停弹窗，计时停止）；回前台不自动恢复，保持暂停弹窗由玩家点「继续」；
+    // 对局外（主界面/结算）不处理，由 pauseOnHide 内部状态守卫保证。
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') scenes.pauseOnHide();
+    });
+
     // 调试 / E2E 钩子（不参与正常玩法）
     root.__ddx = {
       version: '2.0.0',
