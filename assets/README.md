@@ -1,41 +1,44 @@
 # 视觉资产（assets/）
 
-本目录存放休闲消除类 H5 小游戏（消消乐 / 羊了个羊风格）v1 的全部视觉资产，由游戏美术 bot 维护。
+《叠叠消》v1 全套视觉资产，由游戏美术 bot 维护。**全部程序化自绘，无版权风险**：不使用任何第三方素材，所有图形由 `assets/gen/generate_assets.py` 按参数生成（几何图形 + 参数化配色），脚本入库可复现。
 
-## 制作方式
+## 重新生成
 
-**全部程序化自绘，无版权风险。** 不使用任何第三方素材、模板或 AI 训练图，所有图形由脚本按参数生成：
+```bash
+python3 assets/gen/generate_assets.py
+```
 
-- **主方案：Python 脚本 + Pillow / 纯手写 SVG**
-  - 图标、棋子、按钮等矢量感强的元素：直接手写 SVG（形状、渐变、圆角参数化），可无损缩放，H5 友好。
-  - 需要位图的场合（启动图、纹理背景）：Python + Pillow 程序化绘制导出 PNG，同时提供 @2x 尺寸。
-- **配色与尺寸规范**：见本文档「配色规范」与 `docs/design.md`（设计稿到位后引用）。
-- **生成脚本**：统一放在 `assets/gen/`，每张资产可重复生成、可 review、可调整参数重跑；脚本头部注明用途与输出文件。
-- **命名规范**：`assets/<分类>/<名称>.svg|png`，分类为 `pieces/`（棋子/卡牌）、`icons/`（UI 图标）、`backgrounds/`（背景/启动图）、`ui/`（按钮/弹窗/面板）、`spec/`（配色与规范文档）。
+随机种子固定（seed=42），重跑结果一致。修改配色/尺寸：改脚本顶部常量后重跑，勿手改资产文件。
 
-## v1 资产清单
+## 格式约定
 
-| 分类 | 内容 | 格式 | 状态 |
+- **SVG**：矢量母版（与 PNG 同逻辑尺寸），适合 review 与二次编辑。
+- **PNG**：一律 **@2x**（逻辑像素 ×2），Canvas `drawImage` 时按逻辑尺寸缩放绘制即可；H5 端直接引用 PNG，无外网依赖。
+- 总览图：`assets/preview_all.png`（全部资产一览）。
+
+## 资产清单（已产出）
+
+| 目录 | 文件 | 逻辑尺寸 | 用途 |
 | --- | --- | --- | --- |
-| pieces/ | 棋子/卡牌图标 8–12 种（消除玩法核心元素） | SVG | 待产出 |
-| pieces/ | 特殊元素：炸弹、彩虹球、冰冻格等（如玩法需要） | SVG | 待产出 |
-| icons/ | UI 图标：金币、钻石、体力、设置、音效开关、返回、分享 | SVG | 待产出 |
-| backgrounds/ | 启动图（含 logo 占位）、主界面背景、结算页背景 | PNG @2x + SVG 底稿 | 待产出 |
-| ui/ | 按钮（主/次/禁用）、弹窗背板、进度条、棋盘格底图 | SVG | 待产出 |
-| spec/ | 配色规范（主色/辅色/强调色 + 色值表）、字体与字号建议、圆角与投影规范 | Markdown | 待产出 |
+| pieces/ | tile_circle/triangle/square/star/heart/diamond/hexagon/cross | 72×96 | 8 种图案明牌 |
+| pieces/ | tile_*_dark | 72×96 | 同 8 种暗牌（35% 蒙层） |
+| backgrounds/ | board_bg | 710×880 | 牌堆区背景（圆角面板+点阵） |
+| backgrounds/ | start_bg | 750×1334 | 开始界面背景（含 LOGO 牌匾，文字研发端叠加） |
+| ui/ | slot_bar / slot_bar_danger / slot_bar_gray | 592×120 | 7 格槽位栏：普通/红警示/失败灰化 |
+| ui/ | btn_primary / btn_secondary / btn_disabled | 260×92 / 220×84 | 按钮（文字研发端绘制） |
+| ui/ | star_full / star_empty | 120×120 | 星级（亮/灭） |
+| icons/ | icon_remove / icon_undo / icon_shuffle | 96×96 | 道具：移出/撤回/洗牌 |
+| icons/ | icon_back / icon_sound_on / icon_sound_off | 96×96 | 返回、音效开关 |
+| fx/ | confetti_1~4 | 30×18 | 胜利彩带 |
+| fx/ | particle_circle/square/triangle/star | 32×32 | 消除消散粒子 |
+| fx/ | glow / flash | 160 / 220 | 白色光晕/消除闪光（径向渐变） |
+| spec/ | colors.md | — | 配色与视觉规范（色板、卡牌/槽位/按钮规范、字体、动效参数） |
+| gen/ | generate_assets.py | — | 生成脚本（唯一事实来源） |
 
-> 具体数量与样式以 `docs/design.md`（游戏产品经理的设计稿）为准；设计稿到位前按上表默认值制作。
+## 用法要点（给 H5游戏研发）
 
-## 配色规范（初版，待设计稿确认）
-
-- 主色：暖橙 `#FF9F43`（休闲、亲和）
-- 辅色：奶油白 `#FFF6E9`（背景底色）
-- 强调色：莓红 `#FF6B6B`（按钮/高亮/金币）
-- 棋子色板（8 色，高对比、色盲友好倾向）：
-  `#FF6B6B` `#FFA502` `#FFD93D` `#6BCB77` `#4D96FF` `#9B5DE5` `#F15BB5` `#00BBF9`
-- 文字：深棕 `#5D4037`（代替纯黑，更柔和）
-
-## 流程约定
-
-1. 阶段一（已完成）：确定制作方式，即本文档。
-2. 阶段二：收到「v1 设计完成」后，按 `docs/design.md` 编写 `assets/gen/` 生成脚本并运行，输出到本目录各分类子目录，提交（commit 信息以「美术:」开头），随后 handoff 给 H5游戏研发。
+1. 逻辑分辨率 750×1334 等比缩放；PNG 为 @2x，绘制时 `drawImage(img, x, y, w/2, h/2)` 或预先按 DPR 缩放。
+2. 暗牌直接用 `tile_*_dark`，与明牌一一对应；覆盖判定按 design.md 2.3（矩形相交）。
+3. 槽位剩 1 格时用 `slot_bar_danger` 做呼吸动画；失败切 `slot_bar_gray`。
+4. 按钮/LOGO/牌匾上的文字一律 Canvas fillText（字体栈与字号见 spec/colors.md 第 6 节），资产不内嵌字体。
+5. 完整规范见 `assets/spec/colors.md`。
