@@ -973,6 +973,20 @@
       if (savedToast) showToast('进度已保存');
     }
 
+    /**
+     * 切后台自动暂停（main.js 的 visibilitychange 入口调用；QA P2 / test-plan E-02）。
+     * 复用顶栏暂停按钮同一流程：仅对局进行中生效（engine.pause + 暂停弹窗，计时停止、结算不受影响）；
+     * 已暂停/弹窗已开/对局外（主界面/结算）一律不处理，返回 false。
+     * 回前台不自动恢复：保持暂停弹窗，由玩家点「继续」。
+     */
+    function pauseOnHide() {
+      if (screen !== 'game' || dialog || result) return false;
+      if (engine.status !== 'playing' || engine.paused) return false;
+      engine.pause();
+      openDialog('pause');
+      return true;
+    }
+
     // ------------------------------------------------------------ 输入（Pointer Events，§7）
     function toLogical(e) {
       const rect = canvas.getBoundingClientRect();
@@ -1209,6 +1223,7 @@
       },
       startLevel,
       goMenu,
+      pauseOnHide,
       useItem,
       resize,
       clientPos,

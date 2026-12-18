@@ -511,6 +511,44 @@ async function main() {
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('继续后关闭暂停弹窗', sceneState.dialog === null);
 
+    // ---------------- 切后台自动暂停（QA P2 / test-plan E-02） ----------------
+    // 取舍说明：CDP 无直接设置页面可见性的命令，这里覆写 document.visibilityState/hidden
+    // getter 后派发真实 visibilitychange 事件来模拟切后台/回前台（覆盖本修复的事件接线与状态流）。
+    console.log('\n[E2E 切后台自动暂停]');
+    const simulateVisibility = async (state) => {
+      await cdp.eval(`(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => '${state}' });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${state === 'hidden'} });
+        document.dispatchEvent(new Event('visibilitychange'));
+      })()`);
+    };
+    await simulateVisibility('hidden');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    const hidState = await cdp.eval('window.__e2e.state()');
+    check(
+      '对局中 hidden → 自动暂停并弹暂停框',
+      sceneState.dialog === 'pause' && hidState.paused === true,
+      JSON.stringify(sceneState)
+    );
+    const eHidden1 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    await sleep(350);
+    const eHidden2 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    check('后台期间计时停止（elapsed 不增长）', Math.abs(eHidden2 - eHidden1) < 5, eHidden1 + ' → ' + eHidden2);
+    await simulateVisibility('visible');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('回前台不自动恢复（暂停弹窗保持）', sceneState.dialog === 'pause', JSON.stringify(sceneState));
+    await cdp.touchAt('dialog', 'pauseResume');
+    await sleep(200);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    const resumedState = await cdp.eval('window.__e2e.state()');
+    check('点「继续」恢复对局', sceneState.dialog === null && resumedState.paused === false, JSON.stringify(sceneState));
+    const eResume1 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    await sleep(250);
+    const eResume2 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    check('恢复后计时继续增长', eResume2 > eResume1 + 50, eResume1 + ' → ' + eResume2);
+
     // ---------------- 连续快速点击 ----------------
     console.log('\n[E2E 连续快速点击]');
     await cdp.eval('window.__ddx.scenes.startLevel(5)');
@@ -548,6 +586,15 @@ async function main() {
     await sleep(300);
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('「放弃」回主界面、对局复位', sceneState.screen === 'menu', JSON.stringify(sceneState));
+
+    // ---------------- 对局外切后台不处理（主界面/结算无需暂停） ----------------
+    console.log('\n[E2E 对局外切后台]');
+    await simulateVisibility('hidden');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('主界面切后台：不暂停、不弹窗', sceneState.screen === 'menu' && sceneState.dialog === null, JSON.stringify(sceneState));
+    await simulateVisibility('visible'); // 还原可见性覆写
+    await sleep(150);
 
     // ---------------- 页面错误 ----------------
     console.log('\n[E2E 运行时错误]');
