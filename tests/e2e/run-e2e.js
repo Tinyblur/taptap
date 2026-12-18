@@ -2,21 +2,20 @@
  * tests/e2e/run-e2e.js — 无头浏览器端到端自测（Chrome DevTools Protocol，零依赖）。
  *
  * 运行：node tests/e2e/run-e2e.js
- * 前置：本机 Chrome（/Applications/Google Chrome.app）+ python3（静态服务器）。
+ * 前置：本机 Chrome + python3。静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）。
  *
- * 覆盖 GDD 第 7 节验收标准的真实浏览器流程：
- *   进入关卡 → 真实触摸点牌 → 入槽/消除 → 胜利结算（星级）→ 进度写 localStorage
- *   → 刷新页面进度保留 → 失败结算 → 道具（提示/洗牌/撤销/移出）生效 → 连续快速点击 → 退出确认。
+ * 覆盖 GDD 第 7 节验收标准 + ued-spec 检查点的真实浏览器流程：
+ *   主界面 → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
+ *   → 刷新页面进度保留 → 失败结算 → 道具（提示/撤销/洗牌/移出）→ 挽救 → 暂停/规则弹窗
+ *   → 退出确认 → 连续快速点击。
  */
 'use strict';
 
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
 
 const ROOT = path.join(__dirname, '..', '..');
-const SRC = path.join(ROOT, 'src');
 const PORT = 8123;
 const DEBUG_PORT = 9333;
 const CHROME_CANDIDATES = [
@@ -50,7 +49,6 @@ class Cdp {
     this.ws = ws;
     this.nextId = 1;
     this.pending = new Map();
-    this.events = [];
     this.pageErrors = [];
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data);
@@ -60,7 +58,6 @@ class Cdp {
         if (msg.error) reject(new Error(msg.method + ': ' + JSON.stringify(msg.error)));
         else resolve(msg.result);
       } else if (msg.method) {
-        this.events.push(msg);
         if (msg.method === 'Runtime.exceptionThrown') {
           const d = msg.params.exceptionDetails;
           this.pageErrors.push(d.exception ? d.exception.description || d.text : d.text);
@@ -100,6 +97,12 @@ class Cdp {
     await this.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     await this.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   }
+  /** 通过页面钩子取客户端坐标后真实触摸 */
+  async touchAt(kind, arg) {
+    const pos = await this.eval(`window.__ddx.scenes.clientPos(${JSON.stringify(kind)}, ${JSON.stringify(arg)})`);
+    if (!pos) throw new Error('clientPos 未找到: ' + kind + ' ' + arg);
+    await this.touch(pos.x, pos.y);
+  }
   async screenshot(file) {
     const res = await this.send('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(file, Buffer.from(res.data, 'base64'));
@@ -129,54 +132,40 @@ async function waitForDebugger(timeoutMs) {
   throw new Error('Chrome debugger not reachable');
 }
 
-// ---------------------------------------------------------------- 主流程
-
-const E2E_HELPERS = `
-      window.__e2e = {
-        // 会玩的策略：补 3 消 > 槽内对子 > 同类型最多；返回最佳可点牌中心坐标
-        bestTileCenter() {
-          const g = window.__ddx.game, r = window.__ddx.renderer;
-          const clickable = g.clickableTiles();
-          if (!clickable.length) {
-            if (g.temp.length) {
-              const slotCount = {};
-              for (const t of g.slot.tiles) slotCount[t.type] = (slotCount[t.type]||0)+1;
-              const t = g.temp.find((x) => (slotCount[x.type]||0) >= 2) || g.temp[0];
-              const tr = r.tempCellRect(g.temp.indexOf(t));
-              const rect = r.canvas.getBoundingClientRect();
-              return { x: rect.left + tr.x + tr.w/2, y: rect.top + tr.y + tr.h/2, kind: 'temp', id: t.id };
-            }
-            return null;
-          }
-          const slotCount = {};
-          for (const t of g.slot.tiles) slotCount[t.type] = (slotCount[t.type]||0)+1;
-          const clickCount = {};
-          for (const t of clickable) clickCount[t.type] = (clickCount[t.type]||0)+1;
-          let best = null, bestScore = -1;
-          for (const t of clickable) {
-            const sc = slotCount[t.type] || 0;
-            let score = clickCount[t.type] || 0;
-            if (sc >= 2) score += 1000; else if (sc === 1) score += 100;
-            if (score > bestScore) { bestScore = score; best = t; }
-          }
-          const pr = r.pileRect(best);
-          const rect = r.canvas.getBoundingClientRect();
-          return { x: rect.left + pr.x + pr.w/2, y: rect.top + pr.y + pr.h/2, kind: 'pile', id: best.id };
-        },
-        state() { return window.__ddx.game.state; },
-        tapTileByCenter(c) {
-          const g = window.__ddx.game;
-          if (c.kind === 'temp') return g.tapTempTile(c.id);
-          return g.tapPileTile(c.id);
-        },
-      };
-      true;
+// 页面内策略钩子（会玩的一步 + 状态查询），刷新后需重新注入
+const INJECT_HELPERS = `
+  window.__e2e = {
+    bestTileId() {
+      const g = window.__ddx.game;
+      const slotCount = {};
+      for (const t of g.slot.tiles) slotCount[t.type] = (slotCount[t.type]||0)+1;
+      const clickable = g.clickableTiles();
+      if (!clickable.length) {
+        if (g.temp.length) return g.temp[0].id;
+        return null;
+      }
+      const clickCount = {};
+      for (const t of clickable) clickCount[t.type] = (clickCount[t.type]||0)+1;
+      let best = null, bestScore = -1;
+      for (const t of clickable) {
+        const sc = slotCount[t.type] || 0;
+        let score = clickCount[t.type] || 0;
+        if (sc >= 2) score += 1000; else if (sc === 1) score += 100;
+        if (score > bestScore) { bestScore = score; best = t; }
+      }
+      return best.id;
+    },
+    state() { return window.__ddx.game.state; },
+    sceneState() { return { screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog, result: window.__ddx.scenes.result ? { win: window.__ddx.scenes.result.win } : null }; },
+  };
+  true;
 `;
+
+// ---------------------------------------------------------------- 主流程
 
 async function main() {
   fs.mkdirSync(SHOT_DIR, { recursive: true });
 
-  // 0) 找到 Chrome
   const chromeBin = CHROME_CANDIDATES.find((p) => {
     if (p.startsWith('/')) return fs.existsSync(p);
     try {
@@ -188,24 +177,28 @@ async function main() {
   });
   if (!chromeBin) throw new Error('未找到 Chrome/Chromium');
 
-  // 端口占用检查（避免连到残留的调试实例）
   try {
     await fetchJson('http://127.0.0.1:' + DEBUG_PORT + '/json/version');
     throw new Error('调试端口 ' + DEBUG_PORT + ' 已被占用，请先关闭残留的 headless Chrome');
   } catch (e) {
     if (/已被占用/.test(e.message)) throw e;
-    // 连接失败 = 端口空闲，正常
   }
 
-  // 1) 静态服务器
-  const server = spawn(
-    'python3',
-    ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', SRC],
-    { stdio: 'ignore' }
-  );
+  // 端口占用检查（避免连到残留实例）
+  try {
+    const probe = await fetch('http://127.0.0.1:' + PORT + '/', { method: 'GET' });
+    await probe.arrayBuffer();
+    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的 http.server');
+  } catch (e) {
+    if (/已被占用/.test(e.message)) throw e;
+  }
+
+  // 静态服务器：仓库根（入口 /src/，资产 /assets/）
+  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', ROOT], {
+    stdio: 'ignore',
+  });
   await sleep(600);
 
-  // 2) 无头 Chrome
   const profileDir = fs.mkdtempSync('/tmp/ddx-e2e-');
   const chrome = spawn(chromeBin, [
     '--headless=new',
@@ -220,8 +213,7 @@ async function main() {
     '--window-size=390,844',
     'about:blank',
   ]);
-  let chromeExited = null;
-  chrome.on('exit', (code) => (chromeExited = code));
+  chrome.on('exit', () => {});
 
   const cleanup = () => {
     try { chrome.kill('SIGKILL'); } catch (e) {}
@@ -231,7 +223,6 @@ async function main() {
   let cdp = null;
   try {
     await waitForDebugger(20000);
-    // 新建页面目标
     let target;
     try {
       target = await fetchJson('http://127.0.0.1:' + DEBUG_PORT + '/json/new?url=about:blank', 'PUT');
@@ -248,18 +239,16 @@ async function main() {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Log.enable');
-    // 模拟 390×844 移动端竖屏（iPhone 14 尺寸，DPR 2）
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
     });
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
 
-    await cdp.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/' });
+    await cdp.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/src/' });
 
-    // 等待游戏就绪
     const t0 = Date.now();
     let ready = false;
-    while (Date.now() - t0 < 15000) {
+    while (Date.now() - t0 < 20000) {
       ready = await cdp.eval('window.__ready === true').catch(() => false);
       if (ready) break;
       await sleep(150);
@@ -267,82 +256,91 @@ async function main() {
     check('页面加载并初始化（window.__ready）', ready === true);
     if (!ready) throw new Error('游戏未就绪，终止 E2E');
 
-    // 注入 E2E 辅助函数（页面内策略 + 坐标换算）
-    await cdp.eval(E2E_HELPERS);
+    // 页面内策略：会玩的一步（返回牌 id；pile 空时取临时区）
+    await cdp.eval(INJECT_HELPERS);
 
     // ---------------- S1 主界面 ----------------
     console.log('\n[E2E 主界面]');
-    const menuInfo = await cdp.eval(`({
-      menuVisible: !document.getElementById('screen-menu').hidden,
-      title: document.querySelector('.title').textContent,
-      levelButtons: document.querySelectorAll('.level-btn').length,
-      locked: document.querySelectorAll('.level-btn.locked').length,
-      progress: document.getElementById('menu-progress').textContent,
-    })`);
-    check('主界面可见、标题正确', menuInfo.menuVisible && menuInfo.title === '叠叠消');
-    check('关卡列表 10 关', menuInfo.levelButtons === 10, JSON.stringify(menuInfo));
-    check('初始仅第 1 关解锁（9 关置灰）', menuInfo.locked === 9);
-    check('进度文案存在', /已解锁 1 \/ 10/.test(menuInfo.progress), menuInfo.progress);
+    let sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('主界面可见', sceneState.screen === 'menu', JSON.stringify(sceneState));
+    await sleep(300);
     await cdp.screenshot(path.join(SHOT_DIR, '01-menu.png'));
 
-    // ---------------- 进入第 1 关 ----------------
-    console.log('\n[E2E 第 1 关：真实触摸点牌 → 胜利]');
-    await cdp.eval('document.querySelectorAll(".level-btn")[0].click()');
+    // 规则弹窗
+    await cdp.touchAt('rulesEntry');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('「怎么玩」打开规则弹窗', sceneState.dialog === 'rules', JSON.stringify(sceneState));
+    await cdp.touchAt('dialog', 'rulesClose');
     await sleep(200);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('规则弹窗可关闭', sceneState.dialog === null);
+
+    // ---------------- 进入第 1 关（真实触摸关卡圆钮） ----------------
+    console.log('\n[E2E 第 1 关：真实触摸点牌 → 胜利]');
+    await cdp.touchAt('level', 1);
+    await sleep(300);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
     let st = await cdp.eval('window.__e2e.state()');
-    check('进入对局：状态 playing、24 张牌', st.status === 'playing' && st.pileCount === 24, JSON.stringify(st));
+    check('触摸关卡圆钮进入对局', sceneState.screen === 'game' && st.status === 'playing' && st.pileCount === 24, JSON.stringify(st));
     check('道具次数按配置发放', st.items.undo === 1 && st.items.hint === 2 && st.items.out === 0);
 
-    // 真实触摸事件点牌直到胜利（策略在页面内计算，坐标经 canvas rect 换算）
+    // 真实触摸点牌直到胜利
     let taps = 0;
-    let lastCenter = null;
-    while (taps < 60) {
-      const center = await cdp.eval('window.__e2e.bestTileCenter()');
-      if (!center) break;
-      lastCenter = center;
-      await cdp.touch(center.x, center.y);
+    while (taps < 80) {
+      const id = await cdp.eval('window.__e2e.bestTileId()');
+      if (id == null) break;
+      await cdp.touchAt('tile', id);
       taps++;
       st = await cdp.eval('window.__e2e.state()');
       if (st.status !== 'playing') break;
-      await sleep(12);
+      await sleep(10);
     }
     check('触摸点牌驱动对局（发生真实消除）', taps >= 24 && st.pileCount === 0, 'taps=' + taps);
-    check('胜利结算：status=won、3 星', st.status === 'won' && st.starsEarned === 3, JSON.stringify(st));
-    await sleep(800); // 结算弹窗有 550ms 延迟
-    const resultVisible = await cdp.eval(`({
-      visible: !document.getElementById('overlay-result').hidden,
-      title: document.getElementById('result-title').textContent,
-      starsOn: document.querySelectorAll('#result-stars .star.on').length,
-    })`);
-    check('胜利弹窗显示、3 星', resultVisible.visible && resultVisible.starsOn === 3, JSON.stringify(resultVisible));
+    check('胜利：status=won、3 星', st.status === 'won' && st.starsEarned === 3, JSON.stringify(st));
+    await sleep(900); // 结算面板延迟 + 星星动画
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('胜利结算面板显示', sceneState.result && sceneState.result.win === true, JSON.stringify(sceneState));
     await cdp.screenshot(path.join(SHOT_DIR, '02-win.png'));
 
-    // ---------------- localStorage 持久化 ----------------
+    // ---------------- localStorage 持久化（ued-spec §7 键名） ----------------
     console.log('\n[E2E 持久化：刷新不丢]');
-    const save1 = await cdp.eval(`JSON.parse(localStorage.getItem('ddx_save_v1'))`);
-    check('胜利写入存档：解锁第 2 关、第 1 关 3 星', save1.unlocked === 2 && save1.best['1'] === 3, JSON.stringify(save1));
+    const save1 = await cdp.eval(`({
+      progress: localStorage.getItem('ddx_progress'),
+      stars: localStorage.getItem('ddx_stars'),
+    })`);
+    check('胜利写入 ddx_progress/ddx_stars', save1.progress === '2' && JSON.parse(save1.stars)['1'] === 3, JSON.stringify(save1));
 
     await cdp.send('Page.reload', { ignoreCache: true });
     const t1 = Date.now();
     let ready2 = false;
-    while (Date.now() - t1 < 15000) {
+    while (Date.now() - t1 < 20000) {
       ready2 = await cdp.eval('window.__ready === true').catch(() => false);
       if (ready2) break;
       await sleep(150);
     }
-    if (ready2) await cdp.eval(E2E_HELPERS); // 刷新后重新注入辅助函数
-    const menuAfter = await cdp.eval(`({
-      locked: document.querySelectorAll('.level-btn.locked').length,
-      firstStars: document.querySelectorAll('.level-btn')[0].querySelectorAll('.lv-stars')[0].textContent,
-      secondLocked: document.querySelectorAll('.level-btn')[1].classList.contains('locked'),
+    await cdp.eval(`
+      window.__e2e = window.__e2e || {};
+      true;
+    `);
+    const afterReload = await cdp.eval(`({
+      ready: window.__ready === true,
+      screen: window.__ddx.scenes.screen,
+      progress: localStorage.getItem('ddx_progress'),
+      stars: localStorage.getItem('ddx_stars'),
     })`);
-    check('刷新后进度保留：第 2 关解锁、第 1 关显示 ★★★', ready2 && !menuAfter.secondLocked && menuAfter.firstStars.trim() === '★★★', JSON.stringify(menuAfter));
+    check(
+      '刷新后进度保留（第 2 关解锁、第 1 关 3 星）',
+      ready2 && afterReload.screen === 'menu' && afterReload.progress === '2' && JSON.parse(afterReload.stars)['1'] === 3,
+      JSON.stringify(afterReload)
+    );
+    // 重新注入策略钩子（刷新后页面脚本重建）
+    await cdp.eval(INJECT_HELPERS);
 
-    // ---------------- 失败流程 ----------------
-    console.log('\n[E2E 失败结算]');
-    await cdp.eval('window.__ddx.ui.startLevel(1)');
-    await sleep(150);
-    // 点 7 种不同类型各 1 张 → 满槽无消
+    // ---------------- 失败流程 + 挽救 ----------------
+    console.log('\n[E2E 失败结算与挽救]');
+    await cdp.eval('window.__ddx.scenes.startLevel(4)'); // 第 4 关：out=1, undo=1
+    await sleep(250);
     const loseInfo = await cdp.eval(`(() => {
       const g = window.__ddx.game;
       const seen = new Set();
@@ -353,112 +351,125 @@ async function main() {
         g.tapPileTile(t.id);
         if (++picked === 7) break;
       }
-      return { status: g.status, slotLen: g.slot.tiles.length };
+      return { status: g.status, slotLen: g.slot.tiles.length, rescue: g.rescueItem() };
     })()`);
     check('满槽无消 → 失败', loseInfo.status === 'lost' && loseInfo.slotLen === 7, JSON.stringify(loseInfo));
-    await sleep(800);
-    const loseUi = await cdp.eval(`({
-      visible: !document.getElementById('overlay-result').hidden,
-      title: document.getElementById('result-title').textContent,
-      primary: document.getElementById('btn-result-primary').textContent,
-    })`);
-    check('失败弹窗：重试按钮', loseUi.visible && loseUi.primary === '重试', JSON.stringify(loseUi));
+    check('失败时可选挽救道具（移出优先）', loseInfo.rescue && loseInfo.rescue.item === 'out', JSON.stringify(loseInfo.rescue));
+    await sleep(900); // 碎裂 600ms + 面板
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('失败结算面板显示', sceneState.result && sceneState.result.win === false, JSON.stringify(sceneState));
     await cdp.screenshot(path.join(SHOT_DIR, '03-lose.png'));
 
-    // 重试 → 重新开局
-    await cdp.eval(`document.getElementById('btn-result-primary').click()`);
-    await sleep(150);
+    // 挽救：真实触摸「用移出挽救」
+    await cdp.touchAt('result', 'rescue');
+    await sleep(400);
+    const rescued = await cdp.eval('window.__e2e.state()');
+    check('挽救后回到对局（移出执行、槽位腾出）', rescued.status === 'playing' && rescued.slotTypes.length === 4 && rescued.tempTypes.length === 3, JSON.stringify(rescued));
+
+    // 重试按钮
+    await cdp.eval(`(() => { const g = window.__ddx.game; const seen = new Set(); let picked = 0;
+      for (const t of g.clickableTiles()) { if (seen.has(t.type)) continue; seen.add(t.type); g.tapPileTile(t.id); if (++picked === 7) break; } })()`);
+    await sleep(900);
+    await cdp.touchAt('result', 'retry');
+    await sleep(300);
     st = await cdp.eval('window.__e2e.state()');
-    check('重试后重新开局', st.status === 'playing' && st.pileCount === 24);
+    check('「再来一次」重新开局', st.status === 'playing' && st.pileCount === 72, JSON.stringify(st));
 
     // ---------------- 道具：提示 / 撤销 / 洗牌 ----------------
     console.log('\n[E2E 道具：提示/撤销/洗牌（第 2 关）]');
-    await cdp.eval('window.__ddx.ui.startLevel(2)');
+    await cdp.eval('window.__ddx.scenes.startLevel(2)');
+    await sleep(250);
+    // 提示（真实触摸道具按钮）
+    await cdp.touchAt('item', 'hint');
     await sleep(150);
-    // 提示
-    await cdp.eval(`document.querySelector('.item-btn[data-item="hint"]').click()`);
-    const hintState = await cdp.eval('window.__e2e.state()');
-    check('提示：高亮可点牌、次数 2→1', hintState.hintTileId !== null && hintState.items.hint === 1, JSON.stringify(hintState));
-    // 撤销：先点一张（未消除），再撤销
-    const undoBefore = await cdp.eval('window.__e2e.state()');
+    st = await cdp.eval('window.__e2e.state()');
+    check('提示：高亮可点牌、次数 2→1', st.hintTileId !== null && st.items.hint === 1, JSON.stringify(st));
+    // 撤销：先点一张（未消除），再真实触摸撤销按钮
     await cdp.eval(`(() => { const c = window.__ddx.game.clickableTiles()[0]; window.__undoTargetId = c.id; window.__ddx.game.tapPileTile(c.id); })()`);
-    await cdp.eval(`document.querySelector('.item-btn[data-item="undo"]').click()`);
+    await cdp.touchAt('item', 'undo');
+    await sleep(250);
     const undoAfter = await cdp.eval(`({
       state: window.__e2e.state(),
       tileBack: window.__ddx.game.tileById(window.__undoTargetId).state,
-      undoBtnDisabled: document.querySelector('.item-btn[data-item="undo"]').disabled,
     })`);
     check(
-      '撤销：牌回牌堆、次数 1→0、按钮置灰',
-      undoAfter.tileBack === 'pile' &&
-        undoAfter.state.pileCount === undoBefore.pileCount &&
-        undoAfter.state.items.undo === 0 &&
-        undoAfter.undoBtnDisabled === true,
+      '撤销：牌回牌堆、次数 1→0',
+      undoAfter.tileBack === 'pile' && undoAfter.state.items.undo === 0,
       JSON.stringify(undoAfter)
     );
-    // 洗牌：前后各类型总数不变
+    // 洗牌：前后各类型总数不变（经按钮触发，带翻面动画）
     const shuffleInfo = await cdp.eval(`(() => {
       const g = window.__ddx.game;
       const before = {};
       g.pileTiles().forEach((t) => before[t.type] = (before[t.type]||0)+1);
       const posBefore = g.pileTiles().map((t) => t.id + ':' + t.x + ',' + t.y).sort().join('|');
-      document.querySelector('.item-btn[data-item="shuffle"]').click();
+      return { before, posBefore };
+    })()`);
+    await cdp.touchAt('item', 'shuffle');
+    await sleep(500);
+    const shuffleAfter = await cdp.eval(`(() => {
+      const g = window.__ddx.game;
       const after = {};
       g.pileTiles().forEach((t) => after[t.type] = (after[t.type]||0)+1);
       const posAfter = g.pileTiles().map((t) => t.id + ':' + t.x + ',' + t.y).sort().join('|');
-      return { same: JSON.stringify(before) === JSON.stringify(after), posSame: posBefore === posAfter, left: g.items.shuffle };
+      return { after, posAfter, left: g.items.shuffle };
     })()`);
-    check('洗牌：类型总数不变、位置不变、次数 1→0', shuffleInfo.same && shuffleInfo.posSame && shuffleInfo.left === 0, JSON.stringify(shuffleInfo));
+    check(
+      '洗牌：类型总数不变、位置不变、次数 1→0',
+      JSON.stringify(shuffleAfter.after) === JSON.stringify(shuffleInfo.before) &&
+        shuffleAfter.posAfter === shuffleInfo.posBefore &&
+        shuffleAfter.left === 0,
+      JSON.stringify(shuffleAfter)
+    );
 
     // ---------------- 道具：移出（第 4 关） ----------------
     console.log('\n[E2E 道具：移出（第 4 关）]');
-    await cdp.eval(`(() => { const s = window.__ddx.storage.load(); s.unlocked = 10; window.__ddx.storage.save(s); })()`);
-    await cdp.eval('window.__ddx.ui.startLevel(4)');
-    await sleep(150);
+    await cdp.eval('window.__ddx.scenes.startLevel(4)');
+    await sleep(250);
     const outInfo = await cdp.eval(`(() => {
       const g = window.__ddx.game;
       for (let i = 0; i < 3; i++) g.tapPileTile(g.clickableTiles()[0].id);
       const front3 = g.slot.tiles.slice(0, 3).map((t) => t.id);
-      document.querySelector('.item-btn[data-item="out"]').click();
-      return {
-        temp: g.temp.map((t) => t.id),
-        front3,
-        slotLen: g.slot.tiles.length,
-        outLeft: g.items.out,
-        outBtnDisabled: document.querySelector('.item-btn[data-item="out"]').disabled,
-      };
+      return { front3 };
     })()`);
+    await cdp.touchAt('item', 'out');
+    await sleep(500);
+    const outAfter = await cdp.eval(`({ temp: window.__ddx.game.temp.map((t) => t.id), slotLen: window.__ddx.game.slot.tiles.length, outLeft: window.__ddx.game.items.out })`);
     check(
-      '移出：槽前 3 张 → 临时区、次数扣减、按钮置灰',
-      JSON.stringify(outInfo.temp) === JSON.stringify(outInfo.front3) &&
-        outInfo.slotLen === 0 &&
-        outInfo.outLeft === 0 &&
-        outInfo.outBtnDisabled === true,
-      JSON.stringify(outInfo)
+      '移出：槽前 3 张 → 临时区、次数扣减',
+      JSON.stringify(outAfter.temp) === JSON.stringify(outInfo.front3) && outAfter.slotLen === 0 && outAfter.outLeft === 0,
+      JSON.stringify(outAfter)
     );
-    // 点临时区的牌移回卡槽（真实触摸）
-    const tempCenter = await cdp.eval(`(() => {
-      const g = window.__ddx.game, r = window.__ddx.renderer;
-      const tr = r.tempCellRect(0);
-      const rect = r.canvas.getBoundingClientRect();
-      return { x: rect.left + tr.x + tr.w/2, y: rect.top + tr.y + tr.h/2 };
-    })()`);
-    await cdp.touch(tempCenter.x, tempCenter.y);
+    // 真实触摸临时区的牌 → 移回卡槽
+    await cdp.touchAt('tile', outAfter.temp[0]);
+    await sleep(300);
     const backInfo = await cdp.eval(`({ tempLen: window.__ddx.game.temp.length, slotLen: window.__ddx.game.slot.tiles.length })`);
     check('临时区的牌可触摸移回卡槽', backInfo.tempLen === 2 && backInfo.slotLen === 1, JSON.stringify(backInfo));
     await cdp.screenshot(path.join(SHOT_DIR, '04-gameplay-l4.png'));
 
+    // ---------------- 暂停弹窗 ----------------
+    console.log('\n[E2E 暂停]');
+    await cdp.touchAt('topbar', 'pause');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    const pausedState = await cdp.eval('window.__e2e.state()');
+    check('暂停弹窗打开、计时暂停', sceneState.dialog === 'pause' && pausedState.paused === true, JSON.stringify(sceneState));
+    await cdp.touchAt('dialog', 'pauseResume');
+    await sleep(200);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('继续后关闭暂停弹窗', sceneState.dialog === null);
+
     // ---------------- 连续快速点击 ----------------
     console.log('\n[E2E 连续快速点击]');
-    await cdp.eval('window.__ddx.ui.startLevel(5)');
-    await sleep(150);
+    await cdp.eval('window.__ddx.scenes.startLevel(5)');
+    await sleep(250);
     const errCountBefore = cdp.pageErrors.length;
     for (let i = 0; i < 18; i++) {
-      const c = await cdp.eval('window.__e2e.bestTileCenter()');
-      if (!c) break;
-      await cdp.touch(c.x, c.y); // 不等待，连续快速点
+      const id = await cdp.eval('window.__e2e.bestTileId()');
+      if (id == null) break;
+      await cdp.touchAt('tile', id); // 不等待，连续快速点
     }
-    await sleep(300);
+    await sleep(400);
     const fastInfo = await cdp.eval(`(() => {
       const g = window.__ddx.game;
       const gone = g.tiles.filter((t) => t.state === 'gone').length;
@@ -471,17 +482,20 @@ async function main() {
 
     // ---------------- 退出确认 ----------------
     console.log('\n[E2E 退出确认]');
-    await cdp.eval(`document.getElementById('btn-exit').click()`);
-    const confirmVisible = await cdp.eval(`!document.getElementById('overlay-confirm').hidden`);
-    check('退出按钮弹确认框', confirmVisible === true);
-    await cdp.eval(`document.getElementById('btn-confirm-no').click()`);
-    const stillGame = await cdp.eval(`!document.getElementById('screen-game').hidden`);
-    check('取消后留在对局', stillGame === true);
-    await cdp.eval(`document.getElementById('btn-exit').click()`);
-    await cdp.eval(`document.getElementById('btn-confirm-yes').click()`);
-    await sleep(100);
-    const backMenu = await cdp.eval(`!document.getElementById('screen-menu').hidden && window.__ddx.game.status === 'idle'`);
-    check('确认后回主界面、对局复位', backMenu === true);
+    await cdp.touchAt('topbar', 'back');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('返回按钮弹放弃确认（并暂停）', sceneState.dialog === 'confirmQuit', JSON.stringify(sceneState));
+    await cdp.touchAt('dialog', 'quitNo');
+    await sleep(200);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('「继续」后留在对局', sceneState.screen === 'game' && sceneState.dialog === null);
+    await cdp.touchAt('topbar', 'back');
+    await sleep(200);
+    await cdp.touchAt('dialog', 'quitYes');
+    await sleep(300);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('「放弃」回主界面、对局复位', sceneState.screen === 'menu', JSON.stringify(sceneState));
 
     // ---------------- 页面错误 ----------------
     console.log('\n[E2E 运行时错误]');

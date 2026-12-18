@@ -1,31 +1,45 @@
 /**
- * generator.js — 牌堆生成器（GDD 3.1 / 3.5 / 3.6）
+ * generator.js — 牌堆生成器（GDD 3.1/3.5/3.6 + ued-spec §3.2 卡牌规格）
  *
- * 坐标单位：牌宽 2、牌高 2（单位制）；位置为整数格点，相邻整数格点即「偏移半张牌」。
+ * 坐标：Canvas 逻辑像素（ued-spec §2，750 宽基准）。
+ *   牌 72×96；层间偏移每升一层 x+8、y−8（生成时烘焙进坐标，逻辑与渲染一致）；
+ *   同层抖动 ±4px 为纯视觉（tile.jx/jy，按 id 确定性生成），不参与覆盖判定。
  *
  * 生成流程：
- *   1. 按遮挡程度参数决定层间覆盖倾向 coverBias、同层间距余量 padUnits；
- *   2. 底层在步长 2 的晶格上布点（同层必不重叠），上层按 coverBias 概率
- *      以「下层某牌位置 + ±1 抖动（约半张牌）」落点，制造堆叠遮挡；
+ *   1. 遮挡程度参数决定上层压下层的倾向 coverBias 与牌堆留白；
+ *   2. 底层在步长 76×100 的晶格上布点（同层必不重叠），上层按 coverBias 概率
+ *      以「下层某牌位置 + 半牌抖动（±36/±48px）」落点，制造堆叠遮挡；
  *   3. 类型袋（每种 tilesPerType 张，均为 3 的倍数）洗牌后分配；
- *   4. 校验：总数/3 的倍数/同层不重叠/越界/初始存在可点牌；
- *   5. 贪心通关模拟（死局校验）：模拟正常游玩能否清空牌堆，失败则重新生成。
+ *   4. 烘焙层间偏移并归一化包围盒；
+ *   5. 校验：总数/3 的倍数/同层不重叠/越界/初始存在可点牌；
+ *   6. 贪心通关模拟（死局校验）：模拟正常游玩能否清空牌堆，失败则重新生成。
  *
- * 输出 tile: { id, type, x, y, layer, w:2, h:2 }
+ * 输出 tile: { id, type, x, y, layer, w:72, h:96, jx, jy }
+ * 牌堆区目标包围盒 ≤ 710×810（ued-spec §3.2），渲染层再按区域缩放兜底。
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(require('./rng.js'), require('./occlusion.js'), require('./slot.js'));
+    module.exports = factory(require('./rng.js'), require('./occlusion.js'));
   } else {
     root.DDX = root.DDX || {};
-    root.DDX.Generator = factory(root.DDX.Rng, root.DDX.Occlusion, root.DDX.Slot);
+    root.DDX.Generator = factory(root.DDX.Rng, root.DDX.Occlusion);
   }
-})(typeof self !== 'undefined' ? self : this, function (Rng, Occlusion, Slot) {
+})(typeof self !== 'undefined' ? self : this, function (Rng, Occlusion) {
   'use strict';
+
+  const TILE_W = 72;
+  const TILE_H = 96;
+  const LAYER_DX = 8; // 每升一层 x+8
+  const LAYER_DY = -8; // 每升一层 y−8
+  const STEP_X = 76; // 晶格步长（72 + 4 间隙）
+  const STEP_Y = 100; // 晶格步长（96 + 4 间隙）
+  const HALF_X = 36; // 半牌宽（上层落点抖动）
+  const HALF_Y = 48; // 半牌高
+  const JITTER = 4; // 同层视觉抖动 ±4（不参与覆盖判定）
 
   /**
    * 遮挡程度参数（GDD 3.5：none/low/medium/high/extreme，另加中高/很高两档过渡）。
-   * coverBias：上层牌落在下层牌之上的概率权重；padUnits：牌堆四周留白（单位）。
+   * coverBias：上层牌落在下层牌之上的概率权重；padUnits：牌堆四周留白档位。
    */
   const OCCLUSION_PARAMS = {
     none: { coverBias: 0.0, padUnits: 4 },
@@ -51,10 +65,9 @@
       sum += w;
     }
     const counts = weights.map((w) => Math.max(1, Math.round((total * w) / sum)));
-    // 修正总数
     let diff = total - counts.reduce((a, b) => a + b, 0);
     let zi = 0;
-    while (diff !== 0) {
+    while (diff !== 0 && zi < 10000) {
       if (diff > 0) {
         counts[zi % layers]++;
         diff--;
@@ -63,7 +76,6 @@
         diff++;
       }
       zi++;
-      if (zi > 10000) break; // 防御
     }
     return counts;
   }
@@ -72,12 +84,19 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
-  /** 同层重叠检查：整数格点下，|dx|<2 且 |dy|<2 即矩形相交 */
+  /** 同层重叠检查（矩形相交，72×96） */
   function overlapsSameLayer(x, y, placed) {
     for (const p of placed) {
-      if (Math.abs(p.x - x) < 2 && Math.abs(p.y - y) < 2) return true;
+      if (Math.abs(p.x - x) < TILE_W && Math.abs(p.y - y) < TILE_H) return true;
     }
     return false;
+  }
+
+  /** 确定性视觉抖动 ±4（按 id 哈希，重进一致；不影响覆盖判定） */
+  function visualJitter(id) {
+    const a = Math.imul(id, 2654435761) >>> 0;
+    const b = Math.imul(id ^ 0x9e3779b9, 40503) >>> 8;
+    return { jx: (a % (2 * JITTER + 1)) - JITTER, jy: (b % (2 * JITTER + 1)) - JITTER };
   }
 
   /**
@@ -103,57 +122,62 @@
     const n0 = counts[0];
     const cols = Math.max(1, Math.ceil(Math.sqrt(n0 * 1.18)));
     const rows = Math.max(1, Math.ceil(n0 / cols));
-    const pad = params.padUnits;
-    const Gw = 2 * cols + 2 + pad;
-    const Gh = 2 * rows + 2 + pad;
-    const margin = 1 + Math.floor(pad / 2);
+    const sidePad = 8 + params.padUnits * 8;
+    // 基础空间 = 底层晶格 + 留白；上层落点空间再向外扩 EXPAND，
+    // 避免「上层牌数接近同层装箱容量」时抖动导致布点饱和（渲染层会按牌堆区缩放兜底）。
+    const EXPAND = 32;
+    const BW = (cols - 1) * STEP_X + TILE_W + 2 * sidePad + 2 * EXPAND;
+    const BH = (rows - 1) * STEP_Y + TILE_H + 2 * sidePad + 2 * EXPAND;
 
-    const tiles = [];
+    const placedBase = []; // {x, y, layer} 基础坐标（未加层偏移）
     let id = 1;
 
-    // ---- 第 0 层：晶格布点（同层间距 2，必不重叠）----
+    // ---- 第 0 层：晶格布点（同层间距 ≥ 牌尺寸，必不重叠）----
     const lattice = [];
     for (let i = 0; i < cols; i++) {
       for (let j = 0; j < rows; j++) {
-        lattice.push({ x: margin + 2 * i, y: margin + 2 * j });
+        lattice.push({ x: sidePad + i * STEP_X, y: sidePad + j * STEP_Y });
       }
     }
     rng.shuffle(lattice);
     if (lattice.length < n0) return null;
     for (let i = 0; i < n0; i++) {
-      tiles.push({ id: id++, type: 0, x: lattice[i].x, y: lattice[i].y, layer: 0, w: 2, h: 2 });
+      placedBase.push({ x: lattice[i].x, y: lattice[i].y, layer: 0 });
     }
+    // 底层足迹范围（随机落点优先限制在其外围 48px 内，保持牌堆紧凑）
+    const latX1 = sidePad + (cols - 1) * STEP_X;
+    const latY1 = sidePad + (rows - 1) * STEP_Y;
 
     // ---- 第 1..layers-1 层 ----
     for (let z = 1; z < layers; z++) {
-      const placed = [];
-      const lower = tiles; // 所有已放置的低层牌
-      const lowerByLayer = [];
-      for (let t = 0; t < tiles.length; t++) {
-        if (tiles[t].layer < z) lowerByLayer.push(tiles[t]);
-      }
+      const placedZ = [];
+      const lower = placedBase.slice(); // 所有低层牌（基础坐标）
       const nz = counts[z];
       let ok = true;
       for (let k = 0; k < nz; k++) {
         let cand = null;
-        // 优先压在低层牌上（制造遮挡）
         for (let a = 0; a < 10 && !cand; a++) {
           let x, y;
-          if (lowerByLayer.length > 0 && rng.chance(params.coverBias)) {
-            const base = rng.pick(lowerByLayer);
-            x = clamp(base.x + rng.pick([-1, 0, 1]), 0, Gw - 2);
-            y = clamp(base.y + rng.pick([-1, 0, 1]), 0, Gh - 2);
+          if (lower.length > 0 && rng.chance(params.coverBias)) {
+            const base = rng.pick(lower);
+            x = clamp(base.x + rng.pick([-HALF_X, 0, HALF_X]), 0, BW - TILE_W);
+            y = clamp(base.y + rng.pick([-HALF_Y, 0, HALF_Y]), 0, BH - TILE_H);
           } else {
-            x = rng.int(Gw - 1);
-            y = rng.int(Gh - 1);
+            // 随机落点：底层足迹外围 48px 内优先（紧凑），越界时收缩回合法区
+            x = clamp(sidePad - 48 + rng.int(latX1 - sidePad + TILE_W + 97), 0, BW - TILE_W);
+            y = clamp(sidePad - 48 + rng.int(latY1 - sidePad + TILE_H + 97), 0, BH - TILE_H);
           }
-          if (!overlapsSameLayer(x, y, placed)) cand = { x, y };
+          if (!overlapsSameLayer(x, y, placedZ)) cand = { x, y };
         }
         if (!cand) {
-          // 兜底：扫描全部格点找第一个合法位置
-          outer: for (let y = 0; y <= Gh - 2; y++) {
-            for (let x = 0; x <= Gw - 2; x++) {
-              if (!overlapsSameLayer(x, y, placed)) {
+          // 兜底：随机起点扫描全部格点找第一个合法位置（避免左上角聚集造成饱和）
+          const x0 = rng.int(Math.max(1, Math.floor((BW - TILE_W) / 4)));
+          const y0 = rng.int(Math.max(1, Math.floor((BH - TILE_H) / 4)));
+          outer: for (let yy = 0; yy <= BH - TILE_H; yy += 4) {
+            const y = (yy + y0 * 4) % (BH - TILE_H + 4);
+            for (let xx = 0; xx <= BW - TILE_W; xx += 4) {
+              const x = (xx + x0 * 4) % (BW - TILE_W + 4);
+              if (!overlapsSameLayer(x, y, placedZ)) {
                 cand = { x, y };
                 break outer;
               }
@@ -164,11 +188,47 @@
           ok = false;
           break;
         }
-        placed.push(cand);
-        tiles.push({ id: id++, type: 0, x: cand.x, y: cand.y, layer: z, w: 2, h: 2 });
+        placedZ.push(cand);
+        placedBase.push({ x: cand.x, y: cand.y, layer: z });
       }
       if (!ok) return null;
     }
+
+    // ---- 烘焙层间偏移 + 归一化包围盒 ----
+    const shifted = placedBase.map((p) => ({
+      x: p.x + p.layer * LAYER_DX,
+      y: p.y + p.layer * LAYER_DY,
+      layer: p.layer,
+    }));
+    let minX = Infinity, minY = Infinity;
+    for (const p of shifted) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+    }
+    const M = 8; // 抖动余量
+    const tiles = shifted.map((p, i) => {
+      const j = visualJitter(id + i);
+      return {
+        id: id + i,
+        type: 0,
+        x: p.x - minX + M,
+        y: p.y - minY + M,
+        layer: p.layer,
+        w: TILE_W,
+        h: TILE_H,
+        jx: j.jx,
+        jy: j.jy,
+      };
+    });
+    id += tiles.length;
+
+    let maxX = 0, maxY = 0;
+    for (const t of tiles) {
+      maxX = Math.max(maxX, t.x + TILE_W);
+      maxY = Math.max(maxY, t.y + TILE_H);
+    }
+    const Gw = maxX + M;
+    const Gh = maxY + M;
 
     // ---- 分配类型（3 的倍数袋，洗牌）----
     const bag = [];
@@ -195,15 +255,15 @@
       const key = t.layer;
       byLayer[key] = byLayer[key] || [];
       for (const p of byLayer[key]) {
-        if (Math.abs(p.x - t.x) < 2 && Math.abs(p.y - t.y) < 2) {
+        if (Occlusion.rectsIntersect(t, p)) {
           errors.push('same-layer overlap: ' + p.id + '/' + t.id);
         }
       }
       byLayer[key].push(t);
       minX = Math.min(minX, t.x);
       minY = Math.min(minY, t.y);
-      maxX = Math.max(maxX, t.x + (t.w || 2));
-      maxY = Math.max(maxY, t.y + (t.h || 2));
+      maxX = Math.max(maxX, t.x + (t.w || TILE_W));
+      maxY = Math.max(maxY, t.y + (t.h || TILE_H));
     }
     for (const k in byType) {
       if (byType[k] % 3 !== 0) errors.push('type ' + k + ' count ' + byType[k] + ' not multiple of 3');
@@ -219,7 +279,6 @@
    * 贪心通关模拟（死局校验的加强版）：模拟「会玩」的玩家能否清空牌堆。
    * 策略：优先补成 3 消的类型 > 卡槽已有 1 张的类型 > 可点牌中同类型最多者。
    * 同一布局做多次带随机 tie-break 的模拟，任意一次成功即认为可通关。
-   * @returns {boolean}
    */
   function greedySolvable(tiles, rng, sims) {
     sims = sims || 3;
@@ -232,7 +291,7 @@
   function simulateOnce(tiles, rng) {
     const n = tiles.length;
     // 增量维护覆盖计数与可点计数
-    const covers = new Array(n); // covers[i] = i 压住的牌下标列表
+    const covers = new Array(n);
     for (let i = 0; i < n; i++) covers[i] = [];
     const coveredCount = new Int32Array(n);
     for (let i = 0; i < n; i++) {
@@ -247,12 +306,10 @@
     // inPlay[i]=1 表示牌 i 仍在牌堆；coveredCount===0 即可点
     const inPlay = new Uint8Array(n).fill(1);
     const clickableCount = Object.create(null);
-    let clickableLeft = 0;
     for (let i = 0; i < n; i++) {
       if (coveredCount[i] === 0) {
         const t = tiles[i].type;
         clickableCount[t] = (clickableCount[t] || 0) + 1;
-        clickableLeft++;
       }
     }
 
@@ -261,7 +318,6 @@
     let remaining = n;
 
     while (remaining > 0) {
-      // 收集可点牌并按策略打分
       let bestScore = -1;
       let bestTies = [];
       for (let i = 0; i < n; i++) {
@@ -282,18 +338,14 @@
       const pick = bestTies.length === 1 ? bestTies[0] : rng.pick(bestTies);
       const type = tiles[pick].type;
 
-      // 移入卡槽
       inPlay[pick] = 0;
       remaining--;
       clickableCount[type] = (clickableCount[type] || 1) - 1;
-      clickableLeft--;
-      // 被它压住的牌解锁
       for (const j of covers[pick]) {
         coveredCount[j]--;
         if (coveredCount[j] === 0) {
           const tj = tiles[j].type;
           clickableCount[tj] = (clickableCount[tj] || 0) + 1;
-          clickableLeft++;
         }
       }
 
@@ -344,6 +396,10 @@
   }
 
   return {
+    TILE_W,
+    TILE_H,
+    LAYER_DX,
+    LAYER_DY,
     OCCLUSION_PARAMS,
     getParams,
     distributeCounts,

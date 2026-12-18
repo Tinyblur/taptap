@@ -1,0 +1,1166 @@
+/**
+ * scenes.js — 界面编排（ued-spec §3 三界面 + §3.4 弹窗 + Toast + 输入路由）。
+ *
+ * 全部界面绘制在单一 Canvas（逻辑分辨率 750×1334，§2 缩放策略），
+ * 按钮命中区 ≥88×88 逻辑像素（§7），Pointer Events 统一触摸/鼠标，
+ * 点击判定：down+up 位移 <10px 且时长 <500ms。
+ *
+ * 与 GDD 的取舍（详见报告）：
+ * - 道具保留 4 种（GDD §3.4/§7 验收含「提示」，UED 原稿仅 3 个按钮位，此处 4×120 居中排布）；
+ * - 动画不锁输入（GDD §4.2「动画可被快速点击跳过」优先于 UED §1.3 的反馈锁）。
+ */
+(function (root) {
+  'use strict';
+  const DDX = (root.DDX = root.DDX || {});
+  const { Layout, Render, Assets, Fx } = DDX;
+
+  const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
+  const ITEM_ORDER = ['out', 'undo', 'shuffle', 'hint'];
+  const ITEM_NAMES = { out: '移出', undo: '撤销', shuffle: '洗牌', hint: '提示' };
+
+  function create(opts) {
+    const { canvas, engine, assets, audio, storage, levels } = opts;
+    const ctx = canvas.getContext('2d');
+    const fx = Fx.create();
+
+    // ------------------------------------------------------------ 状态
+    let screen = 'menu'; // menu | game
+    let dialog = null; // null | 'rules' | 'confirmQuit' | 'pause'
+    let result = null; // null | { win, t0, starsPlayed, confetti }
+    let toastState = null; // { text, t0 }
+    let transition = null; // { t0 }
+    let save = storage.load();
+    let layout = null;
+    let regions = []; // 每帧重建的命中区
+    let pressedRegion = null; // { id, t0 }
+    let pressedTile = null; // { id, t0 }
+    let downInfo = null; // { x, y, t }
+    let cssW = 0, cssH = 0, dpr = 1;
+    let lastFrame = 0;
+    let running = false;
+    let dialogT0 = 0;
+
+    // 安全区探针（env(safe-area-inset-*) → JS）
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;';
+    const probeTop = document.createElement('div');
+    probeTop.style.cssText = 'position:absolute;top:0;left:0;height:env(safe-area-inset-top);';
+    const probeBottom = document.createElement('div');
+    probeBottom.style.cssText = 'position:absolute;bottom:0;left:0;height:env(safe-area-inset-bottom);';
+    probe.appendChild(probeTop);
+    probe.appendChild(probeBottom);
+    document.body.appendChild(probe);
+
+    function safeInsets() {
+      return { top: probeTop.offsetHeight || 0, bottom: probeBottom.offsetHeight || 0 };
+    }
+
+    // ------------------------------------------------------------ 画布尺寸
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      cssW = Math.max(1, rect.width);
+      cssH = Math.max(1, rect.height);
+      dpr = Math.min(root.devicePixelRatio || 1, 3); // §2：dpr 上限 3
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      const ins = safeInsets();
+      layout = Layout.compute(cssW, cssH, ins.top, ins.bottom);
+    }
+
+    // ------------------------------------------------------------ 小工具
+    function nowMs() {
+      return performance.now();
+    }
+
+    function clamp01(v) {
+      return Math.max(0, Math.min(1, v));
+    }
+
+    function text(str, x, y, o) {
+      o = o || {};
+      ctx.save();
+      ctx.font = (o.weight ? o.weight + ' ' : '') + (o.size || 32) + 'px ' + FONT;
+      ctx.textAlign = o.align || 'center';
+      ctx.textBaseline = o.baseline || 'middle';
+      if (o.stroke) {
+        ctx.lineWidth = o.strokeW || 4;
+        ctx.strokeStyle = o.stroke;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(str, x, y);
+      }
+      ctx.fillStyle = o.color || '#5D4037';
+      ctx.fillText(str, x, y);
+      ctx.restore();
+    }
+
+    function textWidth(str, size, weight) {
+      ctx.save();
+      ctx.font = (weight ? weight + ' ' : '') + size + 'px ' + FONT;
+      const w = ctx.measureText(str).width;
+      ctx.restore();
+      return w;
+    }
+
+    function addRegion(id, x, y, w, h, cb, disabled) {
+      regions.push({ id, x, y, w, h, cb, disabled: !!disabled });
+    }
+
+    function hitRegion(x, y) {
+      for (let i = regions.length - 1; i >= 0; i--) {
+        const r = regions[i];
+        // 命中区扩展至 ≥88×88（§7）
+        const ex = Math.max(0, (88 - r.w) / 2);
+        const ey = Math.max(0, (88 - r.h) / 2);
+        if (x >= r.x - ex && x <= r.x + r.w + ex && y >= r.y - ey && y <= r.y + r.h + ey) {
+          return r;
+        }
+      }
+      return null;
+    }
+
+    function showToast(str) {
+      toastState = { text: str, t0: nowMs() };
+    }
+
+    function openDialog(name) {
+      dialog = name;
+      dialogT0 = nowMs();
+    }
+
+    function toggleSound() {
+      audio.play('button');
+      audio.setMuted(!audio.isMuted());
+      save = storage.setMuted(save, audio.isMuted());
+    }
+
+    // ------------------------------------------------------------ 按钮绘制
+    function imgButton(id, x, y, w, h, label, kind, cb, opts) {
+      opts = opts || {};
+      const pressed = pressedRegion && pressedRegion.id === id;
+      const scale = pressed && !opts.disabled ? 0.96 : 1; // §4：按下缩放 0.96
+      const ww = w * scale;
+      const hh = h * scale;
+      const xx = x + (w - ww) / 2;
+      const yy = y + (h - hh) / 2;
+      ctx.save();
+      if (kind === 'custom') {
+        Render.roundRectPath(ctx, xx, yy, ww, hh, hh / 2);
+        ctx.fillStyle = opts.bg || '#FF6B6B';
+        ctx.fill();
+      } else {
+        const imgName =
+          kind === 'primary' ? 'btn_primary' : kind === 'disabled' ? 'btn_disabled' : 'btn_secondary';
+        const img = assets[imgName];
+        if (img) ctx.drawImage(img, xx, yy, ww, hh);
+        if (pressed && kind === 'primary' && !opts.disabled) {
+          Render.roundRectPath(ctx, xx, yy, ww, hh, hh / 2);
+          ctx.fillStyle = 'rgba(232,139,46,0.35)'; // 按下态加深（#E88B2E 近似）
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      if (label) {
+        text(label, xx + ww / 2, yy + hh / 2 + 2, {
+          size: opts.labelSize || Math.round(hh * 0.38),
+          weight: 'bold',
+          color:
+            kind === 'primary'
+              ? '#FFFFFF'
+              : kind === 'disabled'
+                ? '#B8AFA3'
+                : opts.labelColor || '#FF9F43',
+        });
+      }
+      addRegion(id, x, y, w, h, cb, opts.disabled);
+    }
+
+    function iconButton(id, r, imgName, drawGlyph, cb) {
+      const cx = r.x + r.w / 2;
+      const cy = r.y + r.h / 2;
+      const pressed = pressedRegion && pressedRegion.id === id;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r.w / 2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,' + (pressed ? 0.72 : 0.9) + ')';
+      ctx.fill();
+      ctx.restore();
+      const img = imgName ? assets[imgName] : null;
+      if (img) {
+        const s = r.w * 0.56;
+        ctx.drawImage(img, cx - s / 2, cy - s / 2, s, s);
+      } else if (drawGlyph) {
+        drawGlyph(cx, cy, r.w);
+      }
+      addRegion(id, r.x, r.y, r.w, r.h, cb);
+    }
+
+    function drawPauseGlyph(cx, cy, size) {
+      ctx.save();
+      ctx.fillStyle = '#5D4037';
+      const bw = size * 0.12;
+      const bh = size * 0.34;
+      Render.roundRectPath(ctx, cx - size * 0.16 - bw / 2, cy - bh / 2, bw, bh, bw / 2);
+      ctx.fill();
+      Render.roundRectPath(ctx, cx + size * 0.16 - bw / 2, cy - bh / 2, bw, bh, bw / 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawHintGlyph(cx, cy, size) {
+      // 提示道具图标（无美术资产，程序绘制灯泡，与 icon 系列同风格）
+      ctx.save();
+      const r = size * 0.3;
+      ctx.beginPath();
+      ctx.arc(cx, cy - size * 0.06, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFC93C';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#E29E00';
+      ctx.stroke();
+      ctx.fillStyle = '#E29E00';
+      const bw = size * 0.22;
+      Render.roundRectPath(ctx, cx - bw / 2, cy + r * 0.72, bw, size * 0.14, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#FFC93C';
+      ctx.lineWidth = 3;
+      for (const ang of [-0.6, 0, 0.6]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.sin(ang) * (r + 4), cy - size * 0.06 - Math.cos(ang) * (r + 4));
+        ctx.lineTo(cx + Math.sin(ang) * (r + 10), cy - size * 0.06 - Math.cos(ang) * (r + 10));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ S1 主界面
+    function drawMenu(now) {
+      const L = layout;
+      const bg = assets.start_bg;
+      if (bg) {
+        // cover 铺满（背景自带牌匾与装饰卡）
+        const nw = bg.width / 2;
+        const nh = bg.height / 2;
+        const s = Math.max(L.W / nw, L.logicalH / nh);
+        const w = nw * s;
+        const h = nh * s;
+        ctx.drawImage(bg, (L.W - w) / 2, (L.logicalH - h) / 2, w, h);
+      } else {
+        gradBackground();
+      }
+      if (!L.portrait) {
+        text('竖屏体验最佳', L.W / 2, 44, { size: 26, color: '#B8AFA3' });
+      }
+
+      // LOGO（start_bg 牌匾 rect 140,400 470×170 → 中心 375,485；colors.md §6：96 bold 主色+深棕描边）
+      text('叠叠消', 375, 487, {
+        size: 96,
+        weight: 'bold',
+        color: '#FF9F43',
+        stroke: '#5D4037',
+        strokeW: 6,
+      });
+
+      // 卖点（GDD §1）
+      text('点击堆叠的牌收入卡槽，集齐 3 张相同即可消除', 375, 616, { size: 34, color: '#8D6E63' });
+      text('清空牌堆获胜 —— 7 格卡槽塞满则失败', 375, 662, { size: 34, color: '#8D6E63' });
+
+      // 开始按钮（进入当前进度关）
+      imgButton('start', 135, 700, 480, 120, '开始游戏', 'primary', () => {
+        audio.play('button');
+        startLevel(save.unlocked);
+      }, { labelSize: 48 });
+
+      // 当前进度（GDD §4.1 主界面要求）
+      const totalStars = Object.values(save.best).reduce((a, b) => a + b, 0);
+      text('进度：已解锁 ' + save.unlocked + ' / 10 关 · 累计 ★ ' + totalStars + ' / 30', 375, 858, {
+        size: 28,
+        color: '#B8AFA3',
+      });
+
+      // 选关（2 行 × 5，圆钮 88，间距 24；§3.1）
+      text('选择关卡', 375, 904, { size: 32, color: '#8D6E63' });
+      const circle = 88;
+      const gap = 24;
+      const rowW = 5 * circle + 4 * gap;
+      const x0 = (L.W - rowW) / 2;
+      for (let i = 1; i <= 10; i++) {
+        const row = Math.floor((i - 1) / 5);
+        const col = (i - 1) % 5;
+        const cx = x0 + col * (circle + gap) + circle / 2;
+        const cy = 942 + row * 112 + circle / 2;
+        drawLevelCircle(i, cx, cy, circle, now);
+      }
+
+      // 怎么玩入口（规则弹窗）
+      const rulesY = 1196;
+      const labelW = textWidth('怎么玩', 36, 'bold');
+      const iconX = 375 - labelW / 2 - 30;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(iconX, rulesY, 18, 0, Math.PI * 2);
+      ctx.strokeStyle = '#8D6E63';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+      text('?', iconX, rulesY + 1, { size: 24, color: '#8D6E63' });
+      text('怎么玩', 375 + 18, rulesY, { size: 36, color: '#8D6E63', weight: 'bold' });
+      addRegion('rulesEntry', 375 - 120, rulesY - 44, 240, 88, () => {
+        audio.play('button');
+        openDialog('rules');
+      });
+
+      // 底部栏：TapTap 标识位 + 音效开关（§3.1）
+      const bottomY = L.logicalH - L.safeBottomL - 76;
+      text('TapTap', 40, bottomY + 32, { size: 28, color: '#B8AFA3', align: 'left' });
+      iconButton(
+        'soundMenu',
+        { x: L.W - 40 - 64, y: bottomY, w: 64, h: 64 },
+        audio.isMuted() ? 'icon_sound_off' : 'icon_sound_on',
+        null,
+        toggleSound
+      );
+    }
+
+    function drawLevelCircle(i, cx, cy, d, now) {
+      const unlocked = i <= save.unlocked;
+      const isCurrent = unlocked && i === save.unlocked;
+      const stars = save.best[String(i)] || 0;
+      let scale = 1;
+      if (isCurrent) {
+        // 当前进度关：呼吸放大 1.0→1.06，周期 1200ms（§3.1）
+        const p = (now % 1200) / 1200;
+        const tri = 1 - Math.abs(2 * p - 1);
+        scale = 1 + 0.06 * Fx.easeInOutSine(tri);
+      }
+      if (pressedRegion && pressedRegion.id === 'level' + i) scale *= 0.96;
+      const r = (d / 2) * scale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      if (!unlocked) {
+        ctx.fillStyle = '#EDE6DA';
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = isCurrent ? '#FF6B6B' : '#FF9F43';
+        ctx.stroke();
+      }
+      ctx.restore();
+      text(unlocked ? String(i) : '🔒', cx, cy + 2, {
+        size: unlocked ? 40 : 30,
+        weight: 'bold',
+        color: unlocked ? '#5D4037' : '#B8AFA3',
+      });
+      if (unlocked && stars > 0) {
+        const sw = 18;
+        const sx = cx - (3 * sw + 4) / 2;
+        for (let k = 0; k < 3; k++) {
+          const img = assets[k < stars ? 'star_full' : 'star_empty'];
+          if (img) ctx.drawImage(img, sx + k * (sw + 2), cy + r + 4, sw, sw);
+        }
+      }
+      if (unlocked) {
+        addRegion('level' + i, cx - d / 2, cy - d / 2, d, d, () => {
+          audio.play('button');
+          startLevel(i);
+        });
+      }
+    }
+
+    // ------------------------------------------------------------ S2 对局界面
+    function gradBackground() {
+      const g = ctx.createLinearGradient(0, 0, 0, layout.logicalH);
+      g.addColorStop(0, '#FFF6E9');
+      g.addColorStop(1, '#FFE8CC');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, layout.W, layout.logicalH);
+    }
+
+    function drawGame(now) {
+      const L = layout;
+      gradBackground();
+      const tf = Layout.pileTransform(L, engine.bounds);
+
+      // 顶栏：返回 / 暂停 / 音效（§3.2）
+      iconButton('back', L.topBar.back, 'icon_back', null, () => {
+        audio.play('button');
+        if (engine.status === 'playing') {
+          engine.pause();
+          openDialog('confirmQuit');
+        } else {
+          goMenu();
+        }
+      });
+      iconButton('pause', L.topBar.pause, null, drawPauseGlyph, () => {
+        audio.play('button');
+        if (engine.status === 'playing' && !engine.paused) {
+          engine.pause();
+          openDialog('pause');
+        }
+      });
+      iconButton(
+        'soundGame',
+        L.topBar.sound,
+        audio.isMuted() ? 'icon_sound_off' : 'icon_sound_on',
+        null,
+        toggleSound
+      );
+      text('第 ' + engine.levelId + ' 关', L.W / 2, L.topBar.back.y + 36, {
+        size: 34,
+        weight: 'bold',
+      });
+
+      // 牌堆区：背景板 + 牌堆 + 消除收尾
+      Render.drawPile(ctx, engine, L, assets, fx, {
+        tf,
+        pressedId: pressedTile ? pressedTile.id : null,
+        pressT0: pressedTile ? pressedTile.t0 : 0,
+        now,
+      });
+      Render.drawVanished(ctx, engine, L, assets, fx, now);
+
+      // 临时区
+      Render.drawTempArea(ctx, engine, L, assets, fx, { now });
+
+      // 卡槽栏（失败碎裂阶段：抖动 + 裂纹 + 灰化，§5.6）
+      const slotFx =
+        result && !result.win && now - result.t0 < 600
+          ? {
+              shakeAmp: Math.max(0, 6 * (1 - (now - result.t0) / 400)),
+              cracks: clamp01((now - result.t0) / 250),
+              gray: now - result.t0 > 150,
+            }
+          : {};
+      Render.drawSlotBar(ctx, engine, L, assets, fx, { now, slotFx });
+
+      // 道具区
+      drawItemBar(now);
+    }
+
+    function drawItemBar(now) {
+      const L = layout;
+      const bw = Layout.ITEM_BTN;
+      const totalW = 4 * bw + 3 * 40;
+      const x0 = (L.W - totalW) / 2;
+      for (let i = 0; i < ITEM_ORDER.length; i++) {
+        const name = ITEM_ORDER[i];
+        const x = x0 + i * (bw + 40);
+        const y = L.items.y;
+        const charges = engine.items[name] || 0;
+        const avail = engine.itemAvailability(name);
+        const usable = avail.usable && charges > 0 && engine.status === 'playing' && !engine.paused;
+        const exhausted = charges <= 0;
+        const pressed = pressedRegion && pressedRegion.id === 'item_' + name;
+
+        // 按钮底：可用白底橙描边；用尽/不可用灰底（§3.2/§4）
+        ctx.save();
+        const scale = pressed && usable ? 0.96 : 1;
+        const ww = bw * scale;
+        const xx = x + (bw - ww) / 2;
+        Render.roundRectPath(ctx, xx, y, ww, bw, 24);
+        if (usable || exhausted === false) {
+          ctx.fillStyle = usable ? '#FFFFFF' : '#F7F1E6';
+        } else {
+          ctx.fillStyle = '#EDE6DA';
+        }
+        ctx.fill();
+        if (usable) {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#FF9F43';
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 图标 64×64（用尽降 alpha 0.4，colors.md §5）
+        ctx.save();
+        if (exhausted || !usable) ctx.globalAlpha = 0.4;
+        const ico = 64;
+        const ix = x + bw / 2 - ico / 2;
+        const iy = y + bw / 2 - ico / 2 - 6;
+        const imgName = name === 'hint' ? null : name === 'out' ? 'icon_remove' : name === 'undo' ? 'icon_undo' : 'icon_shuffle';
+        const img = imgName ? assets[imgName] : null;
+        if (img) ctx.drawImage(img, ix, iy, ico, ico);
+        else drawHintGlyph(x + bw / 2, iy + ico / 2, ico);
+        ctx.restore();
+
+        // 次数徽标 44×44（用尽不显示，§3.2）
+        if (!exhausted) {
+          const bx = x + bw - 14;
+          const by = y + bw - 14;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(bx, by, 22, 0, Math.PI * 2);
+          ctx.fillStyle = '#FF6B6B';
+          ctx.fill();
+          ctx.restore();
+          text(String(charges), bx, by + 1, { size: 26, weight: 'bold', color: '#FFFFFF' });
+        }
+
+        addRegion('item_' + name, x, y, bw, bw, () => useItem(name));
+      }
+    }
+
+    function useItem(name) {
+      const charges = engine.items[name] || 0;
+      if (charges <= 0) {
+        // §4：用尽即禁用态，点击无响应且播轻提示 + Toast（穷举场景之一）
+        audio.play('button');
+        showToast(ITEM_NAMES[name] + '次数已用完');
+        return;
+      }
+      const avail = engine.itemAvailability(name);
+      if (!avail.usable) return; // 暂不可用（如无可撤销步骤）：按钮已置灰，静默
+      audio.play('button');
+      if (name === 'shuffle') {
+        // 洗牌翻面动画：先快照旧类型（§5.7 中点换图案）
+        const snap = {};
+        for (const t of engine.pileTiles()) snap[t.id] = t.type;
+        const r = engine.useItem('shuffle');
+        if (r.ok) {
+          const now = nowMs();
+          for (const t of engine.pileTiles()) fx.addFlip(t.id, snap[t.id], now, t.id);
+        }
+        return;
+      }
+      engine.useItem(name);
+    }
+
+    // ------------------------------------------------------------ 引擎事件 → 动画
+    function bindEngine() {
+      engine.onEvent = (evt) => {
+        const now = nowMs();
+        switch (evt.type) {
+          case 'moved': {
+            // 入槽/取回飞行（§5.2）
+            const tile = engine.tileById(evt.tileId);
+            if (!tile) break;
+            const to = layout.slotCell(engine.slot.tiles.indexOf(tile));
+            if (tile.state === 'gone') {
+              // 本步触发消除：先补飞行动画（160ms），消除动画在 'eliminated' 中带延迟注册
+              const tfGone = Layout.pileTransform(layout, engine.bounds);
+              const fromGone =
+                evt.from === 'temp'
+                  ? render_tempCell(evt.fromTempIndex)
+                  : Render.pileTileRect(tile, tfGone);
+              fx.flyLinear(evt.tileId, fromGone, to, now, 160);
+            } else if (evt.from === 'temp') {
+              const from = render_tempCell(evt.fromTempIndex);
+              fx.flyLinear(evt.tileId, from, to, now, 200);
+            } else {
+              const tf = Layout.pileTransform(layout, engine.bounds);
+              const from = Render.pileTileRect(tile, tf);
+              fx.flyToSlot(evt.tileId, from, to, now);
+            }
+            break;
+          }
+          case 'eliminated': {
+            // 消除动画由 markVanish 的 tile.fx 驱动收尾；这里挂粒子/闪光/连消
+            const first = engine.tileById(evt.tiles[0]);
+            if (!first || !first.fx) break;
+            const where = first.fx.where;
+            const at = first.fx.at;
+            const anchor = first.fx.anchor;
+            const rect = where === 'temp' ? render_tempCell(at) : layout.slotCell(at);
+            const anchorRect = where === 'temp' ? render_tempCell(anchor) : layout.slotCell(anchor);
+            const vanishDelay = where === 'temp' ? 0 : 160; // 与入槽飞行时序衔接（§5.2）
+            fx.addVanish(
+              evt.tiles.map((id) => {
+                const t = engine.tileById(id);
+                const fxInfo = t && t.fx;
+                const r =
+                  fxInfo && fxInfo.where === 'temp'
+                    ? render_tempCell(fxInfo.at)
+                    : layout.slotCell(fxInfo ? fxInfo.at : at);
+                return { tileId: id, rect: r };
+              }),
+              anchorRect,
+              now + vanishDelay,
+              evt.combo
+            );
+            if (evt.combo >= 2) {
+              fx.addComboFloat('连消 ×' + evt.combo, layout.W / 2, layout.slotBar.y - 160, now + vanishDelay + 120);
+            }
+            break;
+          }
+          case 'undone': {
+            // 撤回：沿原路径飞回牌堆原位（§5.7，200ms）
+            const tile = engine.tileById(evt.tileId);
+            if (!tile) break;
+            const tf = Layout.pileTransform(layout, engine.bounds);
+            const to = Render.pileTileRect(tile, tf);
+            let from;
+            if (evt.fromSlotIndex >= 0) from = layout.slotCell(evt.fromSlotIndex);
+            else if (evt.fromTempIndex >= 0) from = render_tempCell(evt.fromTempIndex);
+            else from = to;
+            fx.flyLinear(evt.tileId, from, to, now, 200);
+            break;
+          }
+          case 'outMoved': {
+            // 移出：槽前 3 张依次飞向临时区（§5.7，250ms、60ms stagger）
+            for (const m of evt.moves) {
+              const from = layout.slotCell(m.slotIndex);
+              const to = render_tempCell(m.tempIndex);
+              fx.flyLinear(m.id, from, to, now, 250, m.slotIndex * 60);
+            }
+            break;
+          }
+          case 'won': {
+            result = { win: true, t0: now + 250, starsPlayed: 0, confetti: false };
+            break;
+          }
+          case 'lost': {
+            result = { win: false, t0: now, starsPlayed: 0, confetti: false };
+            break;
+          }
+          case 'rescued': {
+            showToast('已用「' + (evt.item === 'out' ? '移出' : '撤销') + '」挽救');
+            break;
+          }
+        }
+      };
+    }
+
+    function render_tempCell(i) {
+      // 与 render.js 临时区牌绘制位置一致（80×104 格内居中 72×96）
+      const rect = layout.tempCell(i);
+      return { x: rect.x + (rect.w - 72) / 2, y: rect.y + (rect.h - 96) / 2, w: 72, h: 96 };
+    }
+
+    // ------------------------------------------------------------ S3 结算
+    function drawResult(now) {
+      const L = layout;
+      const r = result;
+      const age = now - r.t0;
+      if (age < 0) return;
+
+      // 失败：碎裂阶段（0-600ms）不弹面板（§5.6）
+      const panelDelay = r.win ? 0 : 600;
+      if (age < panelDelay) return;
+
+      const pAge = age - panelDelay;
+      // 遮层淡入 150ms（§3.3）
+      const maskA = clamp01(pAge / 150) * 0.55;
+      ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
+      ctx.fillRect(0, 0, L.W, L.logicalH);
+
+      // 面板 620×760（失败）/ 620×800（胜利：含「返回主界面」，GDD §4.1）居中，弹入 0.8→1
+      const pw = 620;
+      const ph = r.win ? 800 : 760;
+      const px = (L.W - pw) / 2;
+      const py = (L.logicalH - ph) / 2;
+      const popP = clamp01(pAge / 250);
+      const scale = 0.8 + 0.2 * Fx.easeOutBack(popP);
+      ctx.save();
+      ctx.translate(L.W / 2, L.logicalH / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-L.W / 2, -L.logicalH / 2);
+      Render.roundRectPath(ctx, px, py, pw, ph, 32);
+      ctx.fillStyle = '#FFF6E9';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(93,64,55,0.12)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (r.win) {
+        text('通关！', L.W / 2, py + 110, { size: 88, weight: 'bold', color: '#FF9F43' });
+        // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms）
+        const stars = engine.starsEarned;
+        const sw = 120;
+        const sgap = 40;
+        const sx0 = L.W / 2 - (3 * sw + 2 * sgap) / 2;
+        for (let k = 0; k < 3; k++) {
+          const litAt = 400 + k * 300;
+          const sx = sx0 + k * (sw + sgap);
+          const sy = py + 220;
+          // 底星（未点亮态）
+          const emptyImg = assets.star_empty;
+          if (emptyImg) ctx.drawImage(emptyImg, sx, sy, sw, sw);
+          if (k < stars) {
+            if (pAge >= litAt && r.starsPlayed <= k) {
+              r.starsPlayed = k + 1;
+              audio.play('winStar', { star: k });
+            }
+            if (pAge >= litAt) {
+              const sp = clamp01((pAge - litAt) / 200);
+              const ss = sp < 0.5 ? Fx.easeOutBack(sp * 2) * 1.3 : 1.3 - 0.3 * ((sp - 0.5) * 2);
+              const w = sw * Math.min(ss, 1.3);
+              // 星芒底光
+              if (assets.glow) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, 0.8 - sp * 0.6);
+                ctx.drawImage(assets.glow, sx + sw / 2 - 90, sy + sw / 2 - 90, 180, 180);
+                ctx.restore();
+              }
+              const fullImg = assets.star_full;
+              if (fullImg) {
+                ctx.drawImage(fullImg, sx + (sw - w) / 2, sy + (sw - w) / 2, w, w);
+              }
+            }
+          }
+        }
+        // 用时 + 剩余槽位（§9：用时仅展示，不参与星级）
+        const secs = Math.round(engine.getElapsedMs() / 1000);
+        text('用时 ' + secs + 's', L.W / 2, py + 400, { size: 40, color: '#5D4037' });
+        text('剩余槽位 ' + (7 - engine.slot.tiles.length) + ' / 7', L.W / 2, py + 448, {
+          size: 30,
+          color: '#8D6E63',
+        });
+        // 彩带：星星点完启动，持续至离开结算（§5.5）
+        if (!r.confetti && pAge >= 1300) {
+          r.confetti = true;
+          fx.startConfetti(now);
+        }
+        imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '下一关', 'primary', () => {
+          audio.play('button');
+          startLevel(engine.levelId + 1);
+        });
+        imgButton('resultReplay', L.W / 2 - 150, py + 616, 300, 104, '重玩', 'secondary', () => {
+          audio.play('button');
+          startLevel(engine.levelId);
+        });
+        text('返回主界面', L.W / 2, py + 756, { size: 32, color: '#8D6E63' });
+        addRegion('resultMenuWin', L.W / 2 - 110, py + 716, 220, 80, () => {
+          audio.play('button');
+          engine.quitToMenu();
+          goMenu(true);
+        });
+      } else {
+        text('槽位已满', L.W / 2, py + 140, { size: 72, weight: 'bold', color: '#FF6B6B' });
+        text('差一点！调整顺序再试试', L.W / 2, py + 240, { size: 32, color: '#8D6E63' });
+        imgButton('resultRetry', L.W / 2 - 150, py + 400, 300, 104, '再来一次', 'primary', () => {
+          audio.play('button');
+          startLevel(engine.levelId);
+        });
+        const rescue = engine.rescueItem();
+        if (rescue) {
+          const label =
+            rescue.item === 'out' ? '用移出挽救 ×' + rescue.count : '用撤回挽救 ×' + rescue.count;
+          imgButton('resultRescue', L.W / 2 - 150, py + 540, 300, 104, label, 'secondary', () => {
+            audio.play('button');
+            const rr = engine.rescue();
+            if (rr.ok) {
+              result = null; // 关闭结算回到 S2（引擎事件会播放道具动画）
+            } else {
+              showToast('挽救失败');
+            }
+          });
+        }
+        // 回主页（文字按钮）
+        text('回主页', L.W / 2, py + 700, { size: 32, color: '#8D6E63' });
+        addRegion('resultMenu', L.W / 2 - 110, py + 660, 220, 80, () => {
+          audio.play('button');
+          engine.quitToMenu();
+          goMenu(true);
+        });
+      }
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ 弹窗
+    function drawDialog(now) {
+      const L = layout;
+      // 遮层（§3.4：rgba(93,64,55,0.45) 淡入 150ms；点击遮层不关闭）
+      ctx.fillStyle = 'rgba(93,64,55,0.45)';
+      ctx.fillRect(0, 0, L.W, L.logicalH);
+
+      const conf = dialogConf();
+      const pw = conf.w;
+      const ph = conf.h;
+      const px = (L.W - pw) / 2;
+      const py = (L.logicalH - ph) / 2;
+      // 面板缩放 0.9→1（easeOutBack 200ms）
+      const p = clamp01((now - (dialogT0 || now)) / 200);
+      const scale = 0.9 + 0.1 * Fx.easeOutBack(p);
+      ctx.save();
+      ctx.translate(L.W / 2, L.logicalH / 2);
+      ctx.scale(scale, scale);
+      ctx.translate(-L.W / 2, -L.logicalH / 2);
+      Render.roundRectPath(ctx, px, py, pw, ph, conf.radius || 28);
+      ctx.fillStyle = '#FFF6E9';
+      ctx.fill();
+
+      if (dialog === 'rules') {
+        text('怎么玩', L.W / 2, py + 80, { size: 44, weight: 'bold' });
+        const lines = [
+          '玩法：点击未被遮挡的明牌收入下方卡槽，',
+          '集齐 3 张相同即可消除，清空牌堆获胜。',
+          '',
+          '槽位规则：卡槽共 7 格，塞满且',
+          '无法消除时本关失败。',
+          '',
+          '道具：撤销 = 回退最近一步收牌',
+          '洗牌 = 牌堆类型重排（总数不变）',
+          '提示 = 高亮一张值得点的牌',
+          '移出 = 槽前 3 张移入临时区（可取回）',
+        ];
+        lines.forEach((ln, i) => {
+          if (ln) text(ln, L.W / 2, py + 170 + i * 52, { size: 30, color: '#5D4037' });
+        });
+        // 关闭 56×56
+        iconButton('rulesClose', { x: px + pw - 76, y: py + 20, w: 56, h: 56 }, null, (cx, cy) => {
+          ctx.save();
+          ctx.strokeStyle = '#5D4037';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(cx - 12, cy - 12);
+          ctx.lineTo(cx + 12, cy + 12);
+          ctx.moveTo(cx + 12, cy - 12);
+          ctx.lineTo(cx - 12, cy + 12);
+          ctx.stroke();
+          ctx.restore();
+        }, () => {
+          audio.play('button');
+          dialog = null;
+        });
+      } else if (dialog === 'confirmQuit') {
+        text('放弃本关？', L.W / 2, py + 100, { size: 44, weight: 'bold' });
+        text('本局进度将丢失', L.W / 2, py + 160, { size: 30, color: '#8D6E63' });
+        imgButton('quitNo', px + 60, py + 210, 200, 88, '继续', 'secondary', () => {
+          audio.play('button');
+          dialog = null;
+          engine.resume();
+        });
+        imgButton('quitYes', px + pw - 260, py + 210, 200, 88, '放弃', 'custom', () => {
+          audio.play('button');
+          engine.quitToMenu();
+          goMenu(true);
+        }, { bg: '#FF6B6B', labelColor: '#FFFFFF' });
+      } else if (dialog === 'pause') {
+        text('已暂停', L.W / 2, py + 90, { size: 44, weight: 'bold' });
+        imgButton('pauseResume', L.W / 2 - 150, py + 150, 300, 88, '继续', 'primary', () => {
+          audio.play('button');
+          dialog = null;
+          engine.resume();
+        });
+        imgButton('pauseRestart', L.W / 2 - 150, py + 254, 300, 88, '重开本关', 'secondary', () => {
+          audio.play('button');
+          dialog = null;
+          startLevel(engine.levelId);
+        });
+        imgButton('pauseMenu', L.W / 2 - 150, py + 358, 300, 88, '回主页', 'secondary', () => {
+          audio.play('button');
+          engine.quitToMenu();
+          goMenu(true);
+        });
+        // 音效开关行
+        iconButton(
+          'pauseSound',
+          { x: L.W / 2 - 32, y: py + 454, w: 64, h: 64 },
+          audio.isMuted() ? 'icon_sound_off' : 'icon_sound_on',
+          null,
+          toggleSound
+        );
+      }
+      ctx.restore();
+    }
+
+    function dialogConf() {
+      if (dialog === 'rules') return { w: 640, h: 900, radius: 32 };
+      if (dialog === 'confirmQuit') return { w: 560, h: 340, radius: 28 };
+      return { w: 560, h: 560, radius: 28 };
+    }
+
+    // ------------------------------------------------------------ Toast
+    function drawToast(now) {
+      if (!toastState) return;
+      const age = now - toastState.t0;
+      const TOTAL = 1850; // 150 入 + 1500 停 + 200 出（§4）
+      if (age > TOTAL) {
+        toastState = null;
+        return;
+      }
+      let alpha = 1;
+      let rise = 0;
+      if (age < 150) {
+        alpha = age / 150;
+        rise = 12 * (1 - age / 150);
+      } else if (age > TOTAL - 200) {
+        alpha = (TOTAL - age) / 200;
+      }
+      const L = layout;
+      const y = L.slotBar.y - 70 + rise;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const tw = textWidth(toastState.text, 30) + 48;
+      Render.roundRectPath(ctx, L.W / 2 - tw / 2, y - 30, tw, 60, 16);
+      ctx.fillStyle = 'rgba(93,64,55,0.85)';
+      ctx.fill();
+      text(toastState.text, L.W / 2, y + 1, { size: 30, color: '#FFFFFF' });
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ 屏幕控制
+    function startLevel(n) {
+      const config = levels[n];
+      if (!config) return;
+      engine.startLevel(config);
+      screen = 'game';
+      dialog = null;
+      result = null;
+      toastState = null;
+      pressedTile = null;
+      fx.stopConfetti();
+      transition = { t0: nowMs() };
+    }
+
+    function goMenu(savedToast) {
+      screen = 'menu';
+      dialog = null;
+      result = null;
+      pressedTile = null;
+      fx.stopConfetti();
+      save = storage.load(); // 重新读取（胜利/挽救后已写入）
+      transition = { t0: nowMs() };
+      if (savedToast) showToast('进度已保存');
+    }
+
+    // ------------------------------------------------------------ 输入（Pointer Events，§7）
+    function toLogical(e) {
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      return { x: (cx - layout.offX) / layout.scale, y: (cy - layout.offY) / layout.scale };
+    }
+
+    function bindInput() {
+      canvas.addEventListener(
+        'pointerdown',
+        (e) => {
+          e.preventDefault();
+          audio.unlock(); // iOS/微信内核：首次手势解锁（§7）
+          const p = toLogical(e);
+          downInfo = { x: p.x, y: p.y, t: nowMs() };
+          pressedRegion = null;
+          pressedTile = null;
+          if (screen === 'game' && !dialog && !result && engine.status === 'playing' && !engine.paused) {
+            const tf = Layout.pileTransform(layout, engine.bounds);
+            const tile = Render.hitTestPile(engine, tf, p.x, p.y);
+            if (tile && !engine.covered.has(tile.id)) {
+              pressedTile = { id: tile.id, t0: nowMs() };
+            }
+          }
+          const r = hitRegion(p.x, p.y);
+          if (r && !r.disabled) pressedRegion = { id: r.id, t0: nowMs() };
+        },
+        { passive: false }
+      );
+
+      canvas.addEventListener(
+        'pointerup',
+        (e) => {
+          e.preventDefault();
+          if (!downInfo) return;
+          const p = toLogical(e);
+          const dist = Math.hypot(p.x - downInfo.x, p.y - downInfo.y);
+          const dur = nowMs() - downInfo.t;
+          downInfo = null;
+          const wasPressedRegion = pressedRegion;
+          const wasPressedTile = pressedTile;
+          pressedRegion = null;
+          pressedTile = null;
+          // 点击判定：位移 <10px 且时长 <500ms（§7）
+          if (dist >= 10 || dur >= 500) return;
+
+          if (dialog) {
+            const r = hitRegion(p.x, p.y);
+            if (r && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) r.cb();
+            return; // 弹窗期间 S2 输入锁定（§3.4）
+          }
+          if (result) {
+            const r = hitRegion(p.x, p.y);
+            if (r && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) r.cb();
+            return; // 结算期间游戏输入锁定（§1.3 SETTLE）
+          }
+          if (screen === 'menu') {
+            const r = hitRegion(p.x, p.y);
+            if (r && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) r.cb();
+            return;
+          }
+          // S2：先按钮后牌
+          const r = hitRegion(p.x, p.y);
+          if (r && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id) {
+            if (r.cb) r.cb();
+            return;
+          }
+          if (engine.status !== 'playing' || engine.paused) return;
+          const tf = Layout.pileTransform(layout, engine.bounds);
+          const tempTile = Render.hitTestTemp(engine, layout, p.x, p.y);
+          if (tempTile) {
+            const res = engine.tapTempTile(tempTile.id);
+            if (!res.ok && res.reason === 'slotFull') {
+              showToast('槽位已满');
+              audio.play('deny');
+            }
+            return;
+          }
+          const tile = Render.hitTestPile(engine, tf, p.x, p.y);
+          if (tile) {
+            const res = engine.tapPileTile(tile.id);
+            if (res.ok && !res.eliminated.length) {
+              // 飞行动画在 'moved' 事件里统一创建
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      canvas.addEventListener('pointercancel', () => {
+        downInfo = null;
+        pressedRegion = null;
+        pressedTile = null;
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    // ------------------------------------------------------------ E2E 调试钩子
+    /** 逻辑坐标 → 客户端坐标（CDP 触摸用） */
+    function clientPos(kind, arg) {
+      const rect = canvas.getBoundingClientRect();
+      const toClient = (lx, ly) => ({
+        x: rect.left + layout.offX + lx * layout.scale,
+        y: rect.top + layout.offY + ly * layout.scale,
+      });
+      if (kind === 'level') {
+        const circle = 88;
+        const gap = 24;
+        const rowW = 5 * circle + 4 * gap;
+        const x0 = (layout.W - rowW) / 2;
+        const row = Math.floor((arg - 1) / 5);
+        const col = (arg - 1) % 5;
+        return toClient(x0 + col * (circle + gap) + circle / 2, 942 + row * 112 + circle / 2);
+      }
+      if (kind === 'start') return toClient(375, 760);
+      if (kind === 'rulesEntry') return toClient(375, 1196);
+      if (kind === 'item') {
+        const i = ITEM_ORDER.indexOf(arg);
+        const bw = Layout.ITEM_BTN;
+        const totalW = 4 * bw + 3 * 40;
+        const x0 = (layout.W - totalW) / 2;
+        return toClient(x0 + i * (bw + 40) + bw / 2, layout.items.y + bw / 2);
+      }
+      if (kind === 'topbar') {
+        const r = layout.topBar[arg];
+        return toClient(r.x + r.w / 2, r.y + r.h / 2);
+      }
+      if (kind === 'tile') {
+        const tile = engine.tileById(arg);
+        if (!tile) return null;
+        if (tile.state === 'pile') {
+          const tf = Layout.pileTransform(layout, engine.bounds);
+          const r = Render.pileTileRect(tile, tf);
+          return toClient(r.x + r.w / 2, r.y + r.h / 2);
+        }
+        if (tile.state === 'temp') {
+          const i = engine.temp.indexOf(tile);
+          const r = render_tempCell(i);
+          return toClient(r.x + r.w / 2, r.y + r.h / 2);
+        }
+        return null;
+      }
+      if (kind === 'result') {
+        const map = {
+          next: ['resultNext', 0],
+          replay: ['resultReplay', 0],
+          retry: ['resultRetry', 0],
+          rescue: ['resultRescue', 0],
+          menu: ['resultMenu', 0],
+        };
+        const entry = map[arg];
+        if (!entry) return null;
+        const r = regions.find((rg) => rg.id === entry[0]);
+        if (!r) return null;
+        return toClient(r.x + r.w / 2, r.y + r.h / 2);
+      }
+      if (kind === 'dialog') {
+        const r = regions.find((rg) => rg.id === arg);
+        if (!r) return null;
+        return toClient(r.x + r.w / 2, r.y + r.h / 2);
+      }
+      return null;
+    }
+
+    // ------------------------------------------------------------ 主循环
+    function frame(t) {
+      if (!running) return;
+      const now = t;
+      const dt = Math.min(50, now - (lastFrame || now));
+      lastFrame = now;
+      engine.update(now);
+      fx.update(now, dt, layout ? layout.logicalH : 1334);
+      draw(now);
+      root.requestAnimationFrame(frame);
+    }
+
+    function draw(now) {
+      regions = [];
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#FFF6E9'; // letterbox 填充（§2）
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(
+        dpr * layout.scale, 0, 0, dpr * layout.scale,
+        dpr * layout.offX, dpr * layout.offY
+      );
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, layout.W, layout.logicalH);
+      ctx.clip();
+
+      if (screen === 'menu') drawMenu(now);
+      else drawGame(now);
+
+      if (result) drawResult(now);
+      if (dialog) drawDialog(now);
+      drawToast(now);
+      fx.drawTop(ctx, now, assets, layout.logicalH);
+
+      if (transition) {
+        const p = (now - transition.t0) / 200;
+        if (p >= 1) transition = null;
+        else {
+          ctx.fillStyle = 'rgba(255,246,233,' + (1 - p).toFixed(3) + ')';
+          ctx.fillRect(0, 0, layout.W, layout.logicalH);
+        }
+      }
+      ctx.restore();
+    }
+
+    function start() {
+      if (running) return;
+      running = true;
+      resize();
+      bindEngine();
+      bindInput();
+      root.addEventListener('resize', resize);
+      if (root.ResizeObserver) {
+        new ResizeObserver(resize).observe(canvas.parentElement);
+      }
+      root.requestAnimationFrame(frame);
+    }
+
+    return {
+      start,
+      get screen() {
+        return screen;
+      },
+      get dialog() {
+        return dialog;
+      },
+      get result() {
+        return result;
+      },
+      startLevel,
+      goMenu,
+      useItem,
+      resize,
+      clientPos,
+      showToast,
+      _internals: { fx, getLayout: () => layout, getSave: () => save },
+    };
+  }
+
+  DDX.Scenes = { create };
+})(typeof self !== 'undefined' ? self : this);

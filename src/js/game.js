@@ -18,7 +18,7 @@
 
   const TEMP_CAPACITY = 3;
   const HINT_DURATION = 3000; // 提示高亮持续 3s
-  const SHAKE_DURATION = 280; // 不可点牌抖动反馈
+  const SHAKE_DURATION = 240; // 不可点牌抖动反馈（ued-spec §5.3：±8px、3 周期、240ms）
 
   class GameEngine {
     /**
@@ -49,6 +49,13 @@
       this.bounds = { Gw: 10, Gh: 10 };
       this.pileCount = 0;
       this.starsEarned = 0;
+      // 计时（ued-spec §3.3：用时仅结算展示；暂停期间停止）
+      this._tStart = 0;
+      this._tAccum = 0;
+      this.paused = false;
+      // 连消（ued-spec §5.4：2s 内连续消除）
+      this.combo = 0;
+      this.lastElimAt = 0;
     }
 
     // ---------------------------------------------------------------- 关卡
@@ -64,6 +71,9 @@
       this.pileCount = this.tiles.length;
       this.bounds = { Gw: gen.meta.Gw, Gh: gen.meta.Gh };
       this.items = Object.assign({ undo: 0, shuffle: 0, hint: 0, out: 0 }, config.items);
+      this._tStart = now();
+      this._tAccum = 0;
+      this.paused = false;
       this.recomputeCovered();
       this.emit({ type: 'levelStart', level: this.levelId, tiles: this.tiles.length });
       return this.tiles.length;
@@ -73,6 +83,70 @@
     quitToMenu() {
       this.reset('idle');
       this.emit({ type: 'quit' });
+    }
+
+    // ---------------------------------------------------------------- 计时/暂停（ued-spec §3.3/§3.4）
+
+    /** 暂停（仅对局中有效；计时停止） */
+    pause() {
+      if (this.status !== 'playing' || this.paused) return false;
+      this.paused = true;
+      this._tAccum += now() - this._tStart;
+      this.emit({ type: 'paused' });
+      return true;
+    }
+
+    resume() {
+      if (!this.paused) return false;
+      this.paused = false;
+      this._tStart = now();
+      this.emit({ type: 'resumed' });
+      return true;
+    }
+
+    /** 本局累计用时（毫秒）；暂停期间不增长，结算后冻结 */
+    getElapsedMs() {
+      const live = this.status === 'playing' && !this.paused ? now() - this._tStart : 0;
+      return this._tAccum + live;
+    }
+
+    /** 结算时冻结计时 */
+    finalizeTime() {
+      if (this.status === 'playing' && !this.paused) {
+        this._tAccum += now() - this._tStart;
+      }
+    }
+
+    // ---------------------------------------------------------------- 挽救（ued-spec §3.3 失败态）
+
+    /** 当前可执行的挽救道具（移出优先，其次撤回）；无则 null */
+    rescueItem() {
+      if (this.status !== 'lost') return null;
+      if (this.items.out > 0 && this.slot.tiles.length > 0) {
+        return { item: 'out', count: this.items.out };
+      }
+      if (this.items.undo > 0 && Items.canUndo(this.history)) {
+        return { item: 'undo', count: this.items.undo };
+      }
+      return null;
+    }
+
+    /**
+     * 用道具挽救：关闭失败结算、回到对局并自动执行对应道具（次数照常扣减）。
+     * 移出腾出 3 格、撤回腾出 1 格，执行后必然不再满足失败条件。
+     */
+    rescue() {
+      if (this.status !== 'lost') return { ok: false, reason: 'notLost' };
+      const r = this.rescueItem();
+      if (!r) return { ok: false, reason: 'noRescueItem' };
+      this.status = 'playing';
+      const res = r.item === 'out' ? this.useOut() : this.useUndo();
+      if (!res.ok) {
+        this.status = 'lost';
+        return res;
+      }
+      this.emit({ type: 'rescued', item: r.item });
+      return res;
     }
 
     // ---------------------------------------------------------------- 查询
@@ -89,6 +163,9 @@
         coveredCount: this.covered.size,
         starsEarned: this.starsEarned,
         hintTileId: this.hint ? this.hint.tileId : null,
+        elapsedMs: this.getElapsedMs(),
+        paused: this.paused,
+        combo: this.combo,
       };
     }
 
@@ -117,6 +194,7 @@
       if (this.covered.has(id)) {
         // GDD 4.2：不可点牌无响应（给轻微抖动反馈），不消耗任何东西
         tile.shakeUntil = now() + SHAKE_DURATION;
+        this.playSound('deny');
         this.emit({ type: 'rejected', tileId: id, reason: 'covered' });
         return { ok: false, reason: 'covered' };
       }
@@ -130,8 +208,7 @@
       this.playSound('click');
       if (res.eliminated.length > 0) {
         this.markVanish(res.eliminated.map((t, i) => ({ tile: t, at: res.eliminatedAt[i] })), 'slot');
-        this.playSound('match');
-        this.emit({ type: 'eliminated', tiles: res.eliminated.map((t) => t.id) });
+        this.registerElimination(res.eliminated, 'slot');
       }
       this.emit({ type: 'moved', tileId: id });
       this.checkEnd();
@@ -143,6 +220,10 @@
       if (this.status !== 'playing') return { ok: false, reason: 'notPlaying' };
       const idx = this.temp.findIndex((t) => t.id === id);
       if (idx < 0) return { ok: false, reason: 'notInTemp' };
+      // ued-spec §5.7：槽位无空位则不允许取回（牌抖动 + Toast「槽位已满」）
+      if (this.slot.tiles.length >= this.slot.capacity) {
+        return { ok: false, reason: 'slotFull' };
+      }
       const tile = this.temp[idx];
       this.temp.splice(idx, 1);
       const res = Slot.insert(this.slot, tile);
@@ -151,9 +232,9 @@
       this.playSound('click');
       if (res.eliminated.length > 0) {
         this.markVanish(res.eliminated.map((t, i) => ({ tile: t, at: res.eliminatedAt[i] })), 'slot');
-        this.playSound('match');
-        this.emit({ type: 'eliminated', tiles: res.eliminated.map((t) => t.id) });
+        this.registerElimination(res.eliminated, 'slot');
       }
+      this.emit({ type: 'moved', tileId: id, from: 'temp', fromTempIndex: idx });
       this.checkEnd();
       return { ok: true, eliminated: res.eliminated };
     }
@@ -216,7 +297,7 @@
       this.recomputeCovered();
       this.consumeCharge('undo');
       this.clearHint();
-      this.emit({ type: 'undone', tileId: tile.id });
+      this.emit({ type: 'undone', tileId: tile.id, fromSlotIndex: si >= 0 ? si : -1, fromTempIndex: ti >= 0 ? ti : -1 });
       return { ok: true };
     }
 
@@ -260,12 +341,22 @@
       const eliminated = Slot.settleTemp(this.temp);
       if (eliminated.length > 0) {
         this.markVanish(eliminated, 'temp');
-        this.playSound('match');
+        this.registerElimination(
+          eliminated.map((e) => e.tile),
+          'temp'
+        );
       }
       this.consumeCharge('out');
       this.clearHint();
       this.playSound('click');
-      this.emit({ type: 'outMoved', tiles: moved.map((m) => m.tile.id) });
+      this.emit({
+        type: 'outMoved',
+        moves: moved.map((m, i) => ({
+          id: m.tile.id,
+          slotIndex: m.slotIndex,
+          tempIndex: this.temp.length - moved.length + i,
+        })),
+      });
       this.checkEnd();
       return { ok: true, moved: moved.map((m) => m.tile.id) };
     }
@@ -286,6 +377,24 @@
       });
     }
 
+    /**
+     * 登记消除：连消计数（ued-spec §5.4，2s 内连续消除）+ 音效 + 事件。
+     * @param {Array} tiles 被消除的牌
+     * @param {'slot'|'temp'} where
+     */
+    registerElimination(tiles, where) {
+      const t = now();
+      this.combo = t - this.lastElimAt < 2000 ? this.combo + 1 : 1;
+      this.lastElimAt = t;
+      this.playSound('match', { combo: this.combo });
+      this.emit({
+        type: 'eliminated',
+        tiles: tiles.map((x) => x.id),
+        combo: this.combo,
+        where,
+      });
+    }
+
     recomputeCovered() {
       this.covered = Occlusion.computeCovered(this.tiles);
     }
@@ -301,17 +410,19 @@
       if (this.status !== 'playing') return;
       if (this.pileCount === 0 && this.slot.tiles.length === 0 && this.temp.length === 0) {
         this.status = 'won';
+        this.finalizeTime();
         this.starsEarned = Stars.fromItemUses(this.itemsUsed);
         if (this.storage && this.config) {
           const save = this.storage.load();
           this.storage.recordWin(save, this.levelId, this.starsEarned);
         }
-        this.playSound('win');
+        this.playSound('win'); // 结算旋律（星星逐颗音由表现层叠加 winStar）
         this.emit({ type: 'won', stars: this.starsEarned, itemsUsed: this.itemsUsed });
         return;
       }
       if (Slot.isLose(this.slot)) {
         this.status = 'lost';
+        this.finalizeTime();
         this.playSound('lose');
         this.emit({ type: 'lost' });
       }
@@ -321,8 +432,8 @@
       this.hint = null;
     }
 
-    playSound(name) {
-      if (this.audio) this.audio.play(name);
+    playSound(name, opts) {
+      if (this.audio) this.audio.play(name, opts);
     }
 
     emit(evt) {

@@ -4,85 +4,34 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#FF9F43">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FF6B6B'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle'%3E%F0%9F%8D%8E%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23FF9F43'/%3E%3Ccircle cx='32' cy='32' r='14' fill='%23FF6B6B'/%3E%3C/svg%3E">
   <title>叠叠消 · H5 v1</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <div id="app">
+    <canvas id="game"></canvas>
 
-    <!-- S1 主界面 -->
-    <section id="screen-menu" class="screen">
-      <div class="menu-inner">
-        <h1 class="title">叠叠消</h1>
-        <p class="subtitle">点击明牌收入卡槽，三张相同即可消除。<br>清空牌堆过关，7 格塞满则失败！</p>
-        <p id="menu-progress" class="progress"></p>
-        <button id="btn-start" class="btn btn-primary btn-big">开始游戏</button>
-        <div id="level-grid" class="level-grid" aria-label="关卡选择"></div>
-        <p class="footnote">v1.0 · 进度与星级保存在本机浏览器（localStorage）</p>
-      </div>
-    </section>
-
-    <!-- S2 对局界面 -->
-    <section id="screen-game" class="screen" hidden>
-      <header id="game-header">
-        <button id="btn-exit" class="btn btn-icon" aria-label="退出本局">←</button>
-        <div id="level-label" class="level-label">第 1 关</div>
-        <button id="btn-mute" class="btn btn-icon" aria-label="声音开关">🔊</button>
-      </header>
-      <div id="board-wrap">
-        <canvas id="board"></canvas>
-      </div>
-      <footer id="itembar">
-        <button class="item-btn" data-item="undo" type="button">
-          <span class="item-ico">↩️</span><span class="item-name">撤销</span><span class="badge">0</span>
-        </button>
-        <button class="item-btn" data-item="shuffle" type="button">
-          <span class="item-ico">🔀</span><span class="item-name">洗牌</span><span class="badge">0</span>
-        </button>
-        <button class="item-btn" data-item="hint" type="button">
-          <span class="item-ico">💡</span><span class="item-name">提示</span><span class="badge">0</span>
-        </button>
-        <button class="item-btn" data-item="out" type="button">
-          <span class="item-ico">📤</span><span class="item-name">移出</span><span class="badge">0</span>
-        </button>
-      </footer>
-    </section>
-
-    <!-- 结算弹窗（胜利/失败共用） -->
-    <div id="overlay-result" class="overlay" hidden>
-      <div class="panel">
-        <h2 id="result-title"></h2>
-        <div id="result-stars" class="stars"></div>
-        <p id="result-desc" class="panel-desc"></p>
-        <button id="btn-result-primary" class="btn btn-primary btn-big" type="button"></button>
-        <button id="btn-result-menu" class="btn btn-ghost" type="button">返回主界面</button>
+    <!-- 资源加载进度 -->
+    <div id="loading">
+      <div class="loading-card">
+        <div class="loading-title">叠叠消</div>
+        <div id="loading-text">加载资源…</div>
       </div>
     </div>
 
-    <!-- 退出确认弹窗 -->
-    <div id="overlay-confirm" class="overlay" hidden>
-      <div class="panel">
-        <h2>退出本局？</h2>
-        <p class="panel-desc">本局进度将丢失。</p>
-        <button id="btn-confirm-yes" class="btn btn-primary btn-big" type="button">确认退出</button>
-        <button id="btn-confirm-no" class="btn btn-ghost" type="button">继续游戏</button>
-      </div>
-    </div>
-
-    <!-- 配置加载失败提示（如直接以 file:// 打开） -->
-    <div id="load-error" class="overlay" hidden>
-      <div class="panel">
-        <h2>无法加载关卡配置</h2>
-        <p class="panel-desc">
-          请通过本地静态服务器运行本项目（浏览器安全限制，file:// 下无法 fetch JSON）：<br>
-          <code>cd src &amp;&amp; python3 -m http.server 8080</code><br>
-          然后访问 <code>http://localhost:8080</code>
+    <!-- 加载失败提示（如直接以 file:// 打开） -->
+    <div id="load-error" hidden>
+      <div class="error-card">
+        <h2>无法启动游戏</h2>
+        <p>
+          请通过本地静态服务器运行本项目（浏览器安全限制，file:// 下无法 fetch 配置/加载资源）：<br>
+          在仓库根目录执行 <code>python3 -m http.server 8080</code><br>
+          然后访问 <code>http://localhost:8080/src/</code>
         </p>
-        <p id="load-error-msg" class="panel-desc"></p>
+        <p id="load-error-msg"></p>
       </div>
     </div>
-
   </div>
 
   <!-- 核心逻辑（纯 JS，可单测） -->
@@ -95,9 +44,12 @@
   <script src="js/core/generator.js"></script>
   <!-- 表现层与入口 -->
   <script src="js/audio.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/fx.js"></script>
   <script src="js/render.js"></script>
   <script src="js/game.js"></script>
-  <script src="js/ui.js"></script>
+  <script src="js/scenes.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

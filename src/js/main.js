@@ -1,6 +1,8 @@
 /**
- * main.js — 启动入口：读取关卡配置（JSON）、组装 引擎/渲染/UI/音频、主循环。
- * 纯前端、无构建、无网络请求（关卡配置为本地静态 JSON）。
+ * main.js — 启动入口：加载视觉资产 → 组装 引擎/音频/存档/场景 → 启动主循环。
+ * 纯前端、无构建、无网络请求（资产与关卡配置均为本地静态文件）。
+ *
+ * 部署形态：仓库根为静态根，入口 src/index.html，资产相对路径 ../assets/。
  */
 (function (root) {
   'use strict';
@@ -18,55 +20,63 @@
     return levels;
   }
 
+  function showFatal(msg) {
+    const el = document.getElementById('load-error');
+    const msgEl = document.getElementById('load-error-msg');
+    if (msgEl) msgEl.textContent = String(msg || '');
+    if (el) el.hidden = false;
+    const loading = document.getElementById('loading');
+    if (loading) loading.hidden = true;
+  }
+
   async function boot() {
     const storage = DDX.Storage.createStorage(root.localStorage);
     const save = storage.load();
     const audio = DDX.Audio.create();
     audio.setMuted(save.muted);
 
+    // 关卡配置（JSON，fetch；需静态服务器，file:// 会被浏览器拦截）
     let levels;
     try {
       levels = await loadLevels();
     } catch (e) {
-      // 直接以 file:// 打开时 fetch 会被浏览器拦截：给出明确提示
-      const el = document.getElementById('load-error');
-      const msg = document.getElementById('load-error-msg');
-      if (msg) msg.textContent = String((e && e.message) || e);
-      if (el) el.hidden = false;
+      showFatal((e && e.message) || e);
       return;
     }
 
-    const canvas = document.getElementById('board');
-    const renderer = new DDX.Renderer.Renderer(canvas);
-
-    let ui = null;
-    const game = new DDX.Game.GameEngine({
-      storage,
-      audio,
-      onEvent: (evt) => ui && ui.handleGameEvent(evt),
-    });
-
-    ui = DDX.UI.create({ game, renderer, audio, storage, levels });
-    ui.init();
-
-    // 主循环：逻辑推进 + 渲染（rAF，中端手机目标 60fps）
-    function frame(t) {
-      game.update(t);
-      renderer.draw(game, t);
-      root.requestAnimationFrame(frame);
+    // 视觉资产（assets/，@2x PNG；相对入口页 ../assets/）
+    const loadingEl = document.getElementById('loading');
+    const loadingText = document.getElementById('loading-text');
+    let assets;
+    try {
+      const basePath = new URL('../assets/', document.baseURI).href;
+      assets = await DDX.Assets.load(basePath, (loaded, total) => {
+        if (loadingText) loadingText.textContent = '加载资源 ' + loaded + ' / ' + total;
+      });
+    } catch (e) {
+      showFatal((e && e.message) || e);
+      return;
     }
-    root.requestAnimationFrame(frame);
+
+    const canvas = document.getElementById('game');
+    const engine = new DDX.Game.GameEngine({ storage, audio });
+
+    let scenes = null;
+    scenes = DDX.Scenes.create({ canvas, engine, assets, audio, storage, levels });
+    scenes.start();
+    if (loadingEl) loadingEl.hidden = true;
 
     // 调试 / E2E 钩子（不参与正常玩法）
     root.__ddx = {
-      version: '1.0.0',
-      game,
-      renderer,
-      ui,
+      version: '2.0.0',
+      game: engine,
+      scenes,
       audio,
       storage,
+      assets,
       levels,
       save: () => storage.load(),
+      patterns: DDX.Assets.PATTERNS,
     };
     root.__ready = true;
   }

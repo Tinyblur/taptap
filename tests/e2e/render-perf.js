@@ -13,6 +13,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'src');
 const PORT = 8124;
 const DEBUG_PORT = 9334;
+// 静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -45,7 +46,14 @@ class Cdp {
 }
 
 (async () => {
-  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', SRC], { stdio: 'ignore' });
+  try {
+    const probe = await fetch('http://127.0.0.1:' + PORT + '/', { method: 'GET' });
+    await probe.arrayBuffer();
+    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的 http.server');
+  } catch (e) {
+    if (/已被占用/.test(e.message)) throw e;
+  }
+  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', path.join(ROOT)], { stdio: 'ignore' });
   const profile = fs.mkdtempSync('/tmp/ddx-perf-');
   const chrome = spawn(CHROME, ['--headless=new','--no-sandbox','--disable-setuid-sandbox','--disable-gpu','--no-first-run','--disable-dev-shm-usage','--remote-debugging-port='+DEBUG_PORT,'--user-data-dir='+profile,'--window-size=390,844','about:blank']);
   const cleanup = () => { try{chrome.kill('SIGKILL');}catch(e){} try{server.kill('SIGKILL');}catch(e){} };
@@ -58,42 +66,31 @@ class Cdp {
     cdp = new Cdp(ws);
     await cdp.send('Page.enable'); await cdp.send('Runtime.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` });
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/src/` });
     for (let i = 0; i < 100; i++) { if (await cdp.eval('window.__ready === true').catch(()=>false)) break; await sleep(150); }
 
     // 直接进入第 10 关（168 张牌、6 层、极高遮挡）
-    await cdp.eval(`(() => { const s = window.__ddx.storage.load(); s.unlocked = 10; window.__ddx.storage.save(s); window.__ddx.ui.startLevel(10); })()`);
+    await cdp.eval('window.__ddx.scenes.startLevel(10)');
     await sleep(400);
 
-    // 1) 画布像素检查：牌堆区与卡槽区必须有绘制内容
+    // 1) 画布像素检查：画面必须有丰富绘制内容（背景板 + 牌堆 + UI）
     const pixelInfo = await cdp.eval(`(() => {
-      const canvas = window.__ddx.renderer.canvas;
+      const canvas = document.getElementById('game');
       const ctx = canvas.getContext('2d');
-      const dpr = window.__ddx.renderer.dpr;
-      const W = canvas.width, H = canvas.height;
-      function sample(x0, y0, x1, y1) {
-        const d = ctx.getImageData(Math.round(x0*dpr), Math.round(y0*dpr), Math.round((x1-x0)*dpr), Math.round((y1-y0)*dpr)).data;
-        let opaque = 0, colors = new Set();
-        for (let i = 0; i < d.length; i += 4) {
-          if (d[i+3] > 10) opaque++;
-          if (i % 64 === 0) colors.add(d[i]+','+d[i+1]+','+d[i+2]+','+d[i+3]);
-        }
-        return { opaqueRatio: opaque / (d.length/4), distinct: colors.size };
+      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let opaque = 0; const colors = new Set();
+      for (let i = 0; i < d.length; i += 4 * 97) {
+        if (d[i+3] > 10) opaque++;
+        colors.add((d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4));
       }
-      const L = window.__ddx.renderer.computeLayout();
-      return {
-        pile: sample(L.pileX, L.pileY, L.pileX + (window.__ddx.game.bounds.Gw/2)*L.tileW, L.pileY + (window.__ddx.game.bounds.Gh/2)*L.tileH),
-        slot: sample(L.slotX - 10, L.slotY - 5, L.slotX + 7*(L.tileW+L.gap), L.slotY + L.tileH + 5),
-        size: [W, H],
-      };
+      return { size: [canvas.width, canvas.height], opaqueRatio: opaque / (d.length/(4*97)), distinct: colors.size };
     })()`);
     console.log('画布尺寸:', pixelInfo.size.join('x'));
-    console.log('牌堆区不透明像素占比:', pixelInfo.pile.opaqueRatio.toFixed(3), '颜色数:', pixelInfo.pile.distinct);
-    console.log('卡槽区不透明像素占比:', pixelInfo.slot.opaqueRatio.toFixed(3), '颜色数:', pixelInfo.slot.distinct);
-    const renderOk = pixelInfo.pile.opaqueRatio > 0.3 && pixelInfo.pile.distinct > 8 && pixelInfo.slot.opaqueRatio > 0.3;
+    console.log('不透明像素占比:', pixelInfo.opaqueRatio.toFixed(3), '颜色桶数:', pixelInfo.distinct);
+    const renderOk = pixelInfo.opaqueRatio > 0.5 && pixelInfo.distinct > 80;
     console.log(renderOk ? '✓ 渲染检查通过' : '✗ 渲染检查失败');
 
-    // 2) FPS：3 秒连续渲染（含动画与触摸交互模拟）
+    // 2) FPS：3 秒连续渲染（含动画与连续交互模拟）
     const fps = await cdp.eval(`(async () => {
       const g = window.__ddx.game;
       let frames = 0; const t0 = performance.now();

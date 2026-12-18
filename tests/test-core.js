@@ -155,6 +155,45 @@ __register('同种子生成结果确定（可复现）', () => {
   );
 });
 
+__register('像素坐标规格（ued-spec §3.2）：牌 72×96、抖动 ±4 确定；堆宽适配牌堆区（渲染层缩放兜底）', () => {
+  for (const cfg of LEVELS) {
+    const g = Gen.generateLevel(cfg, { seed: cfg.level * 31 + 3 });
+    // 牌堆区 710×810；渲染层按 min(区宽/堆宽, 区高/堆高) 缩放（ued-spec §3.2），
+    // 生成包围盒允许适度超出（缩放系数 ≥ 0.9，牌面 ≥ 65×87 仍清晰）。
+    assert.ok(g.meta.Gw <= 780 && g.meta.Gh <= 870, 'L' + cfg.level + ' 包围盒 ' + g.meta.Gw + 'x' + g.meta.Gh + ' 过大');
+    for (const t of g.tiles) {
+      assert.strictEqual(t.w, 72);
+      assert.strictEqual(t.h, 96);
+      assert.ok(Math.abs(t.jx) <= 4 && Math.abs(t.jy) <= 4, '视觉抖动应在 ±4 内');
+      assert.ok(t.x >= 0 && t.y >= 0);
+    }
+  }
+  // 抖动按 id 确定（重进一致）
+  const g1 = Gen.generateLevel(LEVELS[3], { seed: 777 });
+  const g2 = Gen.generateLevel(LEVELS[3], { seed: 777 });
+  assert.deepStrictEqual(g1.tiles.map((t) => [t.jx, t.jy]), g2.tiles.map((t) => [t.jx, t.jy]));
+});
+
+__register('层间偏移与堆叠结构（ued-spec §3.2）：常量 8/−8；上层牌贴近下层牌（coverBias 生效）', () => {
+  assert.strictEqual(Gen.LAYER_DX, 8);
+  assert.strictEqual(Gen.LAYER_DY, -8);
+  // 高遮挡关卡：每张上层牌附近（≤110px）都应存在下层牌 —— 验证「压在下层之上」的堆叠模型
+  const cfg = { level: 98, layers: 4, tileTypes: 8, tilesPerType: 6, occlusion: 'extreme' };
+  const g = Gen.tryGenerate(cfg, Rng.makeRng(9));
+  assert.ok(g, '应能生成');
+  const lower = g.tiles.filter((t) => t.layer < g.tiles.reduce((m, x) => Math.max(m, x.layer), 0));
+  const top = g.tiles.filter((t) => t.layer === 3);
+  assert.ok(top.length > 0 && lower.length > 0);
+  for (const t of top) {
+    const near = lower.some(
+      (o) => Math.abs(o.x - t.x) <= 110 && Math.abs(o.y - t.y) <= 110
+    );
+    assert.ok(near, '上层牌应贴近下层牌（堆叠遮挡）');
+  }
+  // 所有坐标非负（归一化后）
+  for (const t of g.tiles) assert.ok(t.x >= 0 && t.y >= 0);
+});
+
 __register('tilesPerType 非 3 的倍数时向下取整为 3 的倍数（保证可通关）', () => {
   const cfg = { level: 99, layers: 2, tileTypes: 8, tilesPerType: 7, occlusion: 'low' };
   const g = Gen.generateLevel(cfg, { seed: 1 });
@@ -301,7 +340,7 @@ __register('星级按道具使用次数：0→3 星，1→2 星，≥2→1 星',
   assert.strictEqual(Stars.fromItemUses(9), 1);
 });
 
-__file('core/storage（GDD 2.2/6 本地存档）');
+__file('core/storage（GDD 2.2/6 + ued-spec §7 键名）');
 function fakeStorage() {
   const map = new Map();
   return {
@@ -310,6 +349,12 @@ function fakeStorage() {
     _map: map,
   };
 }
+
+__register('存档键名符合 ued-spec §7：ddx_progress / ddx_stars / ddx_sound', () => {
+  assert.strictEqual(Storage.KEY_PROGRESS, 'ddx_progress');
+  assert.strictEqual(Storage.KEY_STARS, 'ddx_stars');
+  assert.strictEqual(Storage.KEY_SOUND, 'ddx_sound');
+});
 
 __register('存档读写：默认值 / 通关解锁 / 最佳星级取最大 / 静音持久化', () => {
   const impl = fakeStorage();
@@ -320,6 +365,9 @@ __register('存档读写：默认值 / 通关解锁 / 最佳星级取最大 / �
   data = st.recordWin(data, 1, 3);
   assert.strictEqual(data.unlocked, 2);
   assert.strictEqual(data.best['1'], 3);
+  // 落盘检查：键名与内容
+  assert.strictEqual(impl.getItem('ddx_progress'), '2');
+  assert.deepStrictEqual(JSON.parse(impl.getItem('ddx_stars')), { 1: 3 });
 
   data = st.recordWin(data, 2, 1);
   assert.strictEqual(data.unlocked, 3);
@@ -329,6 +377,7 @@ __register('存档读写：默认值 / 通关解锁 / 最佳星级取最大 / �
   assert.strictEqual(data.best['2'], 3);
 
   data = st.setMuted(data, true);
+  assert.strictEqual(impl.getItem('ddx_sound'), '0');
   const reloaded = st.load();
   assert.strictEqual(reloaded.muted, true);
   assert.strictEqual(reloaded.unlocked, 3);
@@ -344,8 +393,16 @@ __register('第 10 关通关不越界解锁（unlocked 上限 10）', () => {
 
 __register('存档损坏时回退默认值，不抛错', () => {
   const impl = fakeStorage();
-  impl.setItem(Storage.KEY, '{broken json!!');
+  impl.setItem(Storage.KEY_STARS, '{broken json!!');
+  impl.setItem(Storage.KEY_PROGRESS, 'not-a-number');
   const st = Storage.createStorage(impl);
   const data = st.load();
   assert.deepStrictEqual(data, { v: 1, unlocked: 1, best: {}, muted: false });
+});
+
+__register('星级规则（ued-spec §9 定稿）：仅按道具次数，与用时无关', () => {
+  // 引擎层验证见 test-engine；此处验证纯函数与规则一致性
+  assert.strictEqual(Stars.fromItemUses(0), 3);
+  assert.strictEqual(Stars.fromItemUses(1), 2);
+  assert.strictEqual(Stars.fromItemUses(2), 1);
 });

@@ -425,3 +425,139 @@ __register('退出本局：quitToMenu 后状态复位', () => {
   assert.strictEqual(game.pileCount, 0);
   assert.strictEqual(game.slot.tiles.length, 0);
 });
+
+__file('engine/计时与暂停（ued-spec §3.3/§3.4）');
+function busyWait(ms) {
+  const t = Date.now();
+  while (Date.now() - t < ms);
+}
+
+__register('计时：对局中增长，暂停停止，恢复继续，结算冻结', () => {
+  const { game } = makeEngine(L1, { seed: 101 });
+  game.startLevel(L1);
+  busyWait(40);
+  const e1 = game.getElapsedMs();
+  assert.ok(e1 >= 30, '用时应在增长: ' + e1);
+  assert.ok(game.pause());
+  const e2 = game.getElapsedMs();
+  busyWait(40);
+  assert.ok(Math.abs(game.getElapsedMs() - e2) < 5, '暂停期间计时应停止');
+  assert.ok(game.resume());
+  busyWait(40);
+  assert.ok(game.getElapsedMs() > e2 + 20, '恢复后计时继续');
+  // 结算后冻结
+  let guard = 0;
+  while (game.status === 'playing' && guard++ < 500) playStep(game);
+  assert.strictEqual(game.status, 'won');
+  const eWin = game.getElapsedMs();
+  busyWait(40);
+  assert.strictEqual(game.getElapsedMs(), eWin, '结算后用时冻结');
+});
+
+__register('暂停只在 playing 状态有效', () => {
+  const { game } = makeEngine(L1, { seed: 102 });
+  assert.strictEqual(game.pause(), false); // idle
+  game.startLevel(L1);
+  assert.strictEqual(game.pause(), true);
+  assert.strictEqual(game.pause(), false); // 已暂停
+});
+
+__file('engine/挽救（ued-spec §3.3 失败态）');
+const L_CUSTOM_OUT = {
+  level: 97, layers: 1, tileTypes: 8, tilesPerType: 3, occlusion: 'none',
+  items: { undo: 0, shuffle: 0, hint: 0, out: 1 },
+};
+
+function forceLose(game) {
+  // 第 1 关结构（全明牌、8 种各 3 张）：点 7 种不同类型各 1 张 → 满槽无消
+  const seen = new Set();
+  let picked = 0;
+  for (const t of game.clickableTiles()) {
+    if (seen.has(t.type)) continue;
+    seen.add(t.type);
+    game.tapPileTile(t.id);
+    if (++picked === 7) break;
+  }
+  assert.strictEqual(game.status, 'lost');
+}
+
+__register('挽救·移出：失败后执行移出回到对局，次数扣减，槽位腾出', () => {
+  const { game } = makeEngine(L_CUSTOM_OUT, { seed: 111 });
+  game.startLevel(L_CUSTOM_OUT);
+  forceLose(game);
+  const r = game.rescueItem();
+  assert.ok(r && r.item === 'out', '应可选移出挽救');
+  const res = game.rescue();
+  assert.ok(res.ok);
+  assert.strictEqual(game.status, 'playing');
+  assert.strictEqual(game.items.out, 0);
+  assert.strictEqual(game.temp.length, 3);
+  assert.strictEqual(game.slot.tiles.length, 4);
+  assert.strictEqual(game.itemsUsed, 1, '挽救道具照常扣减（影响星级）');
+  // 挽救后可继续游玩：取回临时区的牌
+  const back = game.tapTempTile(game.temp[0].id);
+  assert.ok(back.ok);
+});
+
+__register('挽救·撤回：移出无次数时可用撤回挽救', () => {
+  const { game } = makeEngine(L1, { seed: 112 }); // L1: undo=1, out=0
+  game.startLevel(L1);
+  forceLose(game);
+  const r = game.rescueItem();
+  assert.ok(r && r.item === 'undo', '应可选撤回挽救');
+  const res = game.rescue();
+  assert.ok(res.ok);
+  assert.strictEqual(game.status, 'playing');
+  assert.strictEqual(game.slot.tiles.length, 6);
+  assert.strictEqual(game.items.undo, 0);
+});
+
+__register('挽救：无可用道具时拒绝；非失败状态拒绝', () => {
+  const cfgNoItem = {
+    level: 96, layers: 1, tileTypes: 8, tilesPerType: 3, occlusion: 'none',
+    items: { undo: 0, shuffle: 0, hint: 0, out: 0 },
+  };
+  const { game } = makeEngine(cfgNoItem, { seed: 113 });
+  game.startLevel(cfgNoItem);
+  forceLose(game);
+  assert.strictEqual(game.rescueItem(), null);
+  const res = game.rescue();
+  assert.strictEqual(res.ok, false);
+  assert.strictEqual(res.reason, 'noRescueItem');
+  assert.strictEqual(game.status, 'lost', '挽救失败仍保持失败状态');
+  // 非失败状态
+  const { game: g2 } = makeEngine(L1, { seed: 114 });
+  g2.startLevel(L1);
+  assert.strictEqual(g2.rescue().ok, false);
+});
+
+__file('engine/连消（ued-spec §5.4）');
+__register('连消：2 秒内连续两次消除 → combo 累加', () => {
+  const { game, events } = makeEngine(L1, { seed: 121 });
+  game.startLevel(L1);
+  const byType = {};
+  for (const t of game.clickableTiles()) (byType[t.type] = byType[t.type] || []).push(t);
+  const groups = Object.values(byType).filter((g) => g.length >= 3);
+  // 连续消除两组（同步执行，间隔 <2s）
+  for (const g of [groups[0], groups[1]]) {
+    for (const t of g.slice(0, 3)) game.tapPileTile(t.id);
+  }
+  const elimEvents = events.filter((e) => e.type === 'eliminated');
+  assert.strictEqual(elimEvents.length, 2);
+  assert.strictEqual(elimEvents[1].combo, 2, '第二次消除应为连消 ×2');
+  assert.strictEqual(game.combo, 2);
+});
+
+__file('engine/临时区取回边界');
+__register('槽位满时临时区牌不可取回（防御性 guard）', () => {
+  const { game } = makeEngine(L4, { seed: 131 });
+  game.startLevel(L4);
+  // 白盒构造：槽位 7 张 + 临时区 1 张（正常流程下满槽即败，此处验证 guard 本身）
+  const fake = (id, type) => ({ id, type, state: 'slot', x: 0, y: 0, layer: 0, w: 72, h: 96 });
+  game.slot.tiles = [fake(9001, 'a'), fake(9002, 'a'), fake(9003, 'b'), fake(9004, 'b'), fake(9005, 'c'), fake(9006, 'c'), fake(9007, 'd')];
+  game.temp = [fake(9008, 'd')];
+  const r = game.tapTempTile(9008);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.reason, 'slotFull');
+  assert.strictEqual(game.temp.length, 1);
+});
