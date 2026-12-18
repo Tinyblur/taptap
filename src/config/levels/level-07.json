@@ -1,0 +1,13 @@
+{
+  "level": 7,
+  "layers": 4,
+  "tileTypes": 8,
+  "tilesPerType": 15,
+  "occlusion": "high",
+  "items": {
+    "undo": 1,
+    "shuffle": 1,
+    "hint": 2,
+    "out": 1
+  }
+}

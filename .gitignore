@@ -1,0 +1,5 @@
+# 测试产物
+tests/e2e/shots/
+node_modules/
+*.log
+.DS_Store

@@ -1,0 +1,351 @@
+/**
+ * tests/test-core.js — 核心逻辑单元测试（纯逻辑模块，直接 require）。
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const Rng = require('../src/js/core/rng.js');
+const Occ = require('../src/js/core/occlusion.js');
+const Slot = require('../src/js/core/slot.js');
+const Items = require('../src/js/core/items.js');
+const Stars = require('../src/js/core/stars.js');
+const Storage = require('../src/js/core/storage.js');
+const Gen = require('../src/js/core/generator.js');
+
+__file('core/rng');
+__register('makeRng: 同种子结果一致，shuffle 为同一元素集合', () => {
+  const a = Rng.makeRng(42);
+  const b = Rng.makeRng(42);
+  for (let i = 0; i < 20; i++) assert.strictEqual(a.next(), b.next());
+  const arr = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const shuffled = Rng.makeRng(7).shuffle(arr.slice());
+  assert.deepStrictEqual(shuffled.slice().sort((x, y) => x - y), arr);
+});
+
+__file('core/occlusion（GDD 3.1 遮挡判定）');
+const T = (id, x, y, layer) => ({ id, x, y, w: 2, h: 2, layer });
+
+__register('完全露出的牌可点（无上层压住）', () => {
+  const a = T(1, 0, 0, 0);
+  const b = T(2, 4, 0, 0);
+  assert.strictEqual(Occ.isCovered(a, [a, b]), false);
+  assert.strictEqual(Occ.isCovered(b, [a, b]), false);
+});
+
+__register('被上层牌以任何面积压住即不可点（含微小相交，无容差）', () => {
+  const lower = T(1, 0, 0, 0);
+  // 只压住右下角 0.5×0.5 的一点点
+  const upper = T(2, 1.5, 1.5, 1);
+  assert.strictEqual(Occ.isCovered(lower, [lower, upper]), true);
+  // 极小相交（0.01 单位）同样算压住
+  const upper2 = T(3, 1.99, 0, 1);
+  assert.strictEqual(Occ.isCovered(lower, [lower, upper2]), true);
+  // 上层自己不算被自己压住
+  assert.strictEqual(Occ.isCovered(upper, [lower, upper]), false);
+});
+
+__register('边界相贴（相交面积为 0）不算压住', () => {
+  const a = T(1, 0, 0, 0);
+  const b = T(2, 2, 0, 1); // x 方向恰好相贴（a 占 [0,2)，b 占 [2,4)）
+  assert.strictEqual(Occ.isCovered(a, [a, b]), false);
+});
+
+__register('同层牌互不遮挡（即使构造上重叠，判定只看上层）', () => {
+  const a = T(1, 0, 0, 0);
+  const b = T(2, 1, 0, 0); // 同层重叠
+  assert.strictEqual(Occ.isCovered(a, [a, b]), false);
+  assert.strictEqual(Occ.isCovered(b, [a, b]), false);
+});
+
+__register('computeCovered: 生成布局中顶层牌均可点、被压牌入集合', () => {
+  const cfg = { level: 7, layers: 4, tileTypes: 8, tilesPerType: 15, occlusion: 'high' };
+  const g = Gen.generateLevel(cfg, { seed: 99 });
+  const covered = Occ.computeCovered(g.tiles);
+  const maxLayer = Math.max(...g.tiles.map((t) => t.layer));
+  for (const t of g.tiles) {
+    if (t.layer === maxLayer) assert.strictEqual(covered.has(t.id), false, '顶层牌必须可点');
+  }
+  assert.ok(covered.size > 0, '高层关卡应存在被压住的牌');
+  // 可点牌数 = 总数 - 被压数
+  assert.strictEqual(g.tiles.length - covered.size, g.tiles.filter((t) => !covered.has(t.id)).length);
+});
+
+__file('core/generator（GDD 3.1/3.5/3.6 生成与校验）');
+const LEVELS = [];
+for (let i = 1; i <= 10; i++) {
+  LEVELS.push(
+    JSON.parse(
+      fs.readFileSync(path.join(__dirname, '../src/config/levels/level-' + String(i).padStart(2, '0') + '.json'), 'utf8')
+    )
+  );
+}
+
+__register('10 关配置符合 GDD 3.5 表（层数/每种牌数/总牌数/遮挡档位）', () => {
+  const expect = [
+    [1, 1, 3, 24, 'none'],
+    [2, 2, 6, 48, 'low'],
+    [3, 2, 9, 72, 'low'],
+    [4, 3, 9, 72, 'medium'],
+    [5, 3, 12, 96, 'medium'],
+    [6, 4, 12, 96, 'midHigh'],
+    [7, 4, 15, 120, 'high'],
+    [8, 5, 15, 120, 'high'],
+    [9, 5, 18, 144, 'veryHigh'],
+    [10, 6, 21, 168, 'extreme'],
+  ];
+  for (const [lvl, layers, per, total, occ] of expect) {
+    const c = LEVELS[lvl - 1];
+    assert.strictEqual(c.level, lvl);
+    assert.strictEqual(c.layers, layers, 'L' + lvl + ' layers');
+    assert.strictEqual(c.tilesPerType, per, 'L' + lvl + ' tilesPerType');
+    assert.strictEqual(c.tileTypes * c.tilesPerType, total, 'L' + lvl + ' total');
+    assert.strictEqual(c.occlusion, occ, 'L' + lvl + ' occlusion');
+    assert.ok(Gen.OCCLUSION_PARAMS[c.occlusion], 'L' + lvl + ' 遮挡参数存在');
+    assert.ok(c.tilesPerType % 3 === 0, 'L' + lvl + ' tilesPerType 为 3 的倍数');
+  }
+});
+
+__register('10 关道具包符合 GDD 3.4 表', () => {
+  for (const c of LEVELS) {
+    let pack;
+    if (c.level <= 3) pack = { undo: 1, shuffle: 1, hint: 2, out: 0 };
+    else if (c.level <= 7) pack = { undo: 1, shuffle: 1, hint: 2, out: 1 };
+    else pack = { undo: 2, shuffle: 2, hint: 3, out: 1 };
+    assert.deepStrictEqual(c.items, pack, 'L' + c.level + ' items');
+  }
+});
+
+__register('每关生成：总数正确、每种牌为 3 的倍数、结构校验通过、初始有可点牌', () => {
+  for (const cfg of LEVELS) {
+    for (const seed of [1, 2, 3]) {
+      const g = Gen.generateLevel(cfg, { seed: seed * 1000 + cfg.level });
+      assert.strictEqual(g.tiles.length, cfg.tileTypes * cfg.tilesPerType, 'L' + cfg.level + ' 总数');
+      const byType = {};
+      for (const t of g.tiles) byType[t.type] = (byType[t.type] || 0) + 1;
+      assert.strictEqual(Object.keys(byType).length, cfg.tileTypes, 'L' + cfg.level + ' 类型数');
+      for (const k in byType) {
+        assert.strictEqual(byType[k] % 3, 0, 'L' + cfg.level + ' type ' + k + ' 应为 3 的倍数');
+        assert.strictEqual(byType[k], cfg.tilesPerType);
+      }
+      const v = Gen.validateLayout(g.tiles);
+      assert.ok(v.ok, 'L' + cfg.level + ' 校验失败: ' + v.errors.join(';'));
+      const covered = Occ.computeCovered(g.tiles);
+      assert.ok(covered.size < g.tiles.length, 'L' + cfg.level + ' 初始必须存在可点牌');
+    }
+  }
+});
+
+__register('贪心通关模拟：10 关生成布局均可通关（greedyOk）', () => {
+  for (const cfg of LEVELS) {
+    const g = Gen.generateLevel(cfg, { seed: cfg.level * 77 + 5 });
+    assert.ok(g.meta.greedyOk, 'L' + cfg.level + ' 生成布局应通过贪心通关模拟');
+  }
+});
+
+__register('同种子生成结果确定（可复现）', () => {
+  const cfg = LEVELS[5];
+  const a = Gen.generateLevel(cfg, { seed: 12345 });
+  const b = Gen.generateLevel(cfg, { seed: 12345 });
+  assert.deepStrictEqual(
+    a.tiles.map((t) => [t.id, t.type, t.x, t.y, t.layer]),
+    b.tiles.map((t) => [t.id, t.type, t.x, t.y, t.layer])
+  );
+});
+
+__register('tilesPerType 非 3 的倍数时向下取整为 3 的倍数（保证可通关）', () => {
+  const cfg = { level: 99, layers: 2, tileTypes: 8, tilesPerType: 7, occlusion: 'low' };
+  const g = Gen.generateLevel(cfg, { seed: 1 });
+  assert.strictEqual(g.meta.adjusted, true);
+  const byType = {};
+  for (const t of g.tiles) byType[t.type] = (byType[t.type] || 0) + 1;
+  for (const k in byType) assert.strictEqual(byType[k], 6); // floor(7/3)*3
+});
+
+__file('core/slot（GDD 3.2 卡槽）');
+const mk = (id, type) => ({ id, type });
+
+__register('归组摆放：同类型相邻插入，其余顺序不变', () => {
+  const s = Slot.create();
+  Slot.insert(s, mk(1, 'a'));
+  Slot.insert(s, mk(2, 'b'));
+  Slot.insert(s, mk(3, 'a')); // a 相邻 → [1,3,2]
+  assert.deepStrictEqual(s.tiles.map((t) => t.id), [1, 3, 2]);
+  Slot.insert(s, mk(4, 'b')); // b 与已有 b 相邻插入（组尾）→ [1,3,2,4]
+  assert.deepStrictEqual(s.tiles.map((t) => t.id), [1, 3, 2, 4]);
+  Slot.insert(s, mk(5, 'c')); // 新类型 → 末尾
+  assert.deepStrictEqual(s.tiles.map((t) => t.id), [1, 3, 2, 4, 5]);
+  // 归组不变量：同类型始终相邻
+  for (let i = 0; i + 1 < s.tiles.length; i++) {
+    const a = s.tiles[i].type;
+    const b = s.tiles[i + 1].type;
+    // 类型序列应为分块排列：不存在 x ... x 中间夹着其他类型
+    for (let j = i + 2; j < s.tiles.length; j++) {
+      if (s.tiles[j].type === a) {
+        assert.notStrictEqual(a, b, '同类型必须相邻成块');
+        break;
+      }
+    }
+  }
+});
+
+__register('3 张同类型立即消除', () => {
+  const s = Slot.create();
+  Slot.insert(s, mk(1, 'a'));
+  Slot.insert(s, mk(2, 'a'));
+  const ev = Slot.insert(s, mk(3, 'a'));
+  assert.strictEqual(ev.eliminated.length, 3);
+  assert.deepStrictEqual(ev.eliminated.map((t) => t.id).sort(), [1, 2, 3]);
+  assert.strictEqual(s.tiles.length, 0);
+});
+
+__register('满槽 7 格且无 3 可消 → 失败', () => {
+  const s = Slot.create();
+  ['a', 'a', 'b', 'b', 'c', 'c', 'd'].forEach((t, i) => Slot.insert(s, mk(100 + i, t)));
+  assert.strictEqual(s.tiles.length, 7);
+  assert.ok(Slot.isLose(s));
+});
+
+__register('满槽先消后判：第 7 张凑成 3 消 → 先消除，不判负', () => {
+  const s = Slot.create();
+  ['a', 'a', 'b', 'b', 'c', 'd'].forEach((t, i) => Slot.insert(s, mk(100 + i, t))); // 6 张
+  const ev = Slot.insert(s, mk(200, 'a')); // 第 7 张 a → 3 消
+  assert.strictEqual(ev.eliminated.length, 3);
+  assert.strictEqual(s.tiles.length, 4); // b b c d
+  assert.strictEqual(Slot.isLose(s), false);
+  assert.strictEqual(Slot.isFull(s), false);
+});
+
+__register('卡槽容量为 7', () => {
+  assert.strictEqual(Slot.CAPACITY, 7);
+  assert.strictEqual(Slot.create().capacity, 7);
+});
+
+__register('removeFront 从最前（左侧）移出', () => {
+  const s = Slot.create();
+  ['a', 'b', 'c', 'd'].forEach((t, i) => Slot.insert(s, mk(i, t)));
+  const removed = Slot.removeFront(s, 3);
+  assert.deepStrictEqual(removed.map((t) => t.id), [0, 1, 2]);
+  assert.deepStrictEqual(s.tiles.map((t) => t.id), [3]);
+});
+
+__register('临时区 3 张相同同样消除（settleTemp）', () => {
+  const temp = [mk(1, 'x'), mk(2, 'y'), mk(3, 'x')];
+  assert.deepStrictEqual(Slot.settleTemp(temp), []); // 只有 2 张 x，不消
+  temp.push(mk(4, 'x')); // 理论上临时区容量 3，此用例仅验证规则函数
+  const elim = Slot.settleTemp(temp);
+  assert.strictEqual(elim.length, 3);
+  assert.deepStrictEqual(temp.map((t) => t.id), [2]);
+});
+
+__file('core/items（GDD 3.4 道具规则）');
+__register('撤销可用性：空历史/触发消除的最近一步 → 不可撤销', () => {
+  assert.strictEqual(Items.canUndo([]), false);
+  assert.strictEqual(Items.canUndo([{ tileId: 1, eliminated: [] }]), true);
+  assert.strictEqual(Items.canUndo([{ tileId: 1, eliminated: [{ id: 9 }] }]), false);
+  assert.strictEqual(Items.canUndo([{ tileId: 1, eliminated: [] }, { tileId: 2, eliminated: [1] }]), false);
+});
+
+__register('提示：优先「可点+卡槽中同类型 ≥2」，槽内已有 2 张的最优先', () => {
+  const clickable = [mk(1, 'a'), mk(2, 'b'), mk(3, 'c')];
+  const slotTiles = [mk(10, 'a'), mk(11, 'a')]; // 槽里已有 2 张 a
+  const hint = Items.computeHint(clickable, slotTiles);
+  assert.strictEqual(hint.id, 1, '应提示可点的 a（点了即 3 消）');
+});
+
+__register('提示：无槽内对子时，选可点+卡槽中数量 ≥2 的类型', () => {
+  const clickable = [mk(1, 'a'), mk(2, 'b'), mk(3, 'b'), mk(4, 'c')];
+  const hint = Items.computeHint(clickable, []);
+  assert.ok(hint.id === 2 || hint.id === 3, '应提示 b 类型（可点中已有 2 张）');
+});
+
+__register('提示：兜底——无 ≥2 类型时高亮任意可点牌；无可点牌返回 null', () => {
+  const clickable = [mk(1, 'a'), mk(2, 'b'), mk(3, 'c')];
+  const hint = Items.computeHint(clickable, []);
+  assert.ok(hint && clickable.includes(hint), '应返回某张可点牌');
+  assert.strictEqual(Items.computeHint([], []), null);
+});
+
+__register('洗牌：类型多重集合不变（各类型总数不变）', () => {
+  const rng = Rng.makeRng(5);
+  const tiles = [];
+  for (let i = 0; i < 30; i++) tiles.push({ id: i, type: i % 8 });
+  const before = {};
+  tiles.forEach((t) => (before[t.type] = (before[t.type] || 0) + 1));
+  const posBefore = tiles.map((t) => t.id + '@' + t.type);
+  Items.shuffleTypes(tiles, rng);
+  const after = {};
+  tiles.forEach((t) => (after[t.type] = (after[t.type] || 0) + 1));
+  assert.deepStrictEqual(after, before);
+  // 位置（id）集合不变，只是类型重新分配
+  assert.deepStrictEqual(tiles.map((t) => t.id).sort((a, b) => a - b), posBefore.map((s) => +s.split('@')[0]).sort((a, b) => a - b));
+});
+
+__register('移出：可用性边界与移动张数计算', () => {
+  assert.strictEqual(Items.canUseOut(0, 3, 0, 3), false, '无次数');
+  assert.strictEqual(Items.canUseOut(1, 0, 0, 3), false, '空槽');
+  assert.strictEqual(Items.canUseOut(1, 3, 3, 3), false, '临时区满');
+  assert.strictEqual(Items.canUseOut(1, 3, 0, 3), true);
+  assert.strictEqual(Items.outMoveCount(7, 0, 3), 3);
+  assert.strictEqual(Items.outMoveCount(2, 0, 3), 2);
+  assert.strictEqual(Items.outMoveCount(5, 2, 3), 1);
+});
+
+__file('core/stars（GDD 3.3 星级）');
+__register('星级按道具使用次数：0→3 星，1→2 星，≥2→1 星', () => {
+  assert.strictEqual(Stars.fromItemUses(0), 3);
+  assert.strictEqual(Stars.fromItemUses(1), 2);
+  assert.strictEqual(Stars.fromItemUses(2), 1);
+  assert.strictEqual(Stars.fromItemUses(9), 1);
+});
+
+__file('core/storage（GDD 2.2/6 本地存档）');
+function fakeStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    _map: map,
+  };
+}
+
+__register('存档读写：默认值 / 通关解锁 / 最佳星级取最大 / 静音持久化', () => {
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  let data = st.load();
+  assert.deepStrictEqual(data, { v: 1, unlocked: 1, best: {}, muted: false });
+
+  data = st.recordWin(data, 1, 3);
+  assert.strictEqual(data.unlocked, 2);
+  assert.strictEqual(data.best['1'], 3);
+
+  data = st.recordWin(data, 2, 1);
+  assert.strictEqual(data.unlocked, 3);
+  data = st.recordWin(data, 2, 3); // 再玩拿更高星 → 取最大
+  assert.strictEqual(data.best['2'], 3);
+  data = st.recordWin(data, 2, 2); // 低星不覆盖
+  assert.strictEqual(data.best['2'], 3);
+
+  data = st.setMuted(data, true);
+  const reloaded = st.load();
+  assert.strictEqual(reloaded.muted, true);
+  assert.strictEqual(reloaded.unlocked, 3);
+  assert.strictEqual(reloaded.best['1'], 3);
+});
+
+__register('第 10 关通关不越界解锁（unlocked 上限 10）', () => {
+  const st = Storage.createStorage(fakeStorage());
+  let data = st.load();
+  data = st.recordWin(data, 10, 1);
+  assert.strictEqual(data.unlocked, 10);
+});
+
+__register('存档损坏时回退默认值，不抛错', () => {
+  const impl = fakeStorage();
+  impl.setItem(Storage.KEY, '{broken json!!');
+  const st = Storage.createStorage(impl);
+  const data = st.load();
+  assert.deepStrictEqual(data, { v: 1, unlocked: 1, best: {}, muted: false });
+});
