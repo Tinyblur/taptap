@@ -6,7 +6,8 @@
  *
  * 覆盖 GDD 第 7 节验收标准 + ued-spec 检查点的真实浏览器流程：
  *   主界面（含启动页合规落位：12+ 适龄标识 / 健康游戏忠告 compliance.md 4.1/4.3；
- *   隐私政策入口与弹层逐字文案 compliance.md §3.1/5.2-G3）
+ *   隐私政策入口与弹层逐字文案 compliance.md §3.1/5.2-G3；
+ *   底部栏自绘「TapTap」标识移除校验 compliance.md 清单第 15 项）
  *   → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
  *   → 刷新页面进度保留 → 失败结算 → 道具（提示/撤销/洗牌/移出）→ 挽救 → 暂停/规则弹窗
  *   → 退出确认 → 连续快速点击。
@@ -330,6 +331,54 @@ async function main() {
       '启动页健康游戏忠告已实际绘制（面板区含文字像素）',
       compliancePix.adviceInk > 800,
       JSON.stringify(compliancePix)
+    );
+
+    // ---------------- 底部栏：自绘「TapTap」标识移除（法务终审建议，compliance.md 清单第 15 项） ----------------
+    // 原标识为左对齐 x=40、bottomY+32 垂直居中、28px #B8AFA3 文字（构建 848ad51 起）。
+    // 扫描其原墨迹范围框：移除后该区域只余背景渐变（奶油白红通道 255，与 #B8AFA3 红通道差 71，容差 42 下不误报）。
+    const markPix = await cdp.eval(`(() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const L = window.__ddx.scenes._internals.getLayout();
+      const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+      const bottomY = L.logicalH - L.safeBottomL - 76;
+      const x0 = Math.max(0, Math.floor((30 + L.offX) * k));
+      const y0 = Math.max(0, Math.floor((bottomY + 8 + L.offY) * k));
+      const x1 = Math.min(canvas.width, Math.ceil((160 + L.offX) * k));
+      const y1 = Math.min(canvas.height, Math.ceil((bottomY + 56 + L.offY) * k));
+      if (x1 <= x0 || y1 <= y0) return -1;
+      const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i+1], b = d[i+2];
+        if (Math.abs(r-184) <= 42 && Math.abs(g-175) <= 42 && Math.abs(b-163) <= 42) n++;
+      }
+      return n;
+    })()`);
+    check(
+      '底部栏无自绘「TapTap」文字（合规清单第 15 项；原区扫描无标识色像素）',
+      markPix >= 0 && markPix < 60,
+      'markInkPixels=' + markPix
+    );
+    // 音效开关命中区未受移除影响（图标位置/点击不变）：真实触摸 → 静音态翻转 → 再触还原
+    const soundInfo = await cdp.eval(`(() => {
+      const canvas = document.getElementById('game');
+      const rect = canvas.getBoundingClientRect();
+      const L = window.__ddx.scenes._internals.getLayout();
+      const bottomY = L.logicalH - L.safeBottomL - 76;
+      const toClient = (lx, ly) => ({ x: rect.left + L.offX + lx * L.scale, y: rect.top + L.offY + ly * L.scale });
+      return { pos: toClient(L.W - 40 - 64 + 32, bottomY + 32), muted: window.__ddx.audio.isMuted() };
+    })()`);
+    await cdp.touch(soundInfo.pos.x, soundInfo.pos.y);
+    await sleep(150);
+    const mutedToggled = await cdp.eval('window.__ddx.audio.isMuted()');
+    await cdp.touch(soundInfo.pos.x, soundInfo.pos.y);
+    await sleep(150);
+    const mutedRestored = await cdp.eval('window.__ddx.audio.isMuted()');
+    check(
+      '底部栏音效开关命中区完好（触摸翻转静音并还原）',
+      mutedToggled !== soundInfo.muted && mutedRestored === soundInfo.muted,
+      JSON.stringify({ before: soundInfo.muted, toggled: mutedToggled, restored: mutedRestored })
     );
 
     // ---------------- G3 隐私政策入口（compliance.md 5.2 裁定：启动页底部文字链接 + 页内弹层） ----------------

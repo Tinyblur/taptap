@@ -338,10 +338,11 @@
         openDialog('rules');
       });
 
-      // 底部栏：TapTap 标识位 + 隐私政策入口 + 音效开关（§3.1）
+      // 底部栏：隐私政策入口 + 音效开关（§3.1）
+      // 法务终审建议（compliance.md 清单第 15 项）：已移除原自绘「TapTap」文字标识，
+      // 左侧不再占位；如需平台徽标，上线提交时改用 TapTap 官方徽标规范（不在本次范围）。
       const bottomY = L.logicalH - L.safeBottomL - 76;
-      text('TapTap', 40, bottomY + 32, { size: 28, color: '#B8AFA3', align: 'left' });
-      // 「隐私政策」文字链接（G3 法务裁定：启动页底部；居中排布，与左右两端元素不重叠）
+      // 「隐私政策」文字链接（G3 法务裁定：启动页底部；居中排布，与右端音效开关不重叠）
       const pvLabel = '隐私政策';
       const pvW = textWidth(pvLabel, 28);
       text(pvLabel, L.W / 2, bottomY + 32, { size: 28, color: '#8D6E63' });
