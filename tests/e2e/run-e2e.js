@@ -5,7 +5,8 @@
  * 前置：本机 Chrome + python3。静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）。
  *
  * 覆盖 GDD 第 7 节验收标准 + ued-spec 检查点的真实浏览器流程：
- *   主界面 → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
+ *   主界面（含启动页合规落位：12+ 适龄标识 / 健康游戏忠告，compliance.md 4.1/4.3）
+ *   → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
  *   → 刷新页面进度保留 → 失败结算 → 道具（提示/撤销/洗牌/移出）→ 挽救 → 暂停/规则弹窗
  *   → 退出确认 → 连续快速点击。
  */
@@ -265,6 +266,57 @@ async function main() {
     check('主界面可见', sceneState.screen === 'menu', JSON.stringify(sceneState));
     await sleep(300);
     await cdp.screenshot(path.join(SHOT_DIR, '01-menu.png'));
+
+    // 启动页合规落位（compliance.md 4.1/4.3，整改 G1/G2）：12+ 标识 + 健康游戏忠告
+    const compliance = await cdp.eval('window.__ddx.scenes.compliance');
+    check('适龄标识为「12+」（法务定论，compliance.md 4.3）', !!compliance && compliance.ageRating === '12+', JSON.stringify(compliance));
+    const ADVICE_41 = [
+      '健康游戏忠告：',
+      '抵制不良游戏，拒绝盗版游戏。',
+      '注意自我保护，谨防受骗上当。',
+      '适度游戏益脑，沉迷游戏伤身。',
+      '合理安排时间，享受健康生活。',
+    ];
+    check(
+      '健康游戏忠告文案与 compliance.md 4.1 逐字一致',
+      !!compliance && JSON.stringify(compliance.healthAdvice) === JSON.stringify(ADVICE_41),
+      JSON.stringify(compliance && compliance.healthAdvice)
+    );
+    const compliancePix = await cdp.eval(`(() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const L = window.__ddx.scenes._internals.getLayout();
+      const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+      const near = (r, g, b, R, G, B, tol) => Math.abs(r-R) <= tol && Math.abs(g-G) <= tol && Math.abs(b-B) <= tol;
+      function scan(lx, ly, lw, lh, match) {
+        const x0 = Math.max(0, Math.floor((lx + L.offX) * k));
+        const y0 = Math.max(0, Math.floor((ly + L.offY) * k));
+        const x1 = Math.min(canvas.width, Math.ceil((lx + lw + L.offX) * k));
+        const y1 = Math.min(canvas.height, Math.ceil((ly + lh + L.offY) * k));
+        if (x1 <= x0 || y1 <= y0) return -1;
+        const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (match(d[i], d[i+1], d[i+2])) n++;
+        return n;
+      }
+      return {
+        // 右上角徽标区（逻辑 626,20 92×52）：白底 + 主色描边/文字
+        badgeWhite: scan(626, 20, 92, 52, (r, g, b) => r > 240 && g > 235 && b > 228),
+        badgeOrange: scan(626, 20, 92, 52, (r, g, b) => near(r, g, b, 255, 159, 67, 42)),
+        // 忠告面板区（逻辑 115,210 520×158）：正文 #8D6E63 / 标题 #5D4037 文字像素
+        adviceInk: scan(115, 210, 520, 158, (r, g, b) => near(r, g, b, 141, 110, 99, 46) || near(r, g, b, 93, 64, 55, 42)),
+      };
+    })()`);
+    check(
+      '启动页「12+」适龄标识已实际绘制（徽标区含白底与主色像素）',
+      compliancePix.badgeWhite > 500 && compliancePix.badgeOrange > 100,
+      JSON.stringify(compliancePix)
+    );
+    check(
+      '启动页健康游戏忠告已实际绘制（面板区含文字像素）',
+      compliancePix.adviceInk > 800,
+      JSON.stringify(compliancePix)
+    );
 
     // 规则弹窗
     await cdp.touchAt('rulesEntry');

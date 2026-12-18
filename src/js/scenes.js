@@ -18,6 +18,17 @@
   const ITEM_ORDER = ['out', 'undo', 'shuffle', 'hint'];
   const ITEM_NAMES = { out: '移出', undo: '撤销', shuffle: '洗牌', hint: '提示' };
 
+  // 启动页合规落位（compliance.md 4.1 健康游戏忠告 / 4.3 适龄提示「12+」，终审整改 G1/G2）。
+  // 文案逐字引用 compliance.md 4.1，勿改动一字；适龄标注以法务定论「12+」为准。
+  const HEALTH_ADVICE = [
+    '健康游戏忠告：',
+    '抵制不良游戏，拒绝盗版游戏。',
+    '注意自我保护，谨防受骗上当。',
+    '适度游戏益脑，沉迷游戏伤身。',
+    '合理安排时间，享受健康生活。',
+  ];
+  const AGE_RATING = '12+';
+
   function create(opts) {
     const { canvas, engine, assets, audio, storage, levels } = opts;
     const ctx = canvas.getContext('2d');
@@ -252,6 +263,9 @@
         text('竖屏体验最佳', L.W / 2, 44, { size: 26, color: '#B8AFA3' });
       }
 
+      // 启动页合规落位：健康游戏忠告 + 「12+」适龄标识（compliance.md 4.1/4.3，整改 G1/G2）
+      drawCompliance();
+
       // LOGO（start_bg 牌匾 rect 140,400 470×170 → 中心 375,485；colors.md §6：96 bold 主色+深棕描边）
       text('叠叠消', 375, 487, {
         size: 96,
@@ -320,6 +334,47 @@
         null,
         toggleSound
       );
+    }
+
+    // ------------------------------------------------------------ 启动页合规元素（整改 G1/G2）
+    function drawCompliance() {
+      const L = layout;
+      // 「12+」适龄标识：右上角小徽标（距顶 ≥ 安全区+20，ued-spec §2；右上角无功能元素，不遮挡）
+      const bw = 92;
+      const bh = 52;
+      const bx = L.W - 32 - bw;
+      const by = L.safeTopL + 20;
+      ctx.save();
+      Render.roundRectPath(ctx, bx, by, bw, bh, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#FF9F43';
+      ctx.stroke();
+      ctx.restore();
+      text(AGE_RATING, bx + bw / 2, by + bh / 2 + 1, { size: 30, weight: 'bold', color: '#FF9F43' });
+
+      // 健康游戏忠告：LOGO 牌匾上方小字面板（文案逐字 compliance.md 4.1；配色字号见 ued-spec §6）
+      const pw = 520;
+      const ph = 158;
+      const px = (L.W - pw) / 2;
+      const py = 210;
+      ctx.save();
+      Render.roundRectPath(ctx, px, py, pw, ph, 20);
+      ctx.fillStyle = 'rgba(255,253,248,0.94)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADFCF';
+      ctx.stroke();
+      ctx.restore();
+      HEALTH_ADVICE.forEach((ln, i) => {
+        const isTitle = i === 0;
+        text(ln, L.W / 2, py + (isTitle ? 28 : 60 + (i - 1) * 28), {
+          size: isTitle ? 28 : 26,
+          weight: isTitle ? 'bold' : undefined,
+          color: isTitle ? '#5D4037' : '#8D6E63',
+        });
+      });
     }
 
     function drawLevelCircle(i, cx, cy, d, now) {
@@ -1158,6 +1213,8 @@
       resize,
       clientPos,
       showToast,
+      // 启动页合规落位内容（E2E/自检断言用：适龄标识与忠告文案）
+      compliance: { ageRating: AGE_RATING, healthAdvice: HEALTH_ADVICE },
       _internals: { fx, getLayout: () => layout, getSave: () => save },
     };
   }

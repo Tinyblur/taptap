@@ -10,13 +10,14 @@
 
 ## 本地运行
 
-关卡配置为 JSON、美术为 PNG，需通过任意静态服务器访问（浏览器对 `file://` 的 fetch 有安全限制）。
+关卡配置为 JSON、美术为 PNG，**本地验证必须走静态服务器**（浏览器对 `file://` 的 fetch 有安全限制，
+直接打开 `src/index.html` 会显示「无法启动游戏」提示卡）。
 **静态根 = 仓库根**（入口 `src/index.html`，资产相对路径 `../assets/`）：
 
 ```bash
 # 在仓库根目录
-python3 -m http.server 8080
-# 浏览器打开 http://localhost:8080/src/（建议开发者工具切换移动端竖屏模拟，如 390×844）
+python3 -m http.server 8000
+# 然后访问 http://localhost:8000/src/（建议开发者工具切换移动端竖屏模拟，如 390×844）
 ```
 
 任何静态服务器均可（`npx serve .`、nginx、caddy 等），无其他依赖。
@@ -32,9 +33,10 @@ python3 -m http.server 8080
 node tests/run.js             # 单元测试（零依赖，57 项）：遮挡判定、3 的倍数、
                               # 满槽先消后判、撤销/洗牌/提示/移出、挽救、连消、计时暂停、
                               # 星级、存档键名（ddx_progress/ddx_stars/ddx_sound）、10 关配置
-node tests/e2e/run-e2e.js     # 无头 Chrome 端到端（需本机 Chrome + python3，28 项）：
-                              # 真实触摸事件点牌→胜利/失败结算→道具与挽救→暂停/规则/退出弹窗
-                              # →刷新进度保留→连续快速点击；需先关闭占用 8123/9333 端口的残留进程
+node tests/e2e/run-e2e.js     # 无头 Chrome 端到端（需本机 Chrome + python3，38 项）：
+                              # 启动页合规落位（12+ 标识/健康游戏忠告 文案+像素校验）→真实触摸事件点牌
+                              # →胜利/失败结算→道具与挽救→暂停/规则/退出弹窗→刷新进度保留→连续快速点击；
+                              # 需先关闭占用 8123/9333 端口的残留进程
 node tests/e2e/render-perf.js # 渲染与性能：画布像素校验 + 第 10 关（168 牌）FPS ≥ 30 验证
 ```
 
