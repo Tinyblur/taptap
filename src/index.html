@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <!-- 移动端适配：viewport-fit=cover 支持刘海屏安全区；禁止缩放保证单击操作手感 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>H5 消除小游戏</title>
+  <style>
+    /* 全局：全屏画布，禁止滚动与橡皮筋，安全区由 Canvas 内部处理 */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a1a2e;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #game {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <!-- 单一入口、单一 Canvas：所有界面与渲染都在 game.js 内完成 -->
+  <canvas id="game"></canvas>
+  <script src="game.js"></script>
+  <!--
+    本地预览：
+      方式一：直接用浏览器打开本文件（file:// 即可运行，无任何外网依赖）；
+      方式二：在本目录执行 `python3 -m http.server 8000`，然后访问 http://localhost:8000/。
+    移动端：同一局域网下用手机浏览器访问电脑 IP:8000 即可真机调试。
+  -->
+</body>
+</html>
