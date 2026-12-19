@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <radialGradient id="bg" cx="32%" cy="28%" r="82%"><stop offset="0" stop-color="#FFFBF3"/><stop offset="0.55" stop-color="#FFF1DD"/><stop offset="1" stop-color="#FFD9A8"/></radialGradient>
+  <radialGradient id="planet" cx="34%" cy="30%" r="78%"><stop offset="0" stop-color="#FFE2A8"/><stop offset="0.35" stop-color="#FFB457"/><stop offset="0.72" stop-color="#FF9F43"/><stop offset="1" stop-color="#E86A1F"/></radialGradient>
+  <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE38A"/><stop offset="0.5" stop-color="#FFC93C"/><stop offset="1" stop-color="#FF9F43"/></linearGradient>
+  <radialGradient id="shine" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+  <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#5D4037" flood-opacity="0.28"/></filter>
+  <clipPath id="lower"><rect x="0" y="512" width="1024" height="512"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<circle cx="197" cy="642" r="2" fill="#FFC93C" opacity="0.34"/><circle cx="567" cy="839" r="3" fill="#FFC93C" opacity="0.42"/><circle cx="448" cy="867" r="2" fill="#FFC93C" opacity="0.28"/><circle cx="89" cy="915" r="3" fill="#FFC93C" opacity="0.40"/><circle cx="840" cy="845" r="2" fill="#FFC93C" opacity="0.49"/><circle cx="332" cy="798" r="2" fill="#FFC93C" opacity="0.46"/><circle cx="164" cy="385" r="2" fill="#FFC93C" opacity="0.26"/><circle cx="725" cy="614" r="2" fill="#FFC93C" opacity="0.58"/><circle cx="450" cy="762" r="2" fill="#FFC93C" opacity="0.59"/><circle cx="803" cy="89" r="4" fill="#FFC93C" opacity="0.33"/><circle cx="508" cy="567" r="4" fill="#FFC93C" opacity="0.33"/><circle cx="296" cy="753" r="2" fill="#FFC93C" opacity="0.52"/><circle cx="356" cy="82" r="3" fill="#FFC93C" opacity="0.54"/><circle cx="629" cy="717" r="2" fill="#FFC93C" opacity="0.32"/><circle cx="801" cy="940" r="3" fill="#FFC93C" opacity="0.29"/><circle cx="400" cy="798" r="4" fill="#FFC93C" opacity="0.43"/><circle cx="492" cy="579" r="4" fill="#FFC93C" opacity="0.32"/><circle cx="350" cy="661" r="3" fill="#FFC93C" opacity="0.55"/><circle cx="577" cy="462" r="4" fill="#FFC93C" opacity="0.55"/><circle cx="551" cy="308" r="4" fill="#FFC93C" opacity="0.53"/><circle cx="484" cy="740" r="2" fill="#FFC93C" opacity="0.38"/><circle cx="963" cy="779" r="4" fill="#FFC93C" opacity="0.51"/><circle cx="148" cy="509" r="4" fill="#FFC93C" opacity="0.43"/><circle cx="857" cy="227" r="4" fill="#FFC93C" opacity="0.54"/><circle cx="439" cy="561" r="4" fill="#FFC93C" opacity="0.26"/><circle cx="104" cy="375" r="4" fill="#FFC93C" opacity="0.55"/><circle cx="689" cy="667" r="4" fill="#FFC93C" opacity="0.39"/><circle cx="234" cy="232" r="4" fill="#FFC93C" opacity="0.33"/>
+<circle cx="512" cy="512" r="430" fill="none" stroke="#FF9F43" stroke-opacity="0.18" stroke-width="3"/>
+<circle cx="512" cy="512" r="360" fill="none" stroke="#FF9F43" stroke-opacity="0.12" stroke-width="2" stroke-dasharray="4 16"/>
+<g filter="url(#soft)">
+  <g transform="rotate(-20 512 512)">
+    <ellipse cx="512" cy="512" rx="404" ry="116" fill="none" stroke="#5D4037" stroke-width="50"/>
+    <ellipse cx="512" cy="512" rx="404" ry="116" fill="none" stroke="url(#ring)" stroke-width="36"/>
+  </g>
+  <circle cx="512" cy="512" r="238" fill="url(#planet)" stroke="#5D4037" stroke-width="10"/>
+  <ellipse cx="430" cy="398" rx="110" ry="70" fill="url(#shine)" transform="rotate(-28 430 398)"/>
+  <g transform="rotate(-20 512 512)" clip-path="url(#lower)">
+    <ellipse cx="512" cy="512" rx="404" ry="116" fill="none" stroke="#5D4037" stroke-width="50"/>
+    <ellipse cx="512" cy="512" rx="404" ry="116" fill="none" stroke="url(#ring)" stroke-width="36"/>
+  </g>
+  <circle cx="512" cy="512" r="238" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="6"/>
+</g>
+<polygon points="870.00,256.00 807.51,267.51 796.00,330.00 784.49,267.51 722.00,256.00 784.49,244.49 796.00,182.00 807.51,244.49" fill="#FFC93C" opacity="1"/>
+<polygon points="844.00,274.00 822.04,278.04 818.00,300.00 813.96,278.04 792.00,274.00 813.96,269.96 818.00,248.00 822.04,269.96" fill="#FFF6E9" opacity="1"/>
+<polygon points="244.00,748.00 203.47,755.47 196.00,796.00 188.53,755.47 148.00,748.00 188.53,740.53 196.00,700.00 203.47,740.53" fill="#FF6B6B" opacity="0.9"/>
+<polygon points="270.00,212.00 244.67,216.67 240.00,242.00 235.33,216.67 210.00,212.00 235.33,207.33 240.00,182.00 244.67,207.33" fill="#FF9F43" opacity="0.85"/>
+<circle cx="830" cy="768" r="10" fill="#FF6B6B"/>
+<circle cx="160" cy="320" r="8" fill="#9B5DE5"/>
+</svg>
