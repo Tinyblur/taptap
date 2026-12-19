@@ -3,3 +3,5 @@ tests/e2e/shots/
 node_modules/
 *.log
 .DS_Store
+# 本地构建/发布中间产物
+dist/
