@@ -29,9 +29,9 @@
 
 已提交并处于审核中：
 - 游戏资料版本 V-20261219（审核中，立即上线）
-- 小游戏隐私声明（不处理个人信息，review_state=reviewing；平台托管审核中）
+- 小游戏隐私声明（不处理个人信息，review_state=approved，effective_state=no_processing）
 - H5 游戏备案（record 45058，review_state=status_pending_review，icp_state=not_required）
-- AI 接入声明（approved）、适龄分级 12+（approved）——TapTap 通知「游戏资质审核通过」（3/4 项完成，余隐私合规审核中）
+- AI 接入声明（approved）、适龄分级 12+（approved）——TapTap 通知「游戏资质审核通过」（4/4 项完成：隐私合规已 approved，资质整体 ready）
 
 待人工：
 - 中国商标网正式核验（compliance.md 1.4 条件①）
