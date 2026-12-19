@@ -12,11 +12,18 @@
 (function (root) {
   'use strict';
   const DDX = (root.DDX = root.DDX || {});
-  const { Layout, Render, Assets, Fx } = DDX;
+  const { Layout, Render, Assets, Fx, Daily } = DDX;
 
   const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
   const ITEM_ORDER = ['out', 'undo', 'shuffle', 'hint'];
   const ITEM_NAMES = { out: '移出', undo: '撤销', shuffle: '洗牌', hint: '提示' };
+
+  // R-101 每日挑战入口卡片（占位布局，可替换点 #1）：顶带落位（12+ 徽标下方、忠告面板上方），
+  // 避开右上角徽标命中/绘制区（x≥626）与全部既有合规落位；坐标集中在 DAILY_CARD 常量。
+  // ued-spec v1.4 §11.1 定稿版式为 x=40、y=848+shift、670×136、圆角 24（与 R-102 成就入口
+  // 同一 S1 版式修订，图标 88×88 assets.icon_daily）——该整体重排涉及 v1 已验收像素断言与
+  // 多条目协同，留待 v1.1 S1 版式集成时仅改本常量与 drawDailyCard。
+  const DAILY_CARD = { x: 60, y: 92, w: 560, h: 64 };
 
   // 启动页合规落位（compliance.md 4.1 健康游戏忠告 / 4.3 适龄提示「12+」，终审整改 G1/G2）。
   // 文案逐字引用 compliance.md 4.1，勿改动一字；适龄标注以法务定论「12+」为准。
@@ -44,7 +51,7 @@
   ];
 
   function create(opts) {
-    const { canvas, engine, assets, audio, storage, levels } = opts;
+    const { canvas, engine, assets, audio, storage, levels, dailyConfig } = opts;
     const ctx = canvas.getContext('2d');
     const fx = Fx.create();
 
@@ -55,6 +62,9 @@
     let toastState = null; // { text, t0 }
     let transition = null; // { t0 }
     let save = storage.load();
+    // R-101 每日挑战：打卡数据（ddx_daily）与最近一次每日结算信息（结算面板展示用）
+    let dailyData = storage.loadDaily();
+    let dailyResultInfo = null; // { dateKey, streak, stars }（每日胜利结算时写入）
     let layout = null;
     let regions = []; // 每帧重建的命中区
     let pressedRegion = null; // { id, t0 }
@@ -258,6 +268,124 @@
       ctx.restore();
     }
 
+    // ------------------------------------------------------------ R-101 每日挑战（入口/标题/结算变体）
+    /** dateKey → "MM月DD日"（两位补零，ued-spec v1.4 §11.1：如 12月20日、01月05日） */
+    function fmtMonthDay(key) {
+      if (!key || key.length < 10) return '';
+      return key.slice(5, 7) + '月' + key.slice(8, 10) + '日';
+    }
+
+    /** 毫秒 → "mm:ss"（今日最佳用时展示） */
+    function fmtMsTime(ms) {
+      const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return (m < 10 ? '0' + m : String(m)) + ':' + (s < 10 ? '0' + s : String(s));
+    }
+
+    /**
+     * 今日态（每帧重算：跨日/回主界面/回前台自动刷新，roadmap R-101 跨日边界）。
+     * - doneToday：今日已通关（history 有记录）；
+     * - doneYesterday：昨日已打卡且今日未打卡 → 显示「连续 N 天 · 今日待打卡」，
+     *   不提前清零（零点后才按断签处理）；
+     * - liveStreak：展示用连续天数——仅当 lastDone 为今日/昨日时有效，
+     *   断签（lastDone 更早）后不再展示旧连续数（下次通关自然重置为 1）。
+     */
+    function dailyStatusInfo() {
+      const todayKey = Daily.dateKey();
+      const today = (dailyData.history && dailyData.history[todayKey]) || null;
+      const doneToday = !!today;
+      const doneYesterday =
+        !doneToday && !!dailyData.lastDone && dailyData.lastDone === Daily.addDays(todayKey, -1);
+      const liveStreak =
+        dailyData.lastDone === todayKey || doneYesterday ? dailyData.streak : 0;
+      return { todayKey, today, doneToday, doneYesterday, liveStreak };
+    }
+
+    /**
+     * 主界面「每日挑战」入口卡片（占位版式：既有组件与配色）。
+     * 文案按 ued-spec v1.4 §11.1 三态（A 连签待打卡 / B 首次或断签 / C 今日已通关）；
+     * C 态按 v1.4 超宽精简口径：星组 +「连续 N 天 · 最佳 mm:ss」。
+     * 可替换点 #2：图标暂用 star_full 星星（美术 icon_daily 已到位，§11.1 版式集成时
+     * 随 DAILY_CARD 一并替换为 assets.icon_daily 88×88）。
+     */
+    function drawDailyCard(now) {
+      const info = dailyStatusInfo();
+      const c = DAILY_CARD;
+      const pressed = pressedRegion && pressedRegion.id === 'dailyEntry';
+      ctx.save();
+      Render.roundRectPath(ctx, c.x, c.y, c.w, c.h, 18);
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = pressed ? '#E88B2E' : '#FF9F43';
+      ctx.stroke();
+      ctx.restore();
+      // 图标占位（可替换点 #2）：现有星星资产，尺寸 40×40 左置
+      const icon = assets.star_full;
+      const isz = 40;
+      if (icon) ctx.drawImage(icon, c.x + 18, c.y + (c.h - isz) / 2, isz, isz);
+      const tx = c.x + 72;
+      text('每日挑战 · ' + fmtMonthDay(info.todayKey), tx, c.y + 19, {
+        size: 27,
+        weight: 'bold',
+        color: '#5D4037',
+        align: 'left',
+      });
+      if (info.doneToday) {
+        // C 今日已通关：星组（今日最佳星级）+ 连续 N 天 · 最佳 mm:ss（v1.4 §11.1 精简口径）
+        const sw = 20;
+        const sx = tx;
+        const sy = c.y + 46 - sw / 2;
+        for (let k = 0; k < 3; k++) {
+          const img = assets[k < info.today.stars ? 'star_full' : 'star_empty'];
+          if (img) ctx.drawImage(img, sx + k * (sw + 4), sy, sw, sw);
+        }
+        text('连续 ' + info.liveStreak + ' 天 · 最佳 ' + fmtMsTime(info.today.timeMs), tx + 3 * (sw + 4) + 8, c.y + 46, {
+          size: 26,
+          color: '#8D6E63',
+          align: 'left',
+        });
+      } else if (info.doneYesterday) {
+        // A 今日未完成 · 昨日已打卡（连签中，不提前清零）
+        text('连续 ' + info.liveStreak + ' 天 · 今日待打卡', tx, c.y + 46, { size: 26, color: '#8D6E63', align: 'left' });
+      } else {
+        // B 今日未完成 · 首次/断签（连续天数按 0 展示，下次通关归 1 起算）
+        text('今日未完成 · 连续打卡 0 天', tx, c.y + 46, { size: 26, color: '#8D6E63', align: 'left' });
+      }
+      text('进入 ›', c.x + c.w - 24, c.y + c.h / 2 + 1, {
+        size: 26,
+        weight: 'bold',
+        color: '#FF9F43',
+        align: 'right',
+      });
+      addRegion('dailyEntry', c.x, c.y, c.w, c.h, () => {
+        audio.play('button');
+        startDaily();
+      });
+    }
+
+    /** 进入每日挑战：今日 dateKey + seed='daily-'+dateKey 开局（同日期牌局全服一致）。 */
+    function startDaily() {
+      const config = dailyConfig || Daily.getConfig();
+      const dk = Daily.dateKey(); // 开局日期（跨日对局按此日期结算，R-101 跨日边界）
+      engine.startLevel(config, { seed: Daily.seedFor(dk), dateKey: dk });
+      dailyResultInfo = null;
+      screen = 'game';
+      dialog = null;
+      result = null;
+      toastState = null;
+      pressedTile = null;
+      fx.stopConfetti();
+      transition = { t0: nowMs() };
+    }
+
+    /** 重开当前对局（每日挑战重开仍按当前日期新开一局；普通关重进本关）。 */
+    function restartCurrent() {
+      if (engine.mode === 'daily') startDaily();
+      else startLevel(engine.levelId);
+    }
+
     // ------------------------------------------------------------ S1 主界面
     /**
      * 高屏弹性分配（ued-spec v1.3 §3.1）：extra = logicalH − 1334（仅竖屏高屏 > 0），
@@ -297,6 +425,9 @@
 
       // 启动页合规落位：健康游戏忠告 + 「12+」适龄标识（compliance.md 4.1/4.3，整改 G1/G2）
       drawCompliance();
+
+      // R-101 每日挑战入口卡片（顶带落位，与合规元素/既有元素不重叠；今日态每帧重算，跨日自动刷新）
+      drawDailyCard(now);
 
       // LOGO（牌匾为 start_bg 资产元素：图像 rect 140,400 470×170 → 中心 375,485；
       // colors.md §6：主色 + 深棕描边）。ued-spec v1.3 §3.1：背景宽适配 + 顶部锚定恒
@@ -565,10 +696,19 @@
         null,
         toggleSound
       );
-      text('第 ' + engine.levelId + ' 关', L.W / 2, L.topBar.back.y + 36, {
-        size: 34,
-        weight: 'bold',
-      });
+      // 标题行：普通关「第 N 关」；每日挑战「每日挑战 · MM月DD日」（按开局日期，R-101；
+      // 字号 30 bold 见 ued-spec v1.4 §11.2 顶栏标题槽位）
+      if (engine.mode === 'daily' && engine.dateKey) {
+        text('每日挑战 · ' + fmtMonthDay(engine.dateKey), L.W / 2, L.topBar.back.y + 36, {
+          size: 30,
+          weight: 'bold',
+        });
+      } else {
+        text('第 ' + engine.levelId + ' 关', L.W / 2, L.topBar.back.y + 36, {
+          size: 34,
+          weight: 'bold',
+        });
+      }
 
       // 牌堆区：背景板 + 牌堆 + 消除收尾
       Render.drawPile(ctx, engine, L, assets, fx, {
@@ -766,6 +906,20 @@
           }
           case 'won': {
             result = { win: true, t0: now + 250, starsPlayed: 0, confetti: false };
+            // R-101 每日挑战打卡：按「开局日期」写 ddx_daily（跨日对局记到开局日期）；
+            // 同日重玩取最高星/最佳用时（updateDaily 内合并）；普通关不走此分支。
+            if (engine.mode === 'daily' && evt.dateKey) {
+              dailyData = Daily.updateDaily(dailyData, evt.dateKey, {
+                stars: engine.starsEarned,
+                timeMs: engine.getElapsedMs(),
+              });
+              storage.saveDaily(dailyData);
+              dailyResultInfo = {
+                dateKey: evt.dateKey,
+                streak: dailyData.streak,
+                stars: engine.starsEarned,
+              };
+            }
             break;
           }
           case 'lost': {
@@ -823,6 +977,16 @@
 
       if (r.win) {
         text('通关！', L.W / 2, py + 110, { size: 88, weight: 'bold', color: '#FF9F43' });
+        // R-101 每日挑战结算标题变体（复用现有结算面板）：日期 + 打卡天数
+        if (engine.mode === 'daily' && engine.dateKey) {
+          const streak = dailyResultInfo ? dailyResultInfo.streak : dailyData.streak;
+          text(
+            '每日挑战 · ' + fmtMonthDay(engine.dateKey) + ' · 连续打卡 ' + streak + ' 天',
+            L.W / 2,
+            py + 170,
+            { size: 28, color: '#8D6E63' }
+          );
+        }
         // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms）
         const stars = engine.starsEarned;
         const sw = 120;
@@ -870,14 +1034,23 @@
           r.confetti = true;
           fx.startConfetti(now);
         }
-        imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '下一关', 'primary', () => {
-          audio.play('button');
-          startLevel(engine.levelId + 1);
-        });
-        imgButton('resultReplay', L.W / 2 - 150, py + 616, 300, 104, '重玩', 'secondary', () => {
-          audio.play('button');
-          startLevel(engine.levelId);
-        });
+        // R-101：每日挑战无「下一关」——主按钮为「再玩一次」（按当前日期重开），
+        // 次按钮「重玩」省略；普通关行为不变。
+        if (engine.mode === 'daily') {
+          imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '再玩一次', 'primary', () => {
+            audio.play('button');
+            startDaily();
+          });
+        } else {
+          imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '下一关', 'primary', () => {
+            audio.play('button');
+            startLevel(engine.levelId + 1);
+          });
+          imgButton('resultReplay', L.W / 2 - 150, py + 616, 300, 104, '重玩', 'secondary', () => {
+            audio.play('button');
+            startLevel(engine.levelId);
+          });
+        }
         text('返回主界面', L.W / 2, py + 756, { size: 32, color: '#8D6E63' });
         addRegion('resultMenuWin', L.W / 2 - 110, py + 716, 220, 80, () => {
           audio.play('button');
@@ -887,9 +1060,18 @@
       } else {
         text('槽位已满', L.W / 2, py + 140, { size: 72, weight: 'bold', color: '#FF6B6B' });
         text('差一点！调整顺序再试试', L.W / 2, py + 240, { size: 32, color: '#8D6E63' });
+        // R-101 每日挑战失败变体：日期行 + 「失败不打卡、可立即重试」提示（复用现有面板）
+        if (engine.mode === 'daily' && engine.dateKey) {
+          text(
+            '每日挑战 · ' + fmtMonthDay(engine.dateKey) + ' · 本局不打卡，可立即重试',
+            L.W / 2,
+            py + 300,
+            { size: 26, color: '#8D6E63' }
+          );
+        }
         imgButton('resultRetry', L.W / 2 - 150, py + 400, 300, 104, '再来一次', 'primary', () => {
           audio.play('button');
-          startLevel(engine.levelId);
+          restartCurrent();
         });
         const rescue = engine.rescueItem();
         if (rescue) {
@@ -1006,7 +1188,7 @@
         imgButton('pauseRestart', L.W / 2 - 150, py + 254, 300, 88, '重开本关', 'secondary', () => {
           audio.play('button');
           dialog = null;
-          startLevel(engine.levelId);
+          restartCurrent();
         });
         imgButton('pauseMenu', L.W / 2 - 150, py + 358, 300, 88, '回主页', 'secondary', () => {
           audio.play('button');
@@ -1099,6 +1281,8 @@
       pressedTile = null;
       fx.stopConfetti();
       save = storage.load(); // 重新读取（胜利/挽救后已写入）
+      dailyData = storage.loadDaily(); // R-101：回主界面重读打卡数据（今日态随今日 dateKey 每帧重算）
+      dailyResultInfo = null;
       transition = { t0: nowMs() };
       if (savedToast) showToast('进度已保存');
     }
@@ -1233,6 +1417,10 @@
         return toClient(x0 + col * (circle + gap) + circle / 2, 942 + menuShift() + row * 112 + circle / 2);
       }
       if (kind === 'start') return toClient(375, 760);
+      if (kind === 'dailyEntry') {
+        // R-101 每日挑战入口卡片中心（顶带固定落位，无高屏 shift）
+        return toClient(DAILY_CARD.x + DAILY_CARD.w / 2, DAILY_CARD.y + DAILY_CARD.h / 2);
+      }
       if (kind === 'rulesEntry') return toClient(375, 1196 + menuShift());
       if (kind === 'privacyEntry') {
         const bottomY = layout.logicalH - layout.safeBottomL - 76;
@@ -1271,6 +1459,7 @@
           retry: ['resultRetry', 0],
           rescue: ['resultRescue', 0],
           menu: ['resultMenu', 0],
+          menuWin: ['resultMenuWin', 0], // 胜利面板「返回主界面」（普通关/每日挑战同区域 id）
         };
         const entry = map[arg];
         if (!entry) return null;
@@ -1356,6 +1545,7 @@
         return result;
       },
       startLevel,
+      startDaily, // R-101：每日挑战开局（E2E/自检钩子）
       goMenu,
       pauseOnHide,
       useItem,
@@ -1373,6 +1563,10 @@
         getLayout: () => layout,
         getSave: () => save,
         getPrivacyLayout: () => privacyLayout(),
+        // R-101：入口卡片几何与今日态（E2E 布局/状态断言用）
+        getDailyCard: () => DAILY_CARD,
+        getDailyStatus: () => dailyStatusInfo(),
+        getDailyData: () => dailyData,
       },
     };
   }

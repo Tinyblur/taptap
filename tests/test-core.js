@@ -14,6 +14,7 @@ const Items = require('../src/js/core/items.js');
 const Stars = require('../src/js/core/stars.js');
 const Storage = require('../src/js/core/storage.js');
 const Gen = require('../src/js/core/generator.js');
+const Daily = require('../src/js/core/daily.js');
 
 __file('core/rng');
 __register('makeRng: 同种子结果一致，shuffle 为同一元素集合', () => {
@@ -405,4 +406,233 @@ __register('星级规则（ued-spec §9 定稿）：仅按道具次数，与用�
   assert.strictEqual(Stars.fromItemUses(0), 3);
   assert.strictEqual(Stars.fromItemUses(1), 2);
   assert.strictEqual(Stars.fromItemUses(2), 1);
+});
+
+// ============================================================ R-101 每日挑战（v1.1）
+__file('core/daily（R-101 每日挑战纯函数）');
+
+__register('D-01 dateKey：北京时间 UTC+8 自然日边界（UTC 零点不算跨日，北京零点才换日）', () => {
+  // UTC 16:00 = 北京次日 00:00 → 已换日
+  assert.strictEqual(Daily.dateKey(Date.parse('2026-12-19T16:00:00Z')), '2026-12-20');
+  // UTC 15:59:59 = 北京 23:59:59 → 未换日
+  assert.strictEqual(Daily.dateKey(Date.parse('2026-12-19T15:59:59Z')), '2026-12-19');
+  // UTC 00:00 = 北京 08:00 → 当日（UTC 零点不是北京零点）
+  assert.strictEqual(Daily.dateKey(Date.parse('2026-12-19T00:00:00Z')), '2026-12-19');
+  // 跨年/跨月边界
+  assert.strictEqual(Daily.dateKey(Date.parse('2026-12-31T16:00:00Z')), '2027-01-01');
+  assert.strictEqual(Daily.dateKey(Date.parse('2026-01-31T16:00:00Z')), '2026-02-01');
+  // 与规格公式逐字一致：new Date(now + 8h).toISOString().slice(0,10)
+  const now = Date.parse('2026-06-15T07:30:00Z');
+  assert.strictEqual(Daily.dateKey(now), new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10));
+});
+
+__register('D-01 dateKey 与运行环境本地时区无关（纯 UTC+8 偏移计算）', () => {
+  // 同一时刻在任何本地时区下键值一致：直接对比公式实现（实现即规格公式，无本地时间 API）
+  const now = Date.parse('2026-12-19T20:00:00Z'); // 北京 12-20 04:00
+  const expect = new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  assert.strictEqual(Daily.dateKey(now), expect);
+  assert.strictEqual(expect, '2026-12-20');
+  // 缺省参数取当前时间，且不抛错、格式合法
+  const k = Daily.dateKey();
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(k), 'dateKey() 缺省应返回合法日期键');
+});
+
+__register('seedFor：种子规则 daily-{dateKey}（R-101）', () => {
+  assert.strictEqual(Daily.seedFor('2026-12-20'), 'daily-2026-12-20');
+  assert.strictEqual(Daily.seedFor('2027-01-01'), 'daily-2027-01-01');
+});
+
+__register('D-04 getConfig 与 src/config/levels/daily.json 同源一致', () => {
+  const file = JSON.parse(
+    fs.readFileSync(path.join(__dirname, '../src/config/levels/daily.json'), 'utf8')
+  );
+  assert.deepStrictEqual(Daily.getConfig(), file);
+  const c = Daily.getConfig();
+  assert.strictEqual(c.mode, 'daily');
+  assert.strictEqual(c.layers, 4);
+  assert.strictEqual(c.tileTypes, 8);
+  assert.strictEqual(c.tilesPerType, 12);
+  assert.strictEqual(c.tileTypes * c.tilesPerType, 96);
+  assert.strictEqual(c.tilesPerType % 3, 0, '每种牌数为 3 的倍数');
+  assert.strictEqual(c.occlusion, 'high');
+  assert.deepStrictEqual(c.items, { undo: 1, shuffle: 1, hint: 2, out: 1 });
+  // getConfig 返回深拷贝：改动不影响内部常量
+  c.items.undo = 99;
+  assert.strictEqual(Daily.getConfig().items.undo, 1);
+});
+
+__register('D-02/D-03 牌面确定性：同 dateKey 两次生成逐一相同，不同日期不同', () => {
+  const cfg = Daily.getConfig();
+  const sig = (key) =>
+    Gen.generateLevel(cfg, { seed: Daily.seedFor(key) })
+      .tiles.map((t) => [t.id, t.type, t.x, t.y, t.layer].join(':'))
+      .join('|');
+  const a1 = sig('2026-12-20');
+  const a2 = sig('2026-12-20'); // 同种子（模拟不同页面实例/进程）
+  assert.strictEqual(a1, a2, '同一 dateKey 牌面必须逐一相同');
+  const b = sig('2026-12-21');
+  assert.notStrictEqual(a1, b, '不同日期牌面必须不同');
+  // 结构：96 张、8 类型 ×12（3 的倍数）、贪心可通关
+  const g = Gen.generateLevel(cfg, { seed: Daily.seedFor('2026-12-20') });
+  assert.strictEqual(g.tiles.length, 96);
+  const byType = {};
+  for (const t of g.tiles) byType[t.type] = (byType[t.type] || 0) + 1;
+  assert.strictEqual(Object.keys(byType).length, 8);
+  for (const k in byType) assert.strictEqual(byType[k], 12);
+  assert.ok(g.meta.greedyOk, '每日牌局应通过贪心通关模拟（无死局）');
+});
+
+__register('D-08 打卡状态机：首次=1 / 次日+1 / 同日不变 / 断签归 1 且历史保留', () => {
+  // ① 首次通关 → streak=1
+  let d = Daily.updateDaily(null, '2026-12-20', { stars: 3, timeMs: 87000 });
+  assert.deepStrictEqual(d, {
+    v: 1,
+    lastDone: '2026-12-20',
+    streak: 1,
+    history: { '2026-12-20': { stars: 3, timeMs: 87000 } },
+  });
+  // ② 次日通关 → streak+1，历史保留
+  d = Daily.updateDaily(d, '2026-12-21', { stars: 2, timeMs: 61000 });
+  assert.strictEqual(d.streak, 2);
+  assert.strictEqual(d.lastDone, '2026-12-21');
+  assert.ok(d.history['2026-12-20'], '历史记录保留');
+  // ③ 同日重玩 → streak 不变，取最高星与最佳（最短）用时
+  const before = JSON.parse(JSON.stringify(d));
+  d = Daily.updateDaily(d, '2026-12-21', { stars: 1, timeMs: 99000 });
+  assert.strictEqual(d.streak, 2, '同日不重复计数');
+  assert.strictEqual(d.history['2026-12-21'].stars, 2, '取最高星');
+  assert.strictEqual(d.history['2026-12-21'].timeMs, 61000, '取最佳用时');
+  d = Daily.updateDaily(d, '2026-12-21', { stars: 3, timeMs: 50000 });
+  assert.strictEqual(d.streak, 2);
+  assert.strictEqual(d.history['2026-12-21'].stars, 3);
+  assert.strictEqual(d.history['2026-12-21'].timeMs, 50000);
+  // ④ 断签（隔两天）→ streak=1，旧历史不删除
+  d = Daily.updateDaily(d, '2026-12-24', { stars: 1, timeMs: 70000 });
+  assert.strictEqual(d.streak, 1, '断签后归 1');
+  assert.strictEqual(d.lastDone, '2026-12-24');
+  assert.ok(d.history['2026-12-20'] && d.history['2026-12-21'], '断签只清零连续天数，不删除历史');
+  // ⑤ 首次（空数据对象）同样归 1
+  const e = Daily.updateDaily({ v: 1, lastDone: null, streak: 0, history: {} }, '2026-12-20', {
+    stars: 2,
+    timeMs: 1000,
+  });
+  assert.strictEqual(e.streak, 1);
+});
+
+__register('D-09 回拨时间：dateKey < lastDone 不加天、不覆盖 lastDone/streak、不写新历史', () => {
+  let d = Daily.updateDaily(null, '2026-12-20', { stars: 3, timeMs: 87000 });
+  d = Daily.updateDaily(d, '2026-12-21', { stars: 2, timeMs: 61000 }); // streak=2
+  const snap = JSON.parse(JSON.stringify(d));
+  // 回拨到昨天/前天并「通关」
+  d = Daily.updateDaily(d, '2026-12-20', { stars: 3, timeMs: 1000 });
+  assert.deepStrictEqual(d, snap, '回拨日不更新打卡（streak/lastDone/history 原样）');
+  d = Daily.updateDaily(d, '2026-12-19', { stars: 1, timeMs: 2000 });
+  assert.deepStrictEqual(d, snap);
+  assert.strictEqual(d.streak, 2);
+  assert.strictEqual(d.lastDone, '2026-12-21');
+});
+
+__register('D-12② history 31 天裁剪：写入时只保留最近 31 天', () => {
+  let d = null;
+  // 连续打卡 40 天（2026-11-01 起），每天 +1 → streak 应到 40
+  let key = '2026-11-01';
+  for (let i = 0; i < 40; i++) {
+    d = Daily.updateDaily(d, key, { stars: 1 + (i % 3), timeMs: 1000 + i });
+    key = Daily.addDays(key, 1);
+  }
+  assert.strictEqual(d.streak, 40);
+  const keys = Object.keys(d.history).sort();
+  assert.strictEqual(keys.length, Daily.HISTORY_LIMIT, '历史裁剪为最近 31 天');
+  assert.strictEqual(Daily.HISTORY_LIMIT, 31);
+  assert.strictEqual(keys[0], '2026-11-10', '保留的是最近 31 天（11-10 ~ 12-10）');
+  assert.strictEqual(keys[keys.length - 1], '2026-12-10');
+  assert.ok(!d.history['2026-11-01'], '最早的历史被裁剪');
+});
+
+__register('updateDaily 纯函数：不修改传入对象；isTodayDone 判定', () => {
+  const prev = { v: 1, lastDone: '2026-12-20', streak: 1, history: { '2026-12-20': { stars: 2, timeMs: 5000 } } };
+  const snap = JSON.parse(JSON.stringify(prev));
+  const next = Daily.updateDaily(prev, '2026-12-21', { stars: 3, timeMs: 6000 });
+  assert.deepStrictEqual(prev, snap, '不得修改输入');
+  assert.notStrictEqual(next, prev);
+  assert.strictEqual(Daily.isTodayDone(next, '2026-12-21'), true);
+  assert.strictEqual(Daily.isTodayDone(next, '2026-12-20'), true, '历史日同样有记录');
+  assert.strictEqual(Daily.isTodayDone(next, '2026-12-22'), false);
+  assert.strictEqual(Daily.isTodayDone(null, '2026-12-21'), false);
+  assert.strictEqual(Daily.isTodayDone({}, '2026-12-21'), false);
+  // 非法 dateKey 原样返回（容错）
+  const bad = Daily.updateDaily(prev, 'not-a-date', { stars: 3, timeMs: 1 });
+  assert.deepStrictEqual(bad, prev);
+});
+
+__register('addDays：UTC 解析跨月/跨年/闰日', () => {
+  assert.strictEqual(Daily.addDays('2026-12-31', 1), '2027-01-01');
+  assert.strictEqual(Daily.addDays('2026-01-31', 1), '2026-02-01');
+  assert.strictEqual(Daily.addDays('2028-02-28', 1), '2028-02-29', '闰年');
+  assert.strictEqual(Daily.addDays('2026-03-01', -1), '2026-02-28');
+  assert.strictEqual(Daily.addDays('2026-12-20', -1), '2026-12-19');
+});
+
+__file('core/storage ddx_daily（R-101 存档读写与容错降级）');
+
+__register('ddx_daily 键名与结构：{"v":1,"lastDone","streak","history"}，不触碰旧 key', () => {
+  assert.strictEqual(Storage.KEY_DAILY, 'ddx_daily');
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  // 默认空数据
+  let d = st.loadDaily();
+  assert.deepStrictEqual(d, { v: 1, lastDone: null, streak: 0, history: {} });
+  // 写入/读回
+  d = Daily.updateDaily(d, '2026-12-20', { stars: 3, timeMs: 87000 });
+  st.saveDaily(d);
+  assert.ok(impl._map.has('ddx_daily'));
+  assert.ok(!impl._map.has('ddx_progress') && !impl._map.has('ddx_stars'), '不写旧 key');
+  const re = st.loadDaily();
+  assert.deepStrictEqual(re, d);
+  assert.deepStrictEqual(JSON.parse(impl.getItem('ddx_daily')), {
+    v: 1,
+    lastDone: '2026-12-20',
+    streak: 1,
+    history: { '2026-12-20': { stars: 3, timeMs: 87000 } },
+  });
+  // 旧 key 读写不受影响（回归）
+  let save = st.load();
+  save = st.recordWin(save, 1, 3);
+  assert.strictEqual(st.loadDaily().streak, 1, '普通关存档不影响每日数据');
+});
+
+__register('D-12③ ddx_daily 损坏/非法时静默降级为默认值，不抛错', () => {
+  const impl = fakeStorage();
+  impl.setItem('ddx_daily', '{broken json!!');
+  let st = Storage.createStorage(impl);
+  assert.deepStrictEqual(st.loadDaily(), { v: 1, lastDone: null, streak: 0, history: {} });
+  // 结构字段非法逐项过滤
+  impl.setItem(
+    'ddx_daily',
+    JSON.stringify({
+      v: 1,
+      lastDone: 123,
+      streak: 'x',
+      history: { 'bad-key': { stars: 9 }, '2026-12-20': { stars: 7, timeMs: -5 }, '2026-12-21': 5 },
+    })
+  );
+  st = Storage.createStorage(impl);
+  assert.deepStrictEqual(st.loadDaily(), { v: 1, lastDone: null, streak: 0, history: { '2026-12-20': { stars: 3, timeMs: 0 } } });
+  // storage 实现抛异常（隐私模式等）→ 同样降级
+  const throwing = {
+    getItem: () => {
+      throw new Error('denied');
+    },
+    setItem: () => {
+      throw new Error('denied');
+    },
+  };
+  const st2 = Storage.createStorage(throwing);
+  assert.deepStrictEqual(st2.loadDaily(), { v: 1, lastDone: null, streak: 0, history: {} });
+  st2.saveDaily({ v: 1, lastDone: '2026-12-20', streak: 1, history: {} }); // 不抛错
+  // 普通存档 load 不受每日数据影响
+  const impl2 = fakeStorage();
+  impl2.setItem('ddx_daily', '???');
+  const st3 = Storage.createStorage(impl2);
+  assert.deepStrictEqual(st3.load(), { v: 1, unlocked: 1, best: {}, muted: false });
 });

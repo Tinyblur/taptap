@@ -15,6 +15,8 @@
  *     getElapsedMs() 结算冻结为真实值；失败面板按 ued-spec §3.3 失败态表不含用时元素）
  *   → ued-spec v1.3 §3.1 S1 布局三档复验（375×667/390×844/428×926：start_bg 恒 1:1 落位、
  *     卖点/按钮间距保证、高屏弹性分配 extra/2、底部色带无缝、跨档牌匾恒定）。
+ *   → v1.1 R-101 每日挑战（test-plan §8.1 D-02~D-14）：入口卡片今日态/确定性/打卡状态机
+ *     （连续/同日最高星/失败不打卡）/跨日结算归属与入口刷新/存档损坏降级/全程无外网请求。
  */
 'use strict';
 
@@ -70,6 +72,7 @@ class Cdp {
     this.nextId = 1;
     this.pending = new Map();
     this.pageErrors = [];
+    this.requests = []; // Network.requestWillBeSent URL 记录（R-101 D-14 无外网请求断言）
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id !== undefined && this.pending.has(msg.id)) {
@@ -84,6 +87,9 @@ class Cdp {
         }
         if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
           this.pageErrors.push(msg.params.entry.text);
+        }
+        if (msg.method === 'Network.requestWillBeSent' && msg.params && msg.params.request) {
+          this.requests.push(msg.params.request.url);
         }
       }
     });
@@ -177,6 +183,79 @@ const INJECT_HELPERS = `
     },
     state() { return window.__ddx.game.state; },
     sceneState() { return { screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog, result: window.__ddx.scenes.result ? { win: window.__ddx.scenes.result.win } : null }; },
+    // R-101 每日挑战：生成器贪心通关模拟的页内移植（与 core/generator.js simulateOnce 同规则），
+    // 返回一条可通关的出牌序列（tile id，按序真实触摸即可复现通关）。确定性贪心单策略在
+    // 96 张高遮挡局可能死局，故按多个 tie-break 种子模拟，取首个可通关序列。
+    dailyWinMoves(maxSeeds) {
+      const D = window.DDX;
+      const tiles = window.__ddx.game.tiles;
+      const Occ = D.Occlusion;
+      function simMoves(tiles, rng) {
+        const n = tiles.length;
+        const covers = new Array(n);
+        for (let i = 0; i < n; i++) covers[i] = [];
+        const coveredCount = new Int32Array(n);
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < n; j++) {
+            if (i === j) continue;
+            if (tiles[i].layer > tiles[j].layer && Occ.rectsIntersect(tiles[i], tiles[j])) {
+              covers[i].push(j);
+              coveredCount[j]++;
+            }
+          }
+        }
+        const inPlay = new Uint8Array(n).fill(1);
+        const clickableCount = Object.create(null);
+        for (let i = 0; i < n; i++) {
+          if (coveredCount[i] === 0) {
+            const t = tiles[i].type;
+            clickableCount[t] = (clickableCount[t] || 0) + 1;
+          }
+        }
+        const slotCount = Object.create(null);
+        let slotTotal = 0;
+        let remaining = n;
+        const moves = [];
+        while (remaining > 0) {
+          let bestScore = -1;
+          let bestTies = [];
+          for (let i = 0; i < n; i++) {
+            if (!inPlay[i] || coveredCount[i] !== 0) continue;
+            const type = tiles[i].type;
+            const sc = slotCount[type] || 0;
+            let score = clickableCount[type] || 0;
+            if (sc >= 2) score += 1000;
+            else if (sc === 1) score += 100;
+            if (score > bestScore) { bestScore = score; bestTies = [i]; }
+            else if (score === bestScore) bestTies.push(i);
+          }
+          if (bestTies.length === 0) return null;
+          const pick = bestTies.length === 1 ? bestTies[0] : rng.pick(bestTies);
+          const type = tiles[pick].type;
+          inPlay[pick] = 0;
+          remaining--;
+          moves.push(tiles[pick].id);
+          clickableCount[type] = (clickableCount[type] || 1) - 1;
+          for (const j of covers[pick]) {
+            coveredCount[j]--;
+            if (coveredCount[j] === 0) {
+              const tj = tiles[j].type;
+              clickableCount[tj] = (clickableCount[tj] || 0) + 1;
+            }
+          }
+          slotCount[type] = (slotCount[type] || 0) + 1;
+          slotTotal++;
+          if (slotCount[type] >= 3) { slotCount[type] = 0; slotTotal -= 3; }
+          if (slotTotal >= 7) return null;
+        }
+        return moves;
+      }
+      for (let s = 1; s <= (maxSeeds || 8); s++) {
+        const moves = simMoves(tiles, D.Rng.makeRng(s * 7919 + 17));
+        if (moves) return { won: true, seed: s, moves: moves };
+      }
+      return { won: false };
+    },
   };
   true;
 `;
@@ -197,6 +276,29 @@ const TEXT_RECORDER = `(() => {
   window.__fillTexts.length = 0; // 清零重新记录
   return true;
 })()`;
+
+// R-101 每日挑战 E2E 页内助手：强制满槽失败 / Date.now 平移（通关走 INJECT_HELPERS.dailyWinMoves 模拟-回放）。
+const DAILY_FORCE_LOSE = `(() => {
+  const g = window.__ddx.game;
+  const slotCount = {};
+  let guard = 0;
+  while (g.status === 'playing' && guard++ < 300) {
+    const clickable = g.clickableTiles();
+    if (!clickable.length) break;
+    // 只挑槽内计数 <2 的牌：7 张塞满且无 3 可消 → 失败
+    const target = clickable.find((t) => (slotCount[t.type] || 0) < 2);
+    if (!target) break;
+    slotCount[target.type] = (slotCount[target.type] || 0) + 1;
+    g.tapPileTile(target.id);
+  }
+  return { status: g.status, slotLen: g.slot.tiles.length };
+})()`;
+
+const DATE_SHIFT_SET = `(shiftMs) => {
+  if (!window.__ddxDateOrig) window.__ddxDateOrig = Date.now;
+  Date.now = () => window.__ddxDateOrig() + (shiftMs || 0);
+  return true;
+}`;
 
 // ---------------- S1 布局扫描表达式（ued-spec v1.3 §3.1；主流程与三档复验复用） ----------------
 
@@ -952,6 +1054,348 @@ async function main() {
     await simulateVisibility('visible'); // 还原可见性覆写
     await sleep(150);
 
+    // ---------------- R-101 每日挑战（v1.1）：入口/确定性/打卡/失败/跨日/无网络 ----------------
+    console.log('\n[E2E 每日挑战 R-101]');
+    const LOCAL_REQ = (u) => /^http:\/\/127\.0\.0\.1:8123\//.test(u) || /^(data|blob):/.test(u);
+
+    // D-14 无网络请求：开启 Network 监控 + 注入「昨日已打卡」存档后重载，捕获完整启动请求
+    await cdp.send('Network.enable');
+    const seeded = await cdp.eval(`(() => {
+      const D = window.DDX.Daily;
+      const today = D.dateKey();
+      const y = D.addDays(today, -1);
+      localStorage.setItem('ddx_daily', JSON.stringify({
+        v: 1, lastDone: y, streak: 5, history: { [y]: { stars: 3, timeMs: 61000 } },
+      }));
+      return { today, y };
+    })()`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyD = false;
+    const tD0 = Date.now();
+    while (Date.now() - tD0 < 20000) {
+      readyD = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyD) break;
+      await sleep(150);
+    }
+    await cdp.eval(INJECT_HELPERS);
+    await cdp.eval(TEXT_RECORDER);
+    check('每日挑战段：重载就绪', readyD === true);
+    const bootReqs = cdp.requests.slice();
+    cdp.requests.length = 0;
+    check(
+      'D-14 启动全部请求均为本地资源（无外网请求）',
+      bootReqs.length > 5 && bootReqs.every(LOCAL_REQ),
+      bootReqs.filter((u) => !LOCAL_REQ(u)).slice(0, 3).join(' | ')
+    );
+
+    // D-05/D-11 入口卡片：昨日已打卡 → 「连续 5 天 · 今日待打卡」；进度行保留
+    await sleep(400);
+    let menuTexts = await cdp.eval('window.__fillTexts');
+    const mdSeeded = seeded.today.slice(5, 7) + '月' + seeded.today.slice(8, 10) + '日';
+    check(
+      'D-05/D-11 入口卡片：昨日已打卡未打卡今日 → 「连续 5 天 · 今日待打卡」',
+      menuTexts.some((t) => t === '连续 5 天 · 今日待打卡') &&
+        menuTexts.some((t) => t === '每日挑战 · ' + mdSeeded),
+      JSON.stringify(menuTexts.filter((t) => t.indexOf('每日挑战') === 0 || t.indexOf('连续') === 0 || t.indexOf('待打卡') >= 0))
+    );
+    check('主界面进度行保留（布局回归）', menuTexts.some((t) => t.indexOf('进度：') === 0));
+
+    // G-06 入口卡片几何：不与合规落位（12+ 徽标/忠告面板）及开始按钮重叠、不出屏
+    const cardGeom = await cdp.eval(`(() => {
+      const c = window.__ddx.scenes._internals.getDailyCard();
+      const L = window.__ddx.scenes._internals.getLayout();
+      const badge = { x: L.W - 32 - 92, y: L.safeTopL + 20, w: 92, h: 52 };
+      const advice = { x: 115, y: 210, w: 520, h: 158 };
+      const start = { x: 135, y: 700, w: 480, h: 120 };
+      const inter = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+      return {
+        card: c,
+        overlapBadge: inter(c, badge),
+        overlapAdvice: inter(c, advice),
+        overlapStart: inter(c, start),
+        onScreen: c.y >= 0 && c.y + c.h <= L.logicalH && c.x >= 0 && c.x + c.w <= L.W,
+      };
+    })()`);
+    check(
+      'G-06 每日入口卡片不与合规落位/开始按钮重叠且完整在屏内',
+      cardGeom.onScreen && !cardGeom.overlapBadge && !cardGeom.overlapAdvice && !cardGeom.overlapStart,
+      JSON.stringify(cardGeom)
+    );
+    // 卡片实际绘制像素：白底 + 主色描边（占位版式用既有组件配色）
+    const cardPix = await cdp.eval(`(() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const L = window.__ddx.scenes._internals.getLayout();
+      const c = window.__ddx.scenes._internals.getDailyCard();
+      const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+      const near = (r, g, b, R, G, B, tol) => Math.abs(r-R) <= tol && Math.abs(g-G) <= tol && Math.abs(b-B) <= tol;
+      function scan(lx, ly, lw, lh, match) {
+        const x0 = Math.max(0, Math.floor((lx + L.offX) * k));
+        const y0 = Math.max(0, Math.floor((ly + L.offY) * k));
+        const x1 = Math.min(canvas.width, Math.ceil((lx + lw + L.offX) * k));
+        const y1 = Math.min(canvas.height, Math.ceil((ly + lh + L.offY) * k));
+        if (x1 <= x0 || y1 <= y0) return -1;
+        const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (match(d[i], d[i+1], d[i+2])) n++;
+        return n;
+      }
+      return {
+        // 卡片内部白底（避开文字/图标带）
+        white: scan(c.x + 8, c.y + 6, c.w - 16, c.h - 12, (r, g, b) => r > 244 && g > 240 && b > 232),
+        // 描边带（顶边 3px 主色）
+        stroke: scan(c.x, c.y, c.w, 6, (r, g, b) => near(r, g, b, 255, 159, 67, 42)),
+      };
+    })()`);
+    check(
+      'D-05 每日入口卡片已实际绘制（白底卡片 + 主色描边像素）',
+      cardPix.white > 8000 && cardPix.stroke > 300,
+      JSON.stringify(cardPix)
+    );
+
+    // D-04 daily.json 不占关卡编号：levels 仍 1–10，dailyConfig.mode='daily'
+    const cfgInfo = await cdp.eval(`(() => {
+      const keys = Object.keys(window.__ddx.levels).sort();
+      const dc = window.__ddx.dailyConfig;
+      return { keys, mode: dc && dc.mode, total: dc && dc.tileTypes * dc.tilesPerType };
+    })()`);
+    check(
+      'D-04 LEVEL_COUNT 不变（1–10 关）且 daily.json 独立加载',
+      cfgInfo.keys.length === 10 &&
+        ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].every((k) => cfgInfo.keys.indexOf(k) >= 0) &&
+        cfgInfo.mode === 'daily' && cfgInfo.total === 96,
+      JSON.stringify(cfgInfo)
+    );
+
+    // D-05 点击入口 → 每日对局：种子/牌数/道具/开局日期
+    const todayKey = seeded.today;
+    await cdp.touchAt('dailyEntry');
+    await sleep(300);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    st = await cdp.eval('window.__e2e.state()');
+    check(
+      'D-05 点击入口即用今日种子开局（daily 模式、96 张、道具按 daily.json）',
+      sceneState.screen === 'game' && st.mode === 'daily' && st.dateKey === todayKey &&
+        st.pileCount === 96 && st.items.undo === 1 && st.items.shuffle === 1 &&
+        st.items.hint === 2 && st.items.out === 1,
+      JSON.stringify(st)
+    );
+    await cdp.eval(TEXT_RECORDER); // 重挂（开局后帧文本）
+    await sleep(350);
+    const gameTexts = await cdp.eval('window.__fillTexts');
+    const mdNow = todayKey.slice(5, 7) + '月' + todayKey.slice(8, 10) + '日'; // 两位补零（ued-spec v1.4 §11.1）
+    check(
+      'D-06 对局标题行「每日挑战 · MM月DD日」（按开局日期）',
+      gameTexts.some((t) => t === '每日挑战 · ' + mdNow),
+      JSON.stringify(gameTexts.filter((t) => t.indexOf('每日挑战') === 0))
+    );
+
+    // D-02 确定性：引擎牌面 == 今日种子直接生成的牌面（逐一相同）
+    const sigInfo = await cdp.eval(`(() => {
+      const D = window.DDX.Daily;
+      const g = window.__ddx.game;
+      const sig = (tiles) => tiles.map((t) => [t.id, t.type, t.x, t.y, t.layer].join(':')).join('|');
+      const gen = window.DDX.Generator.generateLevel(window.__ddx.dailyConfig || D.getConfig(), {
+        seed: D.seedFor(D.dateKey()),
+      });
+      const other = window.DDX.Generator.generateLevel(window.__ddx.dailyConfig || D.getConfig(), {
+        seed: D.seedFor(D.addDays(D.dateKey(), 1)),
+      });
+      return { same: sig(g.tiles) === sig(gen.tiles), diffDay: sig(gen.tiles) !== sig(other.tiles) };
+    })()`);
+    check('D-02 牌面确定性：引擎牌面与今日种子生成逐一相同', sigInfo.same === true);
+    check('D-03 不同日期牌面不同', sigInfo.diffDay === true);
+
+    // D-13 普通关存档基线（每日流程前后比对）
+    const normalSaveBefore = await cdp.eval(`({
+      p: localStorage.getItem('ddx_progress'),
+      s: localStorage.getItem('ddx_stars'),
+    })`);
+
+    // D-07/D-08 真实触摸通关 → 打卡：streak 5→6、lastDone=今日、history 写入；普通关存档不变
+    await sleep(1100); // 保证对局时长 ≥1s（结算「用时」非 0）
+    // 模拟-回放通关：生成器贪心模拟（同规则）算出可通关序列后逐张真实触摸。
+    // 确定性单策略贪心在 96 张高遮挡局可能死局，故按多个 tie-break 种子取首个可通关序列。
+    const dailySimWin = async () => {
+      const sim = await cdp.eval('window.__e2e.dailyWinMoves(8)');
+      if (!sim || !sim.won) return { error: '模拟未找到通关序列' };
+      for (const id of sim.moves) {
+        await cdp.touchAt('tile', id);
+        await sleep(6);
+      }
+      await sleep(150);
+      return cdp.eval('window.__e2e.state()');
+    };
+    const wonInfo = await dailySimWin();
+    check('D-07 每日挑战真实触摸通关（status=won）', !!wonInfo && wonInfo.status === 'won', JSON.stringify(wonInfo));
+    await sleep(1200); // 结算面板 + 星星动画
+    const dailyAfterWin = await cdp.eval(`JSON.parse(localStorage.getItem('ddx_daily') || 'null')`);
+    check(
+      'D-08 首次连续打卡：streak 5→6、lastDone=今日、history 记录星级/用时',
+      !!dailyAfterWin && dailyAfterWin.lastDone === todayKey && dailyAfterWin.streak === 6 &&
+        !!dailyAfterWin.history[todayKey] && dailyAfterWin.history[todayKey].stars >= 1 &&
+        dailyAfterWin.history[todayKey].timeMs > 0,
+      JSON.stringify(dailyAfterWin)
+    );
+    const normalSaveAfter = await cdp.eval(`({
+      p: localStorage.getItem('ddx_progress'),
+      s: localStorage.getItem('ddx_stars'),
+    })`);
+    check(
+      'D-13 每日通关不影响普通关解锁/星级存档',
+      normalSaveAfter.p === normalSaveBefore.p && normalSaveAfter.s === normalSaveBefore.s,
+      JSON.stringify({ before: normalSaveBefore, after: normalSaveAfter })
+    );
+    // D-06 结算面板每日变体（复用现有面板）：标题变体 + 「再玩一次」
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const winTexts = await cdp.eval('window.__fillTexts');
+    check(
+      'D-06 结算面板每日变体：日期/打卡天数行 + 「再玩一次」主按钮',
+      winTexts.some((t) => t.indexOf('每日挑战 · ') === 0 && t.indexOf('连续打卡 6 天') > 0) &&
+        winTexts.some((t) => t === '再玩一次'),
+      JSON.stringify(winTexts.filter((t) => t.indexOf('每日挑战') === 0 || t === '再玩一次' || t === '下一关'))
+    );
+    check(
+      'item23 口径回归：每日结算「用时」非 0 秒',
+      winTexts.some((t) => /^用时 \d+s$/.test(t) && parseInt(t.replace(/\D/g, ''), 10) >= 1),
+      JSON.stringify(winTexts.filter((t) => t.indexOf('用时') === 0))
+    );
+
+    // D-05 C 态：通关后回主界面 → 卡片显示今日已通关（星组 + 连续 N 天 · 最佳 mm:ss，v1.4 §11.1）
+    await cdp.touchAt('result', 'menuWin');
+    await sleep(300);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const menuCTexts = await cdp.eval('window.__fillTexts');
+    check(
+      'D-05 入口卡片 C 态：今日已通关（星组 + 连续 6 天 · 最佳 mm:ss）',
+      menuCTexts.some((t) => /^连续 6 天 · 最佳 \d{2}:\d{2}$/.test(t)),
+      JSON.stringify(menuCTexts.filter((t) => t.indexOf('连续') === 0 || t.indexOf('每日挑战') === 0))
+    );
+
+    // D-07 同日重玩取最高星：从入口再入（同一今日种子局），再用 1 次道具通关（2 星）→ history 仍 3 星、用时取最佳
+    await cdp.touchAt('dailyEntry');
+    await sleep(300);
+    st = await cdp.eval('window.__e2e.state()');
+    check('D-07 重入每日挑战仍为今日同一种子局', st.status === 'playing' && st.mode === 'daily' && st.pileCount === 96, JSON.stringify(st));
+    const timeBefore = dailyAfterWin.history[todayKey].timeMs;
+    await cdp.touchAt('item', 'hint'); // 用 1 次提示 → 本局 2 星
+    await sleep(200);
+    const hintUsed = await cdp.eval('window.__e2e.state()');
+    check('每日道具按局发放可用（提示 2→1）', hintUsed.items.hint === 1, JSON.stringify(hintUsed.items));
+    const replayWin = await dailySimWin();
+    check('重玩局通关（模拟-回放，真实触摸）', !!replayWin && replayWin.status === 'won' && replayWin.starsEarned === 2, JSON.stringify(replayWin));
+    await sleep(300);
+    const dailyAfterReplay = await cdp.eval(`JSON.parse(localStorage.getItem('ddx_daily'))`);
+    check(
+      'D-07 同日重玩：streak 不变（6）、history 取最高星（3）、最佳用时不劣于上次',
+      dailyAfterReplay.streak === 6 && dailyAfterReplay.lastDone === todayKey &&
+        dailyAfterReplay.history[todayKey].stars === 3 &&
+        dailyAfterReplay.history[todayKey].timeMs > 0 &&
+        dailyAfterReplay.history[todayKey].timeMs <= timeBefore,
+      JSON.stringify(dailyAfterReplay.history[todayKey]) + ' timeBefore=' + timeBefore
+    );
+
+    // D-07 失败不打卡：重开后强制满槽失败 → ddx_daily 原样、失败面板每日变体
+    await cdp.touchAt('result', 'next');
+    await sleep(300);
+    const loseSnap = await cdp.eval(`localStorage.getItem('ddx_daily')`);
+    const loseRes = await cdp.eval(DAILY_FORCE_LOSE);
+    check('每日挑战可失败（满槽无消）', loseRes.status === 'lost', JSON.stringify(loseRes));
+    await sleep(900); // 碎裂 600ms + 面板
+    const loseDaily = await cdp.eval(`localStorage.getItem('ddx_daily')`);
+    check('D-07 失败不打卡：ddx_daily 原样不变', loseDaily === loseSnap);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const loseTexts = await cdp.eval('window.__fillTexts');
+    check(
+      'D-06 失败面板每日变体：日期行 + 可重试提示',
+      loseTexts.some((t) => t.indexOf('每日挑战 · ') === 0 && t.indexOf('可立即重试') > 0),
+      JSON.stringify(loseTexts.filter((t) => t.indexOf('每日挑战') === 0))
+    );
+
+    // D-10/D-11 跨日：按开局日期结算 + 回主界面重算今日态
+    await cdp.touchAt('result', 'menu'); // 回主页
+    await sleep(300);
+    await cdp.touchAt('dailyEntry'); // 以「真实今日」开局
+    await sleep(300);
+    st = await cdp.eval('window.__e2e.state()');
+    const startKey = st.dateKey;
+    check('跨日用例前置：以真实今日开局', st.status === 'playing' && startKey === todayKey, JSON.stringify(st));
+    await cdp.eval('(' + DATE_SHIFT_SET + ')(24 * 3600 * 1000)'); // 系统时间 +24h（跨过北京零点）
+    const crossWin = await dailySimWin();
+    check('跨日对局通关（模拟-回放）', !!crossWin && crossWin.status === 'won', JSON.stringify(crossWin));
+    await sleep(300);
+    const dailyCross = await cdp.eval(`JSON.parse(localStorage.getItem('ddx_daily'))`);
+    // 注意：此刻页面 Date.now 已被平移 +24h，次日键须在 Node 侧由开局日期推算
+    const tomorrowKey = new Date(Date.parse(startKey + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
+    check(
+      'D-10 跨日对局按开局日期结算：记到开局日（不错误记到次日）',
+      dailyCross.lastDone === startKey && !dailyCross.history[tomorrowKey] &&
+        !!dailyCross.history[startKey] && dailyCross.streak === 6,
+      JSON.stringify({ lastDone: dailyCross.lastDone, startKey, tomorrowKey, streak: dailyCross.streak })
+    );
+    // D-11 回主界面（时间已 +24h）：入口重算为「新一日」，显示连续 N 天 · 今日待打卡
+    await cdp.touchAt('result', 'menuWin'); // 胜利面板「返回主界面」
+    await sleep(300);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const crossMenuTexts = await cdp.eval('window.__fillTexts');
+    const mdTomorrow = tomorrowKey.slice(5, 7) + '月' + tomorrowKey.slice(8, 10) + '日';
+    check(
+      'D-11 跨日回主界面：入口刷新为次日日期 + 「连续 6 天 · 今日待打卡」（不提前清零）',
+      crossMenuTexts.some((t) => t === '连续 6 天 · 今日待打卡') &&
+        crossMenuTexts.some((t) => t.indexOf('每日挑战 · ' + mdTomorrow) === 0),
+      JSON.stringify(crossMenuTexts.filter((t) => t.indexOf('每日挑战') === 0 || t.indexOf('待打卡') >= 0))
+    );
+    await cdp.eval('(' + DATE_SHIFT_SET + ')(0)'); // 还原时间
+
+    // D-12③ 存档损坏静默降级：ddx_daily 非法 → 入口仍可玩、不崩溃
+    const errBefore = cdp.pageErrors.length;
+    await cdp.eval(`localStorage.setItem('ddx_daily', '{{{broken json!!')`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyC = false;
+    const tC0 = Date.now();
+    while (Date.now() - tC0 < 20000) {
+      readyC = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyC) break;
+      await sleep(150);
+    }
+    await cdp.eval(INJECT_HELPERS);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    const corruptTexts = await cdp.eval('window.__fillTexts');
+    check(
+      'D-12③ ddx_daily 损坏：静默降级不崩溃，入口显示未完成态',
+      readyC && sceneState.screen === 'menu' &&
+        corruptTexts.some((t) => t === '今日未完成 · 连续打卡 0 天'),
+      JSON.stringify({ readyC, sceneState })
+    );
+    await cdp.touchAt('dailyEntry');
+    await sleep(300);
+    st = await cdp.eval('window.__e2e.state()');
+    check('D-12③ 损坏存档下每日挑战仍可开局（只是不记忆）', st.status === 'playing' && st.pileCount === 96, JSON.stringify(st));
+    await cdp.touchAt('topbar', 'back');
+    await sleep(250);
+    await cdp.touchAt('dialog', 'quitYes');
+    await sleep(300);
+    check(
+      'D-12③ 全程无新增页面 JS 错误',
+      cdp.pageErrors.length === errBefore,
+      cdp.pageErrors.slice(errBefore, errBefore + 3).join(' | ')
+    );
+
+    // D-14 每日挑战全流程无外网请求
+    const dailyReqs = cdp.requests.slice();
+    check(
+      'D-14 每日挑战全流程请求均为本地资源',
+      dailyReqs.every(LOCAL_REQ),
+      dailyReqs.filter((u) => !LOCAL_REQ(u)).slice(0, 3).join(' | ')
+    );
+    await cdp.screenshot(path.join(SHOT_DIR, '06-daily-menu.png'));
+
     // ---------------- ued-spec v1.3 §3.1：S1 布局三档复验（375×667 / 390×844 / 428×926） ----------------
     // v1.3 修正验证：start_bg 宽适配 + 顶部锚定恒 1:1——牌匾落位全比例一致、LOGO 96px 不再
     // 随屏比缩放；高屏（logicalH>1334）extra = logicalH−1334，选关块与「怎么玩」下移 extra/2，
@@ -978,6 +1422,22 @@ async function main() {
         key + '：竖屏宽适配布局（logicalH = 屏高/屏宽 × 750）',
         layInfo.portrait === true && Math.abs(layInfo.logicalH - layInfo.expectH) < 1,
         JSON.stringify(layInfo)
+      );
+      const dailyGeom = await cdp.eval(`(() => {
+        const c = window.__ddx.scenes._internals.getDailyCard();
+        const L = window.__ddx.scenes._internals.getLayout();
+        const p = window.__ddx.scenes.clientPos('dailyEntry');
+        const rect = document.getElementById('game').getBoundingClientRect();
+        const inViewport = p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom;
+        return {
+          onScreen: c.y >= 0 && c.y + c.h <= L.logicalH && c.x >= 0 && c.x + c.w <= L.W,
+          hitInViewport: inViewport,
+        };
+      })()`);
+      check(
+        key + '：每日挑战入口卡片完整在屏内且命中区在视口内（G-06 不破版）',
+        dailyGeom.onScreen && dailyGeom.hitInViewport,
+        JSON.stringify(dailyGeom)
       );
       const logo = await cdp.eval(LOGO_PLAQUE_SCAN);
       check(

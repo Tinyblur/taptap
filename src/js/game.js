@@ -37,6 +37,8 @@
       this.status = status || 'idle'; // idle | playing | won | lost
       this.config = null;
       this.levelId = 0;
+      this.mode = 'level'; // 'level' 普通关 | 'daily' 每日挑战（R-101）
+      this.dateKey = null; // 每日挑战开局日期（跨日对局按开局日期结算）
       this.tiles = [];
       this.byId = new Map();
       this.slot = Slot.create(Slot.CAPACITY);
@@ -60,11 +62,22 @@
 
     // ---------------------------------------------------------------- 关卡
 
-    /** 开始一局（按关卡配置生成牌堆）。配置格式见 GDD 3.6。 */
-    startLevel(config) {
+    /**
+     * 开始一局（按关卡配置生成牌堆）。配置格式见 GDD 3.6。
+     * @param {object} config 关卡配置；config.mode==='daily' 时为每日挑战（R-101）
+     * @param {object} [opts] { seed?, dateKey? }
+     *   - seed：显式随机种子（每日挑战传 'daily-'+dateKey，保证同日期 deterministic）；
+     *     缺省沿用构造时的 rng（普通关行为不变）。
+     *   - dateKey：每日挑战开局日期（北京时间自然日），结算回调原样带回。
+     */
+    startLevel(config, opts) {
+      opts = opts || {};
       this.reset('playing');
       this.config = config;
-      this.levelId = config.level;
+      this.mode = config && config.mode === 'daily' ? 'daily' : 'level';
+      this.dateKey = opts.dateKey || null;
+      this.levelId = config.level || 0;
+      if (opts.seed !== undefined && opts.seed !== null) this.rng = Rng.makeRng(opts.seed);
       const gen = Generator.generateLevel(config, { rng: this.rng });
       this.tiles = gen.tiles.map((t) => Object.assign(t, { state: 'pile', fx: null }));
       this.byId = new Map(this.tiles.map((t) => [t.id, t]));
@@ -75,7 +88,13 @@
       this._tAccum = 0;
       this.paused = false;
       this.recomputeCovered();
-      this.emit({ type: 'levelStart', level: this.levelId, tiles: this.tiles.length });
+      this.emit({
+        type: 'levelStart',
+        level: this.levelId,
+        tiles: this.tiles.length,
+        mode: this.mode,
+        dateKey: this.dateKey,
+      });
       return this.tiles.length;
     }
 
@@ -162,6 +181,8 @@
       return {
         status: this.status,
         levelId: this.levelId,
+        mode: this.mode,
+        dateKey: this.dateKey,
         pileCount: this.pileCount,
         slotTypes: this.slot.tiles.map((t) => t.type),
         tempTypes: this.temp.map((t) => t.type),
@@ -419,12 +440,20 @@
         this.finalizeTime(); // 先冻结计时（守卫要求 status 仍为 playing），再置状态
         this.status = 'won';
         this.starsEarned = Stars.fromItemUses(this.itemsUsed);
-        if (this.storage && this.config) {
+        // 每日挑战不写普通关存档（ddx_progress/ddx_stars）：打卡记录由场景层按
+        // dateKey 写 ddx_daily（R-101），道具每局按 daily.json 配给、独立重置。
+        if (this.storage && this.config && this.mode !== 'daily') {
           const save = this.storage.load();
           this.storage.recordWin(save, this.levelId, this.starsEarned);
         }
         this.playSound('win'); // 结算旋律（星星逐颗音由表现层叠加 winStar）
-        this.emit({ type: 'won', stars: this.starsEarned, itemsUsed: this.itemsUsed });
+        this.emit({
+          type: 'won',
+          stars: this.starsEarned,
+          itemsUsed: this.itemsUsed,
+          mode: this.mode,
+          dateKey: this.dateKey, // 每日挑战结算归属日期（开局日期）；普通关为 null
+        });
         return;
       }
       if (Slot.isLose(this.slot)) {

@@ -20,6 +20,24 @@
     return levels;
   }
 
+  /**
+   * 每日挑战配置（R-101，v1.1）：独立文件 daily.json，不占关卡编号，LEVEL_COUNT 不变。
+   * 加载失败不阻塞启动：场景层回落 DDX.Daily.getConfig()（与 daily.json 同内容的内嵌兜底），
+   * 每日挑战入口仍可玩（仅配置来源降级），与存档容错降级风格一致。
+   */
+  async function loadDailyConfig() {
+    try {
+      const res = await fetch('config/levels/daily.json');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.warn) {
+        console.warn('[ddx] daily.json 加载失败，每日挑战使用内嵌兜底配置：', e && e.message);
+      }
+      return null;
+    }
+  }
+
   function showFatal(msg) {
     const el = document.getElementById('load-error');
     const msgEl = document.getElementById('load-error-msg');
@@ -43,6 +61,8 @@
       showFatal((e && e.message) || e);
       return;
     }
+    // 每日挑战配置（R-101）：失败不阻塞（场景层内嵌兜底）
+    const dailyConfig = await loadDailyConfig();
 
     // 视觉资产（assets/，@2x PNG；相对入口页 ../assets/）
     const loadingEl = document.getElementById('loading');
@@ -62,7 +82,7 @@
     const engine = new DDX.Game.GameEngine({ storage, audio });
 
     let scenes = null;
-    scenes = DDX.Scenes.create({ canvas, engine, assets, audio, storage, levels });
+    scenes = DDX.Scenes.create({ canvas, engine, assets, audio, storage, levels, dailyConfig });
     scenes.start();
     if (loadingEl) loadingEl.hidden = true;
 
@@ -82,6 +102,7 @@
       storage,
       assets,
       levels,
+      dailyConfig, // R-101 每日挑战配置（daily.json；加载失败为 null，场景层兜底）
       save: () => storage.load(),
       patterns: DDX.Assets.PATTERNS,
     };

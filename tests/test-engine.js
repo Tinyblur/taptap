@@ -624,3 +624,84 @@ __register('槽位满时临时区牌不可取回（防御性 guard）', () => {
   assert.strictEqual(r.reason, 'slotFull');
   assert.strictEqual(game.temp.length, 1);
 });
+// ============================================================ R-101 每日挑战（引擎层，v1.1）
+const DAILY_CFG = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../src/config/levels/daily.json'), 'utf8')
+);
+
+__file('engine/每日挑战（R-101）');
+
+function tileSig(game) {
+  return game.tiles.map((t) => [t.id, t.type, t.x, t.y, t.layer].join(':')).join('|');
+}
+
+__register('D-04 每日开局：mode=daily、96 张、道具按 daily.json 发放、levelId 不占编号', () => {
+  const { game } = makeEngine(DAILY_CFG, { seed: 1 });
+  const dk = '2026-12-20';
+  const n = game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  assert.strictEqual(n, 96);
+  assert.strictEqual(game.mode, 'daily');
+  assert.strictEqual(game.dateKey, dk);
+  assert.strictEqual(game.levelId, 0, '每日挑战不占 1–10 关编号');
+  assert.deepStrictEqual(game.items, { undo: 1, shuffle: 1, hint: 2, out: 1 });
+  assert.strictEqual(game.state.mode, 'daily');
+  assert.strictEqual(game.state.dateKey, dk);
+});
+
+__register('D-02 引擎级确定性：同 seed 两个独立引擎实例牌面逐一相同', () => {
+  const dk = '2026-12-21';
+  const a = makeEngine(DAILY_CFG, { seed: 1 });
+  const b = makeEngine(DAILY_CFG, { seed: 999 }); // 构造 seed 不同，开局 seed 相同 → 结果应相同
+  a.game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  b.game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  assert.strictEqual(tileSig(a.game), tileSig(b.game), '同一 dateKey 牌面逐一相同');
+  // 不同日期不同
+  const c = makeEngine(DAILY_CFG, { seed: 1 });
+  c.game.startLevel(DAILY_CFG, { seed: 'daily-2026-12-22', dateKey: '2026-12-22' });
+  assert.notStrictEqual(tileSig(a.game), tileSig(c.game), '不同日期牌面不同');
+});
+
+__register('D-13 每日通关不写普通关存档（ddx_progress/ddx_stars），won 事件带 dateKey', () => {
+  const { game, storage, impl, events } = makeEngine(DAILY_CFG, { seed: 5 });
+  const dk = '2026-12-20';
+  game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  // 会玩策略走完整局（生成器保证贪心可通关）
+  let guard = 0;
+  while (game.status === 'playing' && guard++ < 400) playStep(game);
+  assert.strictEqual(game.status, 'won', '每日牌局应可通关');
+  const won = events.filter((e) => e.type === 'won');
+  assert.strictEqual(won.length, 1);
+  assert.strictEqual(won[0].mode, 'daily');
+  assert.strictEqual(won[0].dateKey, dk, '结算回调带开局 dateKey');
+  assert.ok(won[0].stars >= 1 && won[0].stars <= 3);
+  // 普通关存档键完全未写入
+  assert.strictEqual(impl.getItem('ddx_progress'), null, '每日挑战不写 ddx_progress');
+  assert.strictEqual(impl.getItem('ddx_stars'), null, '每日挑战不写 ddx_stars');
+  // storage 层存档对象保持默认
+  const save = storage.load();
+  assert.deepStrictEqual(save, { v: 1, unlocked: 1, best: {}, muted: false });
+});
+
+__register('每日道具每局独立重置：重开一局次数回到 daily.json 配给', () => {
+  const { game } = makeEngine(DAILY_CFG, { seed: 6 });
+  const dk = '2026-12-20';
+  game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  game.useItem('hint');
+  assert.strictEqual(game.items.hint, 1);
+  game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk }); // 同日重开
+  assert.deepStrictEqual(game.items, { undo: 1, shuffle: 1, hint: 2, out: 1 }, '每局按配置重置');
+});
+
+__register('回归：普通关行为不变（无 opts 开局、胜利仍写存档、mode=level）', () => {
+  const { game, impl, events } = makeEngine(L1, { seed: 7 });
+  game.startLevel(L1);
+  assert.strictEqual(game.mode, 'level');
+  assert.strictEqual(game.dateKey, null);
+  let guard = 0;
+  while (game.status === 'playing' && guard++ < 100) playStep(game);
+  assert.strictEqual(game.status, 'won');
+  const won = events.filter((e) => e.type === 'won');
+  assert.strictEqual(won[0].dateKey, null);
+  assert.strictEqual(impl.getItem('ddx_progress'), '2', '普通关胜利仍写解锁');
+  assert.deepStrictEqual(JSON.parse(impl.getItem('ddx_stars')), { 1: won[0].stars });
+});
