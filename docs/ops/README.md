@@ -18,7 +18,7 @@
 | `activity-tongguan-baozhan-correction-announcement-draft.md` | 「通关报站」奖品调整更正公告 | 待 owner 审批 + 法务复核 | **草稿**：需 owner 决定已参与者选择权（原周边 or 新红包 or 统一新规则）；发布时原帖不删、后台改帖/置顶公告（CLI 不支持编辑已发布帖） |
 | `activity-3star-week.md` | 「3 星挑战周」活动帖（S7 §三，法务已审；奖品未获 owner 审批） | 12-22（T+3）发布，12-22~12-28 | **⛔ 暂停发布，待 owner 审批奖品预算/方案**（owner 新规：真实活动+抽奖须先过 owner 审批）；12-22 不发布、不预告奖品 |
 | `guide-3star.md` | 3 星攻略贴 | 12-22（T+3） | 文案就绪，待发布 |
-| `2026-12-21-v1.1-update-announcement.md` | v1.1 更新公告 | 12-21（T+2） | **草稿**：待 QA 验收/实际包体确认后发布（R-104 若顺延需删改） |
+| `2026-12-21-v1.1-update-announcement.md` | v1.1 更新公告 | 以审核通过日为准 | **发布稿已就绪，待审核通过后由 lead 用 TapTap CLI 发布**（v1.1 已提审 audit 1532509 reviewing；单测 110/110、E2E 163/163、58.6fps；5 项含 R-104 已核对） |
 | `topics-daily-challenge-share.md` | #每日挑战打卡 / #晒成绩卡 话题文案 | 12-21 起 | 文案就绪，随 v1.1 上线开启（无奖品、非抽奖） |
 | `content-calendar.md` | 固定栏目内容日历（周循环） | 持续 | 已建立，待逐周执行 |
 | `review-reply-sop.md` | 评价/评论回复 SOP + 模板 + 台账 | 持续 | 已建立，待执行 |
