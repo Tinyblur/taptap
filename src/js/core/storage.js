@@ -8,8 +8,12 @@
  *   ddx_daily    — 每日挑战打卡（v1.1 R-101，只追加不迁移）：
  *                  {"v":1,"lastDone":"YYYY-MM-DD","streak":3,"history":{"YYYY-MM-DD":{"stars":3,"timeMs":87000}}}
  *                  history 最多 31 天（裁剪在 daily.js updateDaily 写入时完成）。
+ *   ddx_achv     — 成就墙（v1.1 R-102，只追加不迁移）：
+ *                  {"v":1,"unlocked":{"a_first_win":"2026-12-21T12:00:00.000Z"}}
+ *                  老存档（仅 ddx_progress/ddx_stars/ddx_sound/ddx_daily）首次读取自动补空对象；
+ *                  首次解锁时间戳写入后不覆盖（幂等由调用方 achievements.js + 场景层保证）。
  *   ddx_motion   — 减少动效开关（v1.1 R-105）："1"（默认完整动效）/ "0"（减少动效）。
- * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily 损坏/不可用同样静默降级。
+ * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily/ddx_achv/ddx_motion 损坏/不可用同样静默降级。
  * 通过注入 storage 实现（浏览器默认 localStorage），便于在 Node 中单测。
  */
 (function (root, factory) {
@@ -26,6 +30,7 @@
   const KEY_STARS = 'ddx_stars';
   const KEY_SOUND = 'ddx_sound';
   const KEY_DAILY = 'ddx_daily'; // v1.1 R-101 每日挑战打卡（只追加，不迁移/不覆盖旧 key）
+  const KEY_ACHV = 'ddx_achv'; // v1.1 R-102 成就墙（只追加，不迁移/不覆盖旧 key）
   const KEY_MOTION = 'ddx_motion'; // v1.1 R-105 减少动效（"1" 默认完整动效 / "0" 减少动效）
   const MAX_LEVEL = 10;
 
@@ -155,6 +160,42 @@
       } catch (e) {}
     }
 
+    // ------------------------------------------------------------ 成就墙存档（R-102）
+    // 与旧 key 完全隔离：只读写 ddx_achv；损坏/不可用静默降级为默认空数据（不崩溃、只是不记忆）。
+    // 结构 {"v":1,"unlocked":{id:ISO时间}}；老存档（无此 key）首次读取自动补空对象。
+
+    function achvDefaults() {
+      return { v: 1, unlocked: {} };
+    }
+
+    /** 读取成就数据；任何异常/非法结构都回落默认值（静默降级）。 */
+    function loadAchv() {
+      const out = achvDefaults();
+      try {
+        const raw = impl.getItem(KEY_ACHV);
+        if (!raw) return out;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return out;
+        if (parsed.unlocked && typeof parsed.unlocked === 'object') {
+          for (const k in parsed.unlocked) {
+            const t = parsed.unlocked[k];
+            // 仅接受字符串时间戳（ISO）；非法值丢弃，保留合法的首次解锁时间。
+            if (typeof t === 'string' && t) out.unlocked[k] = t;
+          }
+        }
+      } catch (e) {
+        return achvDefaults();
+      }
+      return out;
+    }
+
+    /** 写入成就数据（失败静默）。 */
+    function saveAchv(data) {
+      try {
+        impl.setItem(KEY_ACHV, JSON.stringify(data));
+      } catch (e) {}
+    }
+
     // ------------------------------------------------------------ 减少动效开关（R-105，ued-spec §11.5/§12.4）
     // ddx_motion："1"（默认，完整动效=UI「减少动效」关）/ "0"（减少动效=UI 开）。
     // 只追加新 key，不迁移/不覆盖旧 key；读取失败/非法值一律回落默认 "1"（保持 v1 观感）。
@@ -181,6 +222,7 @@
       KEY_STARS,
       KEY_SOUND,
       KEY_DAILY,
+      KEY_ACHV,
       KEY_MOTION,
       MAX_LEVEL,
       defaults,
@@ -189,6 +231,8 @@
       setMuted,
       loadDaily,
       saveDaily,
+      loadAchv,
+      saveAchv,
       loadMotion,
       saveMotion,
     };
@@ -200,5 +244,15 @@
     return Math.max(lo, Math.min(hi, n));
   }
 
-  return { createStorage, defaults, MAX_LEVEL, KEY_PROGRESS, KEY_STARS, KEY_SOUND, KEY_DAILY, KEY_MOTION };
+  return {
+    createStorage,
+    defaults,
+    MAX_LEVEL,
+    KEY_PROGRESS,
+    KEY_STARS,
+    KEY_SOUND,
+    KEY_DAILY,
+    KEY_ACHV,
+    KEY_MOTION,
+  };
 });

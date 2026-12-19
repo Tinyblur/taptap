@@ -58,6 +58,11 @@
       // 连消（ued-spec §5.4：2s 内连续消除）
       this.combo = 0;
       this.lastElimAt = 0;
+      // R-102 成就墙结算上下文（不改玩法规则，仅记录）：
+      // maxCombo = 本局最高连消（a_combo5）；rescuedThisRun = 本局是否用过挽救（a_rescue，
+      // 需「挽救后本局通关」，由结算场景层在 win 时读取）。每局 startLevel/reset 复位。
+      this.maxCombo = 0;
+      this.rescuedThisRun = false;
       // R-105 快速连点保护（ued-spec §11.8）：同一 tileId 在途（已点击、尚未落位/消除
       // 判定）重复点击只处理第一次；重开（reset/startLevel）随状态一并清空。
       this.inFlight = new Set();
@@ -174,6 +179,7 @@
         this.status = 'lost';
         return res;
       }
+      this.rescuedThisRun = true; // R-102 a_rescue：本局用过挽救（是否通关由结算判定）
       this.emit({ type: 'rescued', item: r.item });
       return res;
     }
@@ -197,6 +203,8 @@
         elapsedMs: this.getElapsedMs(),
         paused: this.paused,
         combo: this.combo,
+        maxCombo: this.maxCombo, // R-102 结算上下文（a_combo5）
+        rescuedThisRun: this.rescuedThisRun, // R-102 结算上下文（a_rescue）
       };
     }
 
@@ -448,6 +456,7 @@
       const t = now();
       this.combo = t - this.lastElimAt < 2000 ? this.combo + 1 : 1;
       this.lastElimAt = t;
+      if (this.combo > this.maxCombo) this.maxCombo = this.combo; // R-102 a_combo5 口径
       this.playSound('match', { combo: this.combo });
       this.emit({
         type: 'eliminated',
@@ -487,6 +496,8 @@
           itemsUsed: this.itemsUsed,
           mode: this.mode,
           dateKey: this.dateKey, // 每日挑战结算归属日期（开局日期）；普通关为 null
+          maxCombo: this.maxCombo, // R-102 结算上下文（a_combo5 口径）
+          rescuedThisRun: this.rescuedThisRun, // R-102 结算上下文（a_rescue 口径）
         });
         return;
       }

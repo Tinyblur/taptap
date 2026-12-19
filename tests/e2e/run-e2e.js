@@ -1633,6 +1633,143 @@ async function main() {
     }
     check('牌匾/LOGO 落位三档恒定（fill bbox 相对偏差 ≤2 逻辑像素，v1.3 全比例恒定）', plaqueConst, constDetail.join(', '));
 
+    // ---------------- R-102 成就墙（入口胶囊/面板/解锁 Toast/持久化） ----------------
+    console.log('\n[E2E R-102 成就墙]');
+    await cdp.eval(`(() => {
+      localStorage.removeItem('ddx_progress');
+      localStorage.removeItem('ddx_stars');
+      localStorage.removeItem('ddx_achv');
+      return true;
+    })()`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyA = false;
+    const tA0 = Date.now();
+    while (Date.now() - tA0 < 20000) {
+      readyA = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyA) break;
+      await sleep(150);
+    }
+    check('R-102 段：清理进度/成就存档后重载就绪', readyA === true);
+    await cdp.eval(INJECT_HELPERS);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const achvMenu = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const L = I.getLayout();
+      const reg = I.getRegions().find((r) => r.id === 'achvEntry');
+      return {
+        capsule: I.getAchvCapsule(),
+        region: reg || null,
+        safeTopL: L.safeTopL,
+        texts: window.__fillTexts.slice(-40),
+        unlocked: I.achvUnlockedCount(),
+      };
+    })()`);
+    check(
+      'R-102·A-12 成就胶囊：196×52 @(32,安全区+20)，命中 (24,安全区+2,212,88)，计数 0/7',
+      achvMenu.capsule.capsule.w === 196 && achvMenu.capsule.capsule.h === 52 &&
+        achvMenu.capsule.capsule.x === 32 && achvMenu.capsule.capsule.y === 20 &&
+        achvMenu.region && achvMenu.region.x === 24 &&
+        Math.abs(achvMenu.region.y - (achvMenu.safeTopL + 2)) < 0.01 &&
+        achvMenu.region.w === 212 && achvMenu.region.h === 88 &&
+        achvMenu.unlocked === 0 &&
+        achvMenu.texts.includes('成就') && achvMenu.texts.includes('0/7'),
+      JSON.stringify({ c: achvMenu.capsule, r: achvMenu.region, u: achvMenu.unlocked })
+    );
+    await cdp.touchAt('dialog', 'achvEntry');
+    await sleep(350);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(350);
+    let achvState = await cdp.eval('window.__e2e.sceneState()');
+    const achvTexts = await cdp.eval('window.__fillTexts');
+    const achvNames = ['初次启程', '星球通关者', '零道具三星', '全三星收藏家', '绝处逢生', '五连消', '打卡三天'];
+    check(
+      'R-102·A-12 成就面板：7 项名称齐全、副标题「已解锁 0 / 7」、条件文案显示',
+      achvState.dialog === 'achievements' &&
+        achvTexts.includes('成就') && achvTexts.includes('已解锁 0 / 7') &&
+        achvNames.every((n) => achvTexts.includes(n)) &&
+        achvTexts.includes('任意关卡通关') &&
+        achvTexts.includes('通关第 10 关'),
+      JSON.stringify(achvTexts.filter((t) => achvNames.includes(t) || /已解锁/.test(t)))
+    );
+    await cdp.touchAt('dialog', 'achvCloseBtn');
+    await sleep(300);
+    achvState = await cdp.eval('window.__e2e.sceneState()');
+    check('R-102 成就面板可关闭回 S1', achvState.dialog === null && achvState.screen === 'menu', JSON.stringify(achvState));
+
+    // 触发成就：通关第 1 关（3 星零道具 → a_first_win + a_pure3）
+    await cdp.touchAt('level', 1);
+    await sleep(300);
+    let aTaps = 0;
+    let stA = await cdp.eval('window.__e2e.state()');
+    while (aTaps < 80) {
+      const id = await cdp.eval('window.__e2e.bestTileId()');
+      if (id == null) break;
+      await cdp.touchAt('tile', id);
+      aTaps++;
+      stA = await cdp.eval('window.__e2e.state()');
+      if (stA.status !== 'playing') break;
+      // 每 3 次消除（9 次点击）后等待 >2s 连消窗口，避免自动化解题触发 a_combo5，
+      // 从而专注验证通关解锁 a_first_win + a_pure3 与 Toast FIFO 顺序（A-01/A-03/A-13）。
+      await sleep(aTaps % 9 === 0 ? 2200 : 10);
+    }
+    check('R-102 段：第 1 关通关（3 星零道具）', stA.status === 'won' && stA.starsEarned === 3, JSON.stringify({ taps: aTaps, status: stA.status }));
+    await sleep(500);
+    const achvWin = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const raw = localStorage.getItem('ddx_achv');
+      const d = raw ? JSON.parse(raw) : null;
+      const t = I.getAchvToast();
+      return { data: d, toast: t ? t.id : null, queue: I.getAchvQueue(), count: I.achvUnlockedCount() };
+    })()`);
+    check(
+      'R-102·A-01/A-03 胜利解锁 a_first_win + a_pure3 并写入 ddx_achv（ISO 时间戳）',
+      achvWin.data && achvWin.data.unlocked.a_first_win && achvWin.data.unlocked.a_pure3 &&
+        !isNaN(Date.parse(achvWin.data.unlocked.a_first_win)) &&
+        achvWin.count === 2,
+      JSON.stringify({ data: achvWin.data, count: achvWin.count })
+    );
+    check(
+      'R-102·A-13 解锁 Toast 展示（同屏 1 个 FIFO，队列中下一项）',
+      achvWin.toast === 'a_first_win' && achvWin.queue.indexOf('a_pure3') >= 0,
+      JSON.stringify({ toast: achvWin.toast, queue: achvWin.queue })
+    );
+    await sleep(2200);
+    const achvToast2 = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const t = I.getAchvToast();
+      return { toast: t ? t.id : null, queue: I.getAchvQueue() };
+    })()`);
+    check(
+      'R-102·A-13 Toast 队列按 FIFO 播完（第二项 a_pure3 随后展示并清空）',
+      achvToast2.toast === 'a_pure3' && achvToast2.queue.length === 0,
+      JSON.stringify(achvToast2)
+    );
+
+    // 刷新后持久化 + 胶囊计数即时更新
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyB = false;
+    const tB0 = Date.now();
+    while (Date.now() - tB0 < 20000) {
+      readyB = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyB) break;
+      await sleep(150);
+    }
+    await cdp.eval(INJECT_HELPERS);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(500);
+    const achvPersist = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      return { count: I.achvUnlockedCount(), data: I.getAchvData(), texts: window.__fillTexts.slice(-60), screen: window.__ddx.scenes.screen };
+    })()`);
+    check(
+      'R-102·A-11 刷新后成就保留、主界面胶囊计数 2/7',
+      achvPersist.screen === 'menu' && achvPersist.count === 2 &&
+        !!achvPersist.data.unlocked.a_first_win && !!achvPersist.data.unlocked.a_pure3 &&
+        achvPersist.texts.includes('2/7'),
+      JSON.stringify({ count: achvPersist.count, screen: achvPersist.screen })
+    );
+
     // ---------------- 页面错误 ----------------
     console.log('\n[E2E 运行时错误]');
     check('无页面 JS 错误', cdp.pageErrors.length === 0, cdp.pageErrors.slice(0, 3).join(' | '));

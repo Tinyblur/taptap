@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
   const DDX = (root.DDX = root.DDX || {});
-  const { Layout, Render, Assets, Fx, Daily } = DDX;
+  const { Layout, Render, Assets, Fx, Daily, Achievements } = DDX;
 
   const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
   const ITEM_ORDER = ['out', 'undo', 'shuffle', 'hint'];
@@ -21,6 +21,29 @@
   // R-101 每日挑战入口卡片（ued-spec v1.4 §11.1）：x=40、y=848+shift、670×136、圆角 24，
   // 整卡命中；与选关块整体下移 shift（menuShift）。坐标常量不含 shift（绘制/命中时叠加）。
   const DAILY_CARD = { x: 40, y: 848, w: 670, h: 136 };
+
+  // R-102 成就入口胶囊（ued-spec v1.4 §11.1）：196×52、圆角 26，x=32、y=顶部安全区+20；
+  // 命中区 (24, 安全区+2, 212, 88)。y 以顶部安全区为基准（绘制/命中时叠加 safeTopL）。
+  const ACHV_CAPSULE = { x: 32, y: 20, w: 196, h: 52 };
+  const ACHV_CAPSULE_HIT = { x: 24, y: 2, w: 212, h: 88 }; // 同上，y 基准=安全区
+
+  // R-102 成就面板（ued-spec v1.4 §11.6）：690×1180、圆角 32、居中 (375, logicalH/2)；
+  // 网格起点 (25, 176)，单元格 310×204、列距 20、行距 16，2 列×4 行（第 7 项第 4 行左格）；
+  // 底部「关闭」次按钮 300×88 @(195, 1060)。坐标均为面板内原点（绘制时叠加面板左上角）。
+  const ACHV_PANEL = {
+    w: 690,
+    h: 1180,
+    radius: 32,
+    grid: { x: 25, y: 176, cw: 310, ch: 204, gapX: 20, gapY: 16 },
+    closeBtn: { x: 195, y: 1060, w: 300, h: 88 },
+    closeX: { x: 614, y: 20, size: 56 },
+  };
+
+  // R-102 解锁 Toast（ued-spec v1.4 §11.6）：670×96 横幅 @(x=40, 安全区+100)，圆角 20；
+  // 滑入 200ms（y−16→y + 淡入）→ 停留 1400ms → 滑出 200ms（上滑 + 淡出），单次约 1.8s；
+  // 同屏最多 1 个、FIFO；全屏模态打开时队列暂停（当前项先淡出 150ms，未播完回到队首）。
+  const ACHV_TOAST = { w: 670, h: 96, in: 200, hold: 1400, out: 200, dismiss: 150 };
+  ACHV_TOAST.total = ACHV_TOAST.in + ACHV_TOAST.hold + ACHV_TOAST.out; // 1800ms
 
   // 暂停弹窗 v1.4 几何（ued-spec §11.5，R-103/R-105）：面板 560×720，面板内坐标。
   // 按钮垂直间距均 ≥24（继续底 228 → 重新开始顶 252 → 回主页顶 364 → 音效行顶 476
@@ -77,6 +100,11 @@
     // R-101 每日挑战：打卡数据（ddx_daily）与最近一次每日结算信息（结算面板展示用）
     let dailyData = storage.loadDaily();
     let dailyResultInfo = null; // { dateKey, streak, stars }（每日胜利结算时写入）
+    // R-102 成就墙：解锁数据（ddx_achv，首次时间戳不覆盖）+ 解锁 Toast 队列（§11.6：
+    // 同屏 1 个、FIFO、全屏模态暂停；队列跨场景不丢失——startLevel/goMenu 不清空）
+    let achvData = storage.loadAchv();
+    let achvQueue = []; // 待展示的新解锁 id（evaluate 返回顺序）
+    let achvToast = null; // { id, t0, dismissAt? } 当前展示项（null = 无）
     let layout = null;
     let regions = []; // 每帧重建的命中区
     let pressedRegion = null; // { id, t0 }
@@ -648,6 +676,290 @@
       return true;
     }
 
+    // ------------------------------------------------------------ R-102 成就墙（入口/面板/Toast）
+
+    /** 已解锁计数（仅统计 DEFS 内 id；ddx_achv 容错保留的未知 id 不计入 X/7）。 */
+    function achvUnlockedCount() {
+      let n = 0;
+      for (const d of Achievements.DEFS) if (achvData.unlocked[d.id]) n++;
+      return n;
+    }
+
+    /**
+     * 本次新解锁写存档并入队 Toast（R-102 / test-plan A-08 幂等）：
+     * - 首次解锁时间戳写入 ddx_achv（ISO），已解锁的不覆盖；
+     * - 只有真正新增的 id 入队（重复达成不重复弹）；
+     * - 入队顺序 = evaluate 返回顺序（DEFS 顺序，§11.6「同一事件解锁多个按 evaluate 返回顺序排队」）。
+     */
+    function unlockAchievements(ids) {
+      if (!ids || !ids.length) return;
+      const iso = new Date().toISOString();
+      let changed = false;
+      for (const id of ids) {
+        if (achvData.unlocked[id]) continue; // 首次时间戳不覆盖、不重复弹
+        achvData.unlocked[id] = iso;
+        achvQueue.push(id);
+        changed = true;
+      }
+      if (changed) storage.saveAchv(achvData);
+    }
+
+    /** 全屏模态（成就面板/规则/隐私/暂停/放弃确认等 dialog；分享面板 R-104 同此机制）打开时 Toast 队列暂停。 */
+    function achvModalOpen() {
+      return !!dialog;
+    }
+
+    /**
+     * 解锁 Toast 状态机（每帧调用，§11.6）：
+     * - 同屏最多 1 个、FIFO：上一项完全消失（age ≥ 1.8s）后下一项才开始（起始间隔 1.8s ≥ 1.2s）；
+     * - 全屏模态打开 → 当前项先淡出（150ms，无位移）；未播完的回到队首，模态关闭后继续（不静默丢失）；
+     * - 队列不因场景切换丢失（结算→再玩一次/回主页均继续，位置按当前场景安全区计算）。
+     */
+    function updateAchvToasts(now) {
+      if (achvToast) {
+        if (achvModalOpen()) {
+          if (achvToast.dismissAt === undefined) achvToast.dismissAt = now;
+          if (now - achvToast.dismissAt >= ACHV_TOAST.dismiss) {
+            if (now - achvToast.t0 < ACHV_TOAST.total) achvQueue.unshift(achvToast.id);
+            achvToast = null;
+          }
+          return; // 模态期间不弹新项（队列暂停）
+        }
+        achvToast.dismissAt = undefined;
+        if (now - achvToast.t0 >= ACHV_TOAST.total) achvToast = null;
+      }
+      if (!achvToast && achvQueue.length > 0 && !achvModalOpen()) {
+        achvToast = { id: achvQueue.shift(), t0: now };
+      }
+    }
+
+    /**
+     * 解锁 Toast 绘制（§11.6 全局覆盖层）：670×96 @(x=40, 安全区+100)，圆角 20，
+     * 底 rgba(93,64,55,0.94)；左侧解锁态徽章 56×56 @(x+20, 垂直居中)；文字区 x+92 左对齐——
+     * 上行 y+34「成就解锁」24 #FFD93D、下行 y+68 成就名称 30 bold #FFFFFF；右端不设按钮。
+     * 不注册任何命中区 → pointer-events: none，不阻塞任何输入；绘制在场景/结算/彩带之上。
+     */
+    function drawAchvToast(now) {
+      updateAchvToasts(now);
+      if (!achvToast) return;
+      const def = Achievements.defById(achvToast.id);
+      if (!def) {
+        achvToast = null;
+        return;
+      }
+      const L = layout;
+      let alpha = 1;
+      let dy = 0; // 纵向位移（滑入自 y−16、滑出上滑 16）
+      if (achvToast.dismissAt !== undefined) {
+        // 模态暂停：当前项先淡出（150ms，无位移）
+        alpha = clamp01(1 - (now - achvToast.dismissAt) / ACHV_TOAST.dismiss);
+      } else {
+        const a = now - achvToast.t0;
+        if (a < ACHV_TOAST.in) {
+          const p = Fx.easeOutCubic(a / ACHV_TOAST.in);
+          alpha = p;
+          dy = -16 * (1 - p);
+        } else if (a > ACHV_TOAST.total - ACHV_TOAST.out) {
+          const p = clamp01((a - (ACHV_TOAST.total - ACHV_TOAST.out)) / ACHV_TOAST.out);
+          alpha = 1 - p;
+          dy = -16 * p;
+        }
+      }
+      const t = ACHV_TOAST;
+      const x = (L.W - t.w) / 2; // 水平居中 x=40
+      const y = L.safeTopL + 100 + dy; // y=顶部安全区+100（按当前场景安全区计算）
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      Render.roundRectPath(ctx, x, y, t.w, t.h, 20);
+      ctx.fillStyle = 'rgba(93,64,55,0.94)';
+      ctx.fill();
+      // 左侧徽章 56×56（解锁态；资产缺失回退奖杯图标）
+      const badge = assets['badge_' + def.id] || assets.icon_trophy;
+      if (badge) ctx.drawImage(badge, x + 20, y + (t.h - 56) / 2, 56, 56);
+      // 文字区 x+92 左对齐：上行「成就解锁」24 #FFD93D @(y+34)；下行名称 30 bold #FFFFFF @(y+68)
+      text('成就解锁', x + 92, y + 34, { size: 24, color: '#FFD93D', align: 'left' });
+      text(def.name, x + 92, y + 68, { size: 30, weight: 'bold', color: '#FFFFFF', align: 'left' });
+      ctx.restore();
+    }
+
+    /** S1 成就入口胶囊（ued-spec v1.4 §11.1）：196×52 @(32, 安全区+20) 圆角 26，白底 92% +
+     * 3px #FF9F43 描边；icon_trophy 32×32 @(x+14, 垂直居中) +「成就」30 bold #5D4037 @(x+56) +
+     * 计数「X/7」26 #8D6E63 右对齐 @(x+180)；按下底 #FFF6E9 + 缩放 0.96（80ms）。
+     * 命中区 (24, 安全区+2, 212, 88)；与健康忠告（y=210）不重叠（安全区 ≤88 → 命中底 ≤178）。 */
+    function drawAchvCapsule(now) {
+      const L = layout;
+      const c = ACHV_CAPSULE;
+      const h = ACHV_CAPSULE_HIT;
+      const pressed = pressedRegion && pressedRegion.id === 'achvEntry';
+      const scale = pressed ? 0.96 : 1;
+      const ww = c.w * scale;
+      const hh = c.h * scale;
+      const xx = c.x + (c.w - ww) / 2;
+      const yy = L.safeTopL + c.y + (c.h - hh) / 2;
+      ctx.save();
+      Render.roundRectPath(ctx, xx, yy, ww, hh, hh / 2); // 圆角 26 = h/2
+      ctx.fillStyle = pressed ? '#FFF6E9' : 'rgba(255,255,255,0.92)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#FF9F43';
+      ctx.stroke();
+      ctx.restore();
+      // 奖杯图标 32×32 @(x+14) 垂直居中（美术正式资产 icon_trophy；缺失时程序兜底绘制）
+      const iy = L.safeTopL + c.y + (c.h - 32) / 2;
+      const trophy = assets.icon_trophy;
+      if (trophy) ctx.drawImage(trophy, c.x + 14, iy, 32, 32);
+      else drawTrophyGlyph(c.x + 14 + 16, iy + 16, 26);
+      text('成就', c.x + 56, L.safeTopL + c.y + c.h / 2 + 1, {
+        size: 30,
+        weight: 'bold',
+        color: '#5D4037',
+        align: 'left',
+      });
+      text(achvUnlockedCount() + '/' + Achievements.TOTAL, c.x + c.w - 16, L.safeTopL + c.y + c.h / 2 + 1, {
+        size: 26,
+        color: '#8D6E63',
+        align: 'right',
+      });
+      addRegion('achvEntry', h.x, L.safeTopL + h.y, h.w, h.h, () => {
+        audio.play('button');
+        openDialog('achievements');
+      });
+    }
+
+    /** 奖杯兜底图形（icon_trophy 资产缺失时使用；与 icon 系列同风格的程序绘制）。 */
+    function drawTrophyGlyph(cx, cy, size) {
+      ctx.save();
+      ctx.fillStyle = '#FF9F43';
+      const w = size * 0.62;
+      const h = size * 0.5;
+      // 杯身（上宽下窄圆角）
+      Render.roundRectPath(ctx, cx - w / 2, cy - h / 2 - size * 0.08, w, h, size * 0.12);
+      ctx.fill();
+      // 双耳
+      ctx.strokeStyle = '#FF9F43';
+      ctx.lineWidth = size * 0.09;
+      ctx.beginPath();
+      ctx.arc(cx - w / 2 - size * 0.06, cy - h / 2 + size * 0.06, size * 0.14, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + w / 2 + size * 0.06, cy - h / 2 + size * 0.06, size * 0.14, Math.PI * 1.5, Math.PI * 0.5);
+      ctx.stroke();
+      // 底座
+      const bw = size * 0.4;
+      Render.roundRectPath(ctx, cx - bw / 2, cy + h / 2 - size * 0.06, bw, size * 0.1, size * 0.04);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /**
+     * 成就面板内容（ued-spec v1.4 §11.6；面板 690×1180 由 dialogConf/drawDialog 提供）：
+     * 标题「成就」44 bold @(345, 84)；副标题「已解锁 X / 7」28 #8D6E63 @(345, 134)；
+     * 关闭 X 56×56 @(614, 20) 命中 88×88；网格 2 列×4 行（单元格 310×204、列距 20、行距 16，
+     * 起点 (25, 176)，第 7 项第 4 行左格）；底部「关闭」次按钮 300×88 @(195, 1060)。
+     * 坐标均为面板左上角 (px, py) 偏移。
+     */
+    function drawAchvPanel(px, py) {
+      text('成就', px + ACHV_PANEL.w / 2, py + 84, { size: 44, weight: 'bold', color: '#5D4037' });
+      text(
+        '已解锁 ' + achvUnlockedCount() + ' / ' + Achievements.TOTAL,
+        px + ACHV_PANEL.w / 2,
+        py + 134,
+        { size: 28, color: '#8D6E63' }
+      );
+      // 关闭 X（iconButton 命中区自动扩至 ≥88×88，§7）
+      iconButton('achvClose', { x: px + ACHV_PANEL.closeX.x, y: py + ACHV_PANEL.closeX.y, w: 56, h: 56 }, null, drawDialogCloseX, () => {
+        audio.play('button');
+        dialog = null;
+      });
+      // 网格：2 列×4 行，第 7 项占第 4 行左格（右格留空）
+      const g = ACHV_PANEL.grid;
+      Achievements.DEFS.forEach((def, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const cx = px + g.x + col * (g.cw + g.gapX);
+        const cy = py + g.y + row * (g.ch + g.gapY);
+        drawAchvCell(def, cx, cy, !!achvData.unlocked[def.id]);
+      });
+      // 底部「关闭」次按钮（次样式；关闭返回 S1）
+      const b = ACHV_PANEL.closeBtn;
+      imgButton('achvCloseBtn', px + b.x, py + b.y, b.w, b.h, '关闭', 'secondary', () => {
+        audio.play('button');
+        dialog = null;
+      });
+    }
+
+    /**
+     * 成就单元格（310×204、圆角 20，§11.6）：
+     * 已解锁——底 #FFFFFF、描边 2px #FF9F43，徽章 badge_<id> 96×96 @(x+16, y+16)，
+     * 右下角解锁标记 28×28（绿圆底 #6BCB77 + 白对勾）压徽章角；
+     * 未解锁——底 #F2ECE2、描边 2px #EADFCF，徽章 badge_<id>_locked（已预烘焙灰度+60% 不透明，
+     * 勿再叠加 alpha），右下角锁定标记 28×28（#B8AFA3 小锁）；
+     * 名称 30 bold @(x+124, y+52) 左对齐（解锁 #5D4037 / 未解锁 #8D6E63）；
+     * 条件文案 24 @(x+16, y+132) 起、行高 30、最大宽 278、最多 2 行（锁定态同样显示，roadmap 要求）。
+     */
+    function drawAchvCell(def, x, y, unlocked) {
+      ctx.save();
+      Render.roundRectPath(ctx, x, y, ACHV_PANEL.grid.cw, ACHV_PANEL.grid.ch, 20);
+      ctx.fillStyle = unlocked ? '#FFFFFF' : '#F2ECE2';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = unlocked ? '#FF9F43' : '#EADFCF';
+      ctx.stroke();
+      ctx.restore();
+      // 徽章 96×96 @(x+16, y+16)（@2x 源图按逻辑尺寸绘制，assets/README.md 用法要点 1）
+      const img = assets[unlocked ? 'badge_' + def.id : 'badge_' + def.id + '_locked'];
+      if (img) ctx.drawImage(img, x + 16, y + 16, 96, 96);
+      // 角标 28×28 压在徽章右下角（徽章角点 = (x+112, y+112)）
+      drawAchvMark(x + 112, y + 112, unlocked);
+      // 名称
+      text(def.name, x + 124, y + 52, {
+        size: 30,
+        weight: 'bold',
+        align: 'left',
+        color: unlocked ? '#5D4037' : '#8D6E63',
+      });
+      // 条件文案（≤2 行；固定 7 条文案按 278 宽换行均 ≤2 行，超出部分并尾防截断）
+      const lines = wrapParagraph(def.cond, 278, 24);
+      const shown = lines.slice(0, 2);
+      if (lines.length > 2 && shown.length === 2) shown[1] += lines.slice(2).join('');
+      shown.forEach((ln, i) => {
+        text(ln, x + 16, y + 132 + i * 30, {
+          size: 24,
+          align: 'left',
+          color: unlocked ? '#8D6E63' : '#B8AFA3',
+        });
+      });
+    }
+
+    /** 徽章角标 28×28：解锁=绿圆底 #6BCB77 + 白对勾；锁定=#B8AFA3 圆底 + 白小锁（§11.6）。 */
+    function drawAchvMark(cx, cy, unlocked) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx.fillStyle = unlocked ? '#6BCB77' : '#B8AFA3';
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (unlocked) {
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, cy);
+        ctx.lineTo(cx - 1.5, cy + 5);
+        ctx.lineTo(cx + 6.5, cy - 5);
+        ctx.stroke();
+      } else {
+        // 小锁：锁体 + 锁梁（上半圆）
+        Render.roundRectPath(ctx, cx - 6, cy - 2, 12, 9, 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy - 2, 3.5, Math.PI, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // ------------------------------------------------------------ S1 主界面
     /**
      * 高屏弹性分配（ued-spec v1.3 §3.1）：extra = logicalH − 1334（仅竖屏高屏 > 0），
@@ -687,10 +999,10 @@
 
       // 启动页合规落位：健康游戏忠告 + 「12+」适龄标识（compliance.md 4.1/4.3，整改 G1/G2）
       drawCompliance();
-      // 成就入口胶囊位（ued-spec v1.4 §11.1：x=32, y=顶部安全区+20, 196×52，命中 (24, 安全区+2, 212, 88)，
-      // 图标 icon_trophy 32×32 +「成就」+「X/7」）——R-102 所属；R-101 不绘制功能，仅预留位置：
-      // 该区（x 24..236, y 安全区+2..安全区+90）当前为空白，与 12+ 徽标（x626..718）及忠告面板
-      // （y210 起，真实刘海机安全区 ≤88 → 命中区底 ≤178 < 210）均不冲突，R-102 可直接补上。
+      // R-102 成就入口胶囊（ued-spec v1.4 §11.1：32, 安全区+20, 196×52；命中 (24, 安全区+2, 212, 88)，
+      // icon_trophy 32×32 +「成就」+「X/7」；点击打开成就面板 §11.6）。与 12+ 徽标（x626..718）及
+      // 忠告面板（y210 起）不冲突：真实刘海机安全区 ≤88 → 命中区底 ≤178 < 210，合规落位不被遮挡。
+      drawAchvCapsule(now);
 
       // LOGO（牌匾为 start_bg 资产元素：图像 rect 140,400 470×170 → 中心 375,485；
       // colors.md §6：主色 + 深棕描边）。ued-spec v1.3 §3.1：背景宽适配 + 顶部锚定恒
@@ -1183,6 +1495,10 @@
                 motionReduced
               );
             }
+            // R-102 成就：对局中 5 连消（a_combo5，2 秒连消窗口内 maxCombo≥5）
+            unlockAchievements(
+              Achievements.evaluate({ event: 'combo', maxCombo: engine.maxCombo }, achvData.unlocked)
+            );
             break;
           }
           case 'undone': {
@@ -1236,6 +1552,28 @@
                 streak: dailyData.streak,
                 stars: engine.starsEarned,
               };
+              // R-102 成就：每日打卡连续 3 天（a_daily3；每日挑战只走 daily 事件，不触发关卡系成就）
+              unlockAchievements(
+                Achievements.evaluate({ event: 'daily', streak: dailyData.streak }, achvData.unlocked)
+              );
+            } else if (engine.mode !== 'daily') {
+              // R-102 成就：普通关胜利（a_first_win / a_level10 / a_pure3 / a_all_star /
+              // a_rescue（rescuedThisRun）/ a_combo5（maxCombo））
+              unlockAchievements(
+                Achievements.evaluate(
+                  {
+                    event: 'win',
+                    level: engine.levelId,
+                    stars: engine.starsEarned,
+                    itemUses: engine.itemsUsed,
+                    rescued: !!engine.rescuedThisRun,
+                    maxCombo: engine.maxCombo,
+                    streak: dailyData.streak,
+                    bestStars: save.best,
+                  },
+                  achvData.unlocked
+                )
+              );
             }
             break;
           }
@@ -1492,7 +1830,10 @@
       ctx.fillStyle = '#FFF6E9';
       ctx.fill();
 
-      if (dialog === 'rules') {
+      // R-102 成就面板（§11.6）：标题/副标题/关闭 X/2×4 网格/底部关闭按钮（面板内坐标）
+      if (dialog === 'achievements') {
+        drawAchvPanel(px, py);
+      } else if (dialog === 'rules') {
         text('怎么玩', L.W / 2, py + 80, { size: 44, weight: 'bold' });
         const lines = [
           '玩法：点击未被遮挡的明牌收入下方卡槽，',
@@ -1606,6 +1947,8 @@
         return { w: lay.panelW, h: lay.h, radius: 32 };
       }
       if (dialog === 'confirmQuit') return { w: 560, h: 340, radius: 28 };
+      // R-102 成就面板（§11.6：690×1180、圆角 32、居中；弹入 0.9→1 复用 drawDialog 200ms 机制）
+      if (dialog === 'achievements') return { w: ACHV_PANEL.w, h: ACHV_PANEL.h, radius: ACHV_PANEL.radius };
       // 暂停弹窗 v1.4：560×720（§11.5，含「重新开始」与开关行）
       return { w: PAUSE_LAYOUT.w, h: PAUSE_LAYOUT.h, radius: 28 };
     }
@@ -1892,6 +2235,7 @@
       if (dialog) drawDialog(now);
       drawToast(now);
       fx.drawTop(ctx, now, assets, layout.logicalH);
+      drawAchvToast(now); // R-102 解锁提示条（§11.6）：覆盖在场景/结算/特效之上，不注册命中区
 
       if (transition) {
         // 界面转场 200ms 淡入；R-105 减少动效（§11.7）：≤120ms（取 80ms）直接淡入、无位移/缩放
@@ -1964,6 +2308,13 @@
         // R-105：减少动效状态（E2E 断言用；UI「减少动效」开 ⇔ ddx_motion="0"）
         isMotionReduced: () => motionReduced,
         getMotionKey: () => storage.loadMotion(),
+        // R-102：成就胶囊/面板几何与成就状态（E2E 断言用）
+        getAchvCapsule: () => ({ capsule: ACHV_CAPSULE, hit: ACHV_CAPSULE_HIT }),
+        getAchvPanel: () => ACHV_PANEL,
+        getAchvData: () => achvData,
+        getAchvToast: () => achvToast,
+        getAchvQueue: () => achvQueue.slice(),
+        achvUnlockedCount,
       },
     };
   }

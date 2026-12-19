@@ -41,6 +41,22 @@
     m.icon_sound_off = 'icons/icon_sound_off.png';
     // v1.1 R-101 每日挑战入口图标（ued-spec §11.1，卡片左侧 88×88；美术 c584fbf）
     m.icon_daily = 'icons/icon_daily.png';
+    // v1.1 R-102 成就墙（ued-spec §11.1/§11.6；美术 c584fbf）：入口胶囊图标 + 7 枚徽章。
+    // id 与 core/achievements.js DEFS 一一对应；_locked 已预烘焙「灰度 + 60% 不透明」，
+    // 绘制时直接按逻辑尺寸画，勿再叠加灰度/globalAlpha（assets/README.md「v1.1 新增资产用法」）。
+    m.icon_trophy = 'icons/icon_trophy.png';
+    for (const achvId of [
+      'a_first_win',
+      'a_level10',
+      'a_pure3',
+      'a_all_star',
+      'a_rescue',
+      'a_combo5',
+      'a_daily3',
+    ]) {
+      m['badge_' + achvId] = 'achievements/badge_' + achvId + '.png';
+      m['badge_' + achvId + '_locked'] = 'achievements/badge_' + achvId + '_locked.png';
+    }
     // 特效
     for (let i = 1; i <= 4; i++) m['confetti_' + i] = 'fx/confetti_' + i + '.png';
     m.particle_circle = 'fx/particle_circle.png';

@@ -15,6 +15,7 @@ const Stars = require('../src/js/core/stars.js');
 const Storage = require('../src/js/core/storage.js');
 const Gen = require('../src/js/core/generator.js');
 const Daily = require('../src/js/core/daily.js');
+const Achievements = require('../src/js/core/achievements.js');
 
 __file('core/rng');
 __register('makeRng: 同种子结果一致，shuffle 为同一元素集合', () => {
@@ -669,4 +670,90 @@ __register('ddx_motion 存储不可用/损坏静默降级（不抛错、回落�
   assert.strictEqual(st.loadMotion(), '1', '读取抛异常 → 默认 "1"');
   st.saveMotion('0'); // 写入抛异常 → 静默不抛错
   assert.strictEqual(st.loadMotion(), '1');
+});
+
+__file('core/achievements（R-102 成就墙 7 项）');
+
+__register('DEFS：7 项 id/顺序与 roadmap 一致，TOTAL=7', () => {
+  assert.deepStrictEqual(Achievements.DEFS.map((d) => d.id), [
+    'a_first_win', 'a_level10', 'a_pure3', 'a_all_star', 'a_rescue', 'a_combo5', 'a_daily3',
+  ]);
+  assert.strictEqual(Achievements.TOTAL, 7);
+});
+
+__register('a_first_win / a_pure3：首次胜利 3 星零道具解锁；用道具 2 星不解锁 a_pure3', () => {
+  const ids = Achievements.evaluate({ event: 'win', level: 1, stars: 3, itemUses: 0, bestStars: { '1': 3 } }, {});
+  assert.ok(ids.includes('a_first_win'));
+  assert.ok(ids.includes('a_pure3'));
+  assert.ok(!ids.includes('a_level10'));
+  assert.ok(!ids.includes('a_all_star'));
+  const ids2 = Achievements.evaluate({ event: 'win', level: 1, stars: 2, itemUses: 1, bestStars: { '1': 2 } }, {});
+  assert.ok(ids2.includes('a_first_win'));
+  assert.ok(!ids2.includes('a_pure3'));
+});
+
+__register('a_level10：通关第 10 关解锁，第 9 关不解锁', () => {
+  const ctx = { event: 'win', level: 9, stars: 2, itemUses: 1, bestStars: {} };
+  assert.ok(!Achievements.evaluate(ctx, {}).includes('a_level10'));
+  assert.ok(Achievements.evaluate({ event: 'win', level: 10, stars: 2, itemUses: 1, bestStars: {} }, {}).includes('a_level10'));
+});
+
+__register('a_all_star：1–10 关最佳全部 3 星解锁；差一关不解锁', () => {
+  const best = {};
+  for (let i = 1; i <= 10; i++) best[String(i)] = 3;
+  best['7'] = 2;
+  assert.ok(!Achievements.evaluate({ event: 'win', level: 3, stars: 3, itemUses: 0, bestStars: best }, {}).includes('a_all_star'));
+  best['7'] = 3;
+  assert.ok(Achievements.evaluate({ event: 'win', level: 3, stars: 3, itemUses: 0, bestStars: best }, {}).includes('a_all_star'));
+});
+
+__register('a_rescue / a_combo5：挽救后通关、单局最高连消≥5 才解锁', () => {
+  const base = { event: 'win', level: 2, stars: 1, itemUses: 2, bestStars: {}, rescued: true, maxCombo: 5 };
+  const ids = Achievements.evaluate(base, {});
+  assert.ok(ids.includes('a_rescue'));
+  assert.ok(ids.includes('a_combo5'));
+  const n = Achievements.evaluate({ event: 'win', level: 2, stars: 1, itemUses: 2, bestStars: {}, rescued: false, maxCombo: 4 }, {});
+  assert.ok(!n.includes('a_rescue'));
+  assert.ok(!n.includes('a_combo5'));
+  const c = Achievements.evaluate({ event: 'combo', maxCombo: 5 }, {});
+  assert.deepStrictEqual(c, ['a_combo5']);
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'combo', maxCombo: 4 }, {}), []);
+});
+
+__register('a_daily3：连续打卡 ≥3 天解锁；2 天不解锁；rescue 事件不解锁', () => {
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'daily', streak: 3 }, {}), ['a_daily3']);
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'daily', streak: 2 }, {}), []);
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'rescue' }, {}), []);
+});
+
+__register('重复达成幂等：已解锁项不出现在 evaluate 返回中', () => {
+  const ids = Achievements.evaluate({ event: 'win', level: 1, stars: 3, itemUses: 0, bestStars: { '1': 3 } }, { a_first_win: '2026-12-19T00:00:00.000Z' });
+  assert.ok(!ids.includes('a_first_win'));
+  assert.ok(ids.includes('a_pure3'));
+});
+
+__file('core/storage ddx_achv（R-102 成就存档）');
+
+__register('ddx_achv：默认空对象；写入/读回一致；不覆盖旧 key', () => {
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  assert.deepStrictEqual(st.loadAchv(), { v: 1, unlocked: {} });
+  st.saveAchv({ v: 1, unlocked: { a_first_win: '2026-12-19T00:00:00.000Z' } });
+  assert.deepStrictEqual(st.loadAchv().unlocked.a_first_win, '2026-12-19T00:00:00.000Z');
+  // 只追加新 key：ddx_achv 独立存储，不因读写成就覆盖既有 key
+  assert.ok(impl._map.has('ddx_achv'));
+});
+
+__register('ddx_achv：损坏/不可用静默降级（默认空对象、不抛错）', () => {
+  const impl = fakeStorage();
+  impl.setItem('ddx_achv', '{not json');
+  const st = Storage.createStorage(impl);
+  assert.deepStrictEqual(st.loadAchv(), { v: 1, unlocked: {} });
+  const throwing = {
+    getItem: () => { throw new Error('denied'); },
+    setItem: () => { throw new Error('denied'); },
+  };
+  const st2 = Storage.createStorage(throwing);
+  assert.deepStrictEqual(st2.loadAchv(), { v: 1, unlocked: {} });
+  st2.saveAchv({ v: 1, unlocked: {} }); // 静默不抛错
 });
