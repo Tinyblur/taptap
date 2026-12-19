@@ -10,7 +10,9 @@
  *   底部栏自绘「TapTap」标识移除校验 compliance.md 清单第 15 项）
  *   → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
  *   → 刷新页面进度保留 → 失败结算 → 道具（提示/撤销/洗牌/移出）→ 挽救 → 暂停/规则弹窗
- *   → 退出确认 → 连续快速点击。
+ *   → 退出确认 → 连续快速点击
+ *   → ued-spec v1.3 §3.1 S1 布局三档复验（375×667/390×844/428×926：start_bg 恒 1:1 落位、
+ *     卖点/按钮间距保证、高屏弹性分配 extra/2、底部色带无缝、跨档牌匾恒定）。
  */
 'use strict';
 
@@ -177,6 +179,176 @@ const INJECT_HELPERS = `
   true;
 `;
 
+// ---------------- S1 布局扫描表达式（ued-spec v1.3 §3.1；主流程与三档复验复用） ----------------
+
+/** 启动页 LOGO 牌匾像素扫描：v1.3 恒定 1:1 落位（背景宽适配+顶部锚定，rect 140,400 470×170，
+ * 不再计算 cover 变换）。返回牌匾尺寸与 fill/stroke bbox（牌匾内相对逻辑像素，3×3 腐蚀去噪）。
+ * 容差说明：牌匾边框/内框为半透明橙混色（与纯 #FF9F43 差 ≥59），三角图案橙 (255,165,2)
+ * 差 71、星金 (255,201,60) 差 49，均不会被 40/60 容差误报；装饰卡与星在牌匾 x 范围之外。
+ * 牌匾圆角处重采样可能产生个别越界混色像素（实测与 #FF9F43 差 38~40），用 3×3 邻域
+ * 腐蚀（≥3 邻域才计入）剔除孤立噪点，不影响稠密文字区 bbox。 */
+const LOGO_PLAQUE_SCAN = `(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const L = window.__ddx.scenes._internals.getLayout();
+  const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+  // ued-spec v1.3 §3.1：宽适配 + 顶部锚定恒 1:1，牌匾落位固定（所有竖屏比例一致）
+  const plx = 140, ply = 400, plw = 470, plh = 170;
+  const x0 = Math.max(0, Math.floor((plx + L.offX) * k));
+  const y0 = Math.max(0, Math.floor((ply + L.offY) * k));
+  const x1 = Math.min(canvas.width, Math.ceil((plx + plw + L.offX) * k));
+  const y1 = Math.min(canvas.height, Math.ceil((ply + plh + L.offY) * k));
+  if (x1 <= x0 || y1 <= y0) return null;
+  const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  const sw = x1 - x0, sh = y1 - y0;
+  const fillMask = new Uint8Array(sw * sh);
+  const strokeMask = new Uint8Array(sw * sh);
+  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+    const r = d[i], g = d[i+1], b = d[i+2];
+    if (Math.abs(r-255) + Math.abs(g-159) + Math.abs(b-67) <= 40) fillMask[p] = 1;
+    else if (Math.abs(r-93) + Math.abs(g-64) + Math.abs(b-55) <= 60) strokeMask[p] = 1;
+  }
+  // 3×3 邻域腐蚀：孤立噪点（牌匾圆角重采样混色）剔除，稠密文字区保留
+  function erode(mask) {
+    const out = new Uint8Array(mask.length);
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const i = y * sw + x;
+        if (!mask[i]) continue;
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const nx = x + dx, ny = y + dy;
+            if (nx >= 0 && nx < sw && ny >= 0 && ny < sh && mask[ny * sw + nx]) n++;
+          }
+        }
+        if (n >= 3) out[i] = 1;
+      }
+    }
+    return out;
+  }
+  function bboxOf(mask) {
+    let n = 0, minX = 1e9, minY = 1e9, maxX = -1, maxY = -1;
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        if (!mask[y * sw + x]) continue;
+        n++;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+    return { n, minX, minY, maxX, maxY };
+  }
+  const f = bboxOf(erode(fillMask));
+  const st = bboxOf(erode(strokeMask));
+  const toS = (v) => v / k; // 设备像素 → 牌匾内相对逻辑像素
+  return {
+    plaqueW: plw, plaqueH: plh,
+    fill: { n: f.n, l: toS(f.minX), t: toS(f.minY), r: toS(f.maxX + 1), b: toS(f.maxY + 1) },
+    stroke: { n: st.n, l: toS(st.minX), t: toS(st.minY), r: toS(st.maxX + 1), b: toS(st.maxY + 1) },
+  };
+})()`;
+
+/** S1 间距扫描（v1.3 §3.1）：卖点行 1 墨迹顶、开始按钮顶（均以牌匾底缘 570 为基准）。
+ * 卖点墨迹 = #8D6E63 像素（带 572–698：资产该带实测无同色干扰，软装饰为 (255,241,221) 系奶油色）；
+ * 按钮 = btn_primary 橙系像素（带 575–840：资产该带实测 0 干扰，背景奶油 g>190 / 卖点深棕 r<235 /
+ * 牌匾深棕 r<235 均不命中）。 */
+const S1_GAP_SCAN = `(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const L = window.__ddx.scenes._internals.getLayout();
+  const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+  const near = (r, g, b, R, G, B, tol) => Math.abs(r-R) <= tol && Math.abs(g-G) <= tol && Math.abs(b-B) <= tol;
+  // 逻辑坐标带扫描 → 最上命中 y（逻辑）与命中数
+  function scanTop(lx, ly, lw, lh, match) {
+    const x0 = Math.max(0, Math.floor((lx + L.offX) * k));
+    const y0 = Math.max(0, Math.floor((ly + L.offY) * k));
+    const x1 = Math.min(canvas.width, Math.ceil((lx + lw + L.offX) * k));
+    const y1 = Math.min(canvas.height, Math.ceil((ly + lh + L.offY) * k));
+    if (x1 <= x0 || y1 <= y0) return { top: -1, n: 0 };
+    const w = x1 - x0;
+    const d = ctx.getImageData(x0, y0, w, y1 - y0).data;
+    let top = -1, n = 0;
+    for (let y = 0; y < y1 - y0; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const i = (row + x) * 4;
+        if (match(d[i], d[i+1], d[i+2])) {
+          n++;
+          if (top < 0) top = y;
+        }
+      }
+    }
+    return { top: top < 0 ? -1 : (y0 + top) / k, n };
+  }
+  const PLAQUE_BOTTOM = 570; // 牌匾 rect 140,400 470×170 底缘（v1.3 1:1 恒定）
+  const sell = scanTop(0, 572, 750, 126, (r, g, b) => near(r, g, b, 141, 110, 99, 46));
+  const btn = scanTop(100, 575, 550, 265, (r, g, b) => r >= 235 && g >= 110 && g <= 190 && b <= 120);
+  return {
+    logicalH: L.logicalH,
+    sellTop: sell.top, sellN: sell.n, sellGap: sell.top - PLAQUE_BOTTOM,
+    btnTop: btn.top, btnN: btn.n, btnGap: btn.top - PLAQUE_BOTTOM,
+  };
+})()`;
+
+/** 高屏底部色带无缝扫描（v1.3 §3.1 高屏适配）：资产底边内 4px（1330）至底部栏上方 24px
+ * （避开隐私链接/音效开关 UI）整区应均匀 #FFF6E9——资产底边实测均匀 #FFF6E9 且 y1200–1334
+ * 无装饰，y>1334 露底色，衔接无缝。高屏下「怎么玩」入口（1196+shift）落在扫描带内，
+ * 按其固定命中区外扩 10px 排除。 */
+const SEAMLESS_SCAN = `(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const L = window.__ddx.scenes._internals.getLayout();
+  const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+  const bottomY = L.logicalH - L.safeBottomL - 76;
+  const yTop = 1330, yBot = Math.max(yTop + 2, bottomY - 24);
+  // 「怎么玩」排除区（§3.1 固定坐标 + 高屏 shift；命中区 240×88 外扩 10）
+  const shift = L.portrait ? Math.max(0, (L.logicalH - 1334) / 2) : 0;
+  const rulesY = 1196 + shift;
+  const exL = 245, exR = 505, exT = rulesY - 54, exB = rulesY + 54;
+  const x0 = Math.max(0, Math.floor((0 + L.offX) * k));
+  const y0 = Math.max(0, Math.floor((yTop + L.offY) * k));
+  const x1 = Math.min(canvas.width, Math.ceil((750 + L.offX) * k));
+  const y1 = Math.min(canvas.height, Math.ceil((yBot + L.offY) * k));
+  if (x1 <= x0 || y1 <= y0) return { bad: -1, n: 0 };
+  const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+  const w = x1 - x0;
+  let bad = 0, n = 0;
+  for (let y = 0; y < y1 - y0; y++) {
+    const ly = (y0 + y) / k;
+    for (let x = 0; x < w; x++) {
+      const lx = (x0 + x) / k;
+      if (lx >= exL && lx <= exR && ly >= exT && ly <= exB) continue;
+      const i = (y * w + x) * 4;
+      n++;
+      if (Math.abs(d[i]-255) > 8 || Math.abs(d[i+1]-246) > 8 || Math.abs(d[i+2]-233) > 8) bad++;
+    }
+  }
+  return { bad, n, yTop, yBot, bottomY };
+})()`;
+
+/** 高屏弹性分配校验（v1.3 §3.1）：clientPos 命中位（反算回逻辑坐标）应与绘制位一致——
+ * 选关行 1 圆心 (151, 986+shift)、「怎么玩」(375, 1196+shift)；并校验 §3.1 间距保证：
+ * 「怎么玩」命中区底 → 底部栏 = 44+extra/2−底部安全区（逻辑px），真实机型恒 ≥ 30。 */
+const SHIFT_GEOM = `(() => {
+  const canvas = document.getElementById('game');
+  const rect = canvas.getBoundingClientRect();
+  const L = window.__ddx.scenes._internals.getLayout();
+  const toLogical = (p) => ({ x: (p.x - rect.left - L.offX) / L.scale, y: (p.y - rect.top - L.offY) / L.scale });
+  const shift = L.portrait ? Math.max(0, (L.logicalH - 1334) / 2) : 0;
+  const lvl1 = toLogical(window.__ddx.scenes.clientPos('level', 1));
+  const rules = toLogical(window.__ddx.scenes.clientPos('rulesEntry'));
+  const bottomY = L.logicalH - L.safeBottomL - 76;
+  return {
+    shift,
+    lvl1: { x: lvl1.x, y: lvl1.y },
+    rules: { x: rules.x, y: rules.y },
+    bottomY,
+    rulesBottomGap: bottomY - (1196 + shift + 44),
+  };
+})()`;
+
 // ---------------------------------------------------------------- 主流程
 
 async function main() {
@@ -334,78 +506,11 @@ async function main() {
     );
 
     // ---------------- 启动页 LOGO 牌匾适配（定名《消消星球》4 字，旧名 3 字；改名任务） ----------------
-    // 牌匾为 start_bg 资产元素（图像 rect 140,400 470×170 → 中心 375,485），背景 cover 缩放
-    // （竖屏高宽比 > 基准时牌匾放大下移），按同一变换计算牌匾屏幕矩形后在牌匾区内像素扫描：
-    // 橙填充（#FF9F43）存在且不溢出牌匾、水平居中、深棕描边（#5D4037）完整包裹填充四边。
-    // 容差说明：牌匾边框/内框为半透明橙混色（与纯 #FF9F43 差 ≥59），三角图案橙 (255,165,2)
-    // 差 71、星金 (255,201,60) 差 49，均不会被 40/60 容差误报；装饰卡与星在牌匾 x 范围之外。
-    // 牌匾圆角处重采样可能产生个别越界混色像素（实测与 #FF9F43 差 38~40），用 3×3 邻域
-    // 腐蚀（≥3 邻域才计入）剔除孤立噪点，不影响稠密文字区 bbox。
-    const logoPix = await cdp.eval(`(() => {
-      const canvas = document.getElementById('game');
-      const ctx = canvas.getContext('2d');
-      const L = window.__ddx.scenes._internals.getLayout();
-      const bg = window.__ddx.assets.start_bg;
-      const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
-      const nw = bg.width / 2, nh = bg.height / 2;
-      const s = Math.max(L.W / nw, L.logicalH / nh);
-      const ox = (L.W - nw * s) / 2, oy = (L.logicalH - nh * s) / 2;
-      const plx = ox + 140 * s, ply = oy + 400 * s, plw = 470 * s, plh = 170 * s;
-      const x0 = Math.max(0, Math.floor((plx + L.offX) * k));
-      const y0 = Math.max(0, Math.floor((ply + L.offY) * k));
-      const x1 = Math.min(canvas.width, Math.ceil((plx + plw + L.offX) * k));
-      const y1 = Math.min(canvas.height, Math.ceil((ply + plh + L.offY) * k));
-      if (x1 <= x0 || y1 <= y0) return null;
-      const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
-      const sw = x1 - x0, sh = y1 - y0;
-      const fillMask = new Uint8Array(sw * sh);
-      const strokeMask = new Uint8Array(sw * sh);
-      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-        const r = d[i], g = d[i+1], b = d[i+2];
-        if (Math.abs(r-255) + Math.abs(g-159) + Math.abs(b-67) <= 40) fillMask[p] = 1;
-        else if (Math.abs(r-93) + Math.abs(g-64) + Math.abs(b-55) <= 60) strokeMask[p] = 1;
-      }
-      // 3×3 邻域腐蚀：孤立噪点（牌匾圆角重采样混色）剔除，稠密文字区保留
-      function erode(mask) {
-        const out = new Uint8Array(mask.length);
-        for (let y = 0; y < sh; y++) {
-          for (let x = 0; x < sw; x++) {
-            const i = y * sw + x;
-            if (!mask[i]) continue;
-            let n = 0;
-            for (let dy = -1; dy <= 1; dy++) {
-              for (let dx = -1; dx <= 1; dx++) {
-                if (!dx && !dy) continue;
-                const nx = x + dx, ny = y + dy;
-                if (nx >= 0 && nx < sw && ny >= 0 && ny < sh && mask[ny * sw + nx]) n++;
-              }
-            }
-            if (n >= 3) out[i] = 1;
-          }
-        }
-        return out;
-      }
-      function bboxOf(mask) {
-        let n = 0, minX = 1e9, minY = 1e9, maxX = -1, maxY = -1;
-        for (let y = 0; y < sh; y++) {
-          for (let x = 0; x < sw; x++) {
-            if (!mask[y * sw + x]) continue;
-            n++;
-            if (x < minX) minX = x; if (x > maxX) maxX = x;
-            if (y < minY) minY = y; if (y > maxY) maxY = y;
-          }
-        }
-        return { n, minX, minY, maxX, maxY };
-      }
-      const f = bboxOf(erode(fillMask));
-      const st = bboxOf(erode(strokeMask));
-      const toS = (v) => v / k; // 设备像素 → 牌匾内相对逻辑像素
-      return {
-        plaqueW: plw, plaqueH: plh, coverScale: s,
-        fill: { n: f.n, l: toS(f.minX), t: toS(f.minY), r: toS(f.maxX + 1), b: toS(f.maxY + 1) },
-        stroke: { n: st.n, l: toS(st.minX), t: toS(st.minY), r: toS(st.maxX + 1), b: toS(st.maxY + 1) },
-      };
-    })()`);
+    // ued-spec v1.3 §3.1：start_bg「宽适配 + 顶部锚定」恒 1:1 绘制（bgS ≡ 1），牌匾不再随
+    // 屏比放大下移——落位固定为逻辑 rect 140,400 470×170（中心 375,485），所有竖屏比例一致
+    // （375×667/390×844/428×926 三档复验与跨档一致性断言见下方「S1 布局三档复验」节）。
+    // 扫描表达式与容差说明见 LOGO_PLAQUE_SCAN。
+    const logoPix = await cdp.eval(LOGO_PLAQUE_SCAN);
     check(
       '启动页 LOGO《消消星球》橙填充已绘制且完整落在牌匾内（4 字不溢出，边距 ≥6）',
       !!logoPix && logoPix.fill.n > 800 &&
@@ -800,6 +905,102 @@ async function main() {
     check('主界面切后台：不暂停、不弹窗', sceneState.screen === 'menu' && sceneState.dialog === null, JSON.stringify(sceneState));
     await simulateVisibility('visible'); // 还原可见性覆写
     await sleep(150);
+
+    // ---------------- ued-spec v1.3 §3.1：S1 布局三档复验（375×667 / 390×844 / 428×926） ----------------
+    // v1.3 修正验证：start_bg 宽适配 + 顶部锚定恒 1:1——牌匾落位全比例一致、LOGO 96px 不再
+    // 随屏比缩放；高屏（logicalH>1334）extra = logicalH−1334，选关块与「怎么玩」下移 extra/2，
+    // 底部色带与资产底边无缝；间距保证三档均成立（卖点墨迹顶→牌匾底 ≥20、按钮顶→牌匾底 =130、
+    // 「怎么玩」命中区底→底部栏 ≥30）。截图留档 tests/e2e/shots/s1-*.png（不入库，.gitignore）。
+    console.log('\n[E2E S1 布局三档复验（ued-spec v1.3 §3.1）]');
+    const S1_SIZES = [
+      { w: 375, h: 667 },
+      { w: 390, h: 844 },
+      { w: 428, h: 926 },
+    ];
+    const s1BySize = {};
+    for (const sz of S1_SIZES) {
+      const key = sz.w + 'x' + sz.h;
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: sz.w, height: sz.h, deviceScaleFactor: 2, mobile: true,
+      });
+      await sleep(500); // resize → 布局重算 → 重绘
+      const layInfo = await cdp.eval(`(() => {
+        const L = window.__ddx.scenes._internals.getLayout();
+        return { portrait: L.portrait, logicalH: L.logicalH, expectH: (${sz.h} / ${sz.w}) * 750 };
+      })()`);
+      check(
+        key + '：竖屏宽适配布局（logicalH = 屏高/屏宽 × 750）',
+        layInfo.portrait === true && Math.abs(layInfo.logicalH - layInfo.expectH) < 1,
+        JSON.stringify(layInfo)
+      );
+      const logo = await cdp.eval(LOGO_PLAQUE_SCAN);
+      check(
+        key + '：LOGO 橙填充 1:1 落位完整在牌匾内（4 字不溢出，边距 ≥6）',
+        !!logo && logo.fill.n > 800 &&
+          logo.fill.l >= 6 && logo.fill.r <= logo.plaqueW - 6 &&
+          logo.fill.t >= 6 && logo.fill.b <= logo.plaqueH - 6,
+        JSON.stringify(logo && logo.fill)
+      );
+      check(
+        key + '：LOGO 水平居中于牌匾（中心偏差 ≤6 逻辑像素）',
+        !!logo && Math.abs((logo.fill.l + logo.fill.r) / 2 - logo.plaqueW / 2) <= 6,
+        logo ? 'centerX=' + ((logo.fill.l + logo.fill.r) / 2).toFixed(1) : 'null'
+      );
+      check(
+        key + '：LOGO 深棕描边完整（描边像素存在且包裹填充四边，±3 容差）',
+        !!logo && logo.stroke.n > 400 &&
+          logo.stroke.l <= logo.fill.l + 3 && logo.stroke.r >= logo.fill.r - 3 &&
+          logo.stroke.t <= logo.fill.t + 3 && logo.stroke.b >= logo.fill.b - 3,
+        logo ? JSON.stringify(logo.stroke) : 'null'
+      );
+      const gap = await cdp.eval(S1_GAP_SCAN);
+      check(
+        key + '：卖点行1墨迹顶 − 牌匾底 ≥ 20px（v1.3 修正核心；现 ~29）',
+        gap.sellTop > 0 && gap.sellGap >= 20 && gap.sellGap <= 45 && gap.sellN > 200,
+        JSON.stringify(gap)
+      );
+      check(
+        key + '：开始按钮顶 − 牌匾底 = 130px（±4；旧 cover 方案高屏仅 ~6px）',
+        gap.btnTop > 0 && Math.abs(gap.btnGap - 130) <= 4 && gap.btnN > 2000,
+        JSON.stringify(gap)
+      );
+      if (layInfo.logicalH > 1335) {
+        const seam = await cdp.eval(SEAMLESS_SCAN);
+        check(
+          key + '：高屏底部色带与资产底边无缝（1330 → 底部栏上方整区均匀 #FFF6E9）',
+          seam.bad === 0 && seam.n > 10000,
+          JSON.stringify(seam)
+        );
+        const geom = await cdp.eval(SHIFT_GEOM);
+        check(
+          key + '：选关/「怎么玩」命中位随 extra/2 下移（与绘制位一致）',
+          Math.abs(geom.lvl1.y - (986 + geom.shift)) < 0.5 &&
+            Math.abs(geom.lvl1.x - 151) < 0.5 &&
+            Math.abs(geom.rules.y - (1196 + geom.shift)) < 0.5 &&
+            Math.abs(geom.rules.x - 375) < 0.5,
+          JSON.stringify(geom)
+        );
+        check(
+          key + '：§3.1 间距保证（「怎么玩」命中区底 → 底部栏 ≥ 30）',
+          geom.rulesBottomGap >= 30,
+          JSON.stringify(geom)
+        );
+      }
+      await cdp.screenshot(path.join(SHOT_DIR, 's1-' + key + '.png'));
+      s1BySize[key] = { layInfo, logo, gap };
+    }
+    // 跨档一致性：v1.3 牌匾/LOGO 全比例恒定——fill bbox（牌匾相对）三档应一致（1:1，设备像素量化容差 2px）
+    const sizeKeys = Object.keys(s1BySize);
+    let plaqueConst = true;
+    const constDetail = [];
+    for (let i = 1; i < sizeKeys.length; i++) {
+      const a = s1BySize[sizeKeys[0]].logo.fill;
+      const b = s1BySize[sizeKeys[i]].logo.fill;
+      const dev = Math.max(Math.abs(a.l - b.l), Math.abs(a.t - b.t), Math.abs(a.r - b.r), Math.abs(a.b - b.b));
+      constDetail.push(sizeKeys[0] + '→' + sizeKeys[i] + ':' + dev.toFixed(2));
+      if (dev > 2) plaqueConst = false;
+    }
+    check('牌匾/LOGO 落位三档恒定（fill bbox 相对偏差 ≤2 逻辑像素，v1.3 全比例恒定）', plaqueConst, constDetail.join(', '));
 
     // ---------------- 页面错误 ----------------
     console.log('\n[E2E 运行时错误]');

@@ -259,23 +259,38 @@
     }
 
     // ------------------------------------------------------------ S1 主界面
+    /**
+     * 高屏弹性分配（ued-spec v1.3 §3.1）：extra = logicalH − 1334（仅竖屏高屏 > 0），
+     * 选关块（标题 + 两行圆钮）与「怎么玩」入口整体下移 extra/2；其余元素（适龄标识/
+     * 忠告面板/牌匾/卖点/开始按钮/进度行）保持顶部固定，底部栏保持底部锚定。
+     * 间距保证对任意 extra ≥ 0 成立（§3.1「间距保证」）；drawMenu 与 clientPos 共用，
+     * 命中区与绘制位置恒一致。
+     */
+    function menuShift() {
+      if (!layout || !layout.portrait) return 0;
+      return Math.max(0, (layout.logicalH - Layout.H) / 2);
+    }
+
     function drawMenu(now) {
       const L = layout;
       const bg = assets.start_bg;
-      // start_bg cover 变换（背景自带牌匾与装饰卡）：nw/nh 为资产逻辑尺寸（@2x ÷2），
-      // bgS/bgOx/bgOy 为图像元素（牌匾等）在场景坐标中的实际落位——竖屏高宽比大于基准
-      // 750×1334 时 bgS>1，牌匾随背景整体放大下移；无资产回退时保持恒等变换。
-      let bgS = 1, bgOx = 0, bgOy = 0;
+      // ued-spec v1.3 §3.1 高屏适配：start_bg「宽适配 + 顶部锚定」恒 1:1 绘制（bgS ≡ 1），
+      // 不再按屏高 cover 拉伸——牌匾/LOGO 全竖屏比例恒定（修正高屏下卖点落入牌匾下部、
+      // 开始按钮距牌匾底缘仅 ~6px 的既有问题）。绘制前全屏先填 #FFF6E9，资产覆盖逻辑
+      // y 0–1334，其下区域（y > 1334）露底色——资产底边实测均匀 #FFF6E9、y1200–1334
+      // 无装饰，衔接无缝（tests/e2e/run-e2e.js 高屏色带扫描断言）。无资产回退渐变背景。
+      ctx.fillStyle = '#FFF6E9';
+      ctx.fillRect(0, 0, L.W, L.logicalH);
       if (bg) {
         const nw = bg.width / 2;
         const nh = bg.height / 2;
-        bgS = Math.max(L.W / nw, L.logicalH / nh);
-        bgOx = (L.W - nw * bgS) / 2;
-        bgOy = (L.logicalH - nh * bgS) / 2;
-        ctx.drawImage(bg, bgOx, bgOy, nw * bgS, nh * bgS);
+        const bgS = L.W / nw; // 宽适配：资产逻辑宽 750 = L.W → 恒 1:1
+        ctx.drawImage(bg, 0, 0, nw * bgS, nh * bgS);
       } else {
         gradBackground();
       }
+      // 高屏弹性位移（选关块 + 怎么玩，§3.1）
+      const shift = menuShift();
       if (!L.portrait) {
         text('竖屏体验最佳', L.W / 2, 44, { size: 26, color: '#B8AFA3' });
       }
@@ -284,17 +299,17 @@
       drawCompliance();
 
       // LOGO（牌匾为 start_bg 资产元素：图像 rect 140,400 470×170 → 中心 375,485；
-      // colors.md §6：主色 + 深棕描边）。背景 cover 缩放使牌匾随屏比放大下移，LOGO 跟随
-      // 牌匾屏幕中心并按 bgS 等比缩放以保持设计比例；基准 750×1334（bgS=1）时即原
-      // (375,487) 96 bold + 6 描边，像素不变。定名「消消星球」为 4 字（旧名 3 字）：
-      // 4×96=384px < 牌匾宽 470px，两侧各余约 40px（含 6px 描边）；
-      // 多分辨率牌匾适配校验见 tests/e2e/run-e2e.js 启动页 LOGO 断言。
-      text('消消星球', bgOx + 375 * bgS, bgOy + 487 * bgS, {
-        size: 96 * bgS,
+      // colors.md §6：主色 + 深棕描边）。ued-spec v1.3 §3.1：背景宽适配 + 顶部锚定恒
+      // 1:1，牌匾在所有竖屏比例下恒定，LOGO 固定 (375,487) 96 bold + 6px #5D4037 描边
+      // （lineJoin round），不再随屏比缩放。「消消星球」为 4 字：4×96=384px < 牌匾内宽
+      // 450px，两侧各余约 30px（ued-spec v1.2 实测）；多分辨率牌匾适配校验见
+      // tests/e2e/run-e2e.js 启动页 LOGO 断言。
+      text('消消星球', 375, 487, {
+        size: 96,
         weight: 'bold',
         color: '#FF9F43',
         stroke: '#5D4037',
-        strokeW: 6 * bgS,
+        strokeW: 6,
       });
 
       // 卖点（GDD §1）
@@ -314,8 +329,8 @@
         color: '#B8AFA3',
       });
 
-      // 选关（2 行 × 5，圆钮 88，间距 24；§3.1）
-      text('选择关卡', 375, 904, { size: 32, color: '#8D6E63' });
+      // 选关（2 行 × 5，圆钮 88，间距 24；§3.1；高屏整块下移 extra/2）
+      text('选择关卡', 375, 904 + shift, { size: 32, color: '#8D6E63' });
       const circle = 88;
       const gap = 24;
       const rowW = 5 * circle + 4 * gap;
@@ -324,12 +339,12 @@
         const row = Math.floor((i - 1) / 5);
         const col = (i - 1) % 5;
         const cx = x0 + col * (circle + gap) + circle / 2;
-        const cy = 942 + row * 112 + circle / 2;
+        const cy = 942 + shift + row * 112 + circle / 2;
         drawLevelCircle(i, cx, cy, circle, now);
       }
 
-      // 怎么玩入口（规则弹窗）
-      const rulesY = 1196;
+      // 怎么玩入口（规则弹窗；高屏下移 extra/2）
+      const rulesY = 1196 + shift;
       const labelW = textWidth('怎么玩', 36, 'bold');
       const iconX = 375 - labelW / 2 - 30;
       ctx.save();
@@ -1215,10 +1230,10 @@
         const x0 = (layout.W - rowW) / 2;
         const row = Math.floor((arg - 1) / 5);
         const col = (arg - 1) % 5;
-        return toClient(x0 + col * (circle + gap) + circle / 2, 942 + row * 112 + circle / 2);
+        return toClient(x0 + col * (circle + gap) + circle / 2, 942 + menuShift() + row * 112 + circle / 2);
       }
       if (kind === 'start') return toClient(375, 760);
-      if (kind === 'rulesEntry') return toClient(375, 1196);
+      if (kind === 'rulesEntry') return toClient(375, 1196 + menuShift());
       if (kind === 'privacyEntry') {
         const bottomY = layout.logicalH - layout.safeBottomL - 76;
         return toClient(layout.W / 2, bottomY + 32);
