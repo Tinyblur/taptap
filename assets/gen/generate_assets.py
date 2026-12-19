@@ -6,8 +6,14 @@
 全部资产程序化自绘（几何图形 + 参数化配色），无第三方素材、无版权风险。
 
 运行：python3 assets/gen/generate_assets.py
-输出：assets/pieces|icons|backgrounds|ui|fx/ 下的 SVG（矢量母版）+ PNG @2x（Canvas 直接用），
+输出：assets/pieces|icons|backgrounds|ui|fx|achievements/ 下的 SVG（矢量母版）+ PNG @2x（Canvas 直接用），
       以及 assets/preview_all.png 总览图。
+
+版本：
+- v1：牌面/背景/槽位栏/按钮/星星/图标/特效（docs/design.md、ued-spec）
+- v1.1：每日挑战入口图标 icon_daily、成就入口图标 icon_trophy、7 枚成就徽章
+        achievements/badge_<id>（解锁态 + 锁定态）、分享卡底板 share_bg
+        （ued-spec v1.4 §11.1/§11.4/§11.6；roadmap R-101/R-102/R-104）
 
 约定（与 docs/design.md 对齐）：
 - 逻辑分辨率 750×1334，竖屏；牌 72×96 逻辑像素，圆角 10。
@@ -691,6 +697,419 @@ def radial_svg(size, max_alpha):
     return svg_doc(size, size, body)
 
 
+# ---------------------------------------------------------------- 矢量操作渲染器（v1.1 起：同一套操作同时输出 PNG@2x 与 SVG）
+# 操作元组（逻辑像素坐标；颜色为 (r,g,b) 或 (r,g,b,a)）：
+#   ("circle", cx, cy, r, fill, stroke, sw)
+#   ("ellipse", cx, cy, rx, ry, fill, stroke, sw)
+#   ("rect", x, y, w, h, rad, fill, stroke, sw)
+#   ("poly", pts, fill, stroke, sw)
+#   ("star", cx, cy, size, fill, stroke, sw, inner)
+#   ("ring", cx, cy, r, color, w)
+#   ("line", x0, y0, x1, y1, color, w)
+#   ("blur", cx, cy, rx, ry, color, blur)   # 高斯模糊椭圆（柔和投影）
+# fill/stroke/color 为 None 或 (r,g,b) / (r,g,b,a)。
+
+def col(rgb, a=255):
+    return (rgb[0], rgb[1], rgb[2], a)
+
+
+def o_circle(cx, cy, r, fill=None, stroke=None, sw=0):
+    return ("circle", cx, cy, r, fill, stroke, sw)
+
+
+def o_ellipse(cx, cy, rx, ry, fill=None, stroke=None, sw=0):
+    return ("ellipse", cx, cy, rx, ry, fill, stroke, sw)
+
+
+def o_rect(x, y, w, h, rad=0, fill=None, stroke=None, sw=0):
+    return ("rect", x, y, w, h, rad, fill, stroke, sw)
+
+
+def o_poly(pts, fill=None, stroke=None, sw=0):
+    return ("poly", list(pts), fill, stroke, sw)
+
+
+def o_star(cx, cy, size, fill=None, stroke=None, sw=0, inner=0.5):
+    return ("star", cx, cy, size, fill, stroke, sw, inner)
+
+
+def o_ring(cx, cy, r, color, w):
+    return ("ring", cx, cy, r, color, w)
+
+
+def o_line(x0, y0, x1, y1, color, w):
+    return ("line", x0, y0, x1, y1, color, w)
+
+
+def o_blur(cx, cy, rx, ry, color, blur=2.5):
+    return ("blur", cx, cy, rx, ry, color, blur)
+
+
+def star_pts(cx, cy, size, inner=0.5):
+    return [(cx + x * size, cy + y * size) for x, y in star5(inner)]
+
+
+def shape_pts_abs(kind, cx, cy, size):
+    return [(cx + x * size, cy + y * size) for x, y in SHAPES[kind]]
+
+
+def _abs_col(c):
+    if c is None:
+        return None
+    return tuple(c[:3]) + ((c[3],) if len(c) > 3 else (255,))
+
+
+def render_ops(ops, w, h):
+    """把操作列表渲染为 SS 倍分辨率的 PIL RGBA 图（每个操作独立图层合成，半透明混合正确）。"""
+    img = new_img(w, h)
+    for op in ops:
+        kind = op[0]
+        layer = new_img(w, h)
+        d = ImageDraw.Draw(layer)
+        if kind == "blur":
+            _, cx, cy, rx, ry, c, bl = op
+            d.ellipse([s(cx - rx), s(cy - ry), s(cx + rx), s(cy + ry)], fill=_abs_col(c))
+            layer = layer.filter(ImageFilter.GaussianBlur(bl * SS))
+        elif kind == "circle":
+            _, cx, cy, r, fill, stroke, sw = op
+            fill, stroke = _abs_col(fill), _abs_col(stroke)
+            ex = (sw or 0) / 2
+            box = [s(cx - r - ex), s(cy - r - ex), s(cx + r + ex), s(cy + r + ex)]
+            d.ellipse(box, fill=fill, outline=stroke, width=int(s(sw)) if stroke else 0)
+        elif kind == "ellipse":
+            _, cx, cy, rx, ry, fill, stroke, sw = op
+            fill, stroke = _abs_col(fill), _abs_col(stroke)
+            ex = (sw or 0) / 2
+            box = [s(cx - rx - ex), s(cy - ry - ex), s(cx + rx + ex), s(cy + ry + ex)]
+            d.ellipse(box, fill=fill, outline=stroke, width=int(s(sw)) if stroke else 0)
+        elif kind == "rect":
+            _, x, y, w_, h_, rad, fill, stroke, sw = op
+            rr(d, x, y, w_, h_, rad, fill=_abs_col(fill), outline=_abs_col(stroke), width=sw or 1)
+        elif kind == "poly":
+            _, pts, fill, stroke, sw = op
+            fill, stroke = _abs_col(fill), _abs_col(stroke)
+            pp = [(s(x), s(y)) for x, y in pts]
+            d.polygon(pp, fill=fill)
+            if stroke and sw:
+                d.line(pp + [pp[0]], fill=stroke, width=int(s(sw)), joint="curve")
+        elif kind == "star":
+            _, cx, cy, size, fill, stroke, sw, inner = op
+            fill, stroke = _abs_col(fill), _abs_col(stroke)
+            pp = [(s(x), s(y)) for x, y in star_pts(cx, cy, size, inner)]
+            d.polygon(pp, fill=fill)
+            if stroke and sw:
+                d.line(pp + [pp[0]], fill=stroke, width=int(s(sw)), joint="curve")
+        elif kind == "ring":
+            _, cx, cy, r, c, w_ = op
+            R = r + w_ / 2
+            d.ellipse([s(cx - R), s(cy - R), s(cx + R), s(cy + R)],
+                      outline=_abs_col(c), width=int(s(w_)))
+        elif kind == "line":
+            _, x0, y0, x1, y1, c, w_ = op
+            line_cap(d, x0, y0, x1, y1, w_, _abs_col(c))
+        img = Image.alpha_composite(img, layer)
+    return img
+
+
+def _svg_col(c):
+    c = _abs_col(c)
+    if c[3] == 255:
+        return hexs(c[:3])
+    return "rgba(%d,%d,%d,%.3f)" % (c[0], c[1], c[2], c[3] / 255)
+
+
+def _ops_svg_parts(ops):
+    """返回 (elements, defs) 两个字符串。"""
+    els = []
+    need_blur = False
+    for op in ops:
+        kind = op[0]
+        if kind == "blur":
+            _, cx, cy, rx, ry, c, bl = op
+            need_blur = True
+            els.append('<ellipse cx="%g" cy="%g" rx="%g" ry="%g" fill="%s" filter="url(#opblur)"/>'
+                       % (cx, cy, rx, ry, _svg_col(c)))
+        elif kind == "circle":
+            _, cx, cy, r, fill, stroke, sw = op
+            extra = (' stroke="%s" stroke-width="%g"' % (_svg_col(stroke), sw)) if stroke else ""
+            els.append('<circle cx="%g" cy="%g" r="%g" fill="%s"%s/>'
+                       % (cx, cy, r, _svg_col(fill) if fill else "none", extra))
+        elif kind == "ellipse":
+            _, cx, cy, rx, ry, fill, stroke, sw = op
+            extra = (' stroke="%s" stroke-width="%g"' % (_svg_col(stroke), sw)) if stroke else ""
+            els.append('<ellipse cx="%g" cy="%g" rx="%g" ry="%g" fill="%s"%s/>'
+                       % (cx, cy, rx, ry, _svg_col(fill) if fill else "none", extra))
+        elif kind == "rect":
+            _, x, y, w_, h_, rad, fill, stroke, sw = op
+            extra = (' stroke="%s" stroke-width="%g"' % (_svg_col(stroke), sw)) if stroke else ""
+            els.append('<rect x="%g" y="%g" width="%g" height="%g" rx="%g" fill="%s"%s/>'
+                       % (x, y, w_, h_, rad, _svg_col(fill) if fill else "none", extra))
+        elif kind in ("poly", "star"):
+            if kind == "poly":
+                _, pts, fill, stroke, sw = op
+            else:
+                _, cx, cy, size, fill, stroke, sw, inner = op
+                pts = star_pts(cx, cy, size, inner)
+            pts_s = " ".join("%.2f,%.2f" % (x, y) for x, y in pts)
+            extra = (' stroke="%s" stroke-width="%g" stroke-linejoin="round"'
+                     % (_svg_col(stroke), sw)) if stroke else ""
+            els.append('<polygon points="%s" fill="%s"%s/>'
+                       % (pts_s, _svg_col(fill) if fill else "none", extra))
+        elif kind == "ring":
+            _, cx, cy, r, c, w_ = op
+            els.append('<circle cx="%g" cy="%g" r="%g" fill="none" stroke="%s" stroke-width="%g"/>'
+                       % (cx, cy, r, _svg_col(c), w_))
+        elif kind == "line":
+            _, x0, y0, x1, y1, c, w_ = op
+            els.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="%s" stroke-width="%g" '
+                       'stroke-linecap="round"/>' % (x0, y0, x1, y1, _svg_col(c), w_))
+    defs = ""
+    if need_blur:
+        defs = ('<defs><filter id="opblur" x="-60%" y="-60%" width="220%" height="220%">'
+                '<feGaussianBlur stdDeviation="2.5"/></filter></defs>')
+    return "".join(els), defs
+
+
+def ops_svg(ops, w, h):
+    body, defs = _ops_svg_parts(ops)
+    return svg_doc(w, h, body, defs)
+
+
+def lock_state_img(im):
+    """锁定态：灰度 + 60% 不透明（ued-spec §11.6：未解锁徽章灰度/60%）。"""
+    g = im.convert("L").convert("RGBA")
+    a = im.split()[3].point(lambda p: int(p * 0.6))
+    g.putalpha(a)
+    return g
+
+
+def save_ops(name, ops, w, h, locked=False):
+    """输出 PNG@2x + SVG；locked=True 时再输出 _locked 变体（灰度 + 60% alpha）。"""
+    png = finish(render_ops(ops, w, h), w, h)
+    save(name, png, ops_svg(ops, w, h))
+    if locked:
+        lock_state_img(png).save(os.path.join(ASSETS_DIR, sub_dir, name + "_locked.png"))
+        body, defs = _ops_svg_parts(ops)
+        lsvg = svg_doc(w, h, '<g filter="url(#gray)" opacity="0.6">%s</g>' % body,
+                       '<defs><filter id="gray"><feColorMatrix type="saturate" values="0"/></filter></defs>'
+                       + defs)
+        with open(os.path.join(ASSETS_DIR, sub_dir, name + "_locked.svg"), "w", encoding="utf-8") as f:
+            f.write(lsvg)
+        print("  %s/%s_locked (.png/.svg)" % (sub_dir, name))
+    return png
+
+
+# ---------------------------------------------------------------- v1.1：每日挑战入口图标（R-101，96×96）
+def daily_icon_ops():
+    bgx, darkx = (255, 159, 67), (240, 130, 40)
+    red, cream = (255, 107, 107), (255, 253, 248)
+    gold, gold_d = (255, 217, 61), (226, 158, 0)
+    return [
+        o_blur(48, 89, 30, 5, (93, 64, 55, 75), 2.5),
+        # 圆角方块底 + 立体底边 + 顶部高光
+        o_rect(6, 8, 84, 82, 22, darkx),
+        o_rect(6, 6, 84, 80, 22, bgx),
+        o_ellipse(48, 19, 31, 9, (255, 255, 255, 45)),
+        # 日历页 + 莓红表头
+        o_rect(24, 27, 48, 47, 8, cream),
+        o_rect(24, 27, 48, 14, 8, red),
+        o_rect(24, 34, 48, 7, 0, red),
+        # 装订环
+        o_rect(35, 20, 6, 14, 3, cream),
+        o_rect(55, 20, 6, 14, 3, cream),
+        # 金色星
+        o_star(48, 58, 13, gold, gold_d, 2.5),
+        o_star(48, 57, 6.5, (255, 238, 160)),
+    ]
+
+
+# ---------------------------------------------------------------- v1.1：成就入口图标（R-102 入口胶囊用，96×96）
+def trophy_icon_ops():
+    c, cream = (255, 159, 67), (255, 253, 248)
+    cup = [(28, 18), (68, 18), (66, 34), (60, 44), (53, 50), (53, 58),
+           (64, 64), (64, 74), (32, 74), (32, 64), (43, 58), (43, 50),
+           (36, 44), (30, 34)]
+    return [
+        o_ring(29, 34, 11, c, 6),
+        o_ring(67, 34, 11, c, 6),
+        o_poly(cup, c),
+        o_star(48, 32, 8, cream),
+        o_rect(37, 68, 22, 3, 1.5, cream),
+    ]
+
+
+# ---------------------------------------------------------------- v1.1：7 枚成就徽章（R-102，96×96）
+ACHIEVEMENTS = [
+    ("a_first_win", "初次启程"),
+    ("a_level10", "星球通关者"),
+    ("a_pure3", "零道具三星"),
+    ("a_all_star", "全三星收藏家"),
+    ("a_rescue", "绝处逢生"),
+    ("a_combo5", "五连消"),
+    ("a_daily3", "打卡三天"),
+]
+BADGE_COLORS = {
+    "a_first_win": (107, 203, 119),   # 绿
+    "a_level10":   (155, 93, 229),    # 紫
+    "a_pure3":     (0, 187, 249),     # 青
+    "a_all_star":  (255, 201, 60),    # 金
+    "a_rescue":    (255, 107, 107),   # 莓红
+    "a_combo5":    (255, 159, 67),    # 暖橙
+    "a_daily3":    (241, 91, 181),    # 粉
+}
+BADGE_W = BADGE_H = 96
+
+
+def badge_base(bg):
+    """统一徽章底座：12 瓣花边圆盘 + 内亮环 + 顶部高光 + 柔和投影。"""
+    dark = tuple(int(c * 0.78) for c in bg)
+    ops = [o_blur(48, 86, 27, 5, (93, 64, 55, 70), 2.5)]
+    for i in range(12):
+        a = math.radians(i * 30 + 15)
+        ops.append(o_circle(48 + 37 * math.cos(a), 46 + 37 * math.sin(a), 6.2, dark))
+    ops.append(o_circle(48, 46, 37, bg))
+    ops.append(o_ring(48, 46, 32, (255, 255, 255, 120), 2))
+    ops.append(o_ellipse(48, 32, 24, 8.5, (255, 255, 255, 40)))
+    return ops
+
+
+def badge_ops(aid):
+    bg = BADGE_COLORS[aid]
+    ops = badge_base(bg)
+    if aid == "a_first_win":
+        # 小旗 + 启程
+        ops += [
+            o_ellipse(48, 68, 17, 4.5, (255, 255, 255, 70)),
+            o_line(37, 24, 37, 67, (255, 253, 248), 5),
+            o_poly([(39, 25), (67, 35), (39, 45)], (255, 217, 61), (226, 158, 0), 2),
+            o_circle(62, 58, 2.5, (255, 255, 255, 200)),
+            o_circle(56, 64, 1.8, (255, 255, 255, 160)),
+        ]
+    elif aid == "a_level10":
+        # 星球 + 轨道 + 星
+        ops += [
+            o_ring(48, 46, 25, (255, 255, 255, 90), 2),
+            o_circle(48, 47, 16, (77, 150, 255)),
+            o_ellipse(42, 40, 6, 4, (255, 255, 255, 70)),
+            o_circle(53, 51, 4, (58, 125, 230)),
+            o_circle(44, 54, 2.4, (58, 125, 230)),
+            o_circle(56, 40, 2, (58, 125, 230)),
+            o_star(69, 24, 6.5, (255, 217, 61), (226, 158, 0), 1.5),
+            o_star(26, 62, 4.5, (255, 217, 61)),
+            o_star(28, 24, 3.5, (255, 217, 61)),
+        ]
+    elif aid == "a_pure3":
+        # 三颗金星（零道具三星）
+        ops += [
+            o_star(48, 42, 17, (255, 217, 61), (226, 158, 0), 2.5),
+            o_star(48, 41, 9, (255, 238, 160)),
+            o_star(26, 56, 10, (255, 217, 61), (226, 158, 0), 2),
+            o_star(70, 56, 10, (255, 217, 61), (226, 158, 0), 2),
+            o_circle(66, 26, 2.4, (255, 255, 255, 220)),
+            o_circle(30, 26, 1.8, (255, 255, 255, 180)),
+        ]
+    elif aid == "a_all_star":
+        # 皇冠 + 金星（全三星收藏家）
+        crown = [(29, 63), (24, 36), (38, 47), (48, 30), (58, 47), (72, 36), (67, 63)]
+        ops += [
+            o_poly(crown, (155, 93, 229), (120, 70, 196), 2.5),
+            o_rect(27, 61, 42, 7, 3.5, (120, 70, 196)),
+            o_circle(24, 34, 3.4, (255, 253, 248)),
+            o_circle(48, 28, 3.8, (255, 253, 248)),
+            o_circle(72, 34, 3.4, (255, 253, 248)),
+            o_star(48, 51, 6.5, (255, 217, 61)),
+            o_circle(38, 55, 2.2, (255, 217, 61)),
+            o_circle(58, 55, 2.2, (255, 217, 61)),
+        ]
+    elif aid == "a_rescue":
+        # 救生圈（绝处逢生）
+        ops += [
+            o_circle(48, 46, 19, (255, 253, 248)),
+            o_circle(48, 46, 9.5, bg),
+            o_rect(43.5, 27.5, 9, 8, 2.5, (255, 107, 107)),
+            o_rect(43.5, 56.5, 9, 8, 2.5, (255, 107, 107)),
+            o_rect(29.5, 41.5, 8, 9, 2.5, (255, 107, 107)),
+            o_rect(58.5, 41.5, 8, 9, 2.5, (255, 107, 107)),
+        ]
+    elif aid == "a_combo5":
+        # 闪电 + 5 颗彩色连击点（五连消）
+        bolt = [(55, 19), (34, 50), (46, 50), (40, 72), (62, 41), (50, 41)]
+        ops.append(o_poly(bolt, (255, 253, 248), (226, 158, 0), 2))
+        for x, yy, c in ((22, 60, (255, 107, 107)), (31, 71, (255, 217, 61)),
+                         (48, 76, (107, 203, 119)), (65, 71, (77, 150, 255)),
+                         (74, 60, (155, 93, 229))):
+            ops.append(o_circle(x, yy, 3.2, c))
+    elif aid == "a_daily3":
+        # 日历 + 三颗金星（打卡三天）
+        ops += [
+            o_rect(27, 29, 42, 41, 7, (255, 253, 248)),
+            o_rect(27, 29, 42, 14, 7, (255, 159, 67)),
+            o_rect(27, 36, 42, 7, 0, (255, 159, 67)),
+            o_rect(35, 24, 5, 11, 2.5, (255, 217, 61)),
+            o_rect(56, 24, 5, 11, 2.5, (255, 217, 61)),
+            o_star(37, 57, 6, (255, 217, 61), (226, 158, 0), 1.2),
+            o_star(48, 57, 6, (255, 217, 61), (226, 158, 0), 1.2),
+            o_star(59, 57, 6, (255, 217, 61), (226, 158, 0), 1.2),
+        ]
+    return ops
+
+
+# ---------------------------------------------------------------- v1.1：分享卡底板（R-104，750×1000，对齐 ued-spec §11.4）
+SHARE_W, SHARE_H = 750, 1000
+
+
+def share_ops():
+    ops = []
+    # 边角轻装饰（低透明度；均在安全边距 x 48..702 / y 40..960 内，不干扰文字与星组区）
+    ops += [
+        o_circle(70, 78, 10, (255, 217, 61, 110)),
+        o_circle(104, 52, 5, (255, 159, 67, 110)),
+        o_circle(680, 82, 9, (255, 107, 107, 100)),
+        o_circle(646, 52, 5, (77, 150, 255, 100)),
+        o_star(56, 122, 7, (255, 217, 61, 120)),
+        o_star(694, 122, 7, (255, 217, 61, 120)),
+        o_circle(62, 930, 8, (155, 93, 229, 100)),
+        o_star(690, 928, 7, (107, 203, 119, 110)),
+        # 顶部装饰星：两侧各 1 颗 28×28 #FFD93D 于 (95,150)、(655,150)
+        o_star(95, 150, 15, (255, 217, 61), (240, 165, 0), 2),
+        o_star(655, 150, 15, (255, 217, 61), (240, 165, 0), 2),
+        # 橙色短横线 120×6 圆角 #FF9F43，居中 y=214（x 315..435）
+        o_rect(315, 211, 120, 6, 3, (255, 159, 67)),
+        # 主体信息卡 (48, 300, 654, 560) 圆角 32，白 72%，描边 2px #EADFCF
+        o_rect(48, 300, 654, 560, 32, (255, 255, 255, 184), (234, 223, 207), 2),
+    ]
+    # 底部装饰小图案行：8 个图案色小形状 24×24、间距 18、居中 y=902、opacity 0.5
+    for i, (name, kind, color) in enumerate(PATTERNS):
+        cx = 228 + i * 42
+        c = col(color, 128)
+        if kind == "circle":
+            ops.append(o_circle(cx, 902, 12, c))
+        else:
+            ops.append(o_poly(shape_pts_abs(kind, cx, 902, 12), c))
+    return ops
+
+
+def share_bg_png():
+    img = new_img(SHARE_W, SHARE_H)
+    d = ImageDraw.Draw(img)
+    top, bot = (255, 246, 233), (255, 232, 204)   # #FFF6E9 → #FFE8CC
+    for y in range(int(SHARE_H * SS)):
+        t = y / (SHARE_H * SS - 1)
+        c = tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3))
+        d.line([(0, y), (img.width, y)], fill=c + (255,))
+    img = Image.alpha_composite(img, render_ops(share_ops(), SHARE_W, SHARE_H))
+    return finish(img, SHARE_W, SHARE_H)
+
+
+def share_bg_svg():
+    body, defs = _ops_svg_parts(share_ops())
+    grad = ('<defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0" stop-color="#FFF6E9"/><stop offset="1" stop-color="#FFE8CC"/>'
+            '</linearGradient></defs>'
+            '<rect width="%g" height="%g" fill="url(#sbg)"/>' % (SHARE_W, SHARE_H))
+    return svg_doc(SHARE_W, SHARE_H, grad + body, defs)
+
+
 # ---------------------------------------------------------------- 总览图
 def load_font(sz):
     for path in ("/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Light.ttc"):
@@ -702,83 +1121,128 @@ def load_font(sz):
 
 
 def preview_all(items_tiles, items_dark, extras):
-    W, H = 1280, 1480
+    W, H = 1360, 2900
     img = Image.new("RGBA", (W, H), rgba(C_BG_CREAM, 255))
     d = ImageDraw.Draw(img)
     font = load_font(26)
+    font_s = load_font(20)
 
-    def label(x, y, text):
-        d.text((x, y), text, fill=rgba(C_TEXT, 230), font=font)
+    def label(x, y, text, f=None):
+        d.text((x, y), text, fill=rgba(C_TEXT, 230), font=f or font)
+
+    def fit(im, max_w=None, max_h=None):
+        sc = 1.0
+        if max_w and im.width > max_w:
+            sc = min(sc, max_w / im.width)
+        if max_h and im.height > max_h:
+            sc = min(sc, max_h / im.height)
+        if sc < 1:
+            return im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
+        return im
 
     y = 30
-    label(40, y, "《消消星球》v1 视觉资产总览（程序化生成 preview_all.png）")
-    y += 60
-    label(40, y, "牌面 · 明牌（8 种图案）")
-    y += 40
+    label(40, y, "《消消星球》视觉资产总览（程序化生成 preview_all.png）")
+    y += 56
+    label(40, y, "牌面 · 明牌（8 种图案，72×96 逻辑 / @2x）")
+    y += 38
     x = 40
     for name, kind, color in PATTERNS:
         img.alpha_composite(items_tiles[name], (x, y))
-        x += TILE_W * 2 + 24
-    y += TILE_H * 2 + 46
+        x += TILE_W * 2 + 18
+    y += TILE_H * 2 + 40
     label(40, y, "牌面 · 暗牌（35% 蒙层）")
-    y += 40
+    y += 38
     x = 40
     for name, kind, color in PATTERNS:
         img.alpha_composite(items_dark[name], (x, y))
-        x += TILE_W * 2 + 24
-    y += TILE_H * 2 + 46
-    label(40, y, "槽位栏（普通 / 红色警示）+ 星星（亮 / 灭）")
-    y += 40
-    img.alpha_composite(extras["slot"], (40, y))
-    img.alpha_composite(extras["slot_danger"], (40 + SLOT_BAR_W * 2 + 40, y))
-    img.alpha_composite(extras["star_full"], (40 + (SLOT_BAR_W * 2 + 40) * 2, y + 20))
-    img.alpha_composite(extras["star_empty"], (40 + (SLOT_BAR_W * 2 + 40) * 2 + 160, y + 20))
-    y += SLOT_BAR_H * 2 + 46
-    label(40, y, "按钮（主 / 次 / 禁用）")
-    y += 40
+        x += TILE_W * 2 + 18
+    y += TILE_H * 2 + 40
+    label(40, y, "槽位栏（普通 / 红色警示 / 失败灰化，592×120 逻辑）")
+    y += 38
+    slot_w = (1280 - 32) // 3
     x = 40
+    for key in ("slot", "slot_danger", "slot_gray"):
+        im = fit(extras[key], max_w=slot_w)
+        img.alpha_composite(im, (x, y))
+        x += im.width + 16
+    y += fit(extras["slot"], max_w=slot_w).height + 40
+    label(40, y, "星星（亮 / 灭）+ 按钮（主 / 次 / 禁用）")
+    y += 38
+    x = 40
+    for key in ("star_full", "star_empty"):
+        im = extras[key].resize((120, 120), Image.LANCZOS)
+        img.alpha_composite(im, (x, y + 10))
+        x += 120 + 14
+    x += 16
     for k in ("primary", "secondary", "disabled"):
-        img.alpha_composite(extras["btns"][k], (x, y))
-        x += extras["btns"][k].width + 30
-    y += 230
-    label(40, y, "道具与功能图标（移出 / 撤回 / 洗牌 / 返回 / 音效开 / 音效关）")
-    y += 40
+        im = extras["btns"][k]
+        im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
+        img.alpha_composite(im, (x, y + (140 - im.height) // 2))
+        x += im.width + 22
+    y += 140 + 34
+    label(40, y, "v1 图标（移出 / 撤回 / 洗牌 / 返回 / 音效开 / 音效关，96×96 逻辑）")
+    y += 38
     x = 40
     for k in ("icon_remove", "icon_undo", "icon_shuffle", "icon_back",
               "icon_sound_on", "icon_sound_off"):
-        img.alpha_composite(extras["icons"][k], (x, y))
-        x += ICON_W * 2 + 26
-    y += ICON_H * 2 + 46
+        im = extras["icons"][k].resize((134, 134), Image.LANCZOS)
+        img.alpha_composite(im, (x, y))
+        x += 134 + 24
+    y += 134 + 36
     label(40, y, "特效元素（彩带 / 粒子 / 光晕 / 闪光）")
-    y += 40
+    y += 38
     x = 40
     for k in ("confetti_1", "confetti_2", "confetti_3", "confetti_4",
               "particle_circle", "particle_square", "particle_triangle",
               "particle_star", "glow", "flash"):
-        im = extras["fx"][k]
-        sc = min(1.0, 160 / max(im.width, im.height))
-        if sc < 1:
-            im = im.resize((int(im.width * sc), int(im.height * sc)), Image.LANCZOS)
-        img.alpha_composite(im, (x, y + (160 - im.height) // 2))
-        x += im.width + 24
-    y += 200
-    label(40, y, "牌堆区背景 / 开始界面背景")
-    y += 40
-    bh = 320
+        im = fit(extras["fx"][k], max_w=120, max_h=120)
+        img.alpha_composite(im, (x, y + (120 - im.height) // 2))
+        x += im.width + 22
+    y += 120 + 30
+    label(40, y, "牌堆区背景（710×880）/ 开始界面背景（750×1334）")
+    y += 38
     x = 40
     for key in ("board", "start"):
-        im = extras[key]
-        sc = bh / im.height
-        im2 = im.resize((max(1, int(im.width * sc)), bh), Image.LANCZOS)
-        img.alpha_composite(im2, (x, y))
-        x += im2.width + 40
-    return img
+        im = fit(extras[key], max_h=300)
+        img.alpha_composite(im, (x, y))
+        x += im.width + 30
+    y += 300 + 44
+    label(40, y, "v1.1 新增（R-101 每日挑战 / R-102 成就徽章 / R-104 分享卡底板）")
+    y += 48
+    label(40, y, "每日挑战入口图标 icon_daily（左） / 成就入口图标 icon_trophy（中，96×96） / 分享卡底板 share_bg（右，750×1000）")
+    y += 38
+    img.alpha_composite(extras["daily_icon"], (40, y))
+    img.alpha_composite(extras["trophy_icon"], (40 + 192 + 30, y))
+    im = fit(extras["share_bg"], max_h=340)
+    img.alpha_composite(im, (40 + 192 * 2 + 140, y))
+    d = ImageDraw.Draw(img)
+    y += 340 + 34
+    label(40, y, "7 枚成就徽章 · 解锁态（96×96 逻辑 / @2x）", font)
+    y += 34
+    label(40, y, "顺序同成就清单：初次启程 / 星球通关者 / 零道具三星 / 全三星收藏家 / 绝处逢生 / 五连消 / 打卡三天",
+          font_s)
+    y += 32
+    x = 40
+    for aid, _name in ACHIEVEMENTS:
+        im = extras["badges"][aid].resize((144, 144), Image.LANCZOS)
+        img.alpha_composite(im, (x, y))
+        x += 144 + 16
+    y += 144 + 30
+    label(40, y, "7 枚成就徽章 · 锁定态（灰度 60%，badge_<id>_locked）")
+    y += 38
+    x = 40
+    for aid, _name in ACHIEVEMENTS:
+        im = lock_state_img(extras["badges"][aid]).resize((144, 144), Image.LANCZOS)
+        img.alpha_composite(im, (x, y))
+        x += 144 + 16
+    y += 144 + 40
+    return img.crop((0, 0, W, min(H, y + 20)))
 
 
 # ---------------------------------------------------------------- 主流程
 def main():
     global sub_dir
-    for sub in ("pieces", "icons", "backgrounds", "ui", "fx"):
+    for sub in ("pieces", "icons", "backgrounds", "ui", "fx", "achievements"):
         os.makedirs(os.path.join(ASSETS_DIR, sub), exist_ok=True)
 
     print("生成牌面（pieces/）…")
@@ -799,9 +1263,10 @@ def main():
     print("生成槽位栏 / 按钮 / 星星（ui/）…")
     sub_dir = "ui"
     slot, slot_danger = slot_bar_png(), slot_bar_png(danger=True)
+    slot_gray = slot_bar_png(gray=True)
     save("slot_bar", slot, slot_bar_svg(False))
     save("slot_bar_danger", slot_danger, slot_bar_svg(True))
-    slot_bar_png(gray=True).save(os.path.join(ASSETS_DIR, "ui", "slot_bar_gray.png"))
+    slot_gray.save(os.path.join(ASSETS_DIR, "ui", "slot_bar_gray.png"))
     print("  ui/slot_bar_gray (.png)")
     btn_sizes = {"primary": (260, 92), "secondary": (220, 84), "disabled": (220, 84)}
     btns = {k: candy_btn_png(*sz, k) for k, sz in btn_sizes.items()}
@@ -845,12 +1310,30 @@ def main():
     fx_imgs["flash"] = radial_png(220, 255)
     save("flash", fx_imgs["flash"], radial_svg(220, 255))
 
+    print("生成 v1.1 新增资产（每日挑战图标 / 成就入口图标 / 成就徽章 / 分享卡底板）…")
+    sub_dir = "icons"
+    daily_icon = finish(render_ops(daily_icon_ops(), ICON_W, ICON_H), ICON_W, ICON_H)
+    save("icon_daily", daily_icon, ops_svg(daily_icon_ops(), ICON_W, ICON_H))
+    icon_imgs["icon_daily"] = daily_icon
+    trophy_icon = finish(render_ops(trophy_icon_ops(), ICON_W, ICON_H), ICON_W, ICON_H)
+    save("icon_trophy", trophy_icon, ops_svg(trophy_icon_ops(), ICON_W, ICON_H))
+    icon_imgs["icon_trophy"] = trophy_icon
+    sub_dir = "achievements"
+    badges = {}
+    for aid, _name in ACHIEVEMENTS:
+        badges[aid] = save_ops("badge_%s" % aid, badge_ops(aid), BADGE_W, BADGE_H, locked=True)
+    sub_dir = "backgrounds"
+    share_bg = share_bg_png()
+    save("share_bg", share_bg, share_bg_svg())
+
     print("生成总览图（preview_all.png）…")
     extras = {
-        "slot": slot, "slot_danger": slot_danger,
+        "slot": slot, "slot_danger": slot_danger, "slot_gray": slot_gray,
         "star_full": star_full, "star_empty": star_empty,
         "btns": btns, "icons": icon_imgs, "fx": fx_imgs,
         "board": board, "start": start,
+        "daily_icon": daily_icon, "trophy_icon": trophy_icon,
+        "badges": badges, "share_bg": share_bg,
     }
     preview_all(tiles, darks, extras).save(os.path.join(ASSETS_DIR, "preview_all.png"))
     print("完成：assets/preview_all.png")

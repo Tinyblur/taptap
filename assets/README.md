@@ -1,6 +1,6 @@
 # 视觉资产（assets/）
 
-《消消星球》v1 全套视觉资产，由游戏美术 bot 维护。**全部程序化自绘，无版权风险**：不使用任何第三方素材，所有图形由 `assets/gen/generate_assets.py` 按参数生成（几何图形 + 参数化配色），脚本入库可复现。
+《消消星球》v1 与 v1.1 全套视觉资产，由游戏美术 bot 维护。**全部程序化自绘，无版权风险**：不使用任何第三方素材，所有图形由 `assets/gen/generate_assets.py` 按参数生成（几何图形 + 参数化配色），脚本入库可复现。
 
 ## 重新生成
 
@@ -32,6 +32,10 @@ python3 assets/gen/generate_assets.py
 | fx/ | confetti_1~4 | 30×18 | 胜利彩带 |
 | fx/ | particle_circle/square/triangle/star | 32×32 | 消除消散粒子 |
 | fx/ | glow / flash | 160 / 220 | 白色光晕/消除闪光（径向渐变） |
+| icons/ | icon_daily | 96×96 | **v1.1** R-101 每日挑战入口图标（每日卡左侧 88×88 显示） |
+| icons/ | icon_trophy | 96×96 | **v1.1** R-102 成就入口胶囊按钮图标（32×32 显示） |
+| achievements/ | badge_a_first_win / a_level10 / a_pure3 / a_all_star / a_rescue / a_combo5 / a_daily3（+ `_locked`） | 96×96 | **v1.1** R-102 7 枚成就徽章（解锁态 + 锁定态灰度 60%） |
+| backgrounds/ | share_bg | 750×1000 | **v1.1** R-104 分享卡底板（对齐 ued-spec v1.4 §11.4；文字/星组研发端绘制） |
 | spec/ | colors.md | — | 配色与视觉规范（色板、卡牌/槽位/按钮规范、字体、动效参数） |
 | gen/ | generate_assets.py | — | 生成脚本（唯一事实来源） |
 
@@ -42,3 +46,61 @@ python3 assets/gen/generate_assets.py
 3. 槽位剩 1 格时用 `slot_bar_danger` 做呼吸动画；失败切 `slot_bar_gray`。
 4. 按钮/LOGO/牌匾上的文字一律 Canvas fillText（字体栈与字号见 spec/colors.md 第 6 节），资产不内嵌字体。
 5. 完整规范见 `assets/spec/colors.md`。
+
+## v1.1 新增资产用法（R-101 / R-102 / R-104，给 H5游戏研发）
+
+> 版式坐标以 `docs/ued-spec.md` v1.4 §11.1/§11.4/§11.6 为准，本节省略重复。全部为新增文件，不改动 v1 任何既有资产（旧文件字节不变）。
+
+### 建议的 manifest 新增键
+
+```js
+// 每日挑战 / 成就入口图标
+m.icon_daily   = 'icons/icon_daily.png';
+m.icon_trophy  = 'icons/icon_trophy.png';
+// 成就徽章：badge_<成就ID>（解锁态）与 badge_<成就ID>_locked（锁定态）
+// 成就 ID：a_first_win, a_level10, a_pure3, a_all_star, a_rescue, a_combo5, a_daily3
+m['badge_' + id]        = 'achievements/badge_' + id + '.png';
+m['badge_' + id + '_locked'] = 'achievements/badge_' + id + '_locked.png';
+// 分享卡底板
+m.share_bg = 'backgrounds/share_bg.png';
+```
+
+### 1. 每日挑战入口图标 `icon_daily`（96×96 逻辑，@2x 192×192）
+- 图形：暖橙圆角方块（立体底边）+ 白日历页 + 莓红表头 + 装订环 + 金星的「日历+星」，与关卡圆钮（数字圆钮）区分明显。
+- 用法（ued-spec §11.1 每日挑战卡）：卡片左侧 88×88 绘制——`drawImage(assets.icon_daily, 56, 872 + shift, 88, 88)`（或按你的布局变量）；透明底，直接叠在卡片白底上。
+
+### 2. 成就入口图标 `icon_trophy`（96×96 逻辑，@2x 192×192）
+- 图形：暖橙 `#FF9F43` 奖杯（透明底），用于 S1 左上「成就」胶囊按钮内容区（ued-spec §11.1：奖杯/徽章图标 32×32，x+14 垂直居中）。
+
+### 3. 7 枚成就徽章 `achievements/badge_<成就ID>.png`（96×96 逻辑，@2x 192×192）
+- 统一 12 瓣花边圆盘底座，每枚按成就含义配色与中心图案：
+
+| 顺序 | 成就 ID | 名称 | 徽章色 | 中心图案 |
+| --- | --- | --- | --- | --- |
+| 1 | `a_first_win` | 初次启程 | 绿 `#6BCB77` | 金色小旗 |
+| 2 | `a_level10` | 星球通关者 | 紫 `#9B5DE5` | 蓝色星球 + 轨道 + 星 |
+| 3 | `a_pure3` | 零道具三星 | 青 `#00BBF9` | 三颗金星 |
+| 4 | `a_all_star` | 全三星收藏家 | 金 `#FFC93C` | 紫色皇冠 + 金星 |
+| 5 | `a_rescue` | 绝处逢生 | 莓红 `#FF6B6B` | 救生圈 |
+| 6 | `a_combo5` | 五连消 | 暖橙 `#FF9F43` | 闪电 + 5 颗彩点 |
+| 7 | `a_daily3` | 打卡三天 | 粉 `#F15BB5` | 日历 + 三颗金星 |
+
+- **解锁态** `badge_<id>.png`：原图直接画（成就面板单元格 (x+16, y+16) 96×96；解锁提示条左侧 56×56 也用解锁态）。
+- **锁定态** `badge_<id>_locked.png`：**已预烘焙「灰度 + 60% 不透明」**（对应 ued-spec §11.6「徽章灰度/60% 不透明」），直接按 96×96 绘制即可——**不要再叠灰度或 globalAlpha**（否则会二次变淡）。如需更淡可自行调 globalAlpha。
+- 单元格右下角 28×28 解锁/锁定角标、文字、条件文案均由研发端绘制（ued-spec §11.6）。
+- `_locked.svg` 仅作母版（`feColorMatrix` 去饱和 + opacity 0.6），H5 端用 PNG 即可。
+
+### 4. 分享卡底板 `backgrounds/share_bg.png`（逻辑 750×1000，@2x 1500×2000）
+- 已按 ued-spec §11.4「分享图版式」预绘全部**图形元素**（与文字无关）：
+  - 渐变底 `#FFF6E9 → #FFE8CC`；
+  - 顶部装饰星 2 颗（28×28 `#FFD93D`，位于 (95,150)、(655,150)）与橙色短横线 120×6（y=214，`#FF9F43`）；
+  - 主体信息卡 (48,300,654,560) 圆角 32，`rgba(255,255,255,0.72)` + 2px `#EADFCF` 描边；
+  - 底部 8 个图案色小形状行（24×24、间距 18、居中 y=902、opacity 0.5）；
+  - 四角低透明轻装饰（均在安全边距 x 48..702 / y 40..960 内，不占文字区）。
+- **不含**：LOGO 文字、模式行、星组、数据行、底部小字（全部由研发端 `fillText`/绘星叠加；星组可直接用 `star_full`/`star_empty` 或用形状绘制，口径见 ued-spec §11.4）。
+- 用法：离屏 Canvas 750×1000 上 `ctx.drawImage(assets.share_bg, 0, 0, 750, 1000)` 铺底（@2x 源图按 750×1000 目标尺寸绘制即可），再叠文字与星组，`toDataURL('image/jpeg', 0.92)` 导出。
+- SVG 母版同逻辑尺寸（750×1000）。
+
+### 5. 可复现性
+- 新增资产全部由 `assets/gen/generate_assets.py` 内新增的矢量操作渲染器生成（同一套操作同时输出 PNG@2x 与 SVG）；重跑脚本后 v1 旧资产字节不变。
+- 有调整需求（换色/改形/加图案）：改脚本后重跑，勿手改资产文件。
