@@ -19,7 +19,7 @@
 
 | 日期 | 星期 | 时点 | 栏目/动作 | 内容/文案 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| 12-19/12-20 | 六/日 | T0/T+1 | 上线公告 + 新手 FAQ 置顶 + 「通关报站」活动帖 + #通关报站 话题 | launch-announcement / newbie-faq / activity-tongguan-baozhan | 文案就绪，待发布 |
+| 12-19/12-20 | 六/日 | T0/T+1 | 上线公告 + 新手 FAQ 置顶 + 「通关报站」活动帖 + #通关报站 话题 | launch-announcement / newbie-faq / activity-tongguan-baozhan | **3 帖已发布**（2026-12-19 21:07~21:08，回执见 README）；置顶/加精与 #通关报站 标签待 owner |
 | 12-21 | 一 | T+2 | v1.1 更新公告 + #每日挑战打卡 #晒成绩卡 话题；本周挑战预告 | v1.1-update-announcement / topics-daily-challenge-share | 待 v1.1 QA 验收确认后发布 |
 | 12-22 | 二 | T+3 | 「3 星挑战周」活动帖（12-22~12-28）+ 3 星攻略贴 | activity-3star-week / guide-3star | 文案就绪，待发布 |
 | 12-23 | 三 | T+4 | 技巧小课堂 #1（明牌遮挡与槽位管理；可复用攻略贴第 1~3 条） | 用实机截图 | 待出稿 |
