@@ -454,6 +454,69 @@ __register('计时：对局中增长，暂停停止，恢复继续，结算冻�
   assert.strictEqual(game.getElapsedMs(), eWin, '结算后用时冻结');
 });
 
+// item 23：结算面板「用时」恒 0s——finalizeTime 在 status 置 won/lost 之后才被调用，
+// 守卫（status==='playing'）拒绝累加。以下用例钉住「结算保留真实累计用时」。
+__register('item23·胜利结算：getElapsedMs 保留真实累计用时且冻结', () => {
+  const { game } = makeEngine(L1, { seed: 201 });
+  const t0 = Date.now();
+  game.startLevel(L1);
+  busyWait(80);
+  let guard = 0;
+  while (game.status === 'playing' && guard++ < 500) playStep(game);
+  assert.strictEqual(game.status, 'won');
+  const eWin = game.getElapsedMs();
+  const wall = Date.now() - t0;
+  assert.ok(eWin >= 60, '胜利结算应保留真实累计用时（≈试玩时长），实际 ' + eWin);
+  assert.ok(eWin <= wall + 5, '结算用时不应超过墙钟时长: ' + eWin + ' > ' + wall);
+  busyWait(40);
+  assert.strictEqual(game.getElapsedMs(), eWin, '胜利结算后用时保持冻结');
+});
+
+__register('item23·失败结算：getElapsedMs 保留真实累计用时且冻结', () => {
+  const { game } = makeEngine(L1, { seed: 202 });
+  game.startLevel(L1);
+  busyWait(80);
+  forceLose(game);
+  assert.strictEqual(game.status, 'lost');
+  const eLost = game.getElapsedMs();
+  assert.ok(eLost >= 60, '失败结算应保留真实累计用时，实际 ' + eLost);
+  busyWait(40);
+  assert.strictEqual(game.getElapsedMs(), eLost, '失败结算后用时保持冻结');
+});
+
+__register('item23·挽救后计时连续：失败段不重复累计', () => {
+  const { game } = makeEngine(L1, { seed: 203 });
+  game.startLevel(L1);
+  busyWait(150);
+  forceLose(game);
+  const eLost = game.getElapsedMs();
+  assert.ok(eLost >= 100, '失败结算已冻结真实用时: ' + eLost);
+  assert.ok(game.rescue().ok);
+  assert.strictEqual(game.status, 'playing');
+  const eRescue = game.getElapsedMs();
+  assert.ok(Math.abs(eRescue - eLost) < 20, '挽救瞬间用时不应跳变: ' + eLost + ' → ' + eRescue);
+  busyWait(60);
+  const eAfter = game.getElapsedMs();
+  assert.ok(eAfter >= eLost + 30, '挽救后计时应继续增长: ' + eLost + ' → ' + eAfter);
+  // 若 live 段从失败前 _tStart 起算会把失败段重复计入（≈2×eLost），此处上界拦截
+  assert.ok(eAfter < eLost + 150, '挽救后不应重复累计失败段: ' + eLost + ' → ' + eAfter);
+});
+
+__register('item23·边界：暂停中触发结算（白盒）→ 用时冻结在暂停时刻', () => {
+  const { game } = makeEngine(L1, { seed: 204 });
+  game.startLevel(L1);
+  busyWait(60);
+  assert.ok(game.pause());
+  const ePaused = game.getElapsedMs();
+  // 引擎层 tap 不受 paused 限制（UI 层输入已锁）：满槽触发失败
+  forceLose(game);
+  assert.strictEqual(game.status, 'lost');
+  const eLost = game.getElapsedMs();
+  assert.ok(Math.abs(eLost - ePaused) < 5, '暂停中结算应冻结在暂停时刻: ' + ePaused + ' → ' + eLost);
+  busyWait(40);
+  assert.strictEqual(game.getElapsedMs(), eLost, '冻结后不再增长');
+});
+
 __register('暂停只在 playing 状态有效', () => {
   const { game } = makeEngine(L1, { seed: 102 });
   assert.strictEqual(game.pause(), false); // idle

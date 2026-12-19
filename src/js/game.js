@@ -110,7 +110,11 @@
       return this._tAccum + live;
     }
 
-    /** 结算时冻结计时 */
+    /**
+     * 结算时冻结计时（把当前未暂停段并入 _tAccum）。
+     * 注意：必须在 status 仍为 'playing' 时调用——checkEnd 里要先于状态置
+     * won/lost 调用，否则守卫拒绝累加、结算用时恒 0（item 23 时序 bug）。
+     */
     finalizeTime() {
       if (this.status === 'playing' && !this.paused) {
         this._tAccum += now() - this._tStart;
@@ -140,6 +144,9 @@
       const r = this.rescueItem();
       if (!r) return { ok: false, reason: 'noRescueItem' };
       this.status = 'playing';
+      // 计时：失败段已随结算 finalizeTime 冻结进 _tAccum，live 段从挽救时刻重新
+      // 起算（_tStart 若停留在失败前会把同一段用时重复累计）。
+      this._tStart = now();
       const res = r.item === 'out' ? this.useOut() : this.useUndo();
       if (!res.ok) {
         this.status = 'lost';
@@ -409,8 +416,8 @@
     checkEnd() {
       if (this.status !== 'playing') return;
       if (this.pileCount === 0 && this.slot.tiles.length === 0 && this.temp.length === 0) {
+        this.finalizeTime(); // 先冻结计时（守卫要求 status 仍为 playing），再置状态
         this.status = 'won';
-        this.finalizeTime();
         this.starsEarned = Stars.fromItemUses(this.itemsUsed);
         if (this.storage && this.config) {
           const save = this.storage.load();
@@ -421,8 +428,8 @@
         return;
       }
       if (Slot.isLose(this.slot)) {
+        this.finalizeTime(); // 先冻结计时（守卫要求 status 仍为 playing），再置状态
         this.status = 'lost';
-        this.finalizeTime();
         this.playSound('lose');
         this.emit({ type: 'lost' });
       }

@@ -11,6 +11,8 @@
  *   → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
  *   → 刷新页面进度保留 → 失败结算 → 道具（提示/撤销/洗牌/移出）→ 挽救 → 暂停/规则弹窗
  *   → 退出确认 → 连续快速点击
+ *   → item 23 结算用时（胜利面板渲染「用时 Xs」非 0 且与对局时长量级相符；失败路径引擎
+ *     getElapsedMs() 结算冻结为真实值；失败面板按 ued-spec §3.3 失败态表不含用时元素）
  *   → ued-spec v1.3 §3.1 S1 布局三档复验（375×667/390×844/428×926：start_bg 恒 1:1 落位、
  *     卖点/按钮间距保证、高屏弹性分配 extra/2、底部色带无缝、跨档牌匾恒定）。
  */
@@ -178,6 +180,23 @@ const INJECT_HELPERS = `
   };
   true;
 `;
+
+// item 23：E2E 侧文本记录补丁——patch fillText 记录所有绘制字符串，用于断言结算面板
+// 渲染出的「用时 Xs」（不改 src；刷新页面后补丁丢失，需重新注入）。
+const TEXT_RECORDER = `(() => {
+  const proto = CanvasRenderingContext2D.prototype;
+  if (!proto.__ddxFillTextPatched) {
+    proto.__ddxFillTextPatched = true;
+    const orig = proto.fillText;
+    proto.fillText = function (s) {
+      try { window.__fillTexts.push(String(s)); } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  }
+  window.__fillTexts = window.__fillTexts || [];
+  window.__fillTexts.length = 0; // 清零重新记录
+  return true;
+})()`;
 
 // ---------------- S1 布局扫描表达式（ued-spec v1.3 §3.1；主流程与三档复验复用） ----------------
 
@@ -640,12 +659,16 @@ async function main() {
 
     // ---------------- 进入第 1 关（真实触摸关卡圆钮） ----------------
     console.log('\n[E2E 第 1 关：真实触摸点牌 → 胜利]');
+    const winLevelWall0 = Date.now(); // item 23：对局墙钟基准（引擎计时自 startLevel 起）
     await cdp.touchAt('level', 1);
     await sleep(300);
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     let st = await cdp.eval('window.__e2e.state()');
     check('触摸关卡圆钮进入对局', sceneState.screen === 'game' && st.status === 'playing' && st.pileCount === 24, JSON.stringify(st));
     check('道具次数按配置发放', st.items.undo === 1 && st.items.hint === 2 && st.items.out === 0);
+    // item 23：安装文本记录器；保证对局时长 ≥1s，使「用时」显示非 0 秒（断言前置）
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(1100);
 
     // 真实触摸点牌直到胜利
     let taps = 0;
@@ -659,10 +682,20 @@ async function main() {
       await sleep(10);
     }
     check('触摸点牌驱动对局（发生真实消除）', taps >= 24 && st.pileCount === 0, 'taps=' + taps);
+    const winLevelWall1 = Date.now(); // 胜利检测时刻（结算用时已在此前冻结）
     check('胜利：status=won、3 星', st.status === 'won' && st.starsEarned === 3, JSON.stringify(st));
     await sleep(900); // 结算面板延迟 + 星星动画
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('胜利结算面板显示', sceneState.result && sceneState.result.win === true, JSON.stringify(sceneState));
+    // item 23（UI 层验证）：胜利面板渲染的「用时 Xs」非 0 秒且与真实对局时长量级相符
+    const winTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => /^用时 \\d+s$/.test(s))`);
+    const winSecs = winTimeTexts.length ? parseInt(winTimeTexts[winTimeTexts.length - 1].replace(/\D/g, ''), 10) : -1;
+    const winWallSecs = (winLevelWall1 - winLevelWall0) / 1000;
+    check(
+      'item23·胜利面板「用时」渲染非 0 秒且与对局时长量级相符',
+      winSecs >= 1 && Math.abs(winSecs - winWallSecs) <= 2,
+      'drawn=' + JSON.stringify(winTimeTexts.slice(-2)) + ' wall=' + winWallSecs.toFixed(2) + 's'
+    );
     await cdp.screenshot(path.join(SHOT_DIR, '02-win.png'));
 
     // ---------------- localStorage 持久化（ued-spec §7 键名） ----------------
@@ -702,6 +735,7 @@ async function main() {
     // ---------------- 失败流程 + 挽救 ----------------
     console.log('\n[E2E 失败结算与挽救]');
     await cdp.eval('window.__ddx.scenes.startLevel(4)'); // 第 4 关：out=1, undo=1
+    await cdp.eval(TEXT_RECORDER); // item 23：重挂文本记录器（页面刷新后补丁丢失）
     await sleep(250);
     const loseInfo = await cdp.eval(`(() => {
       const g = window.__ddx.game;
@@ -721,6 +755,18 @@ async function main() {
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('失败结算面板显示', sceneState.result && sceneState.result.win === false, JSON.stringify(sceneState));
     await cdp.screenshot(path.join(SHOT_DIR, '03-lose.png'));
+    // item 23（方案 B）：失败路径引擎层验证——用时冻结为真实值（非 0 且不增长）；
+    // 失败面板按 ued-spec §3.3 失败态表不含「用时」元素（不加规范外 UI）
+    const loseElapsed1 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    await sleep(300);
+    const loseElapsed2 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    check(
+      'item23·失败结算：引擎 getElapsedMs 冻结为真实值（非 0 且不增长）',
+      loseElapsed1 >= 150 && loseElapsed2 === loseElapsed1,
+      loseElapsed1 + ' → ' + loseElapsed2
+    );
+    const loseTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => s.indexOf('用时') === 0)`);
+    check('item23·失败面板不含「用时」元素（方案 B / ued-spec §3.3）', loseTimeTexts.length === 0, JSON.stringify(loseTimeTexts));
 
     // 挽救：真实触摸「用移出挽救」
     await cdp.touchAt('result', 'rescue');
