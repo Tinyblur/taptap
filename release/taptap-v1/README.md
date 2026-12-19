@@ -4,7 +4,7 @@
 - 游戏：消消星球（app_id 1182353，包体类型 H5，竖屏，休闲）
 - 上架方式：常规发布（非关卡 H5，is_level=false）
 - 提交时间：2026-12-19
-- 当前状态：**审核中**（资料版本 V-20261219，last_event=review_submitted，发布设置=立即上线）
+- 当前状态：**审核中**（资料版本 V-20261219，last_event=review_submitted，发布设置=立即上线；公开页 https://www.taptap.cn/app/1182353 审核通过后可见）
 - 开发者后台：https://developer.taptap.cn/v3/590839/app/1182353/store/update
 
 ## 目录内容
@@ -29,9 +29,9 @@
 
 已提交并处于审核中：
 - 游戏资料版本 V-20261219（审核中，立即上线）
-- 小游戏隐私声明（不处理个人信息，review_state=reviewing）
+- 小游戏隐私声明（不处理个人信息，review_state=reviewing；平台托管审核中）
 - H5 游戏备案（record 45058，review_state=status_pending_review，icp_state=not_required）
-- AI 接入声明（approved）、适龄分级 12+（approved）
+- AI 接入声明（approved）、适龄分级 12+（approved）——TapTap 通知「游戏资质审核通过」（3/4 项完成，余隐私合规审核中）
 
 待人工：
 - 中国商标网正式核验（compliance.md 1.4 条件①）
