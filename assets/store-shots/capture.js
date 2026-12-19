@@ -3,16 +3,28 @@
 // 方法要点（QA item 20 两轮核验结论）：
 //  - 视口 390×694@2x（基准屏比 1.779）；
 //  - 消除帧：三连触发后 fire-and-forget 派发触摸、~25ms 发起截图（聚拢相 0-120ms 三牌可见）；
-//  - 胜利帧：结算后 +1.8s 捕获（星星 400/700/1000ms 点亮、彩带 1300ms 启动，三金星+彩带齐备窗口；用时为真实秒数，d1abd95 修复后）。
-// 运行：node capture-final.js（需本机 Chrome 与 python3；输出 OUT 目录）
+//  - 胜利帧：面板基准——结算面板出现后 +1.6~2.0s（QA 二轮建议窗口）内捕获，取 1800ms 中值
+//    （星星 400/700/1000ms 点亮、1200ms 三金齐备；彩带 1300ms 启动；用时为真实秒数，d1abd95 修复后）。
+//    基准取 scenes.result.t0（'won' 事件同步创建，= 面板开始绘制时刻），而非状态检测时刻
+//    （后者早于面板出现 250ms，会落向窗口下沿）。截图前门控：won + starsEarned=3 + starsPlayed=3
+//    + confetti 启动 + elapsedMs>0；渲染层经 fillText 记录核验「用时 Xs」非 0 且与墙钟相符
+//    （同 tests/e2e/run-e2e.js item23 口径）。任一不满足即失败退出、不出图（用时仍 0s 说明修复
+//    未生效或复现路径不对——不改游戏逻辑，失败报告）。
+// 运行：node capture.js（需本机 Chrome 与 python3；输出 OUT 目录）
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = '/Users/tinyblur/orca/projects/taptap';
+// 仓库根 = 本脚本所在 checkout（assets/store-shots/../..）：QA 在任意工作树复现时，
+// 服务与捕获的都是运行脚本的这份代码（硬编码共享仓库路径换 checkout 即失效）。
+const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = process.env.OUT_DIR || '/tmp/xxqx3';
 const PORT = 8130;
 const DEBUG_PORT = 9340;
+
+// store-5-win 捕获时序（QA 二轮建议窗口：结算面板出现后 +1.6~2.0s）
+const WIN_CAPTURE_WINDOW_MS = [1600, 2000];
+const WIN_CAPTURE_DELAY_MS = 1800;
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -59,6 +71,23 @@ const HELPERS = `
   };
   true;
 `;
+
+// 文本记录补丁（同 tests/e2e/run-e2e.js item23）：patch fillText 记录所有绘制字符串，
+// 用于断言结算面板实际渲染出的「用时 Xs」（不改 src）。页面刷新后补丁丢失，需重新注入。
+const TEXT_RECORDER = `(() => {
+  const proto = CanvasRenderingContext2D.prototype;
+  if (!proto.__ddxFillTextPatched) {
+    proto.__ddxFillTextPatched = true;
+    const orig = proto.fillText;
+    proto.fillText = function (s) {
+      try { window.__fillTexts.push(String(s)); } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  }
+  window.__fillTexts = window.__fillTexts || [];
+  window.__fillTexts.length = 0; // 清零重新记录
+  return true;
+})()`;
 
 async function fetchJson(url, method) { const r = await fetch(url, { method: method || 'GET' }); if (!r.ok) throw new Error(url + ' -> ' + r.status); return r.json(); }
 async function waitForDebugger(ms) { const t0 = Date.now();
@@ -122,6 +151,8 @@ async function main() {
     await cdp.send('Page.reload', { ignoreCache: true });
     if (!await waitReady(cdp)) throw new Error('reload not ready');
     await cdp.eval(HELPERS);
+    await cdp.eval(TEXT_RECORDER); // 记录 fillText：结算「用时 Xs」渲染值门控用
+    const winWall0 = Date.now(); // 墙钟基准（引擎计时自 startLevel 起，与 getElapsedMs 对照）
     await cdp.eval('window.__ddx.scenes.startLevel(1)');
     await sleep(400);
     let elimShot = false, taps = 0, st = null;
@@ -153,11 +184,39 @@ async function main() {
       await sleep(15);
     }
     if (!elimShot || !st || st.status !== 'won' || st.starsEarned !== 3) throw new Error('level1 win failed: ' + JSON.stringify(st));
-    console.log('level1 won, 3 stars, elapsedMs:', st.elapsedMs);
+    const winWall1 = Date.now(); // 胜利检测时刻（结算用时已在此前 finalizeTime 冻结）
+    console.log('level1 won, 3 stars, elapsedMs:', st.elapsedMs, 'combo:', st.combo);
 
-    // 胜利帧：结算后 +1.8s（三金星 + 彩带齐备窗口；用时真实秒数）
-    await sleep(1800);
+    // 胜利帧：面板基准 result.t0 + 1.8s（QA 窗口 1.6~2.0s 中值；三金齐备 1200ms + 彩带 1300ms 启动）
+    let panelT0 = null;
+    for (let i = 0; i < 100 && panelT0 === null; i++) {
+      panelT0 = await cdp.eval('(() => { const r = window.__ddx.scenes.result; return r && r.win ? r.t0 : null; })()');
+      if (panelT0 === null) await sleep(30);
+    }
+    if (panelT0 === null) throw new Error('result panel not shown');
+    const winDueAt = panelT0 + WIN_CAPTURE_DELAY_MS;
+    while ((await cdp.eval('performance.now()')) < winDueAt) await sleep(25);
+    // 截图前门控：三金全亮 + 彩带已启动 + 用时已冻结非 0；任一不满足即失败退出、不出图
+    const pre = await cdp.eval(`(() => {
+      const g = window.__ddx.game, r = window.__ddx.scenes.result;
+      return { status: g.state.status, starsEarned: g.starsEarned, starsPlayed: r.starsPlayed,
+               confetti: r.confetti, elapsedMs: g.getElapsedMs(), combo: g.combo };
+    })()`);
+    if (!(pre.status === 'won' && pre.starsEarned === 3 && pre.starsPlayed === 3 && pre.confetti === true && pre.elapsedMs > 0)) {
+      throw new Error('win capture gate failed: ' + JSON.stringify(pre));
+    }
     await cdp.screenshot(path.join(OUT, 'store-5-win.png'));
+    const shotDelayMs = Math.round((await cdp.eval('performance.now()')) - panelT0); // 面板出现→截图完成实际延时
+    // 渲染层门控：面板「用时 Xs」非 0 秒且与本次试玩墙钟量级相符（同 e2e item23 断言口径）
+    const winTimeTexts = await cdp.eval('window.__fillTexts.filter((s) => /^用时 \\d+s$/.test(s))');
+    const winSecs = winTimeTexts.length ? parseInt(winTimeTexts[winTimeTexts.length - 1].replace(/\D/g, ''), 10) : -1;
+    const winWallSecs = (winWall1 - winWall0) / 1000;
+    if (!(winSecs >= 1 && Math.abs(winSecs - winWallSecs) <= 2)) {
+      throw new Error('win time gate failed: drawn=' + JSON.stringify(winTimeTexts.slice(-2)) +
+        ' wall=' + winWallSecs.toFixed(2) + 's elapsedMs=' + pre.elapsedMs);
+    }
+    console.log('win shot: panel->shot ' + shotDelayMs + 'ms (window ' + WIN_CAPTURE_WINDOW_MS.join('~') +
+      '), 用时 ' + winSecs + 's (wall ' + winWallSecs.toFixed(2) + 's), stars 3/3 gold, confetti on, combo=' + pre.combo);
 
     // 6 第 10 关
     await cdp.send('Page.reload', { ignoreCache: true });
