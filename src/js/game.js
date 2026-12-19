@@ -201,6 +201,19 @@
       return this.tiles.filter((t) => t.state === 'pile');
     }
 
+    /**
+     * 本局进度口径（ued-spec v1.4 §11.3 数值口径，R-103 失败面板信息卡）：
+     * - total：本关总牌数 Y；
+     * - eliminated：本局已被三消移除的牌数 X（state==='gone'；撤销回退的牌不计）；
+     * - remaining：Z = Y − X（未消除牌总数 = 牌堆 + 槽位 + 临时区）。
+     */
+    getProgress() {
+      const total = this.tiles.length;
+      let eliminated = 0;
+      for (const t of this.tiles) if (t.state === 'gone') eliminated++;
+      return { total, eliminated, remaining: total - eliminated };
+    }
+
     clickableTiles() {
       return this.pileTiles().filter((t) => !this.covered.has(t.id));
     }

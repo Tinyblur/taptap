@@ -25,6 +25,20 @@
   // 多条目协同，留待 v1.1 S1 版式集成时仅改本常量与 drawDailyCard。
   const DAILY_CARD = { x: 60, y: 92, w: 560, h: 64 };
 
+  // 暂停弹窗 v1.4 几何（ued-spec §11.5，R-103/R-105）：面板 560×720，面板内坐标。
+  // 按钮垂直间距均 ≥24（继续底 228 → 重新开始顶 252 → 回主页顶 364 → 音效行顶 476
+  // → 减少动效行顶 580）；开关行高 80、命中区外扩为 88（rowY−4 起）。
+  const PAUSE_LAYOUT = {
+    w: 560,
+    h: 720,
+    titleY: 84,
+    resume: { x: 100, y: 132, w: 360, h: 96 }, // 继续（主，40 bold 白字）
+    restart: { x: 100, y: 252, w: 360, h: 88 }, // 重新开始（次；立即重开不确认）
+    menu: { x: 100, y: 364, w: 360, h: 88 }, // 回主页（次；先弹放弃确认）
+    soundRow: { x: 100, y: 476, w: 360, h: 80, hitY: 472, hitH: 88 },
+    motionRow: { x: 100, y: 580, w: 360, h: 80, hitY: 576, hitH: 88 }, // R-105 启用
+  };
+
   // 启动页合规落位（compliance.md 4.1 健康游戏忠告 / 4.3 适龄提示「12+」，终审整改 G1/G2）。
   // 文案逐字引用 compliance.md 4.1，勿改动一字；适龄标注以法务定论「12+」为准。
   const HEALTH_ADVICE = [
@@ -58,6 +72,7 @@
     // ------------------------------------------------------------ 状态
     let screen = 'menu'; // menu | game
     let dialog = null; // null | 'rules' | 'confirmQuit' | 'pause'
+    let quitFrom = null; // confirmQuit 来源：'s2'（对局返回按钮）| 'pause'（暂停弹窗回主页）
     let result = null; // null | { win, t0, starsPlayed, confetti }
     let toastState = null; // { text, t0 }
     let transition = null; // { t0 }
@@ -74,6 +89,10 @@
     let lastFrame = 0;
     let running = false;
     let dialogT0 = 0;
+    // R-103 极速重开：重开幂等守卫（连点只开一局）与暂停弹窗开关切换动画起点
+    const RESTART_GUARD_MS = 400; // 守卫窗口：窗口内的重复重开请求只处理第一次
+    let lastRestartAt = -1e9;
+    let soundSwitchAnim = null; // { t0, from }（音效开关 150ms 过渡起点，§11.5）
 
     // 安全区探针（env(safe-area-inset-*) → JS）
     const probe = document.createElement('div');
@@ -165,8 +184,11 @@
 
     function toggleSound() {
       audio.play('button');
-      audio.setMuted(!audio.isMuted());
+      const prevMuted = audio.isMuted();
+      audio.setMuted(!prevMuted);
       save = storage.setMuted(save, audio.isMuted());
+      // §11.5 开关 150ms 过渡：记录切换前「开」状态作动画起点（on = !muted）
+      soundSwitchAnim = { t0: nowMs(), from: !prevMuted };
     }
 
     // ------------------------------------------------------------ 按钮绘制
@@ -268,6 +290,151 @@
       ctx.restore();
     }
 
+    // ------------------------------------------------------------ 开关组件（ued-spec v1.4 §11.5）
+    /** 两个 [r,g,b] 颜色线性插值 → css rgb() */
+    function lerpColor(c1, c2, t) {
+      const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
+      const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
+      const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+      return 'rgb(' + r + ',' + g + ',' + b + ')';
+    }
+    const SWITCH_OFF_TRACK = [224, 213, 195]; // #E0D5C3
+    const SWITCH_ON_TRACK = [255, 159, 67]; // #FF9F43
+
+    /**
+     * 开关（Switch）：轨道 88×48 圆角 24、滑块 40×40 白色圆（关 x=4 / 开 x=44，轨道内）。
+     * 切换过渡 150ms easeOutCubic（anim={t0, from}：from 为切换前 on 状态）。
+     * @param {number} x 轨道左上 x（逻辑坐标）
+     * @param {number} y 轨道左上 y
+     * @param {boolean} on 当前开状态
+     * @param {?object} anim 切换动画起点（null=直接按当前状态绘制）
+     */
+    function drawSwitch(x, y, on, anim) {
+      const W = 88;
+      const H = 48;
+      let p = 1;
+      let fromOn = on;
+      if (anim) {
+        fromOn = anim.from;
+        p = clamp01((nowMs() - anim.t0) / 150);
+      }
+      const eased = Fx.easeOutCubic(p);
+      // 轨道色与滑块位置同步过渡（关→开 / 开→关）
+      const track = lerpColor(
+        fromOn ? SWITCH_ON_TRACK : SWITCH_OFF_TRACK,
+        on ? SWITCH_ON_TRACK : SWITCH_OFF_TRACK,
+        eased
+      );
+      const knobX0 = fromOn ? 44 : 4;
+      const knobX1 = on ? 44 : 4;
+      const knobX = knobX0 + (knobX1 - knobX0) * eased;
+      ctx.save();
+      Render.roundRectPath(ctx, x, y, W, H, 24);
+      ctx.fillStyle = track;
+      ctx.fill();
+      // 滑块 40×40 白色圆 + 投影 rgba(93,64,55,0.18)
+      const kx = x + knobX;
+      const ky = y + 4;
+      ctx.beginPath();
+      ctx.arc(kx + 20, ky + 21, 20, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(93,64,55,0.18)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(kx + 20, ky + 20, 20, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ R-103 失败面板组件（§11.3 表3）
+    /**
+     * 小五角星（失败面板信息卡 24×24）：得星 #FFD93D / 未得 #DDD5C8（§11.3 表3 色值，
+     * 程序绘制——与 v1 已验收的 star_full/star_empty 美术资产色板解耦，不动旧资产）。
+     */
+    function drawMiniStar(x, y, s, filled) {
+      const cx = x + s / 2;
+      const cy = y + s / 2 + s * 0.05;
+      const rOut = s * 0.48;
+      const rIn = rOut * 0.52;
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? rOut : rIn;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = filled ? '#FFD93D' : '#DDD5C8';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /**
+     * 失败面板信息行 1（§11.3 表3）：「本关最佳/今日最佳」+ 3 星 24×24 间距 4
+     * +「 · 已消除 X/Y 张 · 剩余 Z 张」，整体居中组合（28 #5D4037）。
+     * 组合超信息卡宽（540）时先压缩标签与星组间距，保证不越卡。
+     */
+    function drawFailInfoLine1(cx, cy, prefix, bestStars, prog) {
+      const size = 28;
+      const tail =
+        ' · 已消除 ' + prog.eliminated + '/' + prog.total + ' 张 · 剩余 ' + prog.remaining + ' 张';
+      const labelW = textWidth(prefix, size);
+      const tailW = textWidth(tail, size);
+      const starS = 24;
+      const starGap = 4;
+      const starsW = 3 * starS + 2 * starGap;
+      const maxW = 540 - 16; // 信息卡 540 宽，两侧各留 8
+      let gap = 8;
+      if (labelW + gap + starsW + tailW > maxW) {
+        gap = Math.max(0, maxW - labelW - starsW - tailW);
+      }
+      const totalW = labelW + gap + starsW + tailW;
+      let x = cx - totalW / 2;
+      text(prefix, x, cy, { size, color: '#5D4037', align: 'left' });
+      x += labelW + gap;
+      for (let k = 0; k < 3; k++) {
+        drawMiniStar(x + k * (starS + starGap), cy - starS / 2, starS, k < bestStars);
+      }
+      x += starsW;
+      text(tail, x, cy, { size, color: '#5D4037', align: 'left' });
+    }
+
+    /**
+     * 挽救按钮（§11.3：460×88 圆角 44、白底、描边 3px #FF6B6B、文字 34 #FF6B6B；
+     * 按下底 #FFF6E9 同次按钮）。仅挽救可用时绘制（不可用整行不显示不占位）。
+     */
+    function drawRescueButton(id, x, y, w, h, label, cb) {
+      const pressed = pressedRegion && pressedRegion.id === id;
+      ctx.save();
+      Render.roundRectPath(ctx, x, y, w, h, h / 2);
+      ctx.fillStyle = pressed ? '#FFF6E9' : '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#FF6B6B';
+      ctx.stroke();
+      ctx.restore();
+      text(label, x + w / 2, y + h / 2 + 2, { size: 34, color: '#FF6B6B' });
+      addRegion(id, x, y, w, h, cb);
+    }
+
+    /**
+     * 暂停弹窗开关行（§11.5）：行 x=100..460（面板内）、高 80；命中区外扩为高 88
+     * （y=rowTop−4 起）。左侧标签 32 #5D4037（面板内 x=120 左对齐）；右侧状态文字
+     * 28 #8D6E63（「开」/「关」，右对齐面板内 x=352）+ 开关 88×48（面板内 x=372..460，
+     * 垂直居中）。整行任意位置可点。
+     * @param {number} rowTop 行顶边（屏幕坐标，= py + 面板内行 y）
+     */
+    function drawPauseToggleRow(id, px, py, rowTop, labelText, on, anim, cb) {
+      addRegion(id, px + 100, py + rowTop - 4, 360, 88, cb);
+      const midY = py + rowTop + 40; // 80 高行的垂直中心
+      text(labelText, px + 120, midY, { size: 32, color: '#5D4037', align: 'left' });
+      text(on ? '开' : '关', px + 352, midY, { size: 28, color: '#8D6E63', align: 'right' });
+      drawSwitch(px + 372, py + rowTop + 16, on, anim); // (80−48)/2 = 16
+    }
+
     // ------------------------------------------------------------ R-101 每日挑战（入口/标题/结算变体）
     /** dateKey → "MM月DD日"（两位补零，ued-spec v1.4 §11.1：如 12月20日、01月05日） */
     function fmtMonthDay(key) {
@@ -366,24 +533,50 @@
     }
 
     /** 进入每日挑战：今日 dateKey + seed='daily-'+dateKey 开局（同日期牌局全服一致）。 */
-    function startDaily() {
+    function startDaily(opts) {
       const config = dailyConfig || Daily.getConfig();
       const dk = Daily.dateKey(); // 开局日期（跨日对局按此日期结算，R-101 跨日边界）
       engine.startLevel(config, { seed: Daily.seedFor(dk), dateKey: dk });
       dailyResultInfo = null;
+      enterGame(opts);
+    }
+
+    /**
+     * 进入对局（S2）统一入口：复位对局相关界面状态。
+     * R-103 复位清单（§11.5，与引擎 startLevel 的牌堆/槽位/临时区/撤销历史/道具次数/
+     * 计时/连消/成败标记复位共用）：结算/弹窗/Toast/按压/输入起点/粒子特效全清。
+     * @param {object} [opts] { noTransition } 极速重开不播转场（§11.3「再试一次」≤200ms 可操作）
+     */
+    function enterGame(opts) {
+      opts = opts || {};
       screen = 'game';
       dialog = null;
+      quitFrom = null;
       result = null;
       toastState = null;
       pressedTile = null;
-      fx.stopConfetti();
-      transition = { t0: nowMs() };
+      pressedRegion = null;
+      downInfo = null;
+      fx.clearAll();
+      transition = opts.noTransition ? null : { t0: nowMs() };
     }
 
-    /** 重开当前对局（每日挑战重开仍按当前日期新开一局；普通关重进本关）。 */
+    /**
+     * 极速重开当前对局（R-103；「再试一次」/暂停「重新开始」/结算「重玩」「再玩一次」
+     * 共用同一幂等路径，ued-spec §11.5 复位清单）。
+     * - 幂等：守卫窗口内的重复请求只处理第一次（连点 5 次只开一局）；
+     * - 引擎侧 startLevel 从本关配置重新生成并完整复位（每日挑战仍按当日/开局日期种子，
+     *   沿用 R-101 startDaily 实现）；
+     * - 场景侧 enterGame 完整复位（fx/结算/弹窗/输入），不播转场、不等失败动画、不经过 S1。
+     * @returns {boolean} 是否实际执行了重开（false=被幂等守卫忽略）
+     */
     function restartCurrent() {
-      if (engine.mode === 'daily') startDaily();
-      else startLevel(engine.levelId);
+      const t = nowMs();
+      if (t - lastRestartAt < RESTART_GUARD_MS) return false;
+      lastRestartAt = t;
+      if (engine.mode === 'daily') startDaily({ noTransition: true });
+      else startLevel(engine.levelId, { noTransition: true });
+      return true;
     }
 
     // ------------------------------------------------------------ S1 主界面
@@ -677,6 +870,7 @@
         audio.play('button');
         if (engine.status === 'playing') {
           engine.pause();
+          quitFrom = 's2'; // 取消→恢复对局（§3.4 放弃确认原行为）
           openDialog('confirmQuit');
         } else {
           goMenu();
@@ -906,6 +1100,8 @@
           }
           case 'won': {
             result = { win: true, t0: now + 250, starsPlayed: 0, confetti: false };
+            // 引擎已 recordWin 写存档：重读保持场景 save 最新（失败面板「本关最佳」口径）
+            save = storage.load();
             // R-101 每日挑战打卡：按「开局日期」写 ddx_daily（跨日对局记到开局日期）；
             // 同日重玩取最高星/最佳用时（updateDaily 内合并）；普通关不走此分支。
             if (engine.mode === 'daily' && evt.dateKey) {
@@ -957,9 +1153,9 @@
       ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
       ctx.fillRect(0, 0, L.W, L.logicalH);
 
-      // 面板 620×760（失败）/ 620×800（胜利：含「返回主界面」，GDD §4.1）居中，弹入 0.8→1
+      // 面板 620×840（失败，v1.4 §11.3 表3/表4）/ 620×800（胜利：含「返回主界面」，GDD §4.1）居中，弹入 0.8→1
       const pw = 620;
-      const ph = r.win ? 800 : 760;
+      const ph = r.win ? 800 : 840;
       const px = (L.W - pw) / 2;
       const py = (L.logicalH - ph) / 2;
       const popP = clamp01(pAge / 250);
@@ -1035,11 +1231,11 @@
           fx.startConfetti(now);
         }
         // R-101：每日挑战无「下一关」——主按钮为「再玩一次」（按当前日期重开），
-        // 次按钮「重玩」省略；普通关行为不变。
+        // 次按钮「重玩」省略；普通关行为不变。重开统一走幂等 restartCurrent（R-103）。
         if (engine.mode === 'daily') {
           imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '再玩一次', 'primary', () => {
             audio.play('button');
-            startDaily();
+            restartCurrent();
           });
         } else {
           imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '下一关', 'primary', () => {
@@ -1048,7 +1244,7 @@
           });
           imgButton('resultReplay', L.W / 2 - 150, py + 616, 300, 104, '重玩', 'secondary', () => {
             audio.play('button');
-            startLevel(engine.levelId);
+            restartCurrent();
           });
         }
         text('返回主界面', L.W / 2, py + 756, { size: 32, color: '#8D6E63' });
@@ -1058,26 +1254,55 @@
           goMenu(true);
         });
       } else {
-        text('槽位已满', L.W / 2, py + 140, { size: 72, weight: 'bold', color: '#FF6B6B' });
-        text('差一点！调整顺序再试试', L.W / 2, py + 240, { size: 32, color: '#8D6E63' });
-        // R-101 每日挑战失败变体：日期行 + 「失败不打卡、可立即重试」提示（复用现有面板）
+        // ---- 失败面板 v1.4（ued-spec §11.3 表3/表4，620×840；R-103）----
+        // 每日挑战（表4）仅两处差异：顶部小标签行 + 信息行前缀「今日最佳」；其余同表3。
         if (engine.mode === 'daily' && engine.dateKey) {
-          text(
-            '每日挑战 · ' + fmtMonthDay(engine.dateKey) + ' · 本局不打卡，可立即重试',
-            L.W / 2,
-            py + 300,
-            { size: 26, color: '#8D6E63' }
-          );
+          text('每日挑战 · ' + fmtMonthDay(engine.dateKey), L.W / 2, py + 64, {
+            size: 28,
+            color: '#8D6E63',
+          });
         }
-        imgButton('resultRetry', L.W / 2 - 150, py + 400, 300, 104, '再来一次', 'primary', () => {
+        text('槽位已满', L.W / 2, py + 136, { size: 72, weight: 'bold', color: '#FF6B6B' });
+        text('差一点！调整顺序再试试', L.W / 2, py + 204, { size: 32, color: '#8D6E63' });
+        // 进度信息卡 (40,236,540×112)：行1 最佳+星组+已消除/总/剩余；行2 本局用时
+        ctx.save();
+        Render.roundRectPath(ctx, px + 40, py + 236, 540, 112, 20);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#EADFCF';
+        ctx.stroke();
+        ctx.restore();
+        // 最佳星级口径（§11.3）：普通关=本关历史最佳（从未通关 3 暗星）；
+        // 每日=开局日期的今日最佳（ddx_daily.history[dateKey]，未通关 3 暗星）。
+        let bestStars = 0;
+        if (engine.mode === 'daily') {
+          const h = engine.dateKey && dailyData.history ? dailyData.history[engine.dateKey] : null;
+          bestStars = h ? h.stars : 0;
+        } else {
+          bestStars = save.best[String(engine.levelId)] || 0;
+        }
+        const prefix = engine.mode === 'daily' ? '今日最佳' : '本关最佳';
+        drawFailInfoLine1(L.W / 2, py + 274, prefix, bestStars, engine.getProgress());
+        // 用时=本局从开局到失败（失败瞬间停表，与结算 600ms 延迟无关；引擎已冻结）
+        text('本局用时 ' + fmtMsTime(engine.getElapsedMs()), L.W / 2, py + 316, {
+          size: 26,
+          color: '#8D6E63',
+        });
+        // 「再试一次」主按钮（y 384..488）：≤200ms 回本关可操作状态；连点幂等只开一局
+        imgButton('resultRetry', L.W / 2 - 150, py + 384, 300, 104, '再试一次', 'primary', () => {
           audio.play('button');
           restartCurrent();
         });
+        // 挽救按钮（460×88，y 508..596）：仅还有可用挽救次数时显示（移出优先，其次撤销）；
+        // 两者都不可用则整行不显示不占位（§11.3 表3）。点击：关结算回 S2 自动执行道具。
         const rescue = engine.rescueItem();
         if (rescue) {
           const label =
-            rescue.item === 'out' ? '用移出挽救 ×' + rescue.count : '用撤回挽救 ×' + rescue.count;
-          imgButton('resultRescue', L.W / 2 - 150, py + 540, 300, 104, label, 'secondary', () => {
+            rescue.item === 'out'
+              ? '用移出挽救（剩 ' + rescue.count + ' 次）'
+              : '用撤销挽救（剩 ' + rescue.count + ' 次）';
+          drawRescueButton('resultRescue', px + 80, py + 508, 460, 88, label, () => {
             audio.play('button');
             const rr = engine.rescue();
             if (rr.ok) {
@@ -1087,9 +1312,10 @@
             }
           });
         }
-        // 回主页（文字按钮）
-        text('回主页', L.W / 2, py + 700, { size: 32, color: '#8D6E63' });
-        addRegion('resultMenu', L.W / 2 - 110, py + 660, 220, 80, () => {
+        // 「分享成绩」次按钮位（y 616..704）属 R-104，本版本不绘制不占位。
+        // 「回主页」文字链：居中 y=752（命中 708..796，220×88）
+        text('回主页', L.W / 2, py + 752, { size: 32, color: '#8D6E63' });
+        addRegion('resultMenu', L.W / 2 - 110, py + 708, 220, 88, () => {
           audio.play('button');
           engine.quitToMenu();
           goMenu(true);
@@ -1170,39 +1396,44 @@
         text('本局进度将丢失', L.W / 2, py + 160, { size: 30, color: '#8D6E63' });
         imgButton('quitNo', px + 60, py + 210, 200, 88, '继续', 'secondary', () => {
           audio.play('button');
-          dialog = null;
-          engine.resume();
+          if (quitFrom === 'pause') {
+            // 取消 → 回到暂停弹窗且保持暂停（计时仍停，§11.5/U1-05）
+            quitFrom = null;
+            openDialog('pause');
+          } else {
+            // S2 返回按钮进入：取消回对局并恢复
+            quitFrom = null;
+            dialog = null;
+            engine.resume();
+          }
         });
         imgButton('quitYes', px + pw - 260, py + 210, 200, 88, '放弃', 'custom', () => {
           audio.play('button');
+          quitFrom = null;
           engine.quitToMenu();
           goMenu(true);
         }, { bg: '#FF6B6B', labelColor: '#FFFFFF' });
       } else if (dialog === 'pause') {
-        text('已暂停', L.W / 2, py + 90, { size: 44, weight: 'bold' });
-        imgButton('pauseResume', L.W / 2 - 150, py + 150, 300, 88, '继续', 'primary', () => {
+        // 暂停弹窗 v1.4（§11.5）：560×720；继续/重新开始/回主页 垂直间距均 ≥24；
+        // 「重新开始」立即重开不弹二次确认；「回主页」先弹原放弃确认。
+        text('已暂停', L.W / 2, py + 84, { size: 44, weight: 'bold' });
+        imgButton('pauseResume', px + 100, py + 132, 360, 96, '继续', 'primary', () => {
           audio.play('button');
           dialog = null;
           engine.resume();
-        });
-        imgButton('pauseRestart', L.W / 2 - 150, py + 254, 300, 88, '重开本关', 'secondary', () => {
+        }, { labelSize: 40 });
+        imgButton('pauseRestart', px + 100, py + 252, 360, 88, '重新开始', 'secondary', () => {
           audio.play('button');
-          dialog = null;
-          restartCurrent();
+          restartCurrent(); // 立即重开本关、不弹二次确认（幂等复位，§11.5）
         });
-        imgButton('pauseMenu', L.W / 2 - 150, py + 358, 300, 88, '回主页', 'secondary', () => {
+        imgButton('pauseMenu', px + 100, py + 364, 360, 88, '回主页', 'secondary', () => {
           audio.play('button');
-          engine.quitToMenu();
-          goMenu(true);
+          // 「回主页」仍走原放弃确认：取消→回暂停保持暂停，放弃→S1（§11.5）
+          quitFrom = 'pause';
+          openDialog('confirmQuit');
         });
-        // 音效开关行
-        iconButton(
-          'pauseSound',
-          { x: L.W / 2 - 32, y: py + 454, w: 64, h: 64 },
-          audio.isMuted() ? 'icon_sound_off' : 'icon_sound_on',
-          null,
-          toggleSound
-        );
+        // 音效开关行（y 476..556，命中 y 472..560）；「减少动效」行属 R-105。
+        drawPauseToggleRow('pauseSound', px, py, 476, '音效', !audio.isMuted(), soundSwitchAnim, toggleSound);
       }
       ctx.restore();
     }
@@ -1228,7 +1459,8 @@
         return { w: lay.panelW, h: lay.h, radius: 32 };
       }
       if (dialog === 'confirmQuit') return { w: 560, h: 340, radius: 28 };
-      return { w: 560, h: 560, radius: 28 };
+      // 暂停弹窗 v1.4：560×720（§11.5，含「重新开始」与开关行）
+      return { w: PAUSE_LAYOUT.w, h: PAUSE_LAYOUT.h, radius: 28 };
     }
 
     // ------------------------------------------------------------ Toast
@@ -1261,25 +1493,22 @@
     }
 
     // ------------------------------------------------------------ 屏幕控制
-    function startLevel(n) {
+    function startLevel(n, opts) {
       const config = levels[n];
       if (!config) return;
       engine.startLevel(config);
-      screen = 'game';
-      dialog = null;
-      result = null;
-      toastState = null;
-      pressedTile = null;
-      fx.stopConfetti();
-      transition = { t0: nowMs() };
+      enterGame(opts);
     }
 
     function goMenu(savedToast) {
       screen = 'menu';
       dialog = null;
+      quitFrom = null;
       result = null;
       pressedTile = null;
-      fx.stopConfetti();
+      pressedRegion = null;
+      downInfo = null;
+      fx.clearAll();
       save = storage.load(); // 重新读取（胜利/挽救后已写入）
       dailyData = storage.loadDaily(); // R-101：回主界面重读打卡数据（今日态随今日 dateKey 每帧重算）
       dailyResultInfo = null;
@@ -1567,6 +1796,15 @@
         getDailyCard: () => DAILY_CARD,
         getDailyStatus: () => dailyStatusInfo(),
         getDailyData: () => dailyData,
+        // R-103：暂停弹窗几何 / 命中区查询 / 重开（E2E 布局与复位断言用）
+        getPauseLayout: () => PAUSE_LAYOUT,
+        getRegions: () => regions.map((r) => ({ id: r.id, x: r.x, y: r.y, w: r.w, h: r.h, disabled: r.disabled })),
+        hitRegionAt: (x, y) => {
+          const r = hitRegion(x, y);
+          return r ? r.id : null;
+        },
+        restartCurrent,
+        getRestartGuardMs: () => RESTART_GUARD_MS,
       },
     };
   }

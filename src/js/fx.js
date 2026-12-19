@@ -115,6 +115,19 @@
       confetti.parts = [];
     }
 
+    /**
+     * 清空全部动画/粒子状态（R-103 重开复位清单「粒子与特效状态」）。
+     * 重开新局时调用，避免上一局的飞行/消除/彩带残留到新一局。
+     */
+    function clearAll() {
+      flies.length = 0;
+      vanishes.length = 0;
+      flips.length = 0;
+      particles.length = 0;
+      floats.length = 0;
+      stopConfetti();
+    }
+
     function addComboFloat(text, x, y, t0) {
       floats.push({ text, x, y, t0, dur: 400 });
     }
@@ -319,6 +332,18 @@
       return flips.length > 0;
     }
 
+    /** E2E/自检测试钩子：各类动画/粒子当前数量与彩带状态（断言重开复位用）。 */
+    function _debug() {
+      return {
+        flies: flies.length,
+        vanishes: vanishes.length,
+        flips: flips.length,
+        particles: particles.length,
+        floats: floats.length,
+        confetti: confetti.active,
+      };
+    }
+
     return {
       addFly,
       flyToSlot,
@@ -327,11 +352,13 @@
       addFlip,
       startConfetti,
       stopConfetti,
+      clearAll,
       addComboFloat,
       tileOverride,
       update,
       drawTop,
       hasFlips,
+      _debug,
       easeOutCubic,
       easeOutBack,
       easeInOutSine,

@@ -300,6 +300,29 @@ const DATE_SHIFT_SET = `(shiftMs) => {
   return true;
 }`;
 
+// R-103 E2E 页内助手：普通关强制满槽失败（slotCount 以当前槽内牌初始化，兼容已有残留牌/已消除牌），
+// 并返回失败瞬间的引擎进度（getProgress）与冻结用时，供失败面板数值断言。
+const NORMAL_FORCE_LOSE = `(() => {
+  const g = window.__ddx.game;
+  const slotCount = {};
+  for (const t of g.slot.tiles) slotCount[t.type] = (slotCount[t.type] || 0) + 1;
+  let guard = 0;
+  while (g.status === 'playing' && guard++ < 300) {
+    const clickable = g.clickableTiles();
+    if (!clickable.length) break;
+    const target = clickable.find((t) => (slotCount[t.type] || 0) < 2);
+    if (!target) break;
+    slotCount[target.type] = (slotCount[target.type] || 0) + 1;
+    g.tapPileTile(target.id);
+  }
+  return {
+    status: g.status,
+    slotLen: g.slot.tiles.length,
+    progress: g.getProgress(),
+    elapsedMs: g.getElapsedMs(),
+  };
+})()`;
+
 // ---------------- S1 布局扫描表达式（ued-spec v1.3 §3.1；主流程与三档复验复用） ----------------
 
 /** 启动页 LOGO 牌匾像素扫描：v1.3 恒定 1:1 落位（背景宽适配+顶部锚定，rect 140,400 470×170，
@@ -786,6 +809,13 @@ async function main() {
     check('触摸点牌驱动对局（发生真实消除）', taps >= 24 && st.pileCount === 0, 'taps=' + taps);
     const winLevelWall1 = Date.now(); // 胜利检测时刻（结算用时已在此前冻结）
     check('胜利：status=won、3 星', st.status === 'won' && st.starsEarned === 3, JSON.stringify(st));
+    // R-103·F-02（胜利路径）：引擎进度口径——通关后 X=Y、Z=0
+    const winProg = await cdp.eval('window.__ddx.game.getProgress()');
+    check(
+      'R-103·F-02 胜利路径进度口径：已消除=总牌数、剩余 0',
+      winProg.total === 24 && winProg.eliminated === 24 && winProg.remaining === 0,
+      JSON.stringify(winProg)
+    );
     await sleep(900); // 结算面板延迟 + 星星动画
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('胜利结算面板显示', sceneState.result && sceneState.result.win === true, JSON.stringify(sceneState));
@@ -857,8 +887,9 @@ async function main() {
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('失败结算面板显示', sceneState.result && sceneState.result.win === false, JSON.stringify(sceneState));
     await cdp.screenshot(path.join(SHOT_DIR, '03-lose.png'));
-    // item 23（方案 B）：失败路径引擎层验证——用时冻结为真实值（非 0 且不增长）；
-    // 失败面板按 ued-spec §3.3 失败态表不含「用时」元素（不加规范外 UI）
+    // item 23（方案 B）：失败路径引擎层验证——用时冻结为真实值（非 0 且不增长）。
+    // ued-spec v1.4 §11.3 表3（R-103）：失败面板新增信息卡，行2「本局用时 mm:ss」
+    // （失败瞬间停表，与结算 600ms 延迟无关）——旧「失败面板不含用时元素」口径已作废。
     const loseElapsed1 = await cdp.eval('window.__ddx.game.getElapsedMs()');
     await sleep(300);
     const loseElapsed2 = await cdp.eval('window.__ddx.game.getElapsedMs()');
@@ -867,8 +898,12 @@ async function main() {
       loseElapsed1 >= 150 && loseElapsed2 === loseElapsed1,
       loseElapsed1 + ' → ' + loseElapsed2
     );
-    const loseTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => s.indexOf('用时') === 0)`);
-    check('item23·失败面板不含「用时」元素（方案 B / ued-spec §3.3）', loseTimeTexts.length === 0, JSON.stringify(loseTimeTexts));
+    const loseTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => /^本局用时 \\d{2}:\\d{2}$/.test(s))`);
+    check(
+      'R-103·失败面板信息卡行2「本局用时 mm:ss」（v1.4 §11.3 表3，失败瞬间停表）',
+      loseTimeTexts.length > 0,
+      JSON.stringify(loseTimeTexts.slice(-2))
+    );
 
     // 挽救：真实触摸「用移出挽救」
     await cdp.touchAt('result', 'rescue');
@@ -1309,10 +1344,16 @@ async function main() {
     await cdp.eval(TEXT_RECORDER);
     await sleep(400);
     const loseTexts = await cdp.eval('window.__fillTexts');
+    const mdToday = todayKey.slice(5, 7) + '月' + todayKey.slice(8, 10) + '日';
     check(
-      'D-06 失败面板每日变体：日期行 + 可重试提示',
-      loseTexts.some((t) => t.indexOf('每日挑战 · ') === 0 && t.indexOf('可立即重试') > 0),
-      JSON.stringify(loseTexts.filter((t) => t.indexOf('每日挑战') === 0))
+      'D-06 失败面板每日变体（v1.4 表4）：顶部小标签「每日挑战 · MM月DD日」+ 信息行前缀「今日最佳」',
+      loseTexts.some((t) => t === '每日挑战 · ' + mdToday) && loseTexts.some((t) => t === '今日最佳'),
+      JSON.stringify(loseTexts.filter((t) => t.indexOf('每日挑战') === 0 || t === '今日最佳'))
+    );
+    check(
+      'D-06 每日失败面板不再含旧「可立即重试」提示（v1.4 表4 仅保留小标签行）',
+      !loseTexts.some((t) => t.indexOf('可立即重试') > 0),
+      JSON.stringify(loseTexts.filter((t) => t.indexOf('可立即重试') > 0))
     );
 
     // D-10/D-11 跨日：按开局日期结算 + 回主界面重算今日态
@@ -1395,6 +1436,355 @@ async function main() {
       dailyReqs.filter((u) => !LOCAL_REQ(u)).slice(0, 3).join(' | ')
     );
     await cdp.screenshot(path.join(SHOT_DIR, '06-daily-menu.png'));
+
+    // ---------------- R-103 失败页「差一点」信息与极速重开（test-plan §8.3 F-01~F-08） ----------------
+    console.log('\n[E2E R-103 失败页与极速重开]');
+    const fmtMsTime = (ms) => {
+      const total = Math.max(0, Math.round((Number(ms) || 0) / 1000));
+      const m = Math.floor(total / 60);
+      const s = total % 60;
+      return (m < 10 ? '0' + m : String(m)) + ':' + (s < 10 ? '0' + s : String(s));
+    };
+    // 预置第 4 关历史最佳 2 星（「本关最佳」有历史分支），重载后进入
+    await cdp.eval(`localStorage.setItem('ddx_stars', JSON.stringify({ '1': 3, '4': 2 }))`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyR = false;
+    const tR0 = Date.now();
+    while (Date.now() - tR0 < 20000) {
+      readyR = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyR) break;
+      await sleep(150);
+    }
+    await cdp.eval(INJECT_HELPERS);
+    check('R-103 段：预置最佳星级后重载就绪', readyR === true);
+    // levelStart 计数器：验证「连点只开一局」（幂等）
+    await cdp.eval(`(() => {
+      const g = window.__ddx.game;
+      window.__lsCount = 0;
+      const orig = g.onEvent;
+      g.onEvent = (e) => { if (e && e.type === 'levelStart') window.__lsCount++; orig(e); };
+      return true;
+    })()`);
+    await cdp.eval('window.__ddx.scenes.startLevel(4)'); // 第 4 关：72 张、out=1、undo=1、hint=2
+    await sleep(1100); // 保证对局时长 ≥1s（「本局用时」非 00:00 口径）
+    // 先凑成一次三消（X=3），再强制满槽失败
+    const elimInfo = await cdp.eval(`(() => {
+      const g = window.__ddx.game;
+      let guard = 0;
+      while (!g.tiles.some((t) => t.state === 'gone') && guard++ < 40 && g.status === 'playing') {
+        const id = window.__e2e.bestTileId();
+        if (id == null) break;
+        g.tapPileTile(id);
+      }
+      return { gone: g.tiles.filter((t) => t.state === 'gone').length, status: g.status };
+    })()`);
+    check('R-103 前置：制造一次三消（X=3）', elimInfo.gone === 3 && elimInfo.status === 'playing', JSON.stringify(elimInfo));
+    const lose1 = await cdp.eval(NORMAL_FORCE_LOSE);
+    check('R-103 前置：满槽失败', lose1.status === 'lost', JSON.stringify(lose1));
+    check(
+      'R-103·F-01 引擎进度口径：X=3/Y=72/Z=69（已消除/总/剩余）',
+      lose1.progress.eliminated === 3 && lose1.progress.total === 72 && lose1.progress.remaining === 69,
+      JSON.stringify(lose1.progress)
+    );
+    await sleep(900); // 碎裂 600ms + 面板
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const failTexts = await cdp.eval('window.__fillTexts');
+    const expectTime1 = '本局用时 ' + fmtMsTime(lose1.elapsedMs);
+    check(
+      'R-103·F-01/F-02 失败面板（普通关）：标题/安慰/信息卡/再试一次/挽救文案齐全',
+      failTexts.some((t) => t === '槽位已满') &&
+        failTexts.some((t) => t === '差一点！调整顺序再试试') &&
+        failTexts.some((t) => t === '本关最佳') &&
+        failTexts.some((t) => t === ' · 已消除 3/72 张 · 剩余 69 张') &&
+        failTexts.some((t) => t === expectTime1) &&
+        failTexts.some((t) => t === '再试一次') &&
+        failTexts.some((t) => t === '用移出挽救（剩 1 次）'),
+      JSON.stringify(failTexts.filter((t) => /本关最佳|已消除|本局用时|再试|挽救|槽位已满|差一点/.test(t)).slice(-8))
+    );
+    check(
+      'R-103·F-03 旧挽救文案「用移出挽救 ×N」与旧主按钮「再来一次」不再出现',
+      !failTexts.some((t) => /挽救 ×/.test(t)) && !failTexts.some((t) => t === '再来一次'),
+      JSON.stringify(failTexts.filter((t) => /挽救 ×|再来一次/.test(t)))
+    );
+    check(
+      'R-103·F-02 本局用时=失败瞬间停表值（mm:ss，与引擎冻结用时一致，非 00:00）',
+      failTexts.some((t) => t === expectTime1) && fmtMsTime(lose1.elapsedMs) !== '00:00',
+      expectTime1 + ' elapsed=' + lose1.elapsedMs
+    );
+    // 信息卡像素：得星金 #FFD93D（2 星）+ 未得星 #DDD5C8（1 星）实际绘制
+    const starPix = await cdp.eval(`(() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const L = window.__ddx.scenes._internals.getLayout();
+      const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
+      const px = (L.W - 620) / 2;
+      const py = (L.logicalH - 840) / 2;
+      const near = (r, g, b, R, G, B, tol) => Math.abs(r-R) <= tol && Math.abs(g-G) <= tol && Math.abs(b-B) <= tol;
+      function scan(lx, ly, lw, lh, match) {
+        const x0 = Math.max(0, Math.floor((lx + L.offX) * k));
+        const y0 = Math.max(0, Math.floor((ly + L.offY) * k));
+        const x1 = Math.min(canvas.width, Math.ceil((lx + lw + L.offX) * k));
+        const y1 = Math.min(canvas.height, Math.ceil((ly + lh + L.offY) * k));
+        if (x1 <= x0 || y1 <= y0) return 0;
+        const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (match(d[i], d[i+1], d[i+2])) n++;
+        return n;
+      }
+      // 信息行1 横带（面板内 y 258..290，避开信息卡上下描边）
+      const bandX = px + 60, bandY = py + 258, bandW = 500, bandH = 32;
+      return {
+        gold: scan(bandX, bandY, bandW, bandH, (r, g, b) => near(r, g, b, 255, 217, 61, 40)),
+        dark: scan(bandX, bandY, bandW, bandH, (r, g, b) => near(r, g, b, 221, 213, 200, 26)),
+        cardWhite: scan(px + 70, py + 244, 480, 20, (r, g, b) => r > 250 && g > 248 && b > 244),
+      };
+    })()`);
+    check(
+      'R-103·F-01 信息卡实际绘制：2 颗得星金 + 1 颗未得星 + 白色卡底像素',
+      starPix.gold > 350 && starPix.dark > 120 && starPix.cardWhite > 2000,
+      JSON.stringify(starPix)
+    );
+    // 挽救按钮几何：460×88，面板内 y 508..596
+    const rescueGeom = await cdp.eval(`(() => {
+      const L = window.__ddx.scenes._internals.getLayout();
+      const regions = window.__ddx.scenes._internals.getRegions();
+      const r = regions.find((x) => x.id === 'resultRescue');
+      const px = (L.W - 620) / 2;
+      const py = (L.logicalH - 840) / 2;
+      return r ? { x: r.x, y: r.y, w: r.w, h: r.h, expX: px + 80, expY: py + 508 } : null;
+    })()`);
+    check(
+      'R-103·F-03 挽救按钮 460×88 位于面板内 y 508..596（x 居中）',
+      !!rescueGeom && rescueGeom.w === 460 && rescueGeom.h === 88 &&
+        Math.abs(rescueGeom.x - rescueGeom.expX) < 0.5 && Math.abs(rescueGeom.y - rescueGeom.expY) < 0.5,
+      JSON.stringify(rescueGeom)
+    );
+    await cdp.screenshot(path.join(SHOT_DIR, '07-fail-panel.png'));
+
+    // 挽救路径①：移出挽救 → 回对局；再失败 → 撤销挽救分支；再失败 → 无挽救整行不显示
+    await cdp.touchAt('result', 'rescue');
+    await sleep(400);
+    st = await cdp.eval('window.__e2e.state()');
+    check(
+      'R-103·F-03 点击「用移出挽救」：回 S2、移出执行（槽 4 + 临时区 3）、次数 1→0',
+      st.status === 'playing' && st.slotTypes.length === 4 && st.tempTypes.length === 3 && st.items.out === 0,
+      JSON.stringify(st)
+    );
+    const lose2 = await cdp.eval(NORMAL_FORCE_LOSE);
+    await sleep(900);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const failTexts2 = await cdp.eval('window.__fillTexts');
+    check(
+      'R-103·F-03 挽救后仍失败：信息卡数值保持（X=3）且挽救分支为「用撤销挽救（剩 1 次）」',
+      lose2.status === 'lost' &&
+        failTexts2.some((t) => t === ' · 已消除 3/72 张 · 剩余 69 张') &&
+        failTexts2.some((t) => t === '用撤销挽救（剩 1 次）') &&
+        !failTexts2.some((t) => t === '用移出挽救（剩 1 次）'),
+      JSON.stringify(failTexts2.filter((t) => /挽救|已消除/.test(t)).slice(-4))
+    );
+    await cdp.touchAt('result', 'rescue'); // 撤销挽救
+    await sleep(400);
+    st = await cdp.eval('window.__e2e.state()');
+    check(
+      'R-103·F-03 点击「用撤销挽救」：回 S2、撤销执行、次数 1→0',
+      st.status === 'playing' && st.items.undo === 0,
+      JSON.stringify(st)
+    );
+    const lose3 = await cdp.eval(NORMAL_FORCE_LOSE);
+    await sleep(900);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const rescueGone = await cdp.eval(`(() => {
+      const regions = window.__ddx.scenes._internals.getRegions();
+      return !regions.some((r) => r.id === 'resultRescue');
+    })()`);
+    const failTexts3 = await cdp.eval('window.__fillTexts');
+    check(
+      'R-103·F-03 挽救均不可用：整行不显示不占位（无挽救 region/文案，其余按钮保留）',
+      lose3.status === 'lost' && rescueGone &&
+        !failTexts3.some((t) => /挽救（剩/.test(t)) &&
+        failTexts3.some((t) => t === '再试一次') && failTexts3.some((t) => t === '回主页'),
+      JSON.stringify({ lose3: lose3.status, rescueGone, rescueTexts: failTexts3.filter((t) => /挽救（剩/.test(t)) })
+    );
+
+    // F-04/F-05：「再试一次」≤200ms 可操作 + 连点 5 次只开一局
+    const lsBefore = await cdp.eval('window.__lsCount');
+    const retryPos = await cdp.eval(`window.__ddx.scenes.clientPos('result', 'retry')`);
+    const tRetry0 = Date.now();
+    await cdp.touch(retryPos.x, retryPos.y);
+    const afterRetry = await cdp.eval(`({
+      status: window.__ddx.game.status,
+      pile: window.__ddx.game.pileCount,
+      result: window.__ddx.scenes.result,
+      items: window.__ddx.game.items,
+    })`);
+    const retryMs = Date.now() - tRetry0;
+    check(
+      'R-103·F-04 「再试一次」后立即处于可操作新局（status=playing、72 张、道具满、无结算）',
+      afterRetry.status === 'playing' && afterRetry.pile === 72 && afterRetry.result === null &&
+        afterRetry.items.undo === 1 && afterRetry.items.out === 1,
+      JSON.stringify(afterRetry) + ' ms=' + retryMs
+    );
+    check('R-103·F-04 重开时延 ≤200ms（触摸→可操作确认墙钟）', retryMs <= 200, retryMs + 'ms');
+    // 可操作实证：重开后立刻真实触摸一张牌 → 入槽
+    const tileIdR = await cdp.eval('window.__e2e.bestTileId()');
+    const tilePosR = await cdp.eval(`window.__ddx.scenes.clientPos('tile', ${tileIdR})`);
+    await cdp.touch(tilePosR.x, tilePosR.y);
+    const slotAfterTap = await cdp.eval('window.__ddx.game.slot.tiles.length');
+    check('R-103·F-04 重开后立即可点牌入槽（≤200ms 可操作实证）', slotAfterTap === 1, 'slot=' + slotAfterTap);
+    // 连点 5 次只开一局：再失败一次后于同一位置快速连点
+    const lose4 = await cdp.eval(NORMAL_FORCE_LOSE);
+    await sleep(900);
+    const lsBefore5 = await cdp.eval('window.__lsCount');
+    const retryPos5 = await cdp.eval(`window.__ddx.scenes.clientPos('result', 'retry')`);
+    const errBefore5 = cdp.pageErrors.length;
+    for (let i = 0; i < 5; i++) await cdp.touch(retryPos5.x, retryPos5.y);
+    await sleep(300);
+    const lsAfter5 = await cdp.eval('window.__lsCount');
+    const conserve5 = await cdp.eval(`(() => {
+      const g = window.__ddx.game;
+      const gone = g.tiles.filter((t) => t.state === 'gone').length;
+      return {
+        conserve: g.pileCount + g.slot.tiles.length + g.temp.length + gone === g.tiles.length,
+        status: g.status,
+        items: g.items,
+        fx: window.__ddx.scenes._internals.fx._debug(),
+      };
+    })()`);
+    check(
+      'R-103·F-05 连点「再试一次」5 次只开一局（levelStart 仅 +1、状态守恒、无异常）',
+      lose4.status === 'lost' && lsAfter5 - lsBefore5 === 1 && conserve5.conserve &&
+        conserve5.status === 'playing' && cdp.pageErrors.length === errBefore5,
+      JSON.stringify({ lsDelta: lsAfter5 - lsBefore5, conserve5 })
+    );
+    check(
+      'R-103·F-05 重开复位：特效/粒子状态已清空（fx clearAll）',
+      conserve5.fx.flies === 0 && conserve5.fx.particles === 0 && !conserve5.fx.confetti,
+      JSON.stringify(conserve5.fx)
+    );
+
+    // F-06：暂停 → 重新开始 完整复位（脏状态：道具已用、牌已入槽、计时非 0）
+    await cdp.eval('window.__ddx.scenes.startLevel(4)');
+    await sleep(300);
+    await cdp.touchAt('item', 'hint'); // 道具已用（hint 2→1、itemsUsed 1）
+    await sleep(150);
+    await cdp.eval(`(() => { const g = window.__ddx.game;
+      for (let i = 0; i < 3; i++) { const id = window.__e2e.bestTileId(); if (id != null) g.tapPileTile(id); } })()`);
+    await sleep(1200); // 计时非 0
+    await cdp.touchAt('topbar', 'pause');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('R-103·F-06 脏状态对局可暂停', sceneState.dialog === 'pause', JSON.stringify(sceneState));
+    await cdp.touchAt('dialog', 'pauseRestart');
+    await sleep(300);
+    const rsState = await cdp.eval(`({
+      screen: window.__ddx.scenes.screen,
+      dialog: window.__ddx.scenes.dialog,
+      result: window.__ddx.scenes.result,
+      state: window.__e2e.state(),
+      fx: window.__ddx.scenes._internals.fx._debug(),
+    })`);
+    const rs = rsState.state;
+    check(
+      'R-103·F-06 暂停「重新开始」：立即重开无二次确认、复位清单全清（牌堆/槽/临时区/道具/计时/连消/特效）',
+      rsState.screen === 'game' && rsState.dialog === null && rsState.result === null &&
+        rs.status === 'playing' && rs.pileCount === 72 && rs.slotTypes.length === 0 && rs.tempTypes.length === 0 &&
+        rs.items.undo === 1 && rs.items.shuffle === 1 && rs.items.hint === 2 && rs.items.out === 1 &&
+        rs.itemsUsed === 0 && rs.combo === 0 && rs.hintTileId === null && rs.paused === false &&
+        rs.elapsedMs < 2000 &&
+        rsState.fx.flies === 0 && rsState.fx.particles === 0 && !rsState.fx.confetti,
+      JSON.stringify(rsState)
+    );
+
+    // F-07：暂停弹窗 v1.4 版式/间距 + 回主页确认分支 + 音效行开关
+    // （F-06 以「重新开始」结束、弹窗已关：重新暂停以检查 v1.4 版式）
+    await cdp.touchAt('topbar', 'pause');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('R-103·F-07 前置：重新打开暂停弹窗', sceneState.dialog === 'pause', JSON.stringify(sceneState));
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(350);
+    const pauseTexts = await cdp.eval('window.__fillTexts');
+    const pauseGeom = await cdp.eval(`(() => {
+      const L = window.__ddx.scenes._internals.getLayout();
+      const PL = window.__ddx.scenes._internals.getPauseLayout();
+      const regions = window.__ddx.scenes._internals.getRegions();
+      const px = (L.W - PL.w) / 2;
+      const py = (L.logicalH - PL.h) / 2;
+      const find = (id) => regions.find((r) => r.id === id) || null;
+      return {
+        PL, px, py,
+        resume: find('pauseResume'), restart: find('pauseRestart'), menu: find('pauseMenu'), sound: find('pauseSound'),
+      };
+    })()`);
+    const PL = pauseGeom.PL;
+    check(
+      'R-103·F-07 暂停弹窗 560×720：继续/重新开始/回主页/音效行 位置与间距 ≥24（§11.5）',
+      PL.w === 560 && PL.h === 720 &&
+        pauseGeom.resume && pauseGeom.resume.x === pauseGeom.px + 100 && pauseGeom.resume.y === pauseGeom.py + 132 &&
+        pauseGeom.resume.w === 360 && pauseGeom.resume.h === 96 &&
+        pauseGeom.restart.y === pauseGeom.py + 252 && pauseGeom.restart.h === 88 &&
+        pauseGeom.menu.y === pauseGeom.py + 364 && pauseGeom.menu.h === 88 &&
+        pauseGeom.sound.y === pauseGeom.py + 472 && pauseGeom.sound.h === 88 &&
+        PL.restart.y - (PL.resume.y + PL.resume.h) >= 24 &&
+        PL.menu.y - (PL.restart.y + PL.restart.h) >= 24 &&
+        PL.soundRow.y - (PL.menu.y + PL.menu.h) >= 24,
+      JSON.stringify(pauseGeom)
+    );
+    check(
+      'R-103·F-07 暂停弹窗文案：已暂停/继续/重新开始/回主页/音效（旧「重开本关」作废）',
+      pauseTexts.some((t) => t === '已暂停') && pauseTexts.some((t) => t === '继续') &&
+        pauseTexts.some((t) => t === '重新开始') && pauseTexts.some((t) => t === '回主页') &&
+        pauseTexts.some((t) => t === '音效') && !pauseTexts.some((t) => t === '重开本关'),
+      JSON.stringify(pauseTexts.filter((t) => /已暂停|继续|重新开始|回主页|音效|重开/.test(t)))
+    );
+    // 回主页 → 放弃确认 → 取消 → 回暂停保持暂停（计时仍停）
+    await cdp.touchAt('dialog', 'pauseMenu');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('R-103·F-07 暂停「回主页」先弹放弃确认', sceneState.dialog === 'confirmQuit', JSON.stringify(sceneState));
+    await cdp.touchAt('dialog', 'quitNo');
+    await sleep(250);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    const pausedAgain = await cdp.eval('window.__e2e.state()');
+    const ePause1 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    await sleep(300);
+    const ePause2 = await cdp.eval('window.__ddx.game.getElapsedMs()');
+    check(
+      'R-103·F-07/U1-05 取消 → 回暂停弹窗且保持暂停（计时仍停）',
+      sceneState.dialog === 'pause' && pausedAgain.paused === true && Math.abs(ePause2 - ePause1) < 5,
+      JSON.stringify({ sceneState, paused: pausedAgain.paused, ePause1, ePause2 })
+    );
+    // 音效行开关：整行可点、状态翻转、持久化、还原
+    const psMutedBefore = await cdp.eval('window.__ddx.audio.isMuted()');
+    await cdp.touchAt('dialog', 'pauseSound');
+    await sleep(200);
+    const psMutedToggled = await cdp.eval('window.__ddx.audio.isMuted()');
+    const soundSaved = await cdp.eval(`localStorage.getItem('ddx_sound')`);
+    await cdp.touchAt('dialog', 'pauseSound');
+    await sleep(200);
+    const psMutedRestored = await cdp.eval('window.__ddx.audio.isMuted()');
+    check(
+      'R-103·F-07 音效开关行：点击翻转、写 ddx_sound、可还原',
+      psMutedToggled !== psMutedBefore && psMutedRestored === psMutedBefore &&
+        soundSaved === (psMutedToggled ? '0' : '1'),
+      JSON.stringify({ psMutedBefore, psMutedToggled, psMutedRestored, soundSaved })
+    );
+    // 放弃 → 回 S1
+    await cdp.touchAt('dialog', 'pauseMenu');
+    await sleep(250);
+    await cdp.touchAt('dialog', 'quitYes');
+    await sleep(300);
+    sceneState = await cdp.eval('window.__e2e.sceneState()');
+    check('R-103·F-07 放弃 → 回主界面', sceneState.screen === 'menu', JSON.stringify(sceneState));
+    // R-103 段全程无新增页面错误
+    check(
+      'R-103 段：无新增页面 JS 错误',
+      cdp.pageErrors.length === 0,
+      cdp.pageErrors.slice(0, 3).join(' | ')
+    );
 
     // ---------------- ued-spec v1.3 §3.1：S1 布局三档复验（375×667 / 390×844 / 428×926） ----------------
     // v1.3 修正验证：start_bg 宽适配 + 顶部锚定恒 1:1——牌匾落位全比例一致、LOGO 96px 不再

@@ -705,3 +705,93 @@ __register('回归：普通关行为不变（无 opts 开局、胜利仍写存�
   assert.strictEqual(impl.getItem('ddx_progress'), '2', '普通关胜利仍写解锁');
   assert.deepStrictEqual(JSON.parse(impl.getItem('ddx_stars')), { 1: won[0].stars });
 });
+
+__file('engine/R-103 失败页进度口径与极速重开复位');
+
+__register('getProgress：X/Y/Z 口径（已消除/总/剩余），消除与撤销下守恒', () => {
+  const { game } = makeEngine(L1, { seed: 7 });
+  game.startLevel(L1);
+  let p = game.getProgress();
+  assert.deepStrictEqual(p, { total: 24, eliminated: 0, remaining: 24 }, '开局 X=0/Y=24/Z=24');
+  // 会玩策略：边打边校验守恒（X + Z ≡ Y；Z = 牌堆 + 槽 + 临时区）
+  let guard = 0;
+  let sawEliminated = false;
+  while (game.status === 'playing' && guard++ < 100) {
+    playStep(game);
+    p = game.getProgress();
+    assert.strictEqual(p.eliminated + p.remaining, p.total, '守恒 X+Z=Y');
+    const liveCount = game.pileCount + game.slot.tiles.length + game.temp.length;
+    assert.strictEqual(p.remaining, liveCount, 'Z = 牌堆+槽位+临时区');
+    if (p.eliminated > 0) sawEliminated = true;
+  }
+  assert.ok(sawEliminated, '对局中应发生过消除');
+  p = game.getProgress();
+  assert.strictEqual(p.eliminated, 24, '通关后 X=Y');
+  assert.strictEqual(p.remaining, 0, '通关后 Z=0');
+});
+
+__register('getProgress：撤销回退的牌不计入已消除（X 随撤销减少）', () => {
+  const { game } = makeEngine(L4, { seed: 11 });
+  game.startLevel(L4);
+  // 先打出一张未消除的牌并入槽，再撤销 → 牌回牌堆
+  const before = game.getProgress();
+  const c = game.clickableTiles()[0];
+  game.tapPileTile(c.id);
+  assert.strictEqual(game.getProgress().eliminated, before.eliminated, '入槽未消除 X 不变');
+  const r = game.useItem('undo');
+  assert.ok(r.ok, '撤销应成功');
+  const after = game.getProgress();
+  assert.strictEqual(after.eliminated, before.eliminated, '撤销不影响 X');
+  assert.strictEqual(after.remaining, before.remaining, '撤销后 Z 不变（牌回牌堆）');
+  assert.strictEqual(after.total, before.total);
+});
+
+__register('R-103 重开复位：脏状态（道具/入槽/连消/计时）后 startLevel 完整清空', () => {
+  const { game } = makeEngine(L4, { seed: 11 });
+  game.startLevel(L4);
+  // 脏状态：用提示、点几张牌、移动几秒
+  game.useItem('hint');
+  for (let i = 0; i < 3; i++) {
+    const c = game.clickableTiles();
+    if (c.length) game.tapPileTile(c[0].id);
+  }
+  game.useItem('shuffle');
+  assert.ok(game.itemsUsed > 0 && game.items.hint === 1, '前置：道具已用');
+  assert.ok(game.slot.tiles.length + game.pileCount !== 72 || game.history.length > 0, '前置：状态已脏');
+  // 重开（restartLevel 路径 = startLevel 同配置重新生成）
+  game.startLevel(L4);
+  assert.strictEqual(game.status, 'playing');
+  assert.strictEqual(game.pileCount, 72, '牌堆重置');
+  assert.strictEqual(game.tiles.length, 72);
+  assert.strictEqual(game.slot.tiles.length, 0, '槽位清空');
+  assert.strictEqual(game.temp.length, 0, '临时区清空');
+  assert.deepStrictEqual(game.history, [], '撤销历史清空');
+  assert.deepStrictEqual(game.items, { undo: 1, shuffle: 1, hint: 2, out: 1 }, '道具次数重置为本关配置');
+  assert.strictEqual(game.itemsUsed, 0, '道具使用计数清零');
+  assert.strictEqual(game.combo, 0, '连消计数清零');
+  assert.strictEqual(game.lastElimAt, 0, '连消窗口清零');
+  assert.strictEqual(game.hint, null, '提示高亮清空');
+  assert.strictEqual(game.starsEarned, 0, '星级结算状态清零');
+  assert.ok(game.getElapsedMs() < 50, '计时自复位起算');
+  assert.strictEqual(game.paused, false);
+  const p = game.getProgress();
+  assert.deepStrictEqual(p, { total: 72, eliminated: 0, remaining: 72 }, '进度口径复位');
+});
+
+__register('R-103 每日重开：同种子重开牌面逐一相同（重开仍用当日/开局日期种子）', () => {
+  const { game } = makeEngine(DAILY_CFG, { seed: 3 });
+  const dk = '2026-12-21';
+  game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  const sig1 = tileSig(game);
+  // 打几张弄脏
+  for (let i = 0; i < 5; i++) {
+    const c = game.clickableTiles();
+    if (c.length) game.tapPileTile(c[0].id);
+  }
+  // 重开（同日期种子）
+  game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  assert.strictEqual(tileSig(game), sig1, '重开牌面与开局逐一相同');
+  assert.strictEqual(game.dateKey, dk);
+  assert.strictEqual(game.pileCount, 96);
+  assert.deepStrictEqual(game.items, { undo: 1, shuffle: 1, hint: 2, out: 1 }, '每日道具重开重置');
+});
