@@ -58,6 +58,9 @@
       // 连消（ued-spec §5.4：2s 内连续消除）
       this.combo = 0;
       this.lastElimAt = 0;
+      // R-105 快速连点保护（ued-spec §11.8）：同一 tileId 在途（已点击、尚未落位/消除
+      // 判定）重复点击只处理第一次；重开（reset/startLevel）随状态一并清空。
+      this.inFlight = new Set();
     }
 
     // ---------------------------------------------------------------- 关卡
@@ -230,6 +233,15 @@
      */
     tapPileTile(id) {
       if (this.status !== 'playing') return { ok: false, reason: 'notPlaying' };
+      // R-105 在途去重：同一 tileId 已点击且尚未落位/消除判定时，重复点击只处理第一次。
+      // 牌状态已转移（撤销回堆/移出入临时区等）则旧在途记录失效，放行新的合法点击。
+      if (this.inFlight.has(id)) {
+        const inflightTile = this.tileById(id);
+        if (inflightTile && inflightTile.state === 'slot') {
+          return { ok: false, reason: 'inFlight' };
+        }
+        this.inFlight.delete(id);
+      }
       const tile = this.tileById(id);
       if (!tile || tile.state !== 'pile') return { ok: false, reason: 'notInPile' };
       if (this.covered.has(id)) {
@@ -243,6 +255,7 @@
       const res = Slot.insert(this.slot, tile);
       tile.state = 'slot';
       tile.fx = { kind: 'fly', from: 'pile', start: now() };
+      this.inFlight.add(id);
       this.history.push({ tileId: id, eliminated: res.eliminated });
       this.pileCount--;
       this.recomputeCovered();
@@ -259,6 +272,13 @@
     /** 点击临时区中的一张牌 → 移回卡槽 */
     tapTempTile(id) {
       if (this.status !== 'playing') return { ok: false, reason: 'notPlaying' };
+      // R-105 在途去重（与 tapPileTile 同规则）：仅牌仍处落位态（slot）时拦截重复点击；
+      // 状态已转移（移出入临时区等）则旧在途记录失效，放行
+      if (this.inFlight.has(id)) {
+        const st = this.tileById(id);
+        if (st && st.state === 'slot') return { ok: false, reason: 'inFlight' };
+        this.inFlight.delete(id);
+      }
       const idx = this.temp.findIndex((t) => t.id === id);
       if (idx < 0) return { ok: false, reason: 'notInTemp' };
       // ued-spec §5.7：槽位无空位则不允许取回（牌抖动 + Toast「槽位已满」）
@@ -270,6 +290,7 @@
       const res = Slot.insert(this.slot, tile);
       tile.state = 'slot';
       tile.fx = { kind: 'fly', from: 'temp', fromTempIndex: idx, start: now() };
+      this.inFlight.add(id);
       this.playSound('click');
       if (res.eliminated.length > 0) {
         this.markVanish(res.eliminated.map((t, i) => ({ tile: t, at: res.eliminatedAt[i] })), 'slot');
@@ -489,7 +510,7 @@
       this.onEvent(evt);
     }
 
-    /** 每帧调用：清理过期动画/提示 */
+    /** 每帧调用：清理过期动画/提示/在途去重表 */
     update(nowMs) {
       if (this.hint && nowMs >= this.hint.until) this.hint = null;
       for (const t of this.tiles) {
@@ -497,6 +518,13 @@
         const age = nowMs - t.fx.start;
         if (t.fx.kind === 'fly' && age > 300) t.fx = null;
         else if (t.fx.kind === 'vanish' && age > 400) t.fx = null;
+      }
+      // R-105 在途去重表清理：牌已离开落位态（gone/pile/temp）或动画结束（fx 已清）即出表
+      if (this.inFlight.size > 0) {
+        for (const id of this.inFlight) {
+          const t = this.byId.get(id);
+          if (!t || t.state !== 'slot' || !t.fx) this.inFlight.delete(id);
+        }
       }
     }
   }

@@ -636,3 +636,37 @@ __register('D-12③ ddx_daily 损坏/非法时静默降级为默认值，不抛�
   const st3 = Storage.createStorage(impl2);
   assert.deepStrictEqual(st3.load(), { v: 1, unlocked: 1, best: {}, muted: false });
 });
+__file('core/storage ddx_motion（R-105 减少动效开关读写与降级）');
+
+__register('ddx_motion 默认 "1"（完整动效）；"0"/"1" 往返一致', () => {
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  assert.strictEqual(st.loadMotion(), '1', '未写入时默认 "1"（保持 v1 完整动效）');
+  st.saveMotion('0');
+  assert.strictEqual(impl.getItem('ddx_motion'), '0');
+  assert.strictEqual(st.loadMotion(), '0', '写入 "0" 后读回 "0"（减少动效）');
+  st.saveMotion('1');
+  assert.strictEqual(st.loadMotion(), '1');
+  // 非法值一律回落默认 "1"（勿按字面反读）
+  impl.setItem('ddx_motion', 'yes');
+  assert.strictEqual(st.loadMotion(), '1');
+  impl.setItem('ddx_motion', '');
+  assert.strictEqual(st.loadMotion(), '1');
+  // 只追加新 key：不触碰既有 key
+  assert.ok(impl._map.has('ddx_motion'));
+});
+
+__register('ddx_motion 存储不可用/损坏静默降级（不抛错、回落默认）', () => {
+  const throwing = {
+    getItem: () => {
+      throw new Error('denied');
+    },
+    setItem: () => {
+      throw new Error('denied');
+    },
+  };
+  const st = Storage.createStorage(throwing);
+  assert.strictEqual(st.loadMotion(), '1', '读取抛异常 → 默认 "1"');
+  st.saveMotion('0'); // 写入抛异常 → 静默不抛错
+  assert.strictEqual(st.loadMotion(), '1');
+});

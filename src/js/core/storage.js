@@ -8,6 +8,7 @@
  *   ddx_daily    — 每日挑战打卡（v1.1 R-101，只追加不迁移）：
  *                  {"v":1,"lastDone":"YYYY-MM-DD","streak":3,"history":{"YYYY-MM-DD":{"stars":3,"timeMs":87000}}}
  *                  history 最多 31 天（裁剪在 daily.js updateDaily 写入时完成）。
+ *   ddx_motion   — 减少动效开关（v1.1 R-105）："1"（默认完整动效）/ "0"（减少动效）。
  * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily 损坏/不可用同样静默降级。
  * 通过注入 storage 实现（浏览器默认 localStorage），便于在 Node 中单测。
  */
@@ -25,6 +26,7 @@
   const KEY_STARS = 'ddx_stars';
   const KEY_SOUND = 'ddx_sound';
   const KEY_DAILY = 'ddx_daily'; // v1.1 R-101 每日挑战打卡（只追加，不迁移/不覆盖旧 key）
+  const KEY_MOTION = 'ddx_motion'; // v1.1 R-105 减少动效（"1" 默认完整动效 / "0" 减少动效）
   const MAX_LEVEL = 10;
 
   function defaults() {
@@ -153,11 +155,33 @@
       } catch (e) {}
     }
 
+    // ------------------------------------------------------------ 减少动效开关（R-105，ued-spec §11.5/§12.4）
+    // ddx_motion："1"（默认，完整动效=UI「减少动效」关）/ "0"（减少动效=UI 开）。
+    // 只追加新 key，不迁移/不覆盖旧 key；读取失败/非法值一律回落默认 "1"（保持 v1 观感）。
+
+    /** 读取动效开关："1"/"0"；缺失/损坏/不可用 → 默认 "1"（静默降级）。 */
+    function loadMotion() {
+      try {
+        const raw = impl.getItem(KEY_MOTION);
+        return raw === '0' ? '0' : '1';
+      } catch (e) {
+        return '1';
+      }
+    }
+
+    /** 写入动效开关（失败静默降级为内存态）。 */
+    function saveMotion(v) {
+      try {
+        impl.setItem(KEY_MOTION, v === '0' ? '0' : '1');
+      } catch (e) {}
+    }
+
     return {
       KEY_PROGRESS,
       KEY_STARS,
       KEY_SOUND,
       KEY_DAILY,
+      KEY_MOTION,
       MAX_LEVEL,
       defaults,
       load,
@@ -165,6 +189,8 @@
       setMuted,
       loadDaily,
       saveDaily,
+      loadMotion,
+      saveMotion,
     };
   }
 
@@ -174,5 +200,5 @@
     return Math.max(lo, Math.min(hi, n));
   }
 
-  return { createStorage, defaults, MAX_LEVEL, KEY_PROGRESS, KEY_STARS, KEY_SOUND, KEY_DAILY };
+  return { createStorage, defaults, MAX_LEVEL, KEY_PROGRESS, KEY_STARS, KEY_SOUND, KEY_DAILY, KEY_MOTION };
 });

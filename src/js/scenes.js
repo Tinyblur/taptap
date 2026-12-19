@@ -93,6 +93,10 @@
     const RESTART_GUARD_MS = 400; // 守卫窗口：窗口内的重复重开请求只处理第一次
     let lastRestartAt = -1e9;
     let soundSwitchAnim = null; // { t0, from }（音效开关 150ms 过渡起点，§11.5）
+    // R-105 减少动效（ued-spec §11.5/§11.7）：ddx_motion "1"=完整动效（UI「减少动效」关，
+    // 默认，保持 v1 观感）/ "0"=减少动效（UI 开）。切换即时生效并持久化；与音效互相独立。
+    let motionReduced = storage.loadMotion() === '0';
+    let motionSwitchAnim = null; // { t0, from }（减少动效开关切换动画起点）
 
     // 安全区探针（env(safe-area-inset-*) → JS）
     const probe = document.createElement('div');
@@ -191,11 +195,40 @@
       soundSwitchAnim = { t0: nowMs(), from: !prevMuted };
     }
 
+    /**
+     * R-105 减少动效开关（暂停弹窗「减少动效」行）：切换立即写入 ddx_motion 并即时生效
+     * （无需重进）；与音效开关互相独立。UI「开」= ddx_motion "0" = 减少动效。
+     */
+    function toggleMotion() {
+      audio.play('button');
+      const prev = motionReduced;
+      motionReduced = !motionReduced;
+      storage.saveMotion(motionReduced ? '0' : '1');
+      motionSwitchAnim = { t0: nowMs(), from: prev };
+    }
+
+    /**
+     * R-105 触感反馈（渐进增强，§11.8）：navigator.vibrate 不支持则静默忽略、无界面提示；
+     * ddx_sound 关闭（muted）时不触发。触感不是视觉反馈的替代。
+     * @param {number|number[]} pattern 8=入槽 / 15=三消 / [30,40,30]=失败
+     */
+    function haptic(pattern) {
+      if (audio.isMuted()) return;
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(pattern);
+        }
+      } catch (e) {
+        /* 不支持/被拒绝：静默忽略 */
+      }
+    }
+
     // ------------------------------------------------------------ 按钮绘制
     function imgButton(id, x, y, w, h, label, kind, cb, opts) {
       opts = opts || {};
       const pressed = pressedRegion && pressedRegion.id === id;
-      const scale = pressed && !opts.disabled ? 0.96 : 1; // §4：按下缩放 0.96
+      // §4：按下缩放 0.96；R-105 减少动效（§11.7）取消缩放、保留按下态底色变化
+      const scale = pressed && !opts.disabled && !motionReduced ? 0.96 : 1;
       const ww = w * scale;
       const hh = h * scale;
       const xx = x + (w - ww) / 2;
@@ -314,7 +347,8 @@
       const H = 48;
       let p = 1;
       let fromOn = on;
-      if (anim) {
+      // R-105 减少动效（§11.7）：开关切换无过渡、直接切换
+      if (anim && !motionReduced) {
         fromOn = anim.from;
         p = clamp01((nowMs() - anim.t0) / 150);
       }
@@ -910,6 +944,7 @@
         pressedId: pressedTile ? pressedTile.id : null,
         pressT0: pressedTile ? pressedTile.t0 : 0,
         now,
+        reduced: motionReduced, // R-105 §11.7：取消按下缩放/暗牌抖动改红描边
       });
       Render.drawVanished(ctx, engine, L, assets, fx, now);
 
@@ -925,7 +960,7 @@
               gray: now - result.t0 > 150,
             }
           : {};
-      Render.drawSlotBar(ctx, engine, L, assets, fx, { now, slotFx });
+      Render.drawSlotBar(ctx, engine, L, assets, fx, { now, slotFx, reduced: motionReduced });
 
       // 道具区
       drawItemBar(now);
@@ -994,8 +1029,15 @@
       }
     }
 
+    // R-105 道具按钮自身动画期间锁定（§11.8/U1-10）：防重复扣次/重复执行。
+    // 窗口 = 对应道具动画时长 + 余量（移出 250+120stagger / 撤销 200 / 洗牌 300+150stagger / 提示高亮即生效）。
+    const ITEM_LOCK_MS = { out: 450, undo: 280, shuffle: 520, hint: 320 };
+    const itemLockUntil = { out: 0, undo: 0, shuffle: 0, hint: 0 };
+
     function useItem(name) {
       const charges = engine.items[name] || 0;
+      // 道具按钮自身动画期间锁定：连点忽略（不重复扣次/不重复执行）
+      if (nowMs() < itemLockUntil[name]) return;
       if (charges <= 0) {
         // §4：用尽即禁用态，点击无响应且播轻提示 + Toast（穷举场景之一）
         audio.play('button');
@@ -1006,17 +1048,22 @@
       if (!avail.usable) return; // 暂不可用（如无可撤销步骤）：按钮已置灰，静默
       audio.play('button');
       if (name === 'shuffle') {
-        // 洗牌翻面动画：先快照旧类型（§5.7 中点换图案）
+        // 洗牌翻面动画：先快照旧类型（§5.7 中点换图案）；
+        // R-105 减少动效（§11.7）：图案直接替换（无翻面）
         const snap = {};
         for (const t of engine.pileTiles()) snap[t.id] = t.type;
         const r = engine.useItem('shuffle');
         if (r.ok) {
-          const now = nowMs();
-          for (const t of engine.pileTiles()) fx.addFlip(t.id, snap[t.id], now, t.id);
+          itemLockUntil[name] = nowMs() + ITEM_LOCK_MS[name];
+          if (!motionReduced) {
+            const now = nowMs();
+            for (const t of engine.pileTiles()) fx.addFlip(t.id, snap[t.id], now, t.id);
+          }
         }
         return;
       }
-      engine.useItem(name);
+      const r = engine.useItem(name);
+      if (r.ok) itemLockUntil[name] = nowMs() + ITEM_LOCK_MS[name];
     }
 
     // ------------------------------------------------------------ 引擎事件 → 动画
@@ -1025,10 +1072,26 @@
         const now = nowMs();
         switch (evt.type) {
           case 'moved': {
-            // 入槽/取回飞行（§5.2）
+            // 入槽/取回飞行（§5.2）；R-105 减少动效改 80ms 淡入（§11.7）+ 触感 8ms
             const tile = engine.tileById(evt.tileId);
             if (!tile) break;
+            if (evt.from !== 'temp') haptic(8); // 可点牌成功入槽 8ms（§11.8）
             const to = layout.slotCell(engine.slot.tiles.indexOf(tile));
+            if (motionReduced) {
+              if (tile.state === 'gone') {
+                // 本步触发消除：淡入目标 = 消除前所在格（tile.fx.at），随后高亮消失
+                const atRect =
+                  tile.fx && tile.fx.where === 'temp'
+                    ? render_tempCell(tile.fx.at)
+                    : tile.fx
+                      ? layout.slotCell(tile.fx.at)
+                      : to;
+                fx.fadeIn(evt.tileId, atRect, now, 80);
+              } else {
+                fx.fadeIn(evt.tileId, to, now, 80);
+              }
+              break;
+            }
             if (tile.state === 'gone') {
               // 本步触发消除：先补飞行动画（160ms），消除动画在 'eliminated' 中带延迟注册
               const tfGone = Layout.pileTransform(layout, engine.bounds);
@@ -1049,14 +1112,16 @@
           }
           case 'eliminated': {
             // 消除动画由 markVanish 的 tile.fx 驱动收尾；这里挂粒子/闪光/连消
+            // R-105 触感：三消 15ms（§11.8）
+            haptic(15);
             const first = engine.tileById(evt.tiles[0]);
             if (!first || !first.fx) break;
             const where = first.fx.where;
             const at = first.fx.at;
             const anchor = first.fx.anchor;
-            const rect = where === 'temp' ? render_tempCell(at) : layout.slotCell(at);
             const anchorRect = where === 'temp' ? render_tempCell(anchor) : layout.slotCell(anchor);
-            const vanishDelay = where === 'temp' ? 0 : 160; // 与入槽飞行时序衔接（§5.2）
+            // 减少动效（§11.7）：高亮 ≤120ms 后直接消失；时序衔接 80ms 淡入
+            const vanishDelay = motionReduced ? 80 : where === 'temp' ? 0 : 160;
             fx.addVanish(
               evt.tiles.map((id) => {
                 const t = engine.tileById(id);
@@ -1069,19 +1134,31 @@
               }),
               anchorRect,
               now + vanishDelay,
-              evt.combo
+              evt.combo,
+              motionReduced
             );
             if (evt.combo >= 2) {
-              fx.addComboFloat('连消 ×' + evt.combo, layout.W / 2, layout.slotBar.y - 160, now + vanishDelay + 120);
+              fx.addComboFloat(
+                '连消 ×' + evt.combo,
+                layout.W / 2,
+                layout.slotBar.y - 160,
+                now + vanishDelay + (motionReduced ? 0 : 120),
+                motionReduced
+              );
             }
             break;
           }
           case 'undone': {
-            // 撤回：沿原路径飞回牌堆原位（§5.7，200ms）
+            // 撤回：沿原路径飞回牌堆原位（§5.7，200ms）；
+            // R-105 减少动效（§11.7）：牌在目标位置 80ms 淡入（无飞行）
             const tile = engine.tileById(evt.tileId);
             if (!tile) break;
             const tf = Layout.pileTransform(layout, engine.bounds);
             const to = Render.pileTileRect(tile, tf);
+            if (motionReduced) {
+              fx.fadeIn(evt.tileId, to, now, 80);
+              break;
+            }
             let from;
             if (evt.fromSlotIndex >= 0) from = layout.slotCell(evt.fromSlotIndex);
             else if (evt.fromTempIndex >= 0) from = render_tempCell(evt.fromTempIndex);
@@ -1090,7 +1167,14 @@
             break;
           }
           case 'outMoved': {
-            // 移出：槽前 3 张依次飞向临时区（§5.7，250ms、60ms stagger）
+            // 移出：槽前 3 张依次飞向临时区（§5.7，250ms、60ms stagger）；
+            // R-105 减少动效（§11.7）：牌在目标位置 80ms 淡入（无飞行、无 stagger）
+            if (motionReduced) {
+              for (const m of evt.moves) {
+                fx.fadeIn(m.id, render_tempCell(m.tempIndex), now, 80);
+              }
+              break;
+            }
             for (const m of evt.moves) {
               const from = layout.slotCell(m.slotIndex);
               const to = render_tempCell(m.tempIndex);
@@ -1120,6 +1204,7 @@
           }
           case 'lost': {
             result = { win: false, t0: now, starsPlayed: 0, confetti: false };
+            haptic([30, 40, 30]); // R-105 触感：失败 [30,40,30]（§11.8）
             break;
           }
           case 'rescued': {
@@ -1148,19 +1233,21 @@
       if (age < panelDelay) return;
 
       const pAge = age - panelDelay;
-      // 遮层淡入 150ms（§3.3）
-      const maskA = clamp01(pAge / 150) * 0.55;
+      // 遮层淡入 150ms（§3.3）；R-105 减少动效（§11.7）：80ms 淡入
+      const maskA = clamp01(pAge / (motionReduced ? 80 : 150)) * 0.55;
       ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
       ctx.fillRect(0, 0, L.W, L.logicalH);
 
-      // 面板 620×840（失败，v1.4 §11.3 表3/表4）/ 620×800（胜利：含「返回主界面」，GDD §4.1）居中，弹入 0.8→1
+      // 面板 620×840（失败，v1.4 §11.3 表3/表4）/ 620×800（胜利：含「返回主界面」，GDD §4.1）居中，弹入 0.8→1；
+      // R-105 减少动效（§11.7）：无缩放无过冲，80ms 淡入
       const pw = 620;
       const ph = r.win ? 800 : 840;
       const px = (L.W - pw) / 2;
       const py = (L.logicalH - ph) / 2;
       const popP = clamp01(pAge / 250);
-      const scale = 0.8 + 0.2 * Fx.easeOutBack(popP);
+      const scale = motionReduced ? 1 : 0.8 + 0.2 * Fx.easeOutBack(popP);
       ctx.save();
+      if (motionReduced) ctx.globalAlpha = clamp01(pAge / 80);
       ctx.translate(L.W / 2, L.logicalH / 2);
       ctx.scale(scale, scale);
       ctx.translate(-L.W / 2, -L.logicalH / 2);
@@ -1183,7 +1270,8 @@
             { size: 28, color: '#8D6E63' }
           );
         }
-        // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms）
+        // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms）；
+        // R-105 减少动效（§11.7）：直接显示最终星级（无逐颗、无星芒、无逐颗音效；胜利旋律保持一次播放）
         const stars = engine.starsEarned;
         const sw = 120;
         const sgap = 40;
@@ -1196,6 +1284,11 @@
           const emptyImg = assets.star_empty;
           if (emptyImg) ctx.drawImage(emptyImg, sx, sy, sw, sw);
           if (k < stars) {
+            if (motionReduced) {
+              const fullImg = assets.star_full;
+              if (fullImg) ctx.drawImage(fullImg, sx, sy, sw, sw);
+              continue;
+            }
             if (pAge >= litAt && r.starsPlayed <= k) {
               r.starsPlayed = k + 1;
               audio.play('winStar', { star: k });
@@ -1225,10 +1318,10 @@
           size: 30,
           color: '#8D6E63',
         });
-        // 彩带：星星点完启动，持续至离开结算（§5.5）
+        // 彩带：星星点完启动，持续至离开结算（§5.5）；R-105 减少动效（§11.7）：彩带关闭
         if (!r.confetti && pAge >= 1300) {
           r.confetti = true;
-          fx.startConfetti(now);
+          if (!motionReduced) fx.startConfetti(now);
         }
         // R-101：每日挑战无「下一关」——主按钮为「再玩一次」（按当前日期重开），
         // 次按钮「重玩」省略；普通关行为不变。重开统一走幂等 restartCurrent（R-103）。
@@ -1336,10 +1429,11 @@
       const ph = conf.h;
       const px = (L.W - pw) / 2;
       const py = (L.logicalH - ph) / 2;
-      // 面板缩放 0.9→1（easeOutBack 200ms）
+      // 面板缩放 0.9→1（easeOutBack 200ms）；R-105 减少动效（§11.7）：80ms 淡入、无缩放
       const p = clamp01((now - (dialogT0 || now)) / 200);
-      const scale = 0.9 + 0.1 * Fx.easeOutBack(p);
+      const scale = motionReduced ? 1 : 0.9 + 0.1 * Fx.easeOutBack(p);
       ctx.save();
+      if (motionReduced) ctx.globalAlpha = clamp01((now - (dialogT0 || now)) / 80);
       ctx.translate(L.W / 2, L.logicalH / 2);
       ctx.scale(scale, scale);
       ctx.translate(-L.W / 2, -L.logicalH / 2);
@@ -1432,8 +1526,10 @@
           quitFrom = 'pause';
           openDialog('confirmQuit');
         });
-        // 音效开关行（y 476..556，命中 y 472..560）；「减少动效」行属 R-105。
+        // 音效开关行（y 476..556，命中 y 472..560）
         drawPauseToggleRow('pauseSound', px, py, 476, '音效', !audio.isMuted(), soundSwitchAnim, toggleSound);
+        // 减少动效行（y 580..660，命中 y 576..664；R-105）：UI「开」= ddx_motion "0"
+        drawPauseToggleRow('pauseMotion', px, py, 580, '减少动效', motionReduced, motionSwitchAnim, toggleMotion);
       }
       ctx.restore();
     }
@@ -1467,14 +1563,18 @@
     function drawToast(now) {
       if (!toastState) return;
       const age = now - toastState.t0;
-      const TOTAL = 1850; // 150 入 + 1500 停 + 200 出（§4）
+      // §4：150 入 + 1500 停 + 200 出；R-105 减少动效（§11.7）：无位移，80ms 淡入/淡出
+      const TOTAL = motionReduced ? 1660 : 1850;
       if (age > TOTAL) {
         toastState = null;
         return;
       }
       let alpha = 1;
       let rise = 0;
-      if (age < 150) {
+      if (motionReduced) {
+        if (age < 80) alpha = age / 80;
+        else if (age > TOTAL - 80) alpha = (TOTAL - age) / 80;
+      } else if (age < 150) {
         alpha = age / 150;
         rise = 12 * (1 - age / 150);
       } else if (age > TOTAL - 200) {
@@ -1739,7 +1839,8 @@
       fx.drawTop(ctx, now, assets, layout.logicalH);
 
       if (transition) {
-        const p = (now - transition.t0) / 200;
+        // 界面转场 200ms 淡入；R-105 减少动效（§11.7）：≤120ms（取 80ms）直接淡入、无位移/缩放
+        const p = (now - transition.t0) / (motionReduced ? 80 : 200);
         if (p >= 1) transition = null;
         else {
           ctx.fillStyle = 'rgba(255,246,233,' + (1 - p).toFixed(3) + ')';
@@ -1805,6 +1906,9 @@
         },
         restartCurrent,
         getRestartGuardMs: () => RESTART_GUARD_MS,
+        // R-105：减少动效状态（E2E 断言用；UI「减少动效」开 ⇔ ddx_motion="0"）
+        isMotionReduced: () => motionReduced,
+        getMotionKey: () => storage.loadMotion(),
       },
     };
   }
