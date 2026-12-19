@@ -18,12 +18,9 @@
   const ITEM_ORDER = ['out', 'undo', 'shuffle', 'hint'];
   const ITEM_NAMES = { out: '移出', undo: '撤销', shuffle: '洗牌', hint: '提示' };
 
-  // R-101 每日挑战入口卡片（占位布局，可替换点 #1）：顶带落位（12+ 徽标下方、忠告面板上方），
-  // 避开右上角徽标命中/绘制区（x≥626）与全部既有合规落位；坐标集中在 DAILY_CARD 常量。
-  // ued-spec v1.4 §11.1 定稿版式为 x=40、y=848+shift、670×136、圆角 24（与 R-102 成就入口
-  // 同一 S1 版式修订，图标 88×88 assets.icon_daily）——该整体重排涉及 v1 已验收像素断言与
-  // 多条目协同，留待 v1.1 S1 版式集成时仅改本常量与 drawDailyCard。
-  const DAILY_CARD = { x: 60, y: 92, w: 560, h: 64 };
+  // R-101 每日挑战入口卡片（ued-spec v1.4 §11.1）：x=40、y=848+shift、670×136、圆角 24，
+  // 整卡命中；与选关块整体下移 shift（menuShift）。坐标常量不含 shift（绘制/命中时叠加）。
+  const DAILY_CARD = { x: 40, y: 848, w: 670, h: 136 };
 
   // 暂停弹窗 v1.4 几何（ued-spec §11.5，R-103/R-105）：面板 560×720，面板内坐标。
   // 按钮垂直间距均 ≥24（继续底 228 → 重新开始顶 252 → 回主页顶 364 → 音效行顶 476
@@ -470,63 +467,99 @@
     }
 
     /**
-     * 主界面「每日挑战」入口卡片（占位版式：既有组件与配色）。
-     * 文案按 ued-spec v1.4 §11.1 三态（A 连签待打卡 / B 首次或断签 / C 今日已通关）；
-     * C 态按 v1.4 超宽精简口径：星组 +「连续 N 天 · 最佳 mm:ss」。
-     * 可替换点 #2：图标暂用 star_full 星星（美术 icon_daily 已到位，§11.1 版式集成时
-     * 随 DAILY_CARD 一并替换为 assets.icon_daily 88×88）。
+     * 主界面「每日挑战」入口卡片（ued-spec v1.4 §11.1 版式）：
+     * 卡片 670×136 @(40, 848+shift) 圆角 24 整卡命中；图标 icon_daily 88×88 @(56, 872+shift)；
+     * 文字区 x=160：第一行 34 bold「每日挑战 · MM月DD日」（两位补零），第二行 26 三态互斥
+     * （A 连续 N 天 · 今日待打卡 / B 今日未完成 · 连续打卡 0 天 / C 今日已通关 + 星组 + 连续 N 天 · 最佳 mm:ss，
+     * C 态整行不超 x=668，超宽按规范精简为星组 + 尾串）；右侧箭头 24×24 #B8AFA3 @x=668..692。
+     * 今日态每帧重算（跨日/回 S1/回前台自动刷新，无过渡动画）。
      */
-    function drawDailyCard(now) {
+    function drawDailyCard(now, shift) {
       const info = dailyStatusInfo();
       const c = DAILY_CARD;
+      const cx = c.x;
+      const cy = c.y + (shift || 0); // 高屏弹性位移（§11.1：与选关块同步下移）
       const pressed = pressedRegion && pressedRegion.id === 'dailyEntry';
+      // 按下：缩放 0.98 + 底 #FFF6E9（§11.1）；常态白底，今日已通关内底渐变（§11.1 可选项）
+      const scale = pressed ? 0.98 : 1;
+      const ww = c.w * scale;
+      const hh = c.h * scale;
+      const xx = cx + (c.w - ww) / 2;
+      const yy = cy + (c.h - hh) / 2;
       ctx.save();
-      Render.roundRectPath(ctx, c.x, c.y, c.w, c.h, 18);
-      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      Render.roundRectPath(ctx, xx, yy, ww, hh, 24);
+      if (pressed) {
+        ctx.fillStyle = '#FFF6E9';
+      } else if (info.doneToday) {
+        const g = ctx.createLinearGradient(0, yy, 0, yy + hh);
+        g.addColorStop(0, '#FFFFFF');
+        g.addColorStop(1, '#FFF3E0');
+        ctx.fillStyle = g;
+      } else {
+        ctx.fillStyle = '#FFFFFF';
+      }
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = pressed ? '#E88B2E' : '#FF9F43';
+      ctx.strokeStyle = '#FF9F43';
       ctx.stroke();
       ctx.restore();
-      // 图标占位（可替换点 #2）：现有星星资产，尺寸 40×40 左置
-      const icon = assets.star_full;
-      const isz = 40;
-      if (icon) ctx.drawImage(icon, c.x + 18, c.y + (c.h - isz) / 2, isz, isz);
-      const tx = c.x + 72;
-      text('每日挑战 · ' + fmtMonthDay(info.todayKey), tx, c.y + 19, {
-        size: 27,
+      // 图标：美术正式资产 icon_daily 88×88 @(56, 872+shift)（§11.1；资产缺失回退星星占位）
+      const icon = assets.icon_daily || assets.star_full;
+      if (icon) ctx.drawImage(icon, 56, cy + 24, 88, 88);
+      // 文字区左对齐 x=160；第一行 y=882+shift 34 bold；第二行 y=930+shift 26
+      const tx = 160;
+      text('每日挑战 · ' + fmtMonthDay(info.todayKey), tx, cy + 34, {
+        size: 34,
         weight: 'bold',
         color: '#5D4037',
         align: 'left',
       });
+      const row2y = cy + 82;
       if (info.doneToday) {
-        // C 今日已通关：星组（今日最佳星级）+ 连续 N 天 · 最佳 mm:ss（v1.4 §11.1 精简口径）
-        const sw = 20;
-        const sx = tx;
-        const sy = c.y + 46 - sw / 2;
-        for (let k = 0; k < 3; k++) {
-          const img = assets[k < info.today.stars ? 'star_full' : 'star_empty'];
-          if (img) ctx.drawImage(img, sx + k * (sw + 4), sy, sw, sw);
+        // C 今日已通关：「今日已通关」+ 3 星（22×22 间距 4，今日最佳星级）+「 · 连续 N 天 · 最佳 mm:ss」
+        const sw = 22;
+        const starsW = 3 * sw + 2 * 4;
+        const t1 = '今日已通关';
+        const w1 = textWidth(t1, 26);
+        const bestStr = '最佳 ' + (info.today.timeMs > 0 ? fmtMsTime(info.today.timeMs) : '--:--');
+        const tail = '连续 ' + info.liveStreak + ' 天 · ' + bestStr;
+        const fullW = w1 + 10 + starsW + 8 + textWidth(' · ' + tail, 26);
+        const sy = row2y - sw / 2;
+        const drawStars = (sx) => {
+          for (let k = 0; k < 3; k++) {
+            const img = assets[k < info.today.stars ? 'star_full' : 'star_empty'];
+            if (img) ctx.drawImage(img, sx + k * (sw + 4), sy, sw, sw);
+          }
+        };
+        if (fullW <= 668 - tx) {
+          text(t1, tx, row2y, { size: 26, color: '#8D6E63', align: 'left' });
+          drawStars(tx + w1 + 10);
+          text(' · ' + tail, tx + w1 + 10 + starsW + 8, row2y, { size: 26, color: '#8D6E63', align: 'left' });
+        } else {
+          // §11.1 超宽精简口径：星组 +「连续 N 天 · 最佳 mm:ss」
+          drawStars(tx);
+          text(tail, tx + starsW + 10, row2y, { size: 26, color: '#8D6E63', align: 'left' });
         }
-        text('连续 ' + info.liveStreak + ' 天 · 最佳 ' + fmtMsTime(info.today.timeMs), tx + 3 * (sw + 4) + 8, c.y + 46, {
-          size: 26,
-          color: '#8D6E63',
-          align: 'left',
-        });
       } else if (info.doneYesterday) {
         // A 今日未完成 · 昨日已打卡（连签中，不提前清零）
-        text('连续 ' + info.liveStreak + ' 天 · 今日待打卡', tx, c.y + 46, { size: 26, color: '#8D6E63', align: 'left' });
+        text('连续 ' + info.liveStreak + ' 天 · 今日待打卡', tx, row2y, { size: 26, color: '#8D6E63', align: 'left' });
       } else {
         // B 今日未完成 · 首次/断签（连续天数按 0 展示，下次通关归 1 起算）
-        text('今日未完成 · 连续打卡 0 天', tx, c.y + 46, { size: 26, color: '#8D6E63', align: 'left' });
+        text('今日未完成 · 连续打卡 0 天', tx, row2y, { size: 26, color: '#8D6E63', align: 'left' });
       }
-      text('进入 ›', c.x + c.w - 24, c.y + c.h / 2 + 1, {
-        size: 26,
-        weight: 'bold',
-        color: '#FF9F43',
-        align: 'right',
-      });
-      addRegion('dailyEntry', c.x, c.y, c.w, c.h, () => {
+      // 右侧箭头「>」24×24 #B8AFA3 @x=668..692 垂直居中（§11.1）
+      ctx.save();
+      ctx.strokeStyle = '#B8AFA3';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(674, cy + 57);
+      ctx.lineTo(686, cy + 68);
+      ctx.lineTo(674, cy + 79);
+      ctx.stroke();
+      ctx.restore();
+      addRegion('dailyEntry', cx, cy, c.w, c.h, () => {
         audio.play('button');
         startDaily();
       });
@@ -618,16 +651,17 @@
 
       // 启动页合规落位：健康游戏忠告 + 「12+」适龄标识（compliance.md 4.1/4.3，整改 G1/G2）
       drawCompliance();
-
-      // R-101 每日挑战入口卡片（顶带落位，与合规元素/既有元素不重叠；今日态每帧重算，跨日自动刷新）
-      drawDailyCard(now);
+      // 成就入口胶囊位（ued-spec v1.4 §11.1：x=32, y=顶部安全区+20, 196×52，命中 (24, 安全区+2, 212, 88)，
+      // 图标 icon_trophy 32×32 +「成就」+「X/7」）——R-102 所属；R-101 不绘制功能，仅预留位置：
+      // 该区（x 24..236, y 安全区+2..安全区+90）当前为空白，与 12+ 徽标（x626..718）及忠告面板
+      // （y210 起，真实刘海机安全区 ≤88 → 命中区底 ≤178 < 210）均不冲突，R-102 可直接补上。
 
       // LOGO（牌匾为 start_bg 资产元素：图像 rect 140,400 470×170 → 中心 375,485；
       // colors.md §6：主色 + 深棕描边）。ued-spec v1.3 §3.1：背景宽适配 + 顶部锚定恒
       // 1:1，牌匾在所有竖屏比例下恒定，LOGO 固定 (375,487) 96 bold + 6px #5D4037 描边
       // （lineJoin round），不再随屏比缩放。「消消星球」为 4 字：4×96=384px < 牌匾内宽
       // 450px，两侧各余约 30px（ued-spec v1.2 实测）；多分辨率牌匾适配校验见
-      // tests/e2e/run-e2e.js 启动页 LOGO 断言。
+      // tests/e2e/run-e2e.js 启动页 LOGO 断言。v1.4 §11.1：坐标不变。
       text('消消星球', 375, 487, {
         size: 96,
         weight: 'bold',
@@ -636,59 +670,59 @@
         strokeW: 6,
       });
 
-      // 卖点（GDD §1）
+      // 卖点（GDD §1；v1.4 §11.1 坐标不变）
       text('点击堆叠的牌收入卡槽，集齐 3 张相同即可消除', 375, 616, { size: 34, color: '#8D6E63' });
       text('清空牌堆获胜 —— 7 格卡槽塞满则失败', 375, 662, { size: 34, color: '#8D6E63' });
 
-      // 开始按钮（进入当前进度关）
+      // 开始按钮（进入当前进度关；v1.4 §11.1 坐标不变 135,700 480×120）
       imgButton('start', 135, 700, 480, 120, '开始游戏', 'primary', () => {
         audio.play('button');
         startLevel(save.unlocked);
       }, { labelSize: 48 });
 
-      // 当前进度（GDD §4.1 主界面要求）
+      // R-101 每日挑战入口卡片（ued-spec v1.4 §11.1：40, 848+shift, 670×136；
+      // 今日态每帧重算，跨日自动刷新；与选关块整体下移 shift）
+      drawDailyCard(now, shift);
+
+      // 选关标题行（v1.4 §11.1：左对齐 x=40 y=1012+shift）+ 进度行并入右端（x=710 y=1014+shift）
       const totalStars = Object.values(save.best).reduce((a, b) => a + b, 0);
-      text('进度：已解锁 ' + save.unlocked + ' / 10 关 · 累计 ★ ' + totalStars + ' / 30', 375, 858, {
-        size: 28,
+      text('选择关卡', 40, 1012 + shift, { size: 32, weight: 'bold', color: '#8D6E63', align: 'left' });
+      text('已解锁 ' + save.unlocked + '/10 · ★ ' + totalStars + '/30', 710, 1014 + shift, {
+        size: 26,
         color: '#B8AFA3',
+        align: 'right',
       });
 
-      // 选关（2 行 × 5，圆钮 88，间距 24；§3.1；高屏整块下移 extra/2）
-      text('选择关卡', 375, 904 + shift, { size: 32, color: '#8D6E63' });
-      const circle = 88;
-      const gap = 24;
-      const rowW = 5 * circle + 4 * gap;
-      const x0 = (L.W - rowW) / 2;
+      // 选关（2 行 × 5，圆钮 76、圆心距 100、行距 102；v1.4 §11.1；高屏整块下移 shift）
+      const circle = 76;
       for (let i = 1; i <= 10; i++) {
         const row = Math.floor((i - 1) / 5);
         const col = (i - 1) % 5;
-        const cx = x0 + col * (circle + gap) + circle / 2;
-        const cy = 942 + shift + row * 112 + circle / 2;
+        const cx = 175 + col * 100;
+        const cy = 1080 + shift + row * 102;
         drawLevelCircle(i, cx, cy, circle, now);
       }
 
-      // 怎么玩入口（规则弹窗；高屏下移 extra/2）
-      const rulesY = 1196 + shift;
-      const labelW = textWidth('怎么玩', 36, 'bold');
-      const iconX = 375 - labelW / 2 - 30;
+      // 底部栏（v1.4 §11.1）：怎么玩（左，原独立行移入）+ 隐私政策（中，不变）+ 音效（右，不变）
+      // 法务终审建议（compliance.md 清单第 15 项）：无自绘平台标识；如需平台徽标，
+      // 上线提交时改用 TapTap 官方徽标规范（不在本次范围）。
+      // 设置图标位（x=566..630，命中 550..638）为 v1.2 预留（§12），v1.1 不绘制。
+      const bottomY = L.logicalH - L.safeBottomL - 76;
+      // 「怎么玩」：? 圆图标 32×32（x=40..72）+ 文字 30 bold（x=80 左对齐）；命中 (32, bottomY−12, 178, 88)
+      const rulesCy = bottomY + 32;
       ctx.save();
       ctx.beginPath();
-      ctx.arc(iconX, rulesY, 18, 0, Math.PI * 2);
+      ctx.arc(56, rulesCy, 16, 0, Math.PI * 2);
       ctx.strokeStyle = '#8D6E63';
       ctx.lineWidth = 3;
       ctx.stroke();
       ctx.restore();
-      text('?', iconX, rulesY + 1, { size: 24, color: '#8D6E63' });
-      text('怎么玩', 375 + 18, rulesY, { size: 36, color: '#8D6E63', weight: 'bold' });
-      addRegion('rulesEntry', 375 - 120, rulesY - 44, 240, 88, () => {
+      text('?', 56, rulesCy + 1, { size: 22, color: '#8D6E63' });
+      text('怎么玩', 80, rulesCy, { size: 30, color: '#8D6E63', weight: 'bold', align: 'left' });
+      addRegion('rulesEntry', 32, bottomY - 12, 178, 88, () => {
         audio.play('button');
         openDialog('rules');
       });
-
-      // 底部栏：隐私政策入口 + 音效开关（§3.1）
-      // 法务终审建议（compliance.md 清单第 15 项）：已移除原自绘「TapTap」文字标识，
-      // 左侧不再占位；如需平台徽标，上线提交时改用 TapTap 官方徽标规范（不在本次范围）。
-      const bottomY = L.logicalH - L.safeBottomL - 76;
       // 「隐私政策」文字链接（G3 法务裁定：启动页底部；居中排布，与右端音效开关不重叠）
       const pvLabel = '隐私政策';
       const pvW = textWidth(pvLabel, 28);
@@ -831,16 +865,17 @@
       }
       ctx.restore();
       text(unlocked ? String(i) : '🔒', cx, cy + 2, {
-        size: unlocked ? 40 : 30,
+        size: unlocked ? 36 : 30, // v1.4 §11.1：圆钮 76，数字 36 bold
         weight: 'bold',
         color: unlocked ? '#5D4037' : '#B8AFA3',
       });
       if (unlocked && stars > 0) {
-        const sw = 18;
-        const sx = cx - (3 * sw + 4) / 2;
+        // v1.4 §11.1：已通关星 14×14、间距 4，居中于圆下方 y=cy+44..+58
+        const sw = 14;
+        const sx = cx - (3 * sw + 2 * 4) / 2;
         for (let k = 0; k < 3; k++) {
           const img = assets[k < stars ? 'star_full' : 'star_empty'];
-          if (img) ctx.drawImage(img, sx + k * (sw + 2), cy + r + 4, sw, sw);
+          if (img) ctx.drawImage(img, sx + k * (sw + 4), cy + 44, sw, sw);
         }
       }
       if (unlocked) {
@@ -1153,9 +1188,12 @@
       ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
       ctx.fillRect(0, 0, L.W, L.logicalH);
 
-      // 面板 620×840（失败，v1.4 §11.3 表3/表4）/ 620×800（胜利：含「返回主界面」，GDD §4.1）居中，弹入 0.8→1
+      // 面板尺寸（弹入 0.8→1）：普通胜 620×800（v1，GDD §4.1）/ 每日胜 620×820（v1.4 §11.3 表2）/
+      // 失败 620×840（v1.4 §11.3 表3/表4；R-103）
+      const isDailyWin = r.win && engine.mode === 'daily' && !!engine.dateKey;
+      const isDailyLose = !r.win && engine.mode === 'daily' && !!engine.dateKey;
       const pw = 620;
-      const ph = r.win ? 800 : 840;
+      const ph = r.win ? (isDailyWin ? 820 : 800) : 840;
       const px = (L.W - pw) / 2;
       const py = (L.logicalH - ph) / 2;
       const popP = clamp01(pAge / 250);
@@ -1172,26 +1210,24 @@
       ctx.stroke();
 
       if (r.win) {
-        text('通关！', L.W / 2, py + 110, { size: 88, weight: 'bold', color: '#FF9F43' });
-        // R-101 每日挑战结算标题变体（复用现有结算面板）：日期 + 打卡天数
-        if (engine.mode === 'daily' && engine.dateKey) {
-          const streak = dailyResultInfo ? dailyResultInfo.streak : dailyData.streak;
-          text(
-            '每日挑战 · ' + fmtMonthDay(engine.dateKey) + ' · 连续打卡 ' + streak + ' 天',
-            L.W / 2,
-            py + 170,
-            { size: 28, color: '#8D6E63' }
-          );
+        // v1.4 §11.3 表2：每日胜利面板顶部小标签「每日挑战 · MM月DD日」28 #8D6E63 y=64
+        if (isDailyWin) {
+          text('每日挑战 · ' + fmtMonthDay(engine.dateKey), L.W / 2, py + 64, {
+            size: 28,
+            color: '#8D6E63',
+          });
         }
-        // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms）
+        text('通关！', L.W / 2, py + (isDailyWin ? 136 : 110), { size: 88, weight: 'bold', color: '#FF9F43' });
+        // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms；每日面板星顶 y=206，普通 y=220）
         const stars = engine.starsEarned;
         const sw = 120;
         const sgap = 40;
         const sx0 = L.W / 2 - (3 * sw + 2 * sgap) / 2;
+        const starTop = py + (isDailyWin ? 206 : 220);
         for (let k = 0; k < 3; k++) {
           const litAt = 400 + k * 300;
           const sx = sx0 + k * (sw + sgap);
-          const sy = py + 220;
+          const sy = starTop;
           // 底星（未点亮态）
           const emptyImg = assets.star_empty;
           if (emptyImg) ctx.drawImage(emptyImg, sx, sy, sw, sw);
@@ -1218,24 +1254,41 @@
             }
           }
         }
-        // 用时 + 剩余槽位（§9：用时仅展示，不参与星级）
-        const secs = Math.round(engine.getElapsedMs() / 1000);
-        text('用时 ' + secs + 's', L.W / 2, py + 400, { size: 40, color: '#5D4037' });
-        text('剩余槽位 ' + (7 - engine.slot.tiles.length) + ' / 7', L.W / 2, py + 448, {
-          size: 30,
-          color: '#8D6E63',
-        });
+        // 用时/信息行（§9：用时仅展示，不参与星级）。
+        // 每日（表2）：「用时 mm:ss」y=396 + 「连续打卡 N 天」y=444（替换普通关「剩余槽位」）；
+        // 普通关维持 v1「用时 Xs」y=400 + 「剩余槽位」y=448。
+        if (isDailyWin) {
+          text('用时 ' + fmtMsTime(engine.getElapsedMs()), L.W / 2, py + 396, {
+            size: 40,
+            color: '#5D4037',
+          });
+          const streak = dailyResultInfo ? dailyResultInfo.streak : dailyData.streak;
+          text('连续打卡 ' + streak + ' 天', L.W / 2, py + 444, { size: 30, color: '#8D6E63' });
+        } else {
+          const secs = Math.round(engine.getElapsedMs() / 1000);
+          text('用时 ' + secs + 's', L.W / 2, py + 400, { size: 40, color: '#5D4037' });
+          text('剩余槽位 ' + (7 - engine.slot.tiles.length) + ' / 7', L.W / 2, py + 448, {
+            size: 30,
+            color: '#8D6E63',
+          });
+        }
         // 彩带：星星点完启动，持续至离开结算（§5.5）
         if (!r.confetti && pAge >= 1300) {
           r.confetti = true;
           fx.startConfetti(now);
         }
-        // R-101：每日挑战无「下一关」——主按钮为「再玩一次」（按当前日期重开），
-        // 次按钮「重玩」省略；普通关行为不变。重开统一走幂等 restartCurrent（R-103）。
-        if (engine.mode === 'daily') {
-          imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '再玩一次', 'primary', () => {
+        // R-101：每日挑战无「下一关」——主按钮「再玩一次」y=496..600（v1.4 §11.3 表2），
+        // 次按钮「重玩」省略；普通关维持 v1「下一关/重玩」与文字链坐标。重开统一走幂等 restartCurrent（R-103）。
+        if (isDailyWin) {
+          imgButton('resultNext', L.W / 2 - 150, py + 496, 300, 104, '再玩一次', 'primary', () => {
             audio.play('button');
             restartCurrent();
+          });
+          text('返回主界面', L.W / 2, py + 758, { size: 32, color: '#8D6E63' });
+          addRegion('resultMenuWin', L.W / 2 - 110, py + 714, 220, 88, () => {
+            audio.play('button');
+            engine.quitToMenu();
+            goMenu(true);
           });
         } else {
           imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '下一关', 'primary', () => {
@@ -1246,17 +1299,15 @@
             audio.play('button');
             restartCurrent();
           });
+          text('返回主界面', L.W / 2, py + 756, { size: 32, color: '#8D6E63' });
+          addRegion('resultMenuWin', L.W / 2 - 110, py + 716, 220, 80, () => {
+            audio.play('button');
+            engine.quitToMenu();
+            goMenu(true);
+          });
         }
-        text('返回主界面', L.W / 2, py + 756, { size: 32, color: '#8D6E63' });
-        addRegion('resultMenuWin', L.W / 2 - 110, py + 716, 220, 80, () => {
-          audio.play('button');
-          engine.quitToMenu();
-          goMenu(true);
-        });
       } else {
-        // ---- 失败面板 v1.4（ued-spec §11.3 表3/表4，620×840；R-103）----
-        // 每日挑战（表4）仅两处差异：顶部小标签行 + 信息行前缀「今日最佳」；其余同表3。
-        if (engine.mode === 'daily' && engine.dateKey) {
+        if (isDailyLose) {
           text('每日挑战 · ' + fmtMonthDay(engine.dateKey), L.W / 2, py + 64, {
             size: 28,
             color: '#8D6E63',
@@ -1637,20 +1688,24 @@
         y: rect.top + layout.offY + ly * layout.scale,
       });
       if (kind === 'level') {
-        const circle = 88;
-        const gap = 24;
-        const rowW = 5 * circle + 4 * gap;
-        const x0 = (layout.W - rowW) / 2;
+        // v1.4 §11.1：圆钮 76，圆心 x=175/275/375/475/575、y=1080/1182+shift（行距 102）
         const row = Math.floor((arg - 1) / 5);
         const col = (arg - 1) % 5;
-        return toClient(x0 + col * (circle + gap) + circle / 2, 942 + menuShift() + row * 112 + circle / 2);
+        return toClient(175 + col * 100, 1080 + menuShift() + row * 102);
       }
       if (kind === 'start') return toClient(375, 760);
       if (kind === 'dailyEntry') {
-        // R-101 每日挑战入口卡片中心（顶带固定落位，无高屏 shift）
-        return toClient(DAILY_CARD.x + DAILY_CARD.w / 2, DAILY_CARD.y + DAILY_CARD.h / 2);
+        // R-101 每日挑战入口卡片中心（v1.4 §11.1：40, 848+shift, 670×136）
+        return toClient(
+          DAILY_CARD.x + DAILY_CARD.w / 2,
+          DAILY_CARD.y + menuShift() + DAILY_CARD.h / 2
+        );
       }
-      if (kind === 'rulesEntry') return toClient(375, 1196 + menuShift());
+      if (kind === 'rulesEntry') {
+        // v1.4 §11.1：「怎么玩」移入底部栏左侧，命中 (32, bottomY−12, 178, 88)
+        const bottomY = layout.logicalH - layout.safeBottomL - 76;
+        return toClient(32 + 178 / 2, bottomY - 12 + 44);
+      }
       if (kind === 'privacyEntry') {
         const bottomY = layout.logicalH - layout.safeBottomL - 76;
         return toClient(layout.W / 2, bottomY + 32);

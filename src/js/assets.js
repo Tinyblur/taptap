@@ -39,6 +39,8 @@
     m.icon_shuffle = 'icons/icon_shuffle.png';
     m.icon_sound_on = 'icons/icon_sound_on.png';
     m.icon_sound_off = 'icons/icon_sound_off.png';
+    // v1.1 R-101 每日挑战入口图标（ued-spec §11.1，卡片左侧 88×88；美术 c584fbf）
+    m.icon_daily = 'icons/icon_daily.png';
     // 特效
     for (let i = 1; i <= 4; i++) m['confetti_' + i] = 'fx/confetti_' + i + '.png';
     m.particle_circle = 'fx/particle_circle.png';
