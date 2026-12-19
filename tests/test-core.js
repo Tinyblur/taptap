@@ -757,3 +757,104 @@ __register('ddx_achv：损坏/不可用静默降级（默认空对象、不抛�
   assert.deepStrictEqual(st2.loadAchv(), { v: 1, unlocked: {} });
   st2.saveAchv({ v: 1, unlocked: {} }); // 静默不抛错
 });
+
+__file('core/share-text（R-104 分享文案纯函数，roadmap R-104.4 定稿 / ued-spec v1.4 §11.4）');
+const ShareText = require('../src/js/core/share-text.js');
+
+__register('胜利模板逐字（第 8 关 2 星 用时 1 分 42 秒）', () => {
+  assert.strictEqual(
+    ShareText.winText(8, 2, 102000),
+    '我在《消消星球》第 8 关拿到 2 星，用时 1 分 42 秒。来试试你能拿几星？'
+  );
+});
+
+__register('用时文案：<60 秒写「42 秒」；=59/60 秒边界；≥60 秒写「1 分 42 秒」', () => {
+  assert.strictEqual(ShareText.formatDuration(42), '42 秒');
+  assert.strictEqual(ShareText.formatDuration(59), '59 秒');
+  assert.strictEqual(ShareText.formatDuration(60), '1 分 0 秒');
+  assert.strictEqual(ShareText.formatDuration(102), '1 分 42 秒');
+  assert.strictEqual(ShareText.formatDurationMs(42000), '42 秒');
+  assert.strictEqual(ShareText.formatDurationMs(102400), '1 分 42 秒'); // 四舍五入到秒
+  assert.ok(ShareText.winText(3, 1, 42000).indexOf('用时 42 秒') > 0);
+});
+
+__register('失败模板逐字（第 10 关 最佳 2 星；不写用时）', () => {
+  assert.strictEqual(
+    ShareText.loseText(10, 2),
+    '我在《消消星球》第 10 关卡住了（最佳 2 星）。你能过吗？'
+  );
+  assert.ok(ShareText.loseText(10, 2).indexOf('用时') < 0);
+  assert.ok(ShareText.loseText(10, 2).indexOf('秒') < 0);
+});
+
+__register('失败模板：无最佳记录（0/undefined/null）省略「（最佳 X 星）」', () => {
+  const base = '我在《消消星球》第 10 关卡住了。你能过吗？';
+  assert.strictEqual(ShareText.loseText(10, 0), base);
+  assert.strictEqual(ShareText.loseText(10, undefined), base);
+  assert.strictEqual(ShareText.loseText(10, null), base);
+  assert.ok(ShareText.loseText(10, 0).indexOf('最佳') < 0);
+});
+
+__register('每日胜利模板逐字（01月02日 3 星 连续打卡 4 天；日期两位补零）', () => {
+  assert.strictEqual(
+    ShareText.dailyWinText('2026-01-02', 3, 4),
+    '我在《消消星球》每日挑战（01月02日）拿到 3 星，连续打卡 4 天。'
+  );
+  assert.ok(ShareText.dailyWinText('2026-09-05', 1, 1).indexOf('09月05日') > 0);
+});
+
+__register('每日失败模板逐字（「没通关」不用「卡住了」；今日最佳 0 星省略括号）', () => {
+  assert.strictEqual(
+    ShareText.dailyLoseText('2026-01-02', 2),
+    '我在《消消星球》每日挑战（01月02日）没通关（最佳 2 星）。你能过吗？'
+  );
+  assert.strictEqual(
+    ShareText.dailyLoseText('2026-01-02', 0),
+    '我在《消消星球》每日挑战（01月02日）没通关。你能过吗？'
+  );
+  const t = ShareText.dailyLoseText('2026-01-02', 2);
+  assert.ok(t.indexOf('没通关') > 0 && t.indexOf('卡住了') < 0);
+  assert.ok(t.indexOf('用时') < 0); // 失败模板不写用时
+});
+
+__register('monthDay：两位补零；非法输入返回空串', () => {
+  assert.strictEqual(ShareText.monthDay('2026-01-02'), '01月02日');
+  assert.strictEqual(ShareText.monthDay('2026-12-20'), '12月20日');
+  assert.strictEqual(ShareText.monthDay(''), '');
+  assert.strictEqual(ShareText.monthDay('2026-1-2'), '');
+  assert.strictEqual(ShareText.monthDay(null), '');
+  assert.strictEqual(ShareText.monthDay(undefined), '');
+});
+
+__register('mmss：分享图「用时 mm:ss」；分钟直接累计不进位转小时', () => {
+  assert.strictEqual(ShareText.mmss(0), '00:00');
+  assert.strictEqual(ShareText.mmss(45000), '00:45');
+  assert.strictEqual(ShareText.mmss(102000), '01:42');
+  assert.strictEqual(ShareText.mmss(3661000), '61:01'); // 61 分 1 秒，不进位为小时
+});
+
+__register('四模板红线自查：无第三方品牌/绝对化用语/虚构数据（SH-09/G-04 口径）', () => {
+  const texts = [
+    ShareText.winText(8, 2, 102000),
+    ShareText.loseText(10, 2),
+    ShareText.dailyWinText('2026-01-02', 3, 4),
+    ShareText.dailyLoseText('2026-01-02', 2),
+  ];
+  const FORBIDDEN = ['消消乐', '羊了个羊', '第一', '唯一', '顶级', '必得', '100%', '百万', '绝对'];
+  for (const t of texts) {
+    for (const w of FORBIDDEN) assert.ok(t.indexOf(w) < 0, '含红线词 ' + w + '：' + t);
+    // 「最」仅允许出现在「最佳」（本关最佳/今日最佳 事实记录口径）
+    assert.ok(t.replace(/最佳/g, '').indexOf('最') < 0, '出现「最佳」以外的「最」：' + t);
+    assert.ok(t.indexOf('《消消星球》') > 0);
+  }
+  // 每日模板日期统一两位补零 MM月DD日
+  for (const t of texts.slice(2)) assert.ok(/\d{2}月\d{2}日/.test(t));
+});
+
+__register('share-text 容错：非法入参不抛错（toInt 兜底）', () => {
+  assert.doesNotThrow(() => ShareText.winText(null, undefined, null));
+  assert.doesNotThrow(() => ShareText.loseText('x', 'y'));
+  assert.doesNotThrow(() => ShareText.dailyWinText('bad', NaN, undefined));
+  assert.doesNotThrow(() => ShareText.formatDurationMs('abc'));
+  assert.strictEqual(ShareText.formatDurationMs('abc'), '0 秒');
+});

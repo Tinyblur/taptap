@@ -39,6 +39,24 @@
     closeX: { x: 614, y: 20, size: 56 },
   };
 
+  // R-104 分享面板（ued-spec v1.4 §11.4）：660×1180、圆角 32、居中 (375, logicalH/2)；
+  // 分享图 528×704 @(66,100)（750×1000 按 0.704 等比，DOM <img> 叠加）；保存提示两行
+  // y=846/884；「复制文案」主按钮 300×88 @(180,916)；「关闭」次按钮 300×88 @(180,1024)；
+  // 关闭 X 56×56 @(584,20) 命中外扩 88×88；「下载图片」文字链 y=1148（仅桌面指针环境）；
+  // 手动复制回退 textarea 560×280 面板中央 @(50,312) 覆盖在分享图上。坐标均为面板内原点。
+  const SHARE_PANEL = {
+    w: 660,
+    h: 1180,
+    radius: 32,
+    img: { x: 66, y: 100, w: 528, h: 704 },
+    copyBtn: { x: 180, y: 916, w: 300, h: 88 },
+    closeBtn: { x: 180, y: 1024, w: 300, h: 88 },
+    closeX: { x: 584, y: 20, size: 56 },
+    downloadY: 1148,
+    downloadHit: { w: 200, h: 60 },
+    manual: { x: 50, y: 312, w: 560, h: 280 },
+  };
+
   // R-102 解锁 Toast（ued-spec v1.4 §11.6）：670×96 横幅 @(x=40, 安全区+100)，圆角 20；
   // 滑入 200ms（y−16→y + 淡入）→ 停留 1400ms → 滑出 200ms（上滑 + 淡出），单次约 1.8s；
   // 同屏最多 1 个、FIFO；全屏模态打开时队列暂停（当前项先淡出 150ms，未播完回到队首）。
@@ -105,8 +123,26 @@
     let achvData = storage.loadAchv();
     let achvQueue = []; // 待展示的新解锁 id（evaluate 返回顺序）
     let achvToast = null; // { id, t0, dismissAt? } 当前展示项（null = 无）
+    // R-104 分享面板状态：{ data, dataURL, bytes, text, copiedAt, manual }（打开时快照生成，
+    // 关闭即清空回原结算状态；copiedAt=复制成功时刻，1200ms 内按钮显示「已复制」；
+    // manual=两级回退均失败时的只读选中 textarea 状态）
+    let shareState = null;
+    // R-104 分享面板 DOM 覆盖层（index.html #share-layer；位置/尺寸按逻辑坐标换算，见 updateShareDom）
+    const shareDom = {
+      layer: document.getElementById('share-layer'),
+      wrap: document.getElementById('share-img-wrap'),
+      img: document.getElementById('share-img'),
+      manual: document.getElementById('share-manual'),
+      download: document.getElementById('share-download'),
+      visible: false, // 当前是否已显示（避免每帧重复写 hidden）
+      lastSrc: '', // 已设置的 img src（避免重复赋值触发重新解码）
+      applied: {}, // el.id:prop → 已写入值（去重，减少样式重算）
+    };
     let layout = null;
     let regions = []; // 每帧重建的命中区
+    // 命中区绘制归属（drawDialog 期间 = 当前 dialog id）：弹窗打开时仅其自身命中区生效，
+    // 底层对局/结算按钮不可误触（R-104 SH-08；与 §11.5「弹窗打开时 S2 全部输入锁定」一致）。
+    let regionOwner = null;
     let pressedRegion = null; // { id, t0 }
     let pressedTile = null; // { id, t0 }
     let downInfo = null; // { x, y, t }
@@ -186,7 +222,7 @@
     }
 
     function addRegion(id, x, y, w, h, cb, disabled) {
-      regions.push({ id, x, y, w, h, cb, disabled: !!disabled });
+      regions.push({ id, x, y, w, h, cb, disabled: !!disabled, owner: regionOwner });
     }
 
     function hitRegion(x, y) {
@@ -650,6 +686,7 @@
       dialog = null;
       quitFrom = null;
       result = null;
+      shareState = null; // R-104：分享面板状态随场景复位
       toastState = null;
       pressedTile = null;
       pressedRegion = null;
@@ -958,6 +995,265 @@
         ctx.stroke();
       }
       ctx.restore();
+    }
+
+    // ------------------------------------------------------------ R-104 成绩分享卡（分享面板/生成/复制）
+    /**
+     * 结算数据快照（分享图与复制文案共用；打开分享面板时取一次，关闭后数据不变）：
+     * - win：stars=本局星数；lose：bestStars=本关历史最佳（普通）/ 今日最佳（每日，0=未通关 3 暗星）
+     * - X/Y/Z 口径同 §11.3（引擎 getProgress：已消除/总牌数/剩余）；用时=引擎冻结计时
+     * - streak（每日）：胜利=本次打卡后的连续天数；失败=仅今日/昨日已打卡才展示（断签不展示旧值）
+     */
+    function buildShareData() {
+      const isDaily = engine.mode === 'daily' && !!engine.dateKey;
+      const prog = engine.getProgress();
+      const data = {
+        mode: isDaily ? 'daily' : 'normal',
+        dateKey: isDaily ? engine.dateKey : null,
+        level: engine.levelId,
+        win: !!(result && result.win),
+        stars: engine.starsEarned,
+        bestStars: 0,
+        timeMs: engine.getElapsedMs(),
+        eliminated: prog.eliminated,
+        total: prog.total,
+        remaining: prog.remaining,
+        streak: 0,
+      };
+      if (!data.win) {
+        if (isDaily) {
+          const h = dailyData.history ? dailyData.history[engine.dateKey] : null;
+          data.bestStars = h ? h.stars : 0;
+        } else {
+          data.bestStars = save.best[String(engine.levelId)] || 0;
+        }
+      }
+      if (isDaily) {
+        if (data.win) {
+          data.streak = dailyResultInfo ? dailyResultInfo.streak : dailyData.streak;
+        } else {
+          const dk = engine.dateKey;
+          const valid =
+            dailyData.lastDone === dk || dailyData.lastDone === Daily.addDays(dk, -1);
+          data.streak = valid ? dailyData.streak : 0;
+        }
+      }
+      return data;
+    }
+
+    /** 打开分享面板（§11.4）：快照数据 → 离屏 Canvas 生成 750×1000 JPEG → 模态打开。 */
+    function openSharePanel() {
+      const data = buildShareData();
+      const txt = DDX.Share.buildText(data);
+      const rendered = DDX.Share.renderDataURL(data, assets);
+      shareState = {
+        data,
+        dataURL: rendered ? rendered.dataURL : null,
+        bytes: rendered ? rendered.bytes : 0,
+        text: txt,
+        copiedAt: 0,
+        manual: false,
+      };
+      openDialog('share');
+      updateShareDom(nowMs());
+    }
+
+    /** 关闭分享面板：清空面板状态回原结算（§11.4「关闭后回到原结算状态，数据不变」）。 */
+    function closeSharePanel() {
+      dialog = null;
+      shareState = null;
+    }
+
+    /** 关闭 X / 「关闭」按钮：手动复制态先退出该态（U1-08），否则关闭面板。 */
+    function closeShareOrManual() {
+      audio.play('button');
+      if (shareState && shareState.manual) {
+        shareState.manual = false;
+        return;
+      }
+      closeSharePanel();
+    }
+
+    /** 「复制文案」：三级回退链（clipboard → execCommand → 只读选中文本），成功后按钮「已复制」1200ms。 */
+    function onShareCopy() {
+      if (!shareState) return;
+      audio.play('button');
+      const st = shareState;
+      DDX.Share.copyText(st.text).then((level) => {
+        if (shareState !== st) return; // 等待期间面板已关闭：丢弃结果
+        if (level === 'manual') {
+          st.manual = true; // §11.4：面板中央只读选中 textarea + 提示（updateShareDom 同步显示）
+        } else {
+          st.copiedAt = nowMs();
+        }
+      });
+    }
+
+    /** 分享面板内容（§11.4；面板 660×1180 由 dialogConf/drawDialog 提供，坐标为面板内原点）。 */
+    function drawSharePanel(px, py) {
+      const s = shareState;
+      // 标题「分享成绩」40 bold #5D4037 居中 y=64
+      text('分享成绩', px + SHARE_PANEL.w / 2, py + 64, { size: 40, weight: 'bold', color: '#5D4037' });
+      // 关闭 X 56×56 @(584,20)，命中区外扩 88×88（iconButton 自动扩展，§7）
+      iconButton(
+        'shareCloseX',
+        { x: px + SHARE_PANEL.closeX.x, y: py + SHARE_PANEL.closeX.y, w: 56, h: 56 },
+        null,
+        drawDialogCloseX,
+        closeShareOrManual
+      );
+      // 分享图区域：DOM <img> 叠加（updateShareDom 定位）；画布仅绘制失败兜底占位
+      if (!s || !s.dataURL) {
+        ctx.save();
+        Render.roundRectPath(ctx, px + SHARE_PANEL.img.x, py + SHARE_PANEL.img.y, SHARE_PANEL.img.w, SHARE_PANEL.img.h, 16);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#EADFCF';
+        ctx.stroke();
+        ctx.restore();
+        text('分享图生成失败', px + SHARE_PANEL.w / 2, py + SHARE_PANEL.img.y + SHARE_PANEL.img.h / 2, {
+          size: 30,
+          color: '#8D6E63',
+        });
+      }
+      // 保存提示两行 26 #8D6E63（roadmap R-104.3 原文）：y=846 / y=884
+      text('长按图片保存，截图发布到 TapTap 社区话题', px + SHARE_PANEL.w / 2, py + 846, {
+        size: 26,
+        color: '#8D6E63',
+      });
+      text('#通关报站', px + SHARE_PANEL.w / 2, py + 884, { size: 26, color: '#8D6E63' });
+      // 「复制文案」主按钮 300×88 @(180,916)（底 #FF9F43、字 36 bold 白）；成功「已复制」1200ms 恢复
+      const copied = !!(s && s.copiedAt && nowMs() - s.copiedAt < 1200);
+      imgButton(
+        'shareCopy',
+        px + SHARE_PANEL.copyBtn.x,
+        py + SHARE_PANEL.copyBtn.y,
+        SHARE_PANEL.copyBtn.w,
+        SHARE_PANEL.copyBtn.h,
+        copied ? '已复制' : '复制文案',
+        'primary',
+        onShareCopy,
+        { labelSize: 36 }
+      );
+      // 「关闭」次按钮 300×88 @(180,1024)
+      imgButton(
+        'shareCloseBtn',
+        px + SHARE_PANEL.closeBtn.x,
+        py + SHARE_PANEL.closeBtn.y,
+        SHARE_PANEL.closeBtn.w,
+        SHARE_PANEL.closeBtn.h,
+        '关闭',
+        'secondary',
+        closeShareOrManual
+      );
+      // 手动复制回退提示（textarea 为 DOM，覆盖在分享图上；提示画在 textarea 下方）
+      if (s && s.manual) {
+        text('已选中文本，请长按或按 Ctrl+C 复制', px + SHARE_PANEL.w / 2, py + SHARE_PANEL.manual.y + SHARE_PANEL.manual.h + 36, {
+          size: 26,
+          color: '#8D6E63',
+        });
+      }
+      // 「下载图片」文字链：仅桌面指针环境显示（DOM <a>，updateShareDom 定位/隐藏；触屏不显示不占位）
+    }
+
+    /** 写 DOM 样式（去重：同值不重复写，避免每帧样式重算）。 */
+    function setShareStyle(el, prop, val) {
+      const key = el.id + ':' + prop;
+      if (shareDom.applied[key] === val) return;
+      shareDom.applied[key] = val;
+      el.style[prop] = val;
+    }
+
+    /**
+     * 分享面板 DOM 覆盖层同步（每帧 draw 调用）：容器显隐、分享图定位/src、弹入动画同步
+     * （与画布面板同为居中缩放，0.9→1 easeOutBack 200ms；减少动效 80ms 淡入）、手动复制
+     * textarea、桌面「下载图片」链。容器 pointer-events:none，子元素 auto（不挡画布其余输入）。
+     */
+    function updateShareDom(now) {
+      const d = shareDom;
+      if (!d.layer) return;
+      const open = dialog === 'share' && !!shareState;
+      if (open !== d.visible) {
+        d.visible = open;
+        d.layer.hidden = !open;
+        if (!open) {
+          // 复位 DOM（防残留）：下次打开重新应用全部样式
+          d.applied = {};
+          d.lastSrc = '';
+          if (d.img) d.img.removeAttribute('src');
+          if (d.manual) {
+            d.manual.style.display = 'none';
+            d.manual.value = '';
+          }
+          if (d.download) d.download.removeAttribute('href');
+        }
+      }
+      if (!open || !layout) return;
+      const L = layout;
+      const s = shareState;
+      const px = (L.W - SHARE_PANEL.w) / 2;
+      const py = (L.logicalH - SHARE_PANEL.h) / 2;
+      const age = now - (dialogT0 || now);
+      // 弹入动画同步（drawDialog 同曲线；面板与覆盖层同以屏幕中心为基准 → 居中缩放对齐）
+      const p = clamp01(age / 200);
+      const scale = motionReduced ? 1 : 0.9 + 0.1 * Fx.easeOutBack(p);
+      if (d.wrap) {
+        setShareStyle(d.wrap, 'transform', 'scale(' + scale.toFixed(4) + ')');
+        setShareStyle(d.wrap, 'opacity', motionReduced ? clamp01(age / 80).toFixed(3) : '1');
+        setShareStyle(d.wrap, 'left', (L.offX + (px + SHARE_PANEL.img.x) * L.scale).toFixed(2) + 'px');
+        setShareStyle(d.wrap, 'top', (L.offY + (py + SHARE_PANEL.img.y) * L.scale).toFixed(2) + 'px');
+        setShareStyle(d.wrap, 'width', (SHARE_PANEL.img.w * L.scale).toFixed(2) + 'px');
+        setShareStyle(d.wrap, 'height', (SHARE_PANEL.img.h * L.scale).toFixed(2) + 'px');
+      }
+      // 分享图 <img>：JPEG dataURL(0.92) 展示（长按保存由 CSS -webkit-touch-callout 放开）
+      if (d.img) {
+        if (s.dataURL) {
+          if (d.lastSrc !== s.dataURL) {
+            d.img.src = s.dataURL;
+            d.lastSrc = s.dataURL;
+          }
+          setShareStyle(d.img, 'display', 'block');
+        } else {
+          setShareStyle(d.img, 'display', 'none');
+        }
+      }
+      // 手动复制回退：只读 textarea 560×280 覆盖在分享图上（值=文案，全选待复制）
+      if (d.manual) {
+        const showManual = !!(s && s.manual);
+        setShareStyle(d.manual, 'display', showManual ? 'block' : 'none');
+        if (showManual) {
+          setShareStyle(d.manual, 'left', (L.offX + (px + SHARE_PANEL.manual.x) * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.manual, 'top', (L.offY + (py + SHARE_PANEL.manual.y) * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.manual, 'width', (SHARE_PANEL.manual.w * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.manual, 'height', (SHARE_PANEL.manual.h * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.manual, 'fontSize', Math.max(10, 26 * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.manual, 'padding', (16 * L.scale).toFixed(2) + 'px');
+          if (d.manual.value !== s.text) {
+            d.manual.value = s.text;
+            try {
+              d.manual.setSelectionRange(0, s.text.length);
+            } catch (e) {
+              /* 老内核无选区 API：不影响只读展示 */
+            }
+          }
+        }
+      }
+      // 「下载图片」文字链：仅桌面指针环境（pointer: fine）显示；href=当前 dataURL（本地下载，无网络）
+      if (d.download) {
+        const showDl = DDX.Share.desktopPointer() && !!s.dataURL;
+        setShareStyle(d.download, 'display', showDl ? 'block' : 'none');
+        if (showDl) {
+          const hit = SHARE_PANEL.downloadHit;
+          setShareStyle(d.download, 'left', (L.offX + (px + SHARE_PANEL.w / 2 - hit.w / 2) * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.download, 'top', (L.offY + (py + SHARE_PANEL.downloadY - hit.h / 2) * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.download, 'width', (hit.w * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.download, 'height', (hit.h * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.download, 'fontSize', Math.max(10, 26 * L.scale).toFixed(2) + 'px');
+          setShareStyle(d.download, 'lineHeight', (hit.h * L.scale).toFixed(2) + 'px');
+          if (d.download.getAttribute('href') !== s.dataURL) d.download.setAttribute('href', s.dataURL);
+        }
+      }
     }
 
     // ------------------------------------------------------------ S1 主界面
@@ -1597,7 +1893,12 @@
     }
 
     // ------------------------------------------------------------ S3 结算
-    function drawResult(now) {
+    /**
+     * @param {number} now
+     * @param {object} [opts] { noMask } R-104：分享面板打开时遮层由 drawDialog 统一绘制
+     *        （§11.4 遮层 0.55 淡入 150ms），结算面板不再叠加自身遮层（避免双重压暗）。
+     */
+    function drawResult(now, opts) {
       const L = layout;
       const r = result;
       const age = now - r.t0;
@@ -1609,16 +1910,18 @@
 
       const pAge = age - panelDelay;
       // 遮层淡入 150ms（§3.3）；R-105 减少动效（§11.7）：80ms 淡入
-      const maskA = clamp01(pAge / (motionReduced ? 80 : 150)) * 0.55;
-      ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
-      ctx.fillRect(0, 0, L.W, L.logicalH);
+      if (!opts || !opts.noMask) {
+        const maskA = clamp01(pAge / (motionReduced ? 80 : 150)) * 0.55;
+        ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
+        ctx.fillRect(0, 0, L.W, L.logicalH);
+      }
 
-      // 面板尺寸（弹入 0.8→1）：普通胜 620×800（v1，GDD §4.1）/ 每日胜 620×820（v1.4 §11.3 表2）/
-      // 失败 620×840（v1.4 §11.3 表3/表4；R-103）
+      // 面板尺寸（弹入 0.8→1）：普通胜 620×940（v1.4 §11.3 表1，R-104 加「分享成绩」次按钮）/
+      // 每日胜 620×820（v1.4 §11.3 表2）/ 失败 620×840（v1.4 §11.3 表3/表4；R-103）
       const isDailyWin = r.win && engine.mode === 'daily' && !!engine.dateKey;
       const isDailyLose = !r.win && engine.mode === 'daily' && !!engine.dateKey;
       const pw = 620;
-      const ph = r.win ? (isDailyWin ? 820 : 800) : 840;
+      const ph = r.win ? (isDailyWin ? 820 : 940) : 840;
       const px = (L.W - pw) / 2;
       const py = (L.logicalH - ph) / 2;
       const popP = clamp01(pAge / 250);
@@ -1643,13 +1946,14 @@
             color: '#8D6E63',
           });
         }
-        text('通关！', L.W / 2, py + (isDailyWin ? 136 : 110), { size: 88, weight: 'bold', color: '#FF9F43' });
-        // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms；每日面板星顶 y=206，普通 y=220）
+        // v1.4 §11.3 表1/表2：标题「通关！」居中 y=136、星组顶 y=206（普通关面板已重排 620×940）
+        text('通关！', L.W / 2, py + 136, { size: 88, weight: 'bold', color: '#FF9F43' });
+        // 星星逐颗点亮（§5.5：自 400ms 起，每颗间隔 300ms；星 120×120、间距 40，顶 y=206）
         const stars = engine.starsEarned;
         const sw = 120;
         const sgap = 40;
         const sx0 = L.W / 2 - (3 * sw + 2 * sgap) / 2;
-        const starTop = py + (isDailyWin ? 206 : 220);
+        const starTop = py + 206;
         for (let k = 0; k < 3; k++) {
           const litAt = 400 + k * 300;
           const sx = sx0 + k * (sw + sgap);
@@ -1685,20 +1989,17 @@
             }
           }
         }
-        // 用时/信息行（§9：用时仅展示，不参与星级）。
-        // 每日（表2）：「用时 mm:ss」y=396 + 「连续打卡 N 天」y=444（替换普通关「剩余槽位」）；
-        // 普通关维持 v1「用时 Xs」y=400 + 「剩余槽位」y=448。
+        // 用时/信息行（§9：用时仅展示，不参与星级；v1.4 §11.3 通用：时间格式统一 mm:ss）。
+        // 表1/表2：「用时 mm:ss」y=396 + 信息行 y=444（每日=「连续打卡 N 天」替换普通关「剩余槽位」）。
+        text('用时 ' + fmtMsTime(engine.getElapsedMs()), L.W / 2, py + 396, {
+          size: 40,
+          color: '#5D4037',
+        });
         if (isDailyWin) {
-          text('用时 ' + fmtMsTime(engine.getElapsedMs()), L.W / 2, py + 396, {
-            size: 40,
-            color: '#5D4037',
-          });
           const streak = dailyResultInfo ? dailyResultInfo.streak : dailyData.streak;
           text('连续打卡 ' + streak + ' 天', L.W / 2, py + 444, { size: 30, color: '#8D6E63' });
         } else {
-          const secs = Math.round(engine.getElapsedMs() / 1000);
-          text('用时 ' + secs + 's', L.W / 2, py + 400, { size: 40, color: '#5D4037' });
-          text('剩余槽位 ' + (7 - engine.slot.tiles.length) + ' / 7', L.W / 2, py + 448, {
+          text('剩余槽位 ' + (7 - engine.slot.tiles.length) + ' / 7', L.W / 2, py + 444, {
             size: 30,
             color: '#8D6E63',
           });
@@ -1709,11 +2010,17 @@
           if (!motionReduced) fx.startConfetti(now);
         }
         // R-101：每日挑战无「下一关」——主按钮「再玩一次」y=496..600（v1.4 §11.3 表2），
-        // 次按钮「重玩」省略；普通关维持 v1「下一关/重玩」与文字链坐标。重开统一走幂等 restartCurrent（R-103）。
+        // 次按钮「重玩」省略；普通关按 v1.4 §11.3 表1 重排（620×940，R-104 加「分享成绩」）。
+        // 重开统一走幂等 restartCurrent（R-103）。
         if (isDailyWin) {
+          // 表2：「再玩一次」y=496..600 →「分享成绩」次按钮 y=620..708（R-104）→ 文字链 y=758
           imgButton('resultNext', L.W / 2 - 150, py + 496, 300, 104, '再玩一次', 'primary', () => {
             audio.play('button');
             restartCurrent();
+          });
+          imgButton('resultShare', L.W / 2 - 150, py + 620, 300, 88, '分享成绩', 'secondary', () => {
+            audio.play('button');
+            openSharePanel();
           });
           text('返回主界面', L.W / 2, py + 758, { size: 32, color: '#8D6E63' });
           addRegion('resultMenuWin', L.W / 2 - 110, py + 714, 220, 88, () => {
@@ -1722,16 +2029,22 @@
             goMenu(true);
           });
         } else {
-          imgButton('resultNext', L.W / 2 - 150, py + 500, 300, 104, '下一关', 'primary', () => {
+          // 表1（v1.4 重排 620×940）：「下一关」y=496..600 →「重玩」y=620..708 →
+          //「分享成绩」y=728..816（R-104）→ 文字链 y=866（命中 822..910）
+          imgButton('resultNext', L.W / 2 - 150, py + 496, 300, 104, '下一关', 'primary', () => {
             audio.play('button');
             startLevel(engine.levelId + 1);
           });
-          imgButton('resultReplay', L.W / 2 - 150, py + 616, 300, 104, '重玩', 'secondary', () => {
+          imgButton('resultReplay', L.W / 2 - 150, py + 620, 300, 88, '重玩', 'secondary', () => {
             audio.play('button');
             restartCurrent();
           });
-          text('返回主界面', L.W / 2, py + 756, { size: 32, color: '#8D6E63' });
-          addRegion('resultMenuWin', L.W / 2 - 110, py + 716, 220, 80, () => {
+          imgButton('resultShare', L.W / 2 - 150, py + 728, 300, 88, '分享成绩', 'secondary', () => {
+            audio.play('button');
+            openSharePanel();
+          });
+          text('返回主界面', L.W / 2, py + 866, { size: 32, color: '#8D6E63' });
+          addRegion('resultMenuWin', L.W / 2 - 110, py + 822, 220, 88, () => {
             audio.play('button');
             engine.quitToMenu();
             goMenu(true);
@@ -1794,7 +2107,11 @@
             }
           });
         }
-        // 「分享成绩」次按钮位（y 616..704）属 R-104，本版本不绘制不占位。
+        // 「分享成绩」次按钮（300×88，y 616..704，§11.3 表3/表4；R-104 → 打开分享面板 §11.4）
+        imgButton('resultShare', L.W / 2 - 150, py + 616, 300, 88, '分享成绩', 'secondary', () => {
+          audio.play('button');
+          openSharePanel();
+        });
         // 「回主页」文字链：居中 y=752（命中 708..796，220×88）
         text('回主页', L.W / 2, py + 752, { size: 32, color: '#8D6E63' });
         addRegion('resultMenu', L.W / 2 - 110, py + 708, 220, 88, () => {
@@ -1809,8 +2126,10 @@
     // ------------------------------------------------------------ 弹窗
     function drawDialog(now) {
       const L = layout;
-      // 遮层（§3.4：rgba(93,64,55,0.45) 淡入 150ms；点击遮层不关闭）
-      ctx.fillStyle = 'rgba(93,64,55,0.45)';
+      // 遮层（§3.4：rgba(93,64,55,0.45)；R-104 §11.4 分享面板：0.55 淡入 150ms）；点击遮层不关闭
+      let maskA = 0.45;
+      if (dialog === 'share') maskA = 0.55 * clamp01((now - (dialogT0 || now)) / 150);
+      ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
       ctx.fillRect(0, 0, L.W, L.logicalH);
 
       const conf = dialogConf();
@@ -1833,6 +2152,9 @@
       // R-102 成就面板（§11.6）：标题/副标题/关闭 X/2×4 网格/底部关闭按钮（面板内坐标）
       if (dialog === 'achievements') {
         drawAchvPanel(px, py);
+      } else if (dialog === 'share') {
+        // R-104 分享面板（§11.4）：标题/关闭 X/分享图（DOM 叠加）/保存提示/复制文案/关闭/下载链
+        drawSharePanel(px, py);
       } else if (dialog === 'rules') {
         text('怎么玩', L.W / 2, py + 80, { size: 44, weight: 'bold' });
         const lines = [
@@ -1949,6 +2271,8 @@
       if (dialog === 'confirmQuit') return { w: 560, h: 340, radius: 28 };
       // R-102 成就面板（§11.6：690×1180、圆角 32、居中；弹入 0.9→1 复用 drawDialog 200ms 机制）
       if (dialog === 'achievements') return { w: ACHV_PANEL.w, h: ACHV_PANEL.h, radius: ACHV_PANEL.radius };
+      // R-104 分享面板（§11.4：660×1180、圆角 32、居中；弹入 0.9→1 同机制，DOM 分享图同步缩放）
+      if (dialog === 'share') return { w: SHARE_PANEL.w, h: SHARE_PANEL.h, radius: SHARE_PANEL.radius };
       // 暂停弹窗 v1.4：560×720（§11.5，含「重新开始」与开关行）
       return { w: PAUSE_LAYOUT.w, h: PAUSE_LAYOUT.h, radius: 28 };
     }
@@ -1999,6 +2323,7 @@
       dialog = null;
       quitFrom = null;
       result = null;
+      shareState = null; // R-104：分享面板状态随场景复位
       pressedTile = null;
       pressedRegion = null;
       downInfo = null;
@@ -2050,7 +2375,8 @@
             }
           }
           const r = hitRegion(p.x, p.y);
-          if (r && !r.disabled) pressedRegion = { id: r.id, t0: nowMs() };
+          // 弹窗打开时仅其自身命中区有按压反馈（底层按钮不可误触，R-104 SH-08 / §11.5 输入锁）
+          if (r && !r.disabled && (!dialog || r.owner === dialog)) pressedRegion = { id: r.id, t0: nowMs() };
         },
         { passive: false }
       );
@@ -2072,9 +2398,10 @@
           if (dist >= 10 || dur >= 500) return;
 
           if (dialog) {
+            // 弹窗期间底层输入锁定（§3.4/§11.5）：仅弹窗自身命中区响应，遮层/底层按钮点击穿透无效
             const r = hitRegion(p.x, p.y);
-            if (r && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) r.cb();
-            return; // 弹窗期间 S2 输入锁定（§3.4）
+            if (r && r.owner === dialog && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) r.cb();
+            return;
           }
           if (result) {
             const r = hitRegion(p.x, p.y);
@@ -2187,6 +2514,7 @@
           rescue: ['resultRescue', 0],
           menu: ['resultMenu', 0],
           menuWin: ['resultMenuWin', 0], // 胜利面板「返回主界面」（普通关/每日挑战同区域 id）
+          share: ['resultShare', 0], // R-104：结算「分享成绩」次按钮（四路径同区域 id）
         };
         const entry = map[arg];
         if (!entry) return null;
@@ -2231,8 +2559,12 @@
       if (screen === 'menu') drawMenu(now);
       else drawGame(now);
 
-      if (result) drawResult(now);
+      // R-104：分享面板打开时结算遮层由 drawDialog 统一绘制（避免双重压暗）
+      if (result) drawResult(now, { noMask: dialog === 'share' });
+      regionOwner = dialog || null; // 弹窗命中区归属（SH-08：弹窗期间底层按钮不可误触）
       if (dialog) drawDialog(now);
+      regionOwner = null;
+      updateShareDom(now); // R-104：分享面板 DOM 覆盖层（img/textarea/下载链）同步
       drawToast(now);
       fx.drawTop(ctx, now, assets, layout.logicalH);
       drawAchvToast(now); // R-102 解锁提示条（§11.6）：覆盖在场景/结算/特效之上，不注册命中区
@@ -2315,6 +2647,21 @@
         getAchvToast: () => achvToast,
         getAchvQueue: () => achvQueue.slice(),
         achvUnlockedCount,
+        // R-104：分享面板几何/状态/分享图 dataURL 与文案（E2E 版式与内容断言用）
+        getSharePanel: () => SHARE_PANEL,
+        getShareState: () =>
+          shareState
+            ? {
+                data: shareState.data,
+                bytes: shareState.bytes,
+                manual: shareState.manual,
+                hasImage: !!shareState.dataURL,
+                copied: !!(shareState.copiedAt && nowMs() - shareState.copiedAt < 1200),
+              }
+            : null,
+        getShareDataURL: () => (shareState ? shareState.dataURL : null),
+        getShareText: () => (shareState ? shareState.text : null),
+        desktopPointer: () => DDX.Share.desktopPointer(),
       },
     };
   }

@@ -12,6 +12,15 @@
   <div id="app">
     <canvas id="game"></canvas>
 
+    <!-- R-104 分享面板 DOM 覆盖层（ued-spec v1.4 §11.4）：分享图 <img>（长按保存/桌面下载链）、
+         手动复制回退 textarea。位置/尺寸由 scenes.js 按逻辑坐标换算；仅分享面板打开时可见。
+         容器 pointer-events:none，子元素 auto——不遮挡画布其余区域的指针事件。 -->
+    <div id="share-layer" hidden>
+      <div id="share-img-wrap"><img id="share-img" alt="成绩分享图"></div>
+      <textarea id="share-manual" readonly aria-label="分享文案（请手动复制）"></textarea>
+      <a id="share-download" download="xiaoxiao-xingqiu-chengji.jpg">下载图片</a>
+    </div>
+
     <!-- 资源加载进度 -->
     <div id="loading">
       <div class="loading-card">
@@ -43,6 +52,7 @@
   <script src="js/core/storage.js"></script>
   <script src="js/core/daily.js"></script>
   <script src="js/core/achievements.js"></script>
+  <script src="js/core/share-text.js"></script>
   <script src="js/core/generator.js"></script>
   <!-- 表现层与入口 -->
   <script src="js/audio.js"></script>
@@ -50,6 +60,7 @@
   <script src="js/layout.js"></script>
   <script src="js/fx.js"></script>
   <script src="js/render.js"></script>
+  <script src="js/share.js"></script>
   <script src="js/game.js"></script>
   <script src="js/scenes.js"></script>
   <script src="js/main.js"></script>

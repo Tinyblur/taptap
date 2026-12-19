@@ -23,6 +23,10 @@
     // 背景
     m.board_bg = 'backgrounds/board_bg.png';
     m.start_bg = 'backgrounds/start_bg.png';
+    // v1.1 R-104 分享卡底板（ued-spec v1.4 §11.4；美术 c584fbf）：已含渐变/装饰星/短横线/
+    // 信息卡/底部形状行（无文字），LOGO/模式行/星组/数据行/底部小字由研发端叠加
+    // （assets/README.md「v1.1 新增资产用法」§4）。
+    m.share_bg = 'backgrounds/share_bg.png';
     // 槽位栏三态 + 按钮 + 星星
     m.slot_bar = 'ui/slot_bar.png';
     m.slot_bar_danger = 'ui/slot_bar_danger.png';
