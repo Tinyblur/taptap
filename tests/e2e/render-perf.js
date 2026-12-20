@@ -50,7 +50,7 @@ class Cdp {
   try {
     const probe = await fetch('http://127.0.0.1:' + PORT + '/', { method: 'GET' });
     await probe.arrayBuffer();
-    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的 http.server');
+    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的静态服务');
   } catch (e) {
     if (/已被占用/.test(e.message)) throw e;
   }

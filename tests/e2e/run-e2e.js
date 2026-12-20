@@ -2,7 +2,7 @@
  * tests/e2e/run-e2e.js — 无头浏览器端到端自测（Chrome DevTools Protocol，零依赖）。
  *
  * 运行：node tests/e2e/run-e2e.js
- * 前置：本机 Chrome + python3。静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）。
+ * 前置：本机 Chrome。静态服务由内置 Node 静态服务器提供（tests/e2e/static-server.js，无需 python3）；静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）。
  *
  * 覆盖 GDD 第 7 节验收标准 + ued-spec 检查点的真实浏览器流程：
  *   主界面（含启动页合规落位：12+ 适龄标识 / 健康游戏忠告 compliance.md 4.1/4.3；
@@ -647,7 +647,7 @@ async function main() {
   try {
     const probe = await fetch('http://127.0.0.1:' + PORT + '/', { method: 'GET' });
     await probe.arrayBuffer();
-    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的 http.server');
+    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的静态服务');
   } catch (e) {
     if (/已被占用/.test(e.message)) throw e;
   }

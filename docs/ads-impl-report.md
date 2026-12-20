@@ -224,6 +224,13 @@ window.tap = {
 
 针对 QA 第二轮复验（分支 f4f7de4）提出的 3 项研发侧事项，最小改动如下（不改奖励逻辑/UI/冻结文案）：
 
-1. **R-08（P2 测试基础设施）**：新增 `tests/e2e/static-server.js`（Node `http.createServer` 极简静态服务器，默认 backlog 511、keep-alive，支持 GET/HEAD 与 MIME），`tests/e2e/run-e2e.js` 与 `tests/e2e/render-perf.js` 不再 spawn `python3 -m http.server`（原默认 backlog=5，并发重载偶发 `ERR_CONNECTION_RESET`）；`render-perf.js` 截图前 `fs.mkdirSync(tests/e2e/shots, {recursive:true})` 修复首次运行 ENOENT。验证方式：连续两次完整 E2E + render-perf 全绿（本次修订后复跑数字见回报）。
+1. **R-08（P2 测试基础设施）**：新增 `tests/e2e/static-server.js`（Node `http.createServer` 极简静态服务器，默认 backlog 511、keep-alive，支持 GET/HEAD 与 MIME），`tests/e2e/run-e2e.js` 与 `tests/e2e/render-perf.js` 不再 spawn `python3 -m http.server`（原默认 backlog=5，并发重载偶发 `ERR_CONNECTION_RESET`）；`render-perf.js` 截图前 `fs.mkdirSync(tests/e2e/shots, {recursive:true})` 修复首次运行 ENOENT。验证结果（本次修订 cc8abfa 后）：单测 124/124；完整 E2E 连续两次 261/261 全绿（独立端口 8145/9490，均无 FAIL/无连接重置/无页面 JS 错误）；render-perf 58.6 FPS（shots 目录移走后首次运行自动创建并 exit 0）。QA 第三轮独立复验：单测 124/124、E2E 2×261/261、render-perf 57.5 FPS、static-server 专项 31/31，R-06/R-07/R-08 均复核关闭；剩余仅外部/真机/对外文案门禁（AD-40/53 与 AD-42/43/50/51/52）。
 2. **R-06（P3 口径）**：`core/ads.js normalizeConsent` 门禁仍仅看 `version==='v2'` 与 `choice==='agree'|'decline'`；明确容忍多余字段（忽略、不参与门禁、不绕过 version/choice）；`at` 缺失/非法时 `loadConsentRecord` 归一化为 `0`；已修订源码注释口径与本文说明（与 QA 报告要求「严格拒绝或修订注释/交付报告措辞」一致）。
 3. **R-07（P3 健壮性）**：`src/js/ads.js ensureAd()` 收到缺少 `load`/`show` 的无效实例时不再缓存（如实例带 `destroy` 先安全销毁并清空 `adInstance/adTap`），下次点击可重新 `createRewardedVideoAd({})` 一次；仍按失败降级处理（load/show=0、不发奖不扣次、Toast 原文、连续失败 2 次置灰冷却 30s）。对应单测/E2E 断言兼容（原断言未限制无效实例二次 creates 次数）。
+
+
+### 十一.3 QA 第三轮复验与遗留注记（cc8abfa）
+
+- QA 第三轮复验（Tinyblur/v11-ads @ cc8abfa）：R-06/R-07/R-08 均复核关闭，无新 P0/P1/P2 产品缺陷；AD 判定不变（模拟通过 55 / 失败 2〔AD-40、AD-53 对外文案门禁〕/ 未覆盖 5〔AD-42、AD-43、AD-50、AD-51、AD-52 平台/真机/法务/owner 门禁〕），上线门禁仍不可上线。
+- `loadConsentRecord` 的 `at` 使用 `Number()` 强转（如 `at:true→1`、负数保留）；`at` 仅作记录时间、不参与门禁/发奖/隐私判定，无安全影响；如后续要求非数字/负数一律归一为 0 可在提审版收紧。
+- 本轮仅修订测试脚本注释中的「python3/http.server」陈旧表述与本文 §十一.1 复跑数字（无功能改动）。
