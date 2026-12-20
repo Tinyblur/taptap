@@ -2,7 +2,7 @@
  * tests/e2e/run-e2e.js — 无头浏览器端到端自测（Chrome DevTools Protocol，零依赖）。
  *
  * 运行：node tests/e2e/run-e2e.js
- * 前置：本机 Chrome + python3。静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）。
+ * 前置：本机 Chrome。静态服务由内置 Node 静态服务器提供（tests/e2e/static-server.js，无需 python3）；静态根 = 仓库根，入口 /src/（资产相对路径 ../assets/）。
  *
  * 覆盖 GDD 第 7 节验收标准 + ued-spec 检查点的真实浏览器流程：
  *   主界面（含启动页合规落位：12+ 适龄标识 / 健康游戏忠告 compliance.md 4.1/4.3；
@@ -11,22 +11,32 @@
  *   → 真实触摸点牌 → 胜利结算（星级）→ 进度写 localStorage（ddx_progress/ddx_stars）
  *   → 刷新页面进度保留 → 失败结算 → 道具（提示/撤销/洗牌/移出）→ 挽救 → 暂停/规则弹窗
  *   → 退出确认 → 连续快速点击
- *   → item 23 结算用时（胜利面板渲染「用时 Xs」非 0 且与对局时长量级相符；失败路径引擎
- *     getElapsedMs() 结算冻结为真实值；失败面板按 ued-spec §3.3 失败态表不含用时元素）
- *   → ued-spec v1.3 §3.1 S1 布局三档复验（375×667/390×844/428×926：start_bg 恒 1:1 落位、
- *     卖点/按钮间距保证、高屏弹性分配 extra/2、底部色带无缝、跨档牌匾恒定）。
- *   → v1.1 R-101 每日挑战（test-plan §8.1 D-02~D-14）：入口卡片今日态/确定性/打卡状态机
- *     （连续/同日最高星/失败不打卡）/跨日结算归属与入口刷新/存档损坏降级/全程无外网请求。
+ *   → item 23 结算用时（胜利面板渲染「用时 mm:ss」非 0 且与对局时长量级相符（v1.4 §11.3
+ *     时间格式统一 mm:ss）；失败路径引擎 getElapsedMs() 结算冻结为真实值；失败面板信息卡
+ *     「本局用时 mm:ss」）
+ *   → v1.1 R-104 成绩分享卡（test-plan §8.4 SH-01~SH-09 相关项）：四路径「分享成绩」入口、
+ *     分享面板 660×1180 版式、750×1000 JPEG 分享图（≤250KB、含「玩家自报成绩」、安全边距）、
+ *     打开时底层不可误触/关闭恢复、复制文案成功与两级回退、桌面下载链分支、全程零网络。
+ *   → ued-spec v1.4 §11.1 S1 布局三档复验（375×667/390×844/428×926：start_bg 恒 1:1 落位、
+ *     卖点/按钮间距保证、高屏弹性分配 shift、底部色带无缝、跨档牌匾恒定；每日卡 40,848+shift,
+ *     670×136、icon_daily 88×88、选关标题/进度行合并、圆钮 76、怎么玩入底部栏左侧）。
+ *   → v1.1 R-101 每日挑战（test-plan §8.1 D-02~D-14、U1-01/02/12 相关项）：入口卡片三态/
+ *     确定性/打卡状态机（连续/同日最高星/失败不打卡）/跨日结算归属与入口刷新（返回 S1、
+ *     visibilitychange+pageshow）/每日结算变体（胜 620×820 表2、败 620×840 顶部小标签）/
+ *     存档损坏降级/全程无外网请求。
+ *   → 端口可用环境变量 DDX_E2E_PORT / DDX_E2E_DEBUG_PORT 覆盖（多 worker 并行时避免占用冲突）。
  */
 'use strict';
 
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { startStaticServer } = require('./static-server.js');
 
 const ROOT = path.join(__dirname, '..', '..');
-const PORT = 8123;
-const DEBUG_PORT = 9333;
+// 端口可用环境变量覆盖（多 worker 并行跑 E2E 时避免端口占用冲突；默认 8123/9333 不变）
+const PORT = Number(process.env.DDX_E2E_PORT) || 8123;
+const DEBUG_PORT = Number(process.env.DDX_E2E_DEBUG_PORT) || 9333;
 const CHROME_CANDIDATES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -51,11 +61,14 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-/** 从 docs/compliance.md §3.1 提取隐私政策逐字文案（去 markdown 引用符/加粗标记，与游戏内文案同源比对） */
+/**
+ * 从 docs/privacy-policy-v2.md 第一部分提取隐私政策 v2.0 逐字文案（对外正本；
+ * R-405 含广告版本 E2E 比对源，AD-39/AD-61；去 markdown 引用符/加粗标记，与游戏内文案同源比对）。
+ */
 function privacyPolicyFromDocs() {
-  const doc = fs.readFileSync(path.join(ROOT, 'docs', 'compliance.md'), 'utf8');
-  const m = doc.match(/### 3\.1[^\n]*\n([\s\S]*?)\n### 3\.2/);
-  if (!m) throw new Error('docs/compliance.md 未找到 §3.1 隐私政策条款');
+  const doc = fs.readFileSync(path.join(ROOT, 'docs', 'privacy-policy-v2.md'), 'utf8');
+  const m = doc.match(/## 一、[^\n]*\n([\s\S]*?)\n\*\*（对外正本结束）\*\*/);
+  if (!m) throw new Error('docs/privacy-policy-v2.md 未找到第一部分隐私政策 v2.0 正本');
   const lines = [];
   for (let ln of m[1].split('\n')) {
     ln = ln.replace(/^>\s?/, '').replace(/\*\*/g, '').trim();
@@ -86,7 +99,8 @@ class Cdp {
           this.pageErrors.push(d.exception ? d.exception.description || d.text : d.text);
         }
         if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
-          this.pageErrors.push(msg.params.entry.text);
+          const en = msg.params.entry;
+          this.pageErrors.push(en.text + (en.url ? ' [' + en.url + ']' : ''));
         }
         if (msg.method === 'Network.requestWillBeSent' && msg.params && msg.params.request) {
           this.requests.push(msg.params.request.url);
@@ -261,19 +275,25 @@ const INJECT_HELPERS = `
 `;
 
 // item 23：E2E 侧文本记录补丁——patch fillText 记录所有绘制字符串，用于断言结算面板
-// 渲染出的「用时 Xs」（不改 src；刷新页面后补丁丢失，需重新注入）。
+// 渲染出的「用时 mm:ss」（不改 src；刷新页面后补丁丢失，需重新注入）。
+// v1.4 增补：__fillTextsXY 同步记录绘制坐标（逻辑像素），用于每日结算变体/版式定位断言。
 const TEXT_RECORDER = `(() => {
   const proto = CanvasRenderingContext2D.prototype;
   if (!proto.__ddxFillTextPatched) {
     proto.__ddxFillTextPatched = true;
     const orig = proto.fillText;
     proto.fillText = function (s) {
-      try { window.__fillTexts.push(String(s)); } catch (e) {}
+      try {
+        window.__fillTexts.push(String(s));
+        window.__fillTextsXY.push({ s: String(s), x: arguments[1], y: arguments[2] });
+      } catch (e) {}
       return orig.apply(this, arguments);
     };
   }
   window.__fillTexts = window.__fillTexts || [];
   window.__fillTexts.length = 0; // 清零重新记录
+  window.__fillTextsXY = window.__fillTextsXY || [];
+  window.__fillTextsXY.length = 0;
   return true;
 })()`;
 
@@ -299,6 +319,130 @@ const DATE_SHIFT_SET = `(shiftMs) => {
   Date.now = () => window.__ddxDateOrig() + (shiftMs || 0);
   return true;
 }`;
+
+// R-103 E2E 页内助手：普通关强制满槽失败（slotCount 以当前槽内牌初始化，兼容已有残留牌/已消除牌），
+// 并返回失败瞬间的引擎进度（getProgress）与冻结用时，供失败面板数值断言。
+const NORMAL_FORCE_LOSE = `(() => {
+  const g = window.__ddx.game;
+  const slotCount = {};
+  for (const t of g.slot.tiles) slotCount[t.type] = (slotCount[t.type] || 0) + 1;
+  let guard = 0;
+  while (g.status === 'playing' && guard++ < 300) {
+    const clickable = g.clickableTiles();
+    if (!clickable.length) break;
+    const target = clickable.find((t) => (slotCount[t.type] || 0) < 2);
+    if (!target) break;
+    slotCount[target.type] = (slotCount[target.type] || 0) + 1;
+    g.tapPileTile(target.id);
+  }
+  return {
+    status: g.status,
+    slotLen: g.slot.tiles.length,
+    progress: g.getProgress(),
+    elapsedMs: g.getElapsedMs(),
+  };
+})()`;
+
+// ---------------- R-104 成绩分享卡 E2E 助手 ----------------
+
+// 分享图文本记录器：patch fillText，仅记录 750×1000 离屏画布（分享图）上的绘制，
+// 附实测宽度（measureText）与字体——用于分享图内容/版式断言（单行 ≤600、安全边距、y 坐标）。
+// 在 TEXT_RECORDER 之后注入形成链式 patch：分享图文字同时进入两个数组。
+const SHARE_RECORDER = `(() => {
+  const proto = CanvasRenderingContext2D.prototype;
+  if (!proto.__ddxShareRecorder) {
+    proto.__ddxShareRecorder = true;
+    const orig = proto.fillText;
+    proto.fillText = function (s) {
+      try {
+        if (this.canvas && this.canvas.width === 750 && this.canvas.height === 1000) {
+          const str = String(s);
+          window.__shareTexts.push({ s: str, x: arguments[1], y: arguments[2], w: this.measureText(str).width, font: this.font });
+        }
+      } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  }
+  window.__shareTexts = window.__shareTexts || [];
+  window.__shareTexts.length = 0;
+  return true;
+})()`;
+
+// 剪贴板 stub：'ok' = navigator.clipboard.writeText 成功（记录入参）；
+// 'reject' = writeText 拒绝（触发第一级回退）；'absent' = clipboard 不存在。
+const STUB_CLIPBOARD = `(mode) => {
+  if (mode === 'ok') {
+    window.__copiedTexts = window.__copiedTexts || [];
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      get: () => ({ writeText: (t) => { window.__copiedTexts.push(String(t)); return Promise.resolve(); } }),
+    });
+  } else if (mode === 'reject') {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      get: () => ({ writeText: () => Promise.reject(new Error('clipboard denied (E2E stub)')) }),
+    });
+  } else {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, get: () => undefined });
+  }
+  return true;
+}`;
+
+// execCommand stub：'ok' = 返回 true（第一级回退成功，记录 activeElement 的文本）；
+// 'false' = 返回 false（触发第二级回退：只读选中 textarea + 手动复制提示）。
+const STUB_EXEC = `(mode) => {
+  window.__execCalls = window.__execCalls || [];
+  document.execCommand = (cmd) => {
+    const ae = document.activeElement;
+    window.__execCalls.push({ cmd: String(cmd), text: ae && 'value' in ae ? String(ae.value) : null });
+    return mode === 'ok';
+  };
+  return true;
+}`;
+
+// 分享图像素分析：解码 dataURL → 尺寸/区域取色断言（沿用商店页/结算截图的取色方法）。
+// 谓词与 ued-spec v1.4 §11.4 色值对应：LOGO 橙 #FF9F43、得星 #FFD93D、未得星 #EDE6DA、
+// 深棕文字 #5D4037、浅棕 #8D6E63、底部小字 #B8AFA3。返回各区域墨迹像素数与安全边距外墨迹。
+const SHARE_PIXELS = `(dataUrl) => new Promise((resolve) => {
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas');
+    cv.width = img.width;
+    cv.height = img.height;
+    const cx = cv.getContext('2d');
+    cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height).data;
+    const px = (x, y) => { const i = (y * cv.width + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+    const countIn = (x0, y0, x1, y1, pred) => {
+      let n = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (pred(px(x, y))) n++;
+      return n;
+    };
+    const isOrange = (p) => p[0] > 220 && p[1] > 120 && p[1] < 190 && p[2] < 110; // #FF9F43
+    const isYellow = (p) => p[0] > 220 && p[1] > 180 && p[2] < 120; // #FFD93D
+    const isDarkStar = (p) => Math.abs(p[0] - 237) < 12 && Math.abs(p[1] - 230) < 12 && Math.abs(p[2] - 218) < 12; // #EDE6DA
+    const isDarkBrown = (p) => p[0] < 130 && p[1] < 110 && p[2] < 105; // #5D4037
+    const isMidBrown = (p) => p[0] > 120 && p[0] < 175 && p[1] > 90 && p[1] < 140 && p[2] > 80 && p[2] < 130; // #8D6E63
+    const isFooterGray = (p) => Math.abs(p[0] - 184) < 30 && Math.abs(p[1] - 175) < 30 && Math.abs(p[2] - 163) < 30; // #B8AFA3
+    const strongInk = (p) => isDarkBrown(p) || isYellow(p) || isOrange(p);
+    resolve({
+      w: cv.width,
+      h: cv.height,
+      logoOrange: countIn(180, 110, 570, 190, isOrange),
+      modeInk: countIn(100, 345, 650, 392, isDarkBrown),
+      starYellow: countIn(149, 424, 601, 568, isYellow),
+      starDark: countIn(149, 424, 601, 568, isDarkStar),
+      timeInk: countIn(200, 600, 550, 648, isDarkBrown),
+      bestLabelInk: countIn(250, 390, 500, 422, isMidBrown),
+      clearedInk: countIn(120, 672, 630, 712, isMidBrown),
+      streakInk: countIn(150, 728, 600, 768, isMidBrown),
+      footerInk: countIn(150, 936, 600, 968, isFooterGray),
+      outsideInk: countIn(0, 0, 749, 999, strongInk) - countIn(48, 40, 702, 960, strongInk),
+    });
+  };
+  img.onerror = () => resolve({ error: 'share image decode failed' });
+  img.src = dataUrl;
+})`;
 
 // ---------------- S1 布局扫描表达式（ued-spec v1.3 §3.1；主流程与三档复验复用） ----------------
 
@@ -413,10 +557,10 @@ const S1_GAP_SCAN = `(() => {
   };
 })()`;
 
-/** 高屏底部色带无缝扫描（v1.3 §3.1 高屏适配）：资产底边内 4px（1330）至底部栏上方 24px
- * （避开隐私链接/音效开关 UI）整区应均匀 #FFF6E9——资产底边实测均匀 #FFF6E9 且 y1200–1334
- * 无装饰，y>1334 露底色，衔接无缝。高屏下「怎么玩」入口（1196+shift）落在扫描带内，
- * 按其固定命中区外扩 10px 排除。 */
+/** 高屏底部色带无缝扫描（v1.3 §3.1 高屏适配；v1.4 §11.1 修订）：资产底边内 4px（1330）至
+ * 底部栏上方 24px（避开底部栏 UI）整区应均匀 #FFF6E9——资产底边实测均匀 #FFF6E9 且
+ * y1200–1334 无装饰，y>1334 露底色，衔接无缝。v1.4 起「怎么玩」移入底部栏（不再落在扫描带），
+ * 选关块（圆钮+星）随 shift 下移落入带内，按选关块列区（x 127..623、圆钮行区 +42/+62 余量）排除。 */
 const SEAMLESS_SCAN = `(() => {
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -424,10 +568,10 @@ const SEAMLESS_SCAN = `(() => {
   const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
   const bottomY = L.logicalH - L.safeBottomL - 76;
   const yTop = 1330, yBot = Math.max(yTop + 2, bottomY - 24);
-  // 「怎么玩」排除区（§3.1 固定坐标 + 高屏 shift；命中区 240×88 外扩 10）
+  // 选关块排除区（v1.4 §11.1：圆钮 x=175..575 ±38 + 星 cy+58；随 shift 下移）
   const shift = L.portrait ? Math.max(0, (L.logicalH - 1334) / 2) : 0;
-  const rulesY = 1196 + shift;
-  const exL = 245, exR = 505, exT = rulesY - 54, exB = rulesY + 54;
+  const exL = 127, exR = 623;
+  const exT = 1080 + shift - 42, exB = 1182 + shift + 62;
   const x0 = Math.max(0, Math.floor((0 + L.offX) * k));
   const y0 = Math.max(0, Math.floor((yTop + L.offY) * k));
   const x1 = Math.min(canvas.width, Math.ceil((750 + L.offX) * k));
@@ -449,9 +593,10 @@ const SEAMLESS_SCAN = `(() => {
   return { bad, n, yTop, yBot, bottomY };
 })()`;
 
-/** 高屏弹性分配校验（v1.3 §3.1）：clientPos 命中位（反算回逻辑坐标）应与绘制位一致——
- * 选关行 1 圆心 (151, 986+shift)、「怎么玩」(375, 1196+shift)；并校验 §3.1 间距保证：
- * 「怎么玩」命中区底 → 底部栏 = 44+extra/2−底部安全区（逻辑px），真实机型恒 ≥ 30。 */
+/** 高屏弹性分配校验（v1.4 §11.1）：clientPos 命中位（反算回逻辑坐标）应与绘制位一致——
+ * 选关行 1 圆心 (175, 1080+shift)、行 2 (275, 1182+shift)、每日卡中心 (375, 916+shift)、
+ * 「怎么玩」底部栏命中中心 (121, bottomY+32)；并校验 §11.1 间距保证：开始按钮底 820 →
+ * 每日卡顶 848+shift ≥ 28；行2星底 1240+shift → 底部栏顶 ≥ 18（无安全区）。 */
 const SHIFT_GEOM = `(() => {
   const canvas = document.getElementById('game');
   const rect = canvas.getBoundingClientRect();
@@ -459,14 +604,19 @@ const SHIFT_GEOM = `(() => {
   const toLogical = (p) => ({ x: (p.x - rect.left - L.offX) / L.scale, y: (p.y - rect.top - L.offY) / L.scale });
   const shift = L.portrait ? Math.max(0, (L.logicalH - 1334) / 2) : 0;
   const lvl1 = toLogical(window.__ddx.scenes.clientPos('level', 1));
+  const lvl6 = toLogical(window.__ddx.scenes.clientPos('level', 6));
+  const daily = toLogical(window.__ddx.scenes.clientPos('dailyEntry'));
   const rules = toLogical(window.__ddx.scenes.clientPos('rulesEntry'));
   const bottomY = L.logicalH - L.safeBottomL - 76;
   return {
     shift,
     lvl1: { x: lvl1.x, y: lvl1.y },
+    lvl6: { x: lvl6.x, y: lvl6.y },
+    daily: { x: daily.x, y: daily.y },
     rules: { x: rules.x, y: rules.y },
     bottomY,
-    rulesBottomGap: bottomY - (1196 + shift + 44),
+    cardGap: 848 + shift - 820,
+    levelBlockGap: bottomY - (1240 + shift),
   };
 })()`;
 
@@ -497,16 +647,14 @@ async function main() {
   try {
     const probe = await fetch('http://127.0.0.1:' + PORT + '/', { method: 'GET' });
     await probe.arrayBuffer();
-    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的 http.server');
+    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的静态服务');
   } catch (e) {
     if (/已被占用/.test(e.message)) throw e;
   }
 
   // 静态服务器：仓库根（入口 /src/，资产 /assets/）
-  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', ROOT], {
-    stdio: 'ignore',
-  });
-  await sleep(600);
+  // QA R-08：改用 Node 静态服务器（默认 backlog 511，避免 python http.server backlog=5 在并发重载时 ERR_CONNECTION_RESET）
+  const server = await startStaticServer(ROOT, PORT);
 
   const profileDir = fs.mkdtempSync('/tmp/ddx-e2e-');
   const chrome = spawn(chromeBin, [
@@ -526,7 +674,7 @@ async function main() {
 
   const cleanup = () => {
     try { chrome.kill('SIGKILL'); } catch (e) {}
-    try { server.kill('SIGKILL'); } catch (e) {}
+    try { server.close(); } catch (e) {}
   };
 
   let cdp = null;
@@ -555,7 +703,7 @@ async function main() {
 
     await cdp.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/src/' });
 
-    const t0 = Date.now();
+    let t0 = Date.now();
     let ready = false;
     while (Date.now() - t0 < 20000) {
       ready = await cdp.eval('window.__ready === true').catch(() => false);
@@ -563,6 +711,22 @@ async function main() {
       await sleep(150);
     }
     check('页面加载并初始化（window.__ready）', ready === true);
+    if (!ready) throw new Error('游戏未就绪，终止 E2E');
+
+    // R-405 / UED v1.5：含广告版本首次启动会弹隐私政策 v2.0 同意弹层。既有 v1/v1.1 回归流程
+    // 默认以「已拒绝（decline）」进入（无广告入口、界面与 v1.1 一致）；同意弹层/同意/拒绝/
+    // 未决定/撤回等三态与门禁由文末 [E2E R-405 激励视频广告] 专项段覆盖。
+    await cdp.eval(`(() => { try { localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 1 })); } catch (e) {} return true; })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
+    await cdp.send('Page.reload', { ignoreCache: true });
+    t0 = Date.now();
+    ready = false;
+    while (Date.now() - t0 < 20000) {
+      ready = await cdp.eval('window.__ready === true').catch(() => false);
+      if (ready) break;
+      await sleep(150);
+    }
+    check('既有回归段：预置 decline 同意态后重载就绪（不弹首启同意弹层）', ready === true);
     if (!ready) throw new Error('游戏未就绪，终止 E2E');
 
     // 页面内策略：会玩的一步（返回牌 id；pile 空时取临时区）
@@ -652,32 +816,37 @@ async function main() {
       logoPix ? JSON.stringify(logoPix.stroke) : 'null'
     );
 
-    // ---------------- 底部栏：自绘「TapTap」标识移除（法务终审建议，compliance.md 清单第 15 项） ----------------
-    // 原标识为左对齐 x=40、bottomY+32 垂直居中、28px #B8AFA3 文字（构建 848ad51 起）。
-    // 扫描其原墨迹范围框：移除后该区域只余背景渐变（奶油白红通道 255，与 #B8AFA3 红通道差 71，容差 42 下不误报）。
-    const markPix = await cdp.eval(`(() => {
+    // ---------------- 底部栏左侧：v1.4 §11.1「怎么玩」移入（原 TapTap 标识位） ----------------
+    // 法务终审建议（compliance.md 清单第 15 项）：自绘「TapTap」文字标识已移除；v1.4 起该位由
+    // 「怎么玩」入口占用（? 圆图标 x=40..72 + 文字 x=80 左对齐 30 bold #8D6E63，命中 (32, bottomY−12, 178, 88)）。
+    // 断言：① 主界面全部绘制文本均不含 TapTap 字样（无自绘平台标识）② 底部栏左侧实际绘制「怎么玩」墨迹。
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(350);
+    const bottomBarInfo = await cdp.eval(`(() => {
       const canvas = document.getElementById('game');
       const ctx = canvas.getContext('2d');
       const L = window.__ddx.scenes._internals.getLayout();
       const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
       const bottomY = L.logicalH - L.safeBottomL - 76;
-      const x0 = Math.max(0, Math.floor((30 + L.offX) * k));
+      const x0 = Math.max(0, Math.floor((32 + L.offX) * k));
       const y0 = Math.max(0, Math.floor((bottomY + 8 + L.offY) * k));
-      const x1 = Math.min(canvas.width, Math.ceil((160 + L.offX) * k));
+      const x1 = Math.min(canvas.width, Math.ceil((210 + L.offX) * k));
       const y1 = Math.min(canvas.height, Math.ceil((bottomY + 56 + L.offY) * k));
-      if (x1 <= x0 || y1 <= y0) return -1;
-      const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) {
-        const r = d[i], g = d[i+1], b = d[i+2];
-        if (Math.abs(r-184) <= 42 && Math.abs(g-175) <= 42 && Math.abs(b-163) <= 42) n++;
+      let ink = 0;
+      if (x1 > x0 && y1 > y0) {
+        const d = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+        for (let i = 0; i < d.length; i += 4) {
+          // #8D6E63 文字/描边墨迹（与奶油底 #FFF6E9 区分）
+          if (Math.abs(d[i]-141) <= 42 && Math.abs(d[i+1]-110) <= 42 && Math.abs(d[i+2]-99) <= 42) ink++;
+        }
       }
-      return n;
+      const tapTexts = window.__fillTexts.filter((t) => t.toLowerCase().indexOf('taptap') >= 0);
+      return { ink, tapTexts, hasRules: window.__fillTexts.some((t) => t === '怎么玩') };
     })()`);
     check(
-      '底部栏无自绘「TapTap」文字（合规清单第 15 项；原区扫描无标识色像素）',
-      markPix >= 0 && markPix < 60,
-      'markInkPixels=' + markPix
+      '底部栏左侧为 v1.4「怎么玩」入口（无自绘 TapTap 平台文字；合规清单第 15 项）',
+      bottomBarInfo.tapTexts.length === 0 && bottomBarInfo.hasRules && bottomBarInfo.ink > 300,
+      JSON.stringify(bottomBarInfo)
     );
     // 音效开关命中区未受移除影响（图标位置/点击不变）：真实触摸 → 静音态翻转 → 再触还原
     const soundInfo = await cdp.eval(`(() => {
@@ -786,15 +955,25 @@ async function main() {
     check('触摸点牌驱动对局（发生真实消除）', taps >= 24 && st.pileCount === 0, 'taps=' + taps);
     const winLevelWall1 = Date.now(); // 胜利检测时刻（结算用时已在此前冻结）
     check('胜利：status=won、3 星', st.status === 'won' && st.starsEarned === 3, JSON.stringify(st));
+    // R-103·F-02（胜利路径）：引擎进度口径——通关后 X=Y、Z=0
+    const winProg = await cdp.eval('window.__ddx.game.getProgress()');
+    check(
+      'R-103·F-02 胜利路径进度口径：已消除=总牌数、剩余 0',
+      winProg.total === 24 && winProg.eliminated === 24 && winProg.remaining === 0,
+      JSON.stringify(winProg)
+    );
     await sleep(900); // 结算面板延迟 + 星星动画
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('胜利结算面板显示', sceneState.result && sceneState.result.win === true, JSON.stringify(sceneState));
-    // item 23（UI 层验证）：胜利面板渲染的「用时 Xs」非 0 秒且与真实对局时长量级相符
-    const winTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => /^用时 \\d+s$/.test(s))`);
-    const winSecs = winTimeTexts.length ? parseInt(winTimeTexts[winTimeTexts.length - 1].replace(/\D/g, ''), 10) : -1;
+    // item 23（UI 层验证）：胜利面板渲染的「用时 mm:ss」（v1.4 §11.3 表1/通用：时间格式统一
+    // mm:ss）非 0 秒且与真实对局时长量级相符
+    const winTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => /^用时 \\d{2}:\\d{2}$/.test(s))`);
+    const winSecs = winTimeTexts.length
+      ? winTimeTexts[winTimeTexts.length - 1].match(/(\d+):(\d+)/).slice(1).reduce((a, v, i) => a + Number(v) * (i === 0 ? 60 : 1), 0)
+      : -1;
     const winWallSecs = (winLevelWall1 - winLevelWall0) / 1000;
     check(
-      'item23·胜利面板「用时」渲染非 0 秒且与对局时长量级相符',
+      'item23·胜利面板「用时 mm:ss」渲染非 0 秒且与对局时长量级相符',
       winSecs >= 1 && Math.abs(winSecs - winWallSecs) <= 2,
       'drawn=' + JSON.stringify(winTimeTexts.slice(-2)) + ' wall=' + winWallSecs.toFixed(2) + 's'
     );
@@ -808,6 +987,7 @@ async function main() {
     })`);
     check('胜利写入 ddx_progress/ddx_stars', save1.progress === '2' && JSON.parse(save1.stars)['1'] === 3, JSON.stringify(save1));
 
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     const t1 = Date.now();
     let ready2 = false;
@@ -857,8 +1037,9 @@ async function main() {
     sceneState = await cdp.eval('window.__e2e.sceneState()');
     check('失败结算面板显示', sceneState.result && sceneState.result.win === false, JSON.stringify(sceneState));
     await cdp.screenshot(path.join(SHOT_DIR, '03-lose.png'));
-    // item 23（方案 B）：失败路径引擎层验证——用时冻结为真实值（非 0 且不增长）；
-    // 失败面板按 ued-spec §3.3 失败态表不含「用时」元素（不加规范外 UI）
+    // item 23（方案 B）：失败路径引擎层验证——用时冻结为真实值（非 0 且不增长）。
+    // ued-spec v1.4 §11.3 表3（R-103）：失败面板新增信息卡，行2「本局用时 mm:ss」
+    // （失败瞬间停表，与结算 600ms 延迟无关）——旧「失败面板不含用时元素」口径已作废。
     const loseElapsed1 = await cdp.eval('window.__ddx.game.getElapsedMs()');
     await sleep(300);
     const loseElapsed2 = await cdp.eval('window.__ddx.game.getElapsedMs()');
@@ -867,8 +1048,12 @@ async function main() {
       loseElapsed1 >= 150 && loseElapsed2 === loseElapsed1,
       loseElapsed1 + ' → ' + loseElapsed2
     );
-    const loseTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => s.indexOf('用时') === 0)`);
-    check('item23·失败面板不含「用时」元素（方案 B / ued-spec §3.3）', loseTimeTexts.length === 0, JSON.stringify(loseTimeTexts));
+    const loseTimeTexts = await cdp.eval(`window.__fillTexts.filter((s) => /^本局用时 \\d{2}:\\d{2}$/.test(s))`);
+    check(
+      'R-103·失败面板信息卡行2「本局用时 mm:ss」（v1.4 §11.3 表3，失败瞬间停表）',
+      loseTimeTexts.length > 0,
+      JSON.stringify(loseTimeTexts.slice(-2))
+    );
 
     // 挽救：真实触摸「用移出挽救」
     await cdp.touchAt('result', 'rescue');
@@ -1056,7 +1241,8 @@ async function main() {
 
     // ---------------- R-101 每日挑战（v1.1）：入口/确定性/打卡/失败/跨日/无网络 ----------------
     console.log('\n[E2E 每日挑战 R-101]');
-    const LOCAL_REQ = (u) => /^http:\/\/127\.0\.0\.1:8123\//.test(u) || /^(data|blob):/.test(u);
+    const localBase = 'http://127.0.0.1:' + PORT + '/';
+    const LOCAL_REQ = (u) => u.indexOf(localBase) === 0 || /^(data|blob):/.test(u);
 
     // D-14 无网络请求：开启 Network 监控 + 注入「昨日已打卡」存档后重载，捕获完整启动请求
     await cdp.send('Network.enable');
@@ -1069,6 +1255,7 @@ async function main() {
       }));
       return { today, y };
     })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     let readyD = false;
     const tD0 = Date.now();
@@ -1098,12 +1285,24 @@ async function main() {
         menuTexts.some((t) => t === '每日挑战 · ' + mdSeeded),
       JSON.stringify(menuTexts.filter((t) => t.indexOf('每日挑战') === 0 || t.indexOf('连续') === 0 || t.indexOf('待打卡') >= 0))
     );
-    check('主界面进度行保留（布局回归）', menuTexts.some((t) => t.indexOf('进度：') === 0));
+    // v1.4 §11.1：进度行并入选关标题行右端「已解锁 X/10 · ★ Y/30」
+    check(
+      'v1.4 进度行并入标题行（「已解锁 X/10 · ★ Y/30」）',
+      menuTexts.some((t) => /^已解锁 \d+\/10 · ★ \d+\/30$/.test(t)),
+      JSON.stringify(menuTexts.filter((t) => t.indexOf('已解锁') === 0 || t.indexOf('进度') === 0))
+    );
+    check(
+      'v1.4 选关标题左对齐「选择关卡」',
+      menuTexts.some((t) => t === '选择关卡')
+    );
 
-    // G-06 入口卡片几何：不与合规落位（12+ 徽标/忠告面板）及开始按钮重叠、不出屏
+    // G-06/U1-01 入口卡片几何（v1.4 §11.1：40, 848+shift, 670×136）：不与合规落位
+    // （12+ 徽标/忠告面板）及开始按钮重叠、不出屏、与开始按钮间距 ≥28
     const cardGeom = await cdp.eval(`(() => {
-      const c = window.__ddx.scenes._internals.getDailyCard();
+      const c0 = window.__ddx.scenes._internals.getDailyCard();
       const L = window.__ddx.scenes._internals.getLayout();
+      const shift = L.portrait ? Math.max(0, (L.logicalH - 1334) / 2) : 0;
+      const c = { x: c0.x, y: c0.y + shift, w: c0.w, h: c0.h };
       const badge = { x: L.W - 32 - 92, y: L.safeTopL + 20, w: 92, h: 52 };
       const advice = { x: 115, y: 210, w: 520, h: 158 };
       const start = { x: 135, y: 700, w: 480, h: 120 };
@@ -1113,20 +1312,24 @@ async function main() {
         overlapBadge: inter(c, badge),
         overlapAdvice: inter(c, advice),
         overlapStart: inter(c, start),
+        startGap: c.y - 820,
         onScreen: c.y >= 0 && c.y + c.h <= L.logicalH && c.x >= 0 && c.x + c.w <= L.W,
       };
     })()`);
     check(
-      'G-06 每日入口卡片不与合规落位/开始按钮重叠且完整在屏内',
-      cardGeom.onScreen && !cardGeom.overlapBadge && !cardGeom.overlapAdvice && !cardGeom.overlapStart,
+      'G-06 每日入口卡片（v1.4 版式）不与合规落位/开始按钮重叠、间距 ≥28、完整在屏内',
+      cardGeom.onScreen && !cardGeom.overlapBadge && !cardGeom.overlapAdvice && !cardGeom.overlapStart &&
+        cardGeom.startGap >= 27,
       JSON.stringify(cardGeom)
     );
-    // 卡片实际绘制像素：白底 + 主色描边（占位版式用既有组件配色）
+    // 卡片实际绘制像素：白底 + 主色描边 + 正式图标 icon_daily（88×88 @(56, 872+shift)）
     const cardPix = await cdp.eval(`(() => {
       const canvas = document.getElementById('game');
       const ctx = canvas.getContext('2d');
       const L = window.__ddx.scenes._internals.getLayout();
-      const c = window.__ddx.scenes._internals.getDailyCard();
+      const c0 = window.__ddx.scenes._internals.getDailyCard();
+      const shift = L.portrait ? Math.max(0, (L.logicalH - 1334) / 2) : 0;
+      const c = { x: c0.x, y: c0.y + shift };
       const k = L.scale * Math.min(window.devicePixelRatio || 1, 3);
       const near = (r, g, b, R, G, B, tol) => Math.abs(r-R) <= tol && Math.abs(g-G) <= tol && Math.abs(b-B) <= tol;
       function scan(lx, ly, lw, lh, match) {
@@ -1141,15 +1344,18 @@ async function main() {
         return n;
       }
       return {
-        // 卡片内部白底（避开文字/图标带）
-        white: scan(c.x + 8, c.y + 6, c.w - 16, c.h - 12, (r, g, b) => r > 244 && g > 240 && b > 232),
+        iconLoaded: !!window.__ddx.assets.icon_daily,
+        // 卡片底部白带（避开图标/文字带；A 态纯白底）
+        white: scan(c.x + 40, c.y + 104, c0.w - 80, 24, (r, g, b) => r > 244 && g > 240 && b > 232),
         // 描边带（顶边 3px 主色）
-        stroke: scan(c.x, c.y, c.w, 6, (r, g, b) => near(r, g, b, 255, 159, 67, 42)),
+        stroke: scan(c.x, c.y, c0.w, 6, (r, g, b) => near(r, g, b, 255, 159, 67, 42)),
+        // 图标区（56..144, 872+shift..960+shift）非白像素 = icon_daily 已绘制
+        iconInk: scan(56, c.y + 24, 88, 88, (r, g, b) => !(r > 244 && g > 240 && b > 232)),
       };
     })()`);
     check(
-      'D-05 每日入口卡片已实际绘制（白底卡片 + 主色描边像素）',
-      cardPix.white > 8000 && cardPix.stroke > 300,
+      'D-05/U1-01 每日卡片已绘制（白底 + 主色描边 + 正式图标 icon_daily 88×88）',
+      cardPix.iconLoaded === true && cardPix.white > 8000 && cardPix.stroke > 300 && cardPix.iconInk > 200,
       JSON.stringify(cardPix)
     );
 
@@ -1246,20 +1452,36 @@ async function main() {
       normalSaveAfter.p === normalSaveBefore.p && normalSaveAfter.s === normalSaveBefore.s,
       JSON.stringify({ before: normalSaveBefore, after: normalSaveAfter })
     );
-    // D-06 结算面板每日变体（复用现有面板）：标题变体 + 「再玩一次」
+    // D-06/U1-12 每日胜利结算变体（ued-spec v1.4 §11.3 表2：620×820）：顶部小标签 y=64、
+    // 「用时 mm:ss」y=396、「连续打卡 N 天」y=444、「再玩一次」主按钮、「返回主界面」文字链；无「下一关」
     await cdp.eval(TEXT_RECORDER);
     await sleep(400);
-    const winTexts = await cdp.eval('window.__fillTexts');
+    const winPanel = await cdp.eval(`(() => {
+      const L = window.__ddx.scenes._internals.getLayout();
+      const py = (L.logicalH - 820) / 2; // 每日胜利面板顶（620×820 居中）
+      const at = (s, y, tol) => window.__fillTextsXY.some((e) => e.s === s && Math.abs(e.y - y) <= (tol || 3));
+      return {
+        panelH: 820,
+        py,
+        label: at('每日挑战 · ${mdNow}', py + 64),
+        time: window.__fillTextsXY.some((e) => /^用时 \\d{2}:\\d{2}$/.test(e.s) && Math.abs(e.y - (py + 396)) <= 3),
+        streak: at('连续打卡 6 天', py + 444),
+        replay: window.__fillTextsXY.some((e) => e.s === '再玩一次' && Math.abs(e.y - (py + 548)) <= 6),
+        menu: at('返回主界面', py + 758),
+        hasNext: window.__fillTexts.some((t) => t === '下一关'),
+        winTitle: at('通关！', py + 136),
+      };
+    })()`);
     check(
-      'D-06 结算面板每日变体：日期/打卡天数行 + 「再玩一次」主按钮',
-      winTexts.some((t) => t.indexOf('每日挑战 · ') === 0 && t.indexOf('连续打卡 6 天') > 0) &&
-        winTexts.some((t) => t === '再玩一次'),
-      JSON.stringify(winTexts.filter((t) => t.indexOf('每日挑战') === 0 || t === '再玩一次' || t === '下一关'))
+      'D-06 每日胜利面板（v1.4 表2）：标签 y64/用时 mm:ss y396/连续打卡 y444/再玩一次/返回主界面，无「下一关」',
+      winPanel.label && winPanel.time && winPanel.streak && winPanel.replay && winPanel.menu &&
+        !winPanel.hasNext && winPanel.winTitle,
+      JSON.stringify(winPanel)
     );
     check(
-      'item23 口径回归：每日结算「用时」非 0 秒',
-      winTexts.some((t) => /^用时 \d+s$/.test(t) && parseInt(t.replace(/\D/g, ''), 10) >= 1),
-      JSON.stringify(winTexts.filter((t) => t.indexOf('用时') === 0))
+      'item23 口径回归：每日结算「用时 mm:ss」非 0 秒',
+      winPanel.time,
+      JSON.stringify(winPanel)
     );
 
     // D-05 C 态：通关后回主界面 → 卡片显示今日已通关（星组 + 连续 N 天 · 最佳 mm:ss，v1.4 §11.1）
@@ -1269,9 +1491,9 @@ async function main() {
     await sleep(400);
     const menuCTexts = await cdp.eval('window.__fillTexts');
     check(
-      'D-05 入口卡片 C 态：今日已通关（星组 + 连续 6 天 · 最佳 mm:ss）',
-      menuCTexts.some((t) => /^连续 6 天 · 最佳 \d{2}:\d{2}$/.test(t)),
-      JSON.stringify(menuCTexts.filter((t) => t.indexOf('连续') === 0 || t.indexOf('每日挑战') === 0))
+      'D-05/U1-01 入口卡片 C 态：今日已通关（星组 + 连续 6 天 · 最佳 mm:ss，完整或规范精简口径）',
+      menuCTexts.some((t) => /连续 6 天 · 最佳 \d{2}:\d{2}/.test(t)),
+      JSON.stringify(menuCTexts.filter((t) => t.indexOf('连续') >= 0 || t.indexOf('每日挑战') === 0 || t === '今日已通关'))
     );
 
     // D-07 同日重玩取最高星：从入口再入（同一今日种子局），再用 1 次道具通关（2 星）→ history 仍 3 星、用时取最佳
@@ -1309,10 +1531,16 @@ async function main() {
     await cdp.eval(TEXT_RECORDER);
     await sleep(400);
     const loseTexts = await cdp.eval('window.__fillTexts');
+    const mdToday = todayKey.slice(5, 7) + '月' + todayKey.slice(8, 10) + '日';
     check(
-      'D-06 失败面板每日变体：日期行 + 可重试提示',
-      loseTexts.some((t) => t.indexOf('每日挑战 · ') === 0 && t.indexOf('可立即重试') > 0),
-      JSON.stringify(loseTexts.filter((t) => t.indexOf('每日挑战') === 0))
+      'D-06 失败面板每日变体（v1.4 表4）：顶部小标签「每日挑战 · MM月DD日」+ 信息行前缀「今日最佳」',
+      loseTexts.some((t) => t === '每日挑战 · ' + mdToday) && loseTexts.some((t) => t === '今日最佳'),
+      JSON.stringify(loseTexts.filter((t) => t.indexOf('每日挑战') === 0 || t === '今日最佳'))
+    );
+    check(
+      'D-06 每日失败面板不再含旧「可立即重试」提示（v1.4 表4 仅保留小标签行）',
+      !loseTexts.some((t) => t.indexOf('可立即重试') > 0),
+      JSON.stringify(loseTexts.filter((t) => t.indexOf('可立即重试') > 0))
     );
 
     // D-10/D-11 跨日：按开局日期结算 + 回主界面重算今日态
@@ -1349,11 +1577,33 @@ async function main() {
         crossMenuTexts.some((t) => t.indexOf('每日挑战 · ' + mdTomorrow) === 0),
       JSON.stringify(crossMenuTexts.filter((t) => t.indexOf('每日挑战') === 0 || t.indexOf('待打卡') >= 0))
     );
+
+    // U1-02 跨日刷新时机②：S1 可见期间时间再前进（D+1 → D+2）+ visibilitychange/pageshow
+    // 重算今日 dateKey：入口直接刷新为新日期 + B 态「今日未完成 · 连续打卡 0 天」（断签），无过渡动画
+    await cdp.eval('(' + DATE_SHIFT_SET + ')(48 * 3600 * 1000)');
+    await cdp.eval(`(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('pageshow'));
+    })()`);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(350);
+    const visTexts = await cdp.eval('window.__fillTexts');
+    const day2Key = new Date(Date.parse(startKey + 'T00:00:00Z') + 2 * 86400000).toISOString().slice(0, 10);
+    const mdDay2 = day2Key.slice(5, 7) + '月' + day2Key.slice(8, 10) + '日';
+    check(
+      'U1-02 回前台（visibilitychange/pageshow）跨日刷新：入口直接变为 D+2 日期 + B 态「今日未完成 · 连续打卡 0 天」',
+      visTexts.some((t) => t === '每日挑战 · ' + mdDay2) &&
+        visTexts.some((t) => t === '今日未完成 · 连续打卡 0 天'),
+      JSON.stringify(visTexts.filter((t) => t.indexOf('每日挑战') === 0 || t.indexOf('今日') === 0 || t.indexOf('连续') >= 0))
+    );
     await cdp.eval('(' + DATE_SHIFT_SET + ')(0)'); // 还原时间
 
     // D-12③ 存档损坏静默降级：ddx_daily 非法 → 入口仍可玩、不崩溃
     const errBefore = cdp.pageErrors.length;
     await cdp.eval(`localStorage.setItem('ddx_daily', '{{{broken json!!')`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     let readyC = false;
     const tC0 = Date.now();
@@ -1396,12 +1646,570 @@ async function main() {
     );
     await cdp.screenshot(path.join(SHOT_DIR, '06-daily-menu.png'));
 
-    // ---------------- ued-spec v1.3 §3.1：S1 布局三档复验（375×667 / 390×844 / 428×926） ----------------
-    // v1.3 修正验证：start_bg 宽适配 + 顶部锚定恒 1:1——牌匾落位全比例一致、LOGO 96px 不再
-    // 随屏比缩放；高屏（logicalH>1334）extra = logicalH−1334，选关块与「怎么玩」下移 extra/2，
-    // 底部色带与资产底边无缝；间距保证三档均成立（卖点墨迹顶→牌匾底 ≥20、按钮顶→牌匾底 =130、
-    // 「怎么玩」命中区底→底部栏 ≥30）。截图留档 tests/e2e/shots/s1-*.png（不入库，.gitignore）。
-    console.log('\n[E2E S1 布局三档复验（ued-spec v1.3 §3.1）]');
+    // ---------------- v1.1 R-104 成绩分享卡（test-plan §8.4 SH-01~SH-09 / ued-spec v1.4 §11.3-§11.4） ----------------
+    console.log('\n[E2E R-104 成绩分享卡（离线 Canvas 生成，无网络）]');
+    // 恢复真实系统时间（每日跨日用例平移过 +48h；本段每日路径按「今日」结算）
+    await cdp.eval('(' + DATE_SHIFT_SET + ')(0)');
+    // 每日路径前置：每日挑战段以 D-12③ 损坏存档收尾（ddx_daily 非法 + 重载，场景 dailyData 为默认值）。
+    // 此处注入「今日已通关（3 星、连续 6 天）」确定性存档并重载，使每日失败结算有今日最佳/连签口径。
+    await cdp.eval(`(() => {
+      const D = window.DDX.Daily;
+      const today = D.dateKey();
+      const y = D.addDays(today, -1);
+      localStorage.setItem('ddx_daily', JSON.stringify({
+        v: 1, lastDone: today, streak: 6,
+        history: { [today]: { stars: 3, timeMs: 87000 }, [y]: { stars: 2, timeMs: 91000 } },
+      }));
+      return today;
+    })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyR = false;
+    const tR0 = Date.now();
+    while (Date.now() - tR0 < 20000) {
+      readyR = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyR) break;
+      await sleep(150);
+    }
+    check('R-104 段重载就绪（每日路径确定性存档注入）', readyR === true);
+    await cdp.eval(INJECT_HELPERS);
+    await cdp.eval(TEXT_RECORDER);
+    await cdp.eval(SHARE_RECORDER);
+    cdp.requests.length = 0; // SH-07：清空请求记录，本段全程审计零网络
+    const shareErrBefore = cdp.pageErrors.length;
+    // 分享图 CSS 长按保存声明（style.css #share-img：-webkit-touch-callout: default，§11.4）
+    const shareCss = fs.readFileSync(path.join(ROOT, 'src', 'css', 'style.css'), 'utf8');
+    check(
+      'SH-02 分享图长按保存声明（#share-img -webkit-touch-callout: default + 放开用户选择）',
+      /#share-img\s*\{[^}]*-webkit-touch-callout:\s*default/.test(shareCss) &&
+        /#share-img\s*\{[^}]*touch-action:\s*auto/.test(shareCss),
+      'style.css #share-img 规则缺少长按保存相关声明'
+    );
+
+    // ---- 路径 1：普通胜利（表1 620×940 重排 + 「分享成绩」y728..816 + 分享图/复制/输入锁） ----
+    await cdp.eval('window.__ddx.scenes.startLevel(1)');
+    await sleep(300);
+    {
+      let taps = 0;
+      while (taps < 80) {
+        const id = await cdp.eval('window.__e2e.bestTileId()');
+        if (id == null) break;
+        await cdp.touchAt('tile', id);
+        taps++;
+        const stt = await cdp.eval('window.__e2e.state()');
+        if (stt.status !== 'playing') break;
+        await sleep(10);
+      }
+      await sleep(950); // 结算面板 + 星星动画
+      await cdp.eval(TEXT_RECORDER);
+      await cdp.eval(SHARE_RECORDER);
+      await sleep(400);
+      const winPanel = await cdp.eval(`(() => {
+        const L = window.__ddx.scenes._internals.getLayout();
+        const py = (L.logicalH - 940) / 2; // 普通胜利面板 620×940（v1.4 §11.3 表1）
+        const regs = window.__ddx.scenes._internals.getRegions();
+        const find = (id) => regs.find((r) => r.id === id);
+        const at = (s, y, tol) => window.__fillTextsXY.some((e) => e.s === s && Math.abs(e.y - y) <= (tol || 3));
+        const next = find('resultNext');
+        const replay = find('resultReplay');
+        const share = find('resultShare');
+        const menu = find('resultMenuWin');
+        return {
+          py,
+          title: at('通关！', py + 136),
+          time: window.__fillTextsXY.some((e) => /^用时 \\d{2}:\\d{2}$/.test(e.s) && Math.abs(e.y - (py + 396)) <= 3),
+          slots: window.__fillTextsXY.some((e) => /^剩余槽位 \\d \\/ 7$/.test(e.s) && Math.abs(e.y - (py + 444)) <= 3),
+          nextY: next && next.y,
+          replayY: replay && replay.y,
+          shareY: share && share.y,
+          shareW: share && share.w,
+          shareH: share && share.h,
+          menuY: menu && menu.y,
+          hasNext: window.__fillTexts.some((t) => t === '下一关'),
+        };
+      })()`);
+      check(
+        'SH-01/F-08 普通胜利面板 v1.4 表1 重排：标题 y136 / 用时 mm:ss y396 / 剩余槽位 y444 / 下一关 y496 / 重玩 y620 / 分享成绩 300×88 y728 / 文字链命中 y822',
+        winPanel.title && winPanel.time && winPanel.slots && winPanel.hasNext &&
+          Math.abs(winPanel.nextY - (winPanel.py + 496)) <= 2 &&
+          Math.abs(winPanel.replayY - (winPanel.py + 620)) <= 2 &&
+          Math.abs(winPanel.shareY - (winPanel.py + 728)) <= 2 &&
+          winPanel.shareW === 300 && winPanel.shareH === 88 &&
+          Math.abs(winPanel.menuY - (winPanel.py + 822)) <= 2,
+        JSON.stringify(winPanel)
+      );
+
+      // 打开分享面板（SH-02 面板 660×1180 版式）
+      await cdp.touchAt('result', 'share');
+      await sleep(400);
+      const sharePanel = await cdp.eval(`(() => {
+        const I = window.__ddx.scenes._internals;
+        const L = I.getLayout();
+        const P = I.getSharePanel();
+        const px = (L.W - P.w) / 2;
+        const py = (L.logicalH - P.h) / 2;
+        const regs = I.getRegions();
+        const find = (id) => regs.find((r) => r.id === id);
+        const copy = find('shareCopy');
+        const close = find('shareCloseBtn');
+        const closeX = find('shareCloseX');
+        const st = I.getShareState();
+        const img = document.getElementById('share-img');
+        const layer = document.getElementById('share-layer');
+        const rect = (r) => (r ? { dx: r.x - px, dy: r.y - py, w: r.w, h: r.h } : null);
+        return {
+          dialog: window.__ddx.scenes.dialog,
+          pw: P.w,
+          ph: P.h,
+          copy: rect(copy),
+          close: rect(close),
+          closeX: rect(closeX),
+          layerVisible: layer.hidden === false,
+          imgScaleW: img.getBoundingClientRect().width / (528 * L.scale),
+          imgScaleH: img.getBoundingClientRect().height / (704 * L.scale),
+          state: st && { bytes: st.bytes, hasImage: st.hasImage, manual: st.manual },
+          text: I.getShareText(),
+          title: window.__fillTextsXY.some((e) => e.s === '分享成绩' && Math.abs(e.y - (py + 64)) <= 3),
+          hint1: window.__fillTextsXY.some((e) => e.s === '长按图片保存，截图发布到 TapTap 社区话题' && Math.abs(e.y - (py + 846)) <= 3),
+          hint2: window.__fillTextsXY.some((e) => e.s === '#通关报站' && Math.abs(e.y - (py + 884)) <= 3),
+          dataUrl: I.getShareDataURL(),
+          shareTexts: window.__shareTexts.slice(),
+        };
+      })()`);
+      check(
+        'SH-02 分享面板 660×1180：标题 y64 / 关闭 X 56×56@(584,20) / 复制文案 300×88@(180,916) / 关闭 300×88@(180,1024) / 提示两行 y846·y884 / DOM 层可见',
+        sharePanel.dialog === 'share' && sharePanel.pw === 660 && sharePanel.ph === 1180 &&
+          sharePanel.title && sharePanel.hint1 && sharePanel.hint2 && sharePanel.layerVisible &&
+          Math.abs(sharePanel.copy.dx - 180) <= 2 && Math.abs(sharePanel.copy.dy - 916) <= 2 &&
+          sharePanel.copy.w === 300 && sharePanel.copy.h === 88 &&
+          Math.abs(sharePanel.close.dx - 180) <= 2 && Math.abs(sharePanel.close.dy - 1024) <= 2 &&
+          Math.abs(sharePanel.closeX.dx - 584) <= 2 && Math.abs(sharePanel.closeX.dy - 20) <= 2 &&
+          sharePanel.closeX.w === 56 && sharePanel.closeX.h === 56,
+        JSON.stringify(sharePanel && { dialog: sharePanel.dialog, copy: sharePanel.copy, close: sharePanel.close, closeX: sharePanel.closeX })
+      );
+      check(
+        'SH-02 分享图 528×704 等比显示（0.704）且 DOM <img> 已挂载 dataURL',
+        Math.abs(sharePanel.imgScaleW - 1) < 0.02 && Math.abs(sharePanel.imgScaleH - 1) < 0.02 &&
+          sharePanel.state && sharePanel.state.hasImage === true &&
+          sharePanel.dataUrl.indexOf('data:image/jpeg;base64,') === 0,
+        JSON.stringify({ imgScaleW: sharePanel.imgScaleW, imgScaleH: sharePanel.imgScaleH })
+      );
+      check(
+        'SH-02 分享图整图 ≤250KB（JPEG dataURL 0.92）',
+        sharePanel.state.bytes > 0 && sharePanel.state.bytes <= 250 * 1024,
+        'bytes=' + (sharePanel.state && sharePanel.state.bytes)
+      );
+
+      // SH-03 分享图内容（普通胜）：LOGO/模式行/星组/用时/已消除/底部小字 + 安全边距 + 单行 ≤600
+      const winPix = await cdp.eval('(' + SHARE_PIXELS + ')(' + JSON.stringify(sharePanel.dataUrl) + ')');
+      const winShareTexts = sharePanel.shareTexts;
+      const winLines = {
+        logo: winShareTexts.some((e) => e.s === '消消星球' && Math.abs(e.y - 150) <= 2),
+        mode: winShareTexts.some((e) => e.s === '第 1 关' && Math.abs(e.y - 368) <= 2),
+        time: winShareTexts.some((e) => /^用时 \d{2}:\d{2}$/.test(e.s) && Math.abs(e.y - 624) <= 2),
+        cleared: winShareTexts.some((e) => /^已消除 \d+\/\d+ 张$/.test(e.s) && Math.abs(e.y - 692) <= 2),
+        footer: winShareTexts.some((e) => e.s === '《消消星球》· 玩家自报成绩' && Math.abs(e.y - 952) <= 2),
+        noStreak: !winShareTexts.some((e) => e.s.indexOf('连续打卡') === 0),
+        widthOk: winShareTexts.every((e) => e.w <= 600.5),
+      };
+      check(
+        'SH-03 普通胜分享图：LOGO y150 / 模式行「第 1 关」y368 / 用时 y624 / 已消除 y692 / 底部小字 y952（含「玩家自报成绩」）/ 无连签行 / 单行 ≤600',
+        winLines.logo && winLines.mode && winLines.time && winLines.cleared && winLines.footer &&
+          winLines.noStreak && winLines.widthOk,
+        JSON.stringify(winLines) + ' texts=' + JSON.stringify(winShareTexts.map((e) => e.s))
+      );
+      check(
+        'SH-03/U1-07 普通胜分享图像素：750×1000 / LOGO 橙 / 3 金星 / 底部小字 / 安全边距 x48..702·y40..960 外无墨迹',
+        winPix.w === 750 && winPix.h === 1000 &&
+          winPix.logoOrange > 2000 && winPix.starYellow > 3000 && winPix.starDark < 200 &&
+          winPix.modeInk > 300 && winPix.timeInk > 500 && winPix.clearedInk > 300 &&
+          winPix.footerInk > 300 && winPix.outsideInk === 0,
+        JSON.stringify(winPix)
+      );
+
+      // SH-05 复制文案成功分支（clipboard stub 成功）：全文逐字 + 按钮「已复制」1200ms 恢复
+      await cdp.eval('(' + STUB_CLIPBOARD + ')("ok")');
+      await cdp.eval(TEXT_RECORDER);
+      await sleep(60);
+      await cdp.touchAt('dialog', 'shareCopy');
+      await sleep(300);
+      const copyOk = await cdp.eval(`(() => ({
+        captured: (window.__copiedTexts || [])[window.__copiedTexts.length - 1] || null,
+        expect: window.__ddx.scenes._internals.getShareText(),
+        copied: window.__ddx.scenes._internals.getShareState().copied,
+        texts: window.__fillTexts.slice(-24),
+      }))()`);
+      check(
+        'SH-05 复制成功分支：clipboard 收到完整文案（与面板生成一致）+ 按钮临时「已复制」',
+        !!copyOk.captured && copyOk.captured === copyOk.expect &&
+          /^我在《消消星球》第 1 关拿到 \d 星，用时 (\d+ 秒|\d+ 分 \d+ 秒)。来试试你能拿几星？$/.test(copyOk.captured) &&
+          copyOk.copied === true && copyOk.texts.includes('已复制'),
+        JSON.stringify({ captured: copyOk.captured, copied: copyOk.copied })
+      );
+      await sleep(1300);
+      await cdp.eval(TEXT_RECORDER);
+      await sleep(250);
+      const copyRestore = await cdp.eval('window.__fillTexts.slice(-24)');
+      check(
+        'SH-05 「已复制」1200ms 后恢复「复制文案」',
+        copyRestore.includes('复制文案') && !copyRestore.includes('已复制'),
+        JSON.stringify(copyRestore.filter((t) => t === '复制文案' || t === '已复制'))
+      );
+
+      // SH-08 输入锁：分享面板打开时底层「下一关」与遮层不可误触；关闭 X 关闭恢复
+      const nextPos = await cdp.eval('window.__ddx.scenes.clientPos("result", "next")');
+      await cdp.touch(nextPos.x, nextPos.y);
+      await sleep(120);
+      const maskPos = await cdp.eval(`(() => {
+        const rect = document.getElementById('game').getBoundingClientRect();
+        return { x: rect.left + 8, y: rect.top + 8 };
+      })()`);
+      await cdp.touch(maskPos.x, maskPos.y);
+      await sleep(120);
+      const lockState = await cdp.eval(`JSON.stringify({
+        dialog: window.__ddx.scenes.dialog,
+        win: !!(window.__ddx.scenes.result && window.__ddx.scenes.result.win),
+        screen: window.__ddx.scenes.screen,
+      })`);
+      check(
+        'SH-08 分享面板打开时底层结算按钮/遮层不可误触（仍停留分享面板，结算状态不变）',
+        lockState === JSON.stringify({ dialog: 'share', win: true, screen: 'game' }),
+        lockState
+      );
+      await cdp.touchAt('dialog', 'shareCloseX');
+      await sleep(250);
+      const afterX = await cdp.eval(`JSON.stringify({
+        dialog: window.__ddx.scenes.dialog,
+        win: !!(window.__ddx.scenes.result && window.__ddx.scenes.result.win),
+        layerHidden: document.getElementById('share-layer').hidden,
+      })`);
+      check(
+        'SH-08 关闭 X 关闭分享面板 → 回原结算状态（数据不变、DOM 层隐藏）',
+        afterX === JSON.stringify({ dialog: null, win: true, layerHidden: true }),
+        afterX
+      );
+      // 重开一次用「关闭」次按钮关闭（两条关闭路径都覆盖）
+      await cdp.touchAt('result', 'share');
+      await sleep(300);
+      await cdp.touchAt('dialog', 'shareCloseBtn');
+      await sleep(250);
+      const afterBtn = await cdp.eval(`JSON.stringify({
+        dialog: window.__ddx.scenes.dialog,
+        win: !!(window.__ddx.scenes.result && window.__ddx.scenes.result.win),
+        layerHidden: document.getElementById('share-layer').hidden,
+      })`);
+      check('SH-08 「关闭」次按钮关闭分享面板 → 回原结算状态', afterBtn === JSON.stringify({ dialog: null, win: true, layerHidden: true }), afterBtn);
+      await cdp.screenshot(path.join(SHOT_DIR, '07-share-win.png'));
+    }
+
+    // ---- 路径 2：普通失败（表3 「分享成绩」y616..704 + 最佳星组/剩余口径 + 两级回退） ----
+    await cdp.eval('window.__ddx.scenes.startLevel(2)');
+    await sleep(300);
+    const loseInfo2 = await cdp.eval(NORMAL_FORCE_LOSE);
+    check('R-104 前置：普通关强制满槽失败', loseInfo2.status === 'lost', JSON.stringify(loseInfo2.status));
+    await sleep(950); // 碎裂 600ms + 面板
+    await cdp.eval(TEXT_RECORDER);
+    await cdp.eval(SHARE_RECORDER);
+    await sleep(300);
+    const losePanel2 = await cdp.eval(`(() => {
+      const L = window.__ddx.scenes._internals.getLayout();
+      const py = (L.logicalH - 840) / 2; // 失败面板 620×840（§11.3 表3）
+      const share = window.__ddx.scenes._internals.getRegions().find((r) => r.id === 'resultShare');
+      return { py, shareY: share && share.y, shareW: share && share.w, shareH: share && share.h };
+    })()`);
+    check(
+      'SH-01/U1-04 普通失败面板「分享成绩」300×88 y616..704（表3）',
+      Math.abs(losePanel2.shareY - (losePanel2.py + 616)) <= 2 &&
+        losePanel2.shareW === 300 && losePanel2.shareH === 88,
+      JSON.stringify(losePanel2)
+    );
+    await cdp.touchAt('result', 'share');
+    await sleep(400);
+    const loseShare = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      return {
+        text: I.getShareText(),
+        dataUrl: I.getShareDataURL(),
+        state: I.getShareState(),
+        shareTexts: window.__shareTexts.slice(),
+      };
+    })()`);
+    check(
+      'SH-05 失败模板逐字（第 2 关无最佳记录 → 省略「（最佳 X 星）」，不写用时）',
+      loseShare.text === '我在《消消星球》第 2 关卡住了。你能过吗？',
+      loseShare.text
+    );
+    const loseLines = {
+      mode: loseShare.shareTexts.some((e) => e.s === '第 2 关' && Math.abs(e.y - 368) <= 2),
+      bestLabel: loseShare.shareTexts.some((e) => e.s === '本关最佳' && Math.abs(e.y - 406) <= 2),
+      time: loseShare.shareTexts.some((e) => /^用时 \d{2}:\d{2}$/.test(e.s) && Math.abs(e.y - 624) <= 2),
+      clearedRemain: loseShare.shareTexts.some((e) => /^已消除 \d+\/\d+ 张 · 剩余 \d+ 张$/.test(e.s) && Math.abs(e.y - 692) <= 2),
+      footer: loseShare.shareTexts.some((e) => e.s === '《消消星球》· 玩家自报成绩'),
+      widthOk: loseShare.shareTexts.every((e) => e.w <= 600.5),
+    };
+    check(
+      'SH-03 普通败分享图：模式行 / 「本关最佳」标签 y406 / 用时 y624 / 「已消除 X/Y 张 · 剩余 Z 张」y692 / 底部小字 / 单行 ≤600',
+      loseLines.mode && loseLines.bestLabel && loseLines.time && loseLines.clearedRemain &&
+        loseLines.footer && loseLines.widthOk,
+      JSON.stringify(loseLines) + ' texts=' + JSON.stringify(loseShare.shareTexts.map((e) => e.s))
+    );
+    const losePix = await cdp.eval('(' + SHARE_PIXELS + ')(' + JSON.stringify(loseShare.dataUrl) + ')');
+    check(
+      'SH-03 普通败分享图像素：750×1000 / 3 颗暗星（第 2 关无最佳）/ 「本关最佳」标签墨迹 / 安全边距外无墨迹',
+      losePix.w === 750 && losePix.h === 1000 &&
+        losePix.starDark > 3000 && losePix.starYellow < 200 &&
+        losePix.bestLabelInk > 100 && losePix.outsideInk === 0,
+      JSON.stringify(losePix)
+    );
+    // SH-08 输入锁（失败面板）：底层「再试一次」不可误触（不重开）
+    const retryPos = await cdp.eval('window.__ddx.scenes.clientPos("result", "retry")');
+    await cdp.touch(retryPos.x, retryPos.y);
+    await sleep(150);
+    const loseLock = await cdp.eval(`JSON.stringify({
+      dialog: window.__ddx.scenes.dialog,
+      status: window.__ddx.game.status,
+    })`);
+    check('SH-08 失败结算分享面板打开时底层「再试一次」不可误触（不重开）', loseLock === JSON.stringify({ dialog: 'share', status: 'lost' }), loseLock);
+    // SH-06/U1-08 复制两级回退：① clipboard 拒绝 → execCommand('copy') 成功；② execCommand false → 只读选中 textarea + 提示
+    await cdp.eval('(' + STUB_CLIPBOARD + ')("reject")');
+    await cdp.eval('(' + STUB_EXEC + ')("ok")');
+    await cdp.touchAt('dialog', 'shareCopy');
+    await sleep(300);
+    const fb1 = await cdp.eval(`(() => ({
+      calls: (window.__execCalls || []).slice(-1),
+      copied: window.__ddx.scenes._internals.getShareState().copied,
+      manual: window.__ddx.scenes._internals.getShareState().manual,
+    }))()`);
+    check(
+      'SH-06 第一级回退：clipboard 拒绝后 execCommand("copy") 成功复制全文（按钮「已复制」、不进手动态）',
+      fb1.calls.length === 1 && fb1.calls[0].cmd === 'copy' && fb1.calls[0].text === loseShare.text &&
+        fb1.copied === true && fb1.manual === false,
+      JSON.stringify(fb1)
+    );
+    await cdp.eval('(' + STUB_EXEC + ')("false")');
+    await cdp.touchAt('dialog', 'shareCopy');
+    await sleep(300);
+    const fb2 = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const L = I.getLayout();
+      const ta = document.getElementById('share-manual');
+      const rect = ta.getBoundingClientRect();
+      return {
+        display: getComputedStyle(ta).display,
+        value: ta.value,
+        readOnly: ta.readOnly,
+        selStart: ta.selectionStart,
+        selEnd: ta.selectionEnd,
+        manual: I.getShareState().manual,
+        cssW: rect.width / (560 * L.scale),
+        cssH: rect.height / (280 * L.scale),
+        hint: window.__fillTexts.some((t) => t === '已选中文本，请长按或按 Ctrl+C 复制'),
+      };
+    })()`);
+    check(
+      'SH-06/U1-08 第二级回退：只读选中 textarea（560×280 逻辑）覆盖分享图 + 提示「已选中文本，请长按或按 Ctrl+C 复制」',
+      fb2.display !== 'none' && fb2.value === loseShare.text && fb2.readOnly === true &&
+        fb2.selStart === 0 && fb2.selEnd === loseShare.text.length && fb2.manual === true &&
+        Math.abs(fb2.cssW - 1) < 0.05 && Math.abs(fb2.cssH - 1) < 0.05 && fb2.hint === true,
+      JSON.stringify({ display: fb2.display, readOnly: fb2.readOnly, sel: [fb2.selStart, fb2.selEnd], cssW: fb2.cssW, cssH: fb2.cssH, hint: fb2.hint })
+    );
+    // U1-08：点「关闭」先退出手动复制态（面板仍开），再点关闭面板回结算
+    await cdp.touchAt('dialog', 'shareCloseBtn');
+    await sleep(250);
+    const manualExit = await cdp.eval(`(() => ({
+      dialog: window.__ddx.scenes.dialog,
+      manual: window.__ddx.scenes._internals.getShareState().manual,
+      taDisplay: getComputedStyle(document.getElementById('share-manual')).display,
+    }))()`);
+    check(
+      'U1-08 手动复制态点「关闭」先退出该态（面板保持打开、textarea 隐藏）',
+      manualExit.dialog === 'share' && manualExit.manual === false && manualExit.taDisplay === 'none',
+      JSON.stringify(manualExit)
+    );
+    await cdp.touchAt('dialog', 'shareCloseBtn');
+    await sleep(250);
+    const loseClosed = await cdp.eval(`JSON.stringify({
+      dialog: window.__ddx.scenes.dialog,
+      status: window.__ddx.game.status,
+      layerHidden: document.getElementById('share-layer').hidden,
+    })`);
+    check('SH-08 关闭分享面板回原失败结算（状态不变、DOM 层隐藏）', loseClosed === JSON.stringify({ dialog: null, status: 'lost', layerHidden: true }), loseClosed);
+    await cdp.screenshot(path.join(SHOT_DIR, '08-share-lose.png'));
+
+    // ---- 路径 3：每日失败（每日变体分享图 + 每日失败模板 + 连签行 + 下载链分支 + 小视口） ----
+    await cdp.eval('window.__ddx.scenes.startDaily()');
+    await sleep(300);
+    const dailyLoseInfo = await cdp.eval(DAILY_FORCE_LOSE);
+    check('R-104 前置：每日挑战强制满槽失败', dailyLoseInfo.status === 'lost', JSON.stringify(dailyLoseInfo.status));
+    await sleep(950);
+    await cdp.eval(TEXT_RECORDER);
+    await cdp.eval(SHARE_RECORDER);
+    await sleep(300);
+    await cdp.touchAt('result', 'share');
+    await sleep(400);
+    const dailyShare = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      return { text: I.getShareText(), dataUrl: I.getShareDataURL(), shareTexts: window.__shareTexts.slice() };
+    })()`);
+    // mdToday 复用每日挑战段定义（今日 dateKey → MM月DD日）
+    check(
+      'SH-05 每日失败模板逐字（今日最佳 3 星 + 日期两位补零；用词「没通关」）',
+      dailyShare.text === '我在《消消星球》每日挑战（' + mdToday + '）没通关（最佳 3 星）。你能过吗？',
+      dailyShare.text
+    );
+    const dailyLines = {
+      mode: dailyShare.shareTexts.some((e) => e.s === '每日挑战 · ' + mdToday && Math.abs(e.y - 368) <= 2),
+      bestLabel: dailyShare.shareTexts.some((e) => e.s === '今日最佳' && Math.abs(e.y - 406) <= 2),
+      time: dailyShare.shareTexts.some((e) => /^用时 \d{2}:\d{2}$/.test(e.s) && Math.abs(e.y - 624) <= 2),
+      clearedRemain: dailyShare.shareTexts.some((e) => /^已消除 \d+\/\d+ 张 · 剩余 \d+ 张$/.test(e.s) && Math.abs(e.y - 692) <= 2),
+      streak: dailyShare.shareTexts.some((e) => e.s === '连续打卡 6 天' && Math.abs(e.y - 748) <= 2),
+      footer: dailyShare.shareTexts.some((e) => e.s === '《消消星球》· 玩家自报成绩'),
+      widthOk: dailyShare.shareTexts.every((e) => e.w <= 600.5),
+    };
+    check(
+      'SH-03 每日败分享图：模式行「每日挑战 · MM月DD日」/ 「今日最佳」/ 用时 / 已消除·剩余 / 「连续打卡 6 天」y748 / 底部小字 / 单行 ≤600',
+      dailyLines.mode && dailyLines.bestLabel && dailyLines.time && dailyLines.clearedRemain &&
+        dailyLines.streak && dailyLines.footer && dailyLines.widthOk,
+      JSON.stringify(dailyLines) + ' texts=' + JSON.stringify(dailyShare.shareTexts.map((e) => e.s))
+    );
+    const dailyPix = await cdp.eval('(' + SHARE_PIXELS + ')(' + JSON.stringify(dailyShare.dataUrl) + ')');
+    check(
+      'SH-03 每日败分享图像素：750×1000 / 3 金星（今日最佳 3 星）/ 连签行墨迹 / 安全边距外无墨迹',
+      dailyPix.w === 750 && dailyPix.h === 1000 &&
+        dailyPix.starYellow > 3000 && dailyPix.starDark < 200 &&
+        dailyPix.streakInk > 200 && dailyPix.outsideInk === 0,
+      JSON.stringify(dailyPix)
+    );
+    // U1-06 「下载图片」文字链：仅桌面指针环境显示（与 matchMedia('(pointer: fine)') 一致）
+    const dlCheck = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const dl = document.getElementById('share-download');
+      const img = document.getElementById('share-img');
+      return {
+        desktop: I.desktopPointer(),
+        mmFine: window.matchMedia('(pointer: fine)').matches,
+        shown: getComputedStyle(dl).display !== 'none',
+        hrefIsData: (dl.getAttribute('href') || '').indexOf('data:image/jpeg') === 0,
+        hrefEqualsImg: dl.getAttribute('href') === img.src,
+        download: dl.getAttribute('download'),
+      };
+    })()`);
+    check(
+      'U1-06 「下载图片」链与桌面指针环境一致（显示 ⇔ pointer:fine；href=当前 dataURL + download 属性，本地下载无网络）',
+      dlCheck.shown === dlCheck.desktop && dlCheck.desktop === dlCheck.mmFine &&
+        (!dlCheck.shown || (dlCheck.hrefIsData && dlCheck.hrefEqualsImg && !!dlCheck.download)),
+      JSON.stringify(dlCheck)
+    );
+    // U1-08/SH-08 关闭每日败分享面板 → 「再试一次」重开今日局 → 模拟-回放通关（每日胜利分享：
+    // 本局星数 + dailyResultInfo 连签；同日重玩 streak 不变 6）
+    await cdp.touchAt('dialog', 'shareCloseBtn');
+    await sleep(250);
+    await cdp.touchAt('result', 'retry');
+    await sleep(400);
+    const dailySim2 = await cdp.eval('window.__e2e.dailyWinMoves(8)');
+    check('R-104 前置：每日胜模拟序列找到', !!(dailySim2 && dailySim2.won), JSON.stringify(dailySim2 && dailySim2.won));
+    for (const id of dailySim2.moves) {
+      await cdp.touchAt('tile', id);
+      await sleep(6);
+    }
+    await sleep(150);
+    const dailyWinState = await cdp.eval('window.__e2e.state()');
+    check(
+      'R-104 前置：每日挑战通关（未用道具 → 本局 3 星）',
+      dailyWinState.status === 'won' && dailyWinState.starsEarned === 3,
+      JSON.stringify({ status: dailyWinState.status, stars: dailyWinState.starsEarned })
+    );
+    await sleep(1300); // 结算面板 + 星星动画 + 打卡写入
+    await cdp.eval(TEXT_RECORDER);
+    await cdp.eval(SHARE_RECORDER);
+    await sleep(300);
+    await cdp.touchAt('result', 'share');
+    await sleep(400);
+    const dailyWinShare = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      return { text: I.getShareText(), dataUrl: I.getShareDataURL(), shareTexts: window.__shareTexts.slice() };
+    })()`);
+    check(
+      'SH-05 每日胜利模板逐字（本局 3 星 + 连续打卡 6 天；每日模板不写用时，按 50e3aaa 定稿）',
+      dailyWinShare.text === '我在《消消星球》每日挑战（' + mdToday + '）拿到 3 星，连续打卡 6 天。',
+      dailyWinShare.text
+    );
+    const dailyWinLines = {
+      mode: dailyWinShare.shareTexts.some((e) => e.s === '每日挑战 · ' + mdToday && Math.abs(e.y - 368) <= 2),
+      noBestLabel: !dailyWinShare.shareTexts.some((e) => e.s === '今日最佳' || e.s === '本关最佳'),
+      time: dailyWinShare.shareTexts.some((e) => /^用时 \d{2}:\d{2}$/.test(e.s) && Math.abs(e.y - 624) <= 2),
+      cleared: dailyWinShare.shareTexts.some((e) => e.s === '已消除 96/96 张' && Math.abs(e.y - 692) <= 2),
+      streak: dailyWinShare.shareTexts.some((e) => e.s === '连续打卡 6 天' && Math.abs(e.y - 748) <= 2),
+      footer: dailyWinShare.shareTexts.some((e) => e.s === '《消消星球》· 玩家自报成绩'),
+      widthOk: dailyWinShare.shareTexts.every((e) => e.w <= 600.5),
+    };
+    check(
+      'SH-03 每日胜分享图：模式行 / 无最佳标签（胜利显示本局星）/ 用时 y624 / 已消除 96/96 y692 / 连续打卡 y748 / 底部小字 / 单行 ≤600',
+      dailyWinLines.mode && dailyWinLines.noBestLabel && dailyWinLines.time && dailyWinLines.cleared &&
+        dailyWinLines.streak && dailyWinLines.footer && dailyWinLines.widthOk,
+      JSON.stringify(dailyWinLines) + ' texts=' + JSON.stringify(dailyWinShare.shareTexts.map((e) => e.s))
+    );
+    const dailyWinPix = await cdp.eval('(' + SHARE_PIXELS + ')(' + JSON.stringify(dailyWinShare.dataUrl) + ')');
+    check(
+      'SH-03 每日胜分享图像素：750×1000 / 3 金星（本局星数）/ 连签行墨迹 / 安全边距外无墨迹',
+      dailyWinPix.w === 750 && dailyWinPix.h === 1000 &&
+        dailyWinPix.starYellow > 3000 && dailyWinPix.starDark < 200 &&
+        dailyWinPix.streakInk > 200 && dailyWinPix.outsideInk === 0,
+      JSON.stringify(dailyWinPix)
+    );
+    // SH-04 小视口：375×667 下分享面板不破版（面板 1180 ≤ logicalH、分享图在视口内）
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
+    await sleep(450);
+    const smallVp = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const L = I.getLayout();
+      const P = I.getSharePanel();
+      const img = document.getElementById('share-img').getBoundingClientRect();
+      const rect = document.getElementById('game').getBoundingClientRect();
+      return {
+        logicalH: L.logicalH,
+        panelFits: P.h <= L.logicalH,
+        imgInViewport: img.left >= rect.left - 1 && img.top >= rect.top - 1 &&
+          img.right <= rect.right + 1 && img.bottom <= rect.bottom + 1,
+        imgVisible: img.width > 0 && img.height > 0,
+      };
+    })()`);
+    check(
+      'SH-04 375×667 视口分享面板不破版（1180 ≤ logicalH、分享图等比在视口内）',
+      smallVp.panelFits && smallVp.imgInViewport && smallVp.imgVisible,
+      JSON.stringify(smallVp)
+    );
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await sleep(300);
+    await cdp.touchAt('dialog', 'shareCloseBtn');
+    await sleep(250);
+    await cdp.screenshot(path.join(SHOT_DIR, '09-share-daily.png'));
+    // 回主界面（后续 S1 布局三档复验从菜单开始）
+    await cdp.touchAt('result', 'menuWin');
+    await sleep(400);
+    const shareBackMenu = await cdp.eval('window.__ddx.scenes.screen');
+    check('R-104 段收尾：每日胜利结算回主界面正常', shareBackMenu === 'menu', String(shareBackMenu));
+
+    // ---- SH-07 零网络 + 无页面错误 ----
+    const shareReqs = cdp.requests.slice();
+    check(
+      'SH-07 分享卡全流程（生成/复制/回退/关闭/下载链属性）零外网请求',
+      shareReqs.every(LOCAL_REQ),
+      shareReqs.filter((u) => !LOCAL_REQ(u)).slice(0, 3).join(' | ')
+    );
+    check(
+      'R-104 全程无新增页面 JS 错误',
+      cdp.pageErrors.length === shareErrBefore,
+      cdp.pageErrors.slice(shareErrBefore, shareErrBefore + 3).join(' | ')
+    );
+
+    // ---------------- ued-spec v1.4 §11.1：S1 布局三档复验（375×667 / 390×844 / 428×926） ----------------
+    // v1.3 基础（start_bg 宽适配 + 顶部锚定恒 1:1、LOGO/牌匾恒定、卖点与按钮间距）保留；
+    // v1.4 §11.1 修订：每日卡 848+shift、选关标题/进度行合并 1012+shift、圆钮 76（圆心
+    // 1080/1182+shift）、「怎么玩」入底部栏左；高屏 extra=logicalH−1334，每日卡+选关块整体
+    // 下移 extra/2（shift）；间距保证（开始按钮底 820→卡顶 ≥28；行2星底→底部栏 ≥18）。
+    // 截图留档 tests/e2e/shots/s1-*.png（不入库，.gitignore）。
+    console.log('\n[E2E S1 布局三档复验（ued-spec v1.4 §11.1）]');
     const S1_SIZES = [
       { w: 375, h: 667 },
       { w: 390, h: 844 },
@@ -1470,26 +2278,30 @@ async function main() {
         gap.btnTop > 0 && Math.abs(gap.btnGap - 130) <= 4 && gap.btnN > 2000,
         JSON.stringify(gap)
       );
+      const geom = await cdp.eval(SHIFT_GEOM);
+      check(
+        key + '：选关/每日卡/「怎么玩」命中位与 v1.4 §11.1 版式一致（与绘制位一致）',
+        Math.abs(geom.lvl1.y - (1080 + geom.shift)) < 0.5 &&
+          Math.abs(geom.lvl1.x - 175) < 0.5 &&
+          Math.abs(geom.lvl6.y - (1182 + geom.shift)) < 0.5 &&
+          Math.abs(geom.lvl6.x - 175) < 0.5 &&
+          Math.abs(geom.daily.y - (916 + geom.shift)) < 0.5 &&
+          Math.abs(geom.daily.x - 375) < 0.5 &&
+          Math.abs(geom.rules.x - 121) < 0.5 &&
+          Math.abs(geom.rules.y - (geom.bottomY + 32)) < 0.5,
+        JSON.stringify(geom)
+      );
+      check(
+        key + '：§11.1 间距保证（开始按钮底→每日卡顶 ≥28；行2星底→底部栏 ≥18）',
+        geom.cardGap >= 27 && geom.levelBlockGap >= 17,
+        JSON.stringify(geom)
+      );
       if (layInfo.logicalH > 1335) {
         const seam = await cdp.eval(SEAMLESS_SCAN);
         check(
-          key + '：高屏底部色带与资产底边无缝（1330 → 底部栏上方整区均匀 #FFF6E9）',
+          key + '：高屏底部色带与资产底边无缝（1330 → 底部栏上方整区均匀 #FFF6E9，选关块列区除外）',
           seam.bad === 0 && seam.n > 10000,
           JSON.stringify(seam)
-        );
-        const geom = await cdp.eval(SHIFT_GEOM);
-        check(
-          key + '：选关/「怎么玩」命中位随 extra/2 下移（与绘制位一致）',
-          Math.abs(geom.lvl1.y - (986 + geom.shift)) < 0.5 &&
-            Math.abs(geom.lvl1.x - 151) < 0.5 &&
-            Math.abs(geom.rules.y - (1196 + geom.shift)) < 0.5 &&
-            Math.abs(geom.rules.x - 375) < 0.5,
-          JSON.stringify(geom)
-        );
-        check(
-          key + '：§3.1 间距保证（「怎么玩」命中区底 → 底部栏 ≥ 30）',
-          geom.rulesBottomGap >= 30,
-          JSON.stringify(geom)
         );
       }
       await cdp.screenshot(path.join(SHOT_DIR, 's1-' + key + '.png'));
@@ -1507,6 +2319,159 @@ async function main() {
       if (dev > 2) plaqueConst = false;
     }
     check('牌匾/LOGO 落位三档恒定（fill bbox 相对偏差 ≤2 逻辑像素，v1.3 全比例恒定）', plaqueConst, constDetail.join(', '));
+
+    // ---------------- R-102 成就墙（入口胶囊/面板/解锁 Toast/持久化） ----------------
+    console.log('\n[E2E R-102 成就墙]');
+    await cdp.eval(`(() => {
+      localStorage.removeItem('ddx_progress');
+      localStorage.removeItem('ddx_stars');
+      localStorage.removeItem('ddx_achv');
+      return true;
+    })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyA = false;
+    const tA0 = Date.now();
+    while (Date.now() - tA0 < 20000) {
+      readyA = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyA) break;
+      await sleep(150);
+    }
+    check('R-102 段：清理进度/成就存档后重载就绪', readyA === true);
+    await cdp.eval(INJECT_HELPERS);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(400);
+    const achvMenu = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const L = I.getLayout();
+      const reg = I.getRegions().find((r) => r.id === 'achvEntry');
+      return {
+        capsule: I.getAchvCapsule(),
+        region: reg || null,
+        safeTopL: L.safeTopL,
+        texts: window.__fillTexts.slice(-40),
+        unlocked: I.achvUnlockedCount(),
+      };
+    })()`);
+    check(
+      'R-102·A-12 成就胶囊：196×52 @(32,安全区+20)，命中 (24,安全区+2,212,88)，计数 0/7',
+      achvMenu.capsule.capsule.w === 196 && achvMenu.capsule.capsule.h === 52 &&
+        achvMenu.capsule.capsule.x === 32 && achvMenu.capsule.capsule.y === 20 &&
+        achvMenu.region && achvMenu.region.x === 24 &&
+        Math.abs(achvMenu.region.y - (achvMenu.safeTopL + 2)) < 0.01 &&
+        achvMenu.region.w === 212 && achvMenu.region.h === 88 &&
+        achvMenu.unlocked === 0 &&
+        achvMenu.texts.includes('成就') && achvMenu.texts.includes('0/7'),
+      JSON.stringify({ c: achvMenu.capsule, r: achvMenu.region, u: achvMenu.unlocked })
+    );
+    await cdp.touchAt('dialog', 'achvEntry');
+    await sleep(350);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(350);
+    let achvState = await cdp.eval('window.__e2e.sceneState()');
+    const achvTexts = await cdp.eval('window.__fillTexts');
+    const achvNames = ['初次启程', '星球通关者', '零道具三星', '全三星收藏家', '绝处逢生', '五连消', '打卡三天'];
+    check(
+      'R-102·A-12 成就面板：7 项名称齐全、副标题「已解锁 0 / 7」、条件文案显示',
+      achvState.dialog === 'achievements' &&
+        achvTexts.includes('成就') && achvTexts.includes('已解锁 0 / 7') &&
+        achvNames.every((n) => achvTexts.includes(n)) &&
+        achvTexts.includes('任意关卡通关') &&
+        achvTexts.includes('通关第 10 关'),
+      JSON.stringify(achvTexts.filter((t) => achvNames.includes(t) || /已解锁/.test(t)))
+    );
+    await cdp.touchAt('dialog', 'achvCloseBtn');
+    await sleep(300);
+    achvState = await cdp.eval('window.__e2e.sceneState()');
+    check('R-102 成就面板可关闭回 S1', achvState.dialog === null && achvState.screen === 'menu', JSON.stringify(achvState));
+
+    // 触发成就：通关第 1 关（3 星零道具 → a_first_win + a_pure3）
+    await cdp.touchAt('level', 1);
+    await sleep(300);
+    let aTaps = 0;
+    let stA = await cdp.eval('window.__e2e.state()');
+    while (aTaps < 80) {
+      const id = await cdp.eval('window.__e2e.bestTileId()');
+      if (id == null) break;
+      await cdp.touchAt('tile', id);
+      aTaps++;
+      stA = await cdp.eval('window.__e2e.state()');
+      if (stA.status !== 'playing') break;
+      // 每 3 次消除（9 次点击）后等待 >2s 连消窗口，避免自动化解题触发 a_combo5，
+      // 从而专注验证通关解锁 a_first_win + a_pure3 与 Toast FIFO 顺序（A-01/A-03/A-13）。
+      await sleep(aTaps % 9 === 0 ? 2200 : 10);
+    }
+    check('R-102 段：第 1 关通关（3 星零道具）', stA.status === 'won' && stA.starsEarned === 3, JSON.stringify({ taps: aTaps, status: stA.status }));
+    await sleep(500);
+    const achvWin = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const raw = localStorage.getItem('ddx_achv');
+      const d = raw ? JSON.parse(raw) : null;
+      const t = I.getAchvToast();
+      return { data: d, toast: t ? t.id : null, queue: I.getAchvQueue(), count: I.achvUnlockedCount() };
+    })()`);
+    check(
+      'R-102·A-01/A-03 胜利解锁 a_first_win + a_pure3 并写入 ddx_achv（ISO 时间戳）',
+      achvWin.data && achvWin.data.unlocked.a_first_win && achvWin.data.unlocked.a_pure3 &&
+        !isNaN(Date.parse(achvWin.data.unlocked.a_first_win)) &&
+        achvWin.count === 2,
+      JSON.stringify({ data: achvWin.data, count: achvWin.count })
+    );
+    check(
+      'R-102·A-13 解锁 Toast 展示（同屏 1 个 FIFO，队列中下一项）',
+      achvWin.toast === 'a_first_win' && achvWin.queue.indexOf('a_pure3') >= 0,
+      JSON.stringify({ toast: achvWin.toast, queue: achvWin.queue })
+    );
+    await sleep(2200);
+    const achvToast2 = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const t = I.getAchvToast();
+      return { toast: t ? t.id : null, queue: I.getAchvQueue() };
+    })()`);
+    check(
+      'R-102·A-13 Toast 队列按 FIFO 播完（第二项 a_pure3 随后展示并清空）',
+      achvToast2.toast === 'a_pure3' && achvToast2.queue.length === 0,
+      JSON.stringify(achvToast2)
+    );
+
+    // 刷新后持久化 + 胶囊计数即时更新
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
+    await cdp.send('Page.reload', { ignoreCache: true });
+    let readyB = false;
+    const tB0 = Date.now();
+    while (Date.now() - tB0 < 20000) {
+      readyB = await cdp.eval('window.__ready === true').catch(() => false);
+      if (readyB) break;
+      await sleep(150);
+    }
+    await cdp.eval(INJECT_HELPERS);
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(500);
+    const achvPersist = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      return { count: I.achvUnlockedCount(), data: I.getAchvData(), texts: window.__fillTexts.slice(-60), screen: window.__ddx.scenes.screen };
+    })()`);
+    check(
+      'R-102·A-11 刷新后成就保留、主界面胶囊计数 2/7',
+      achvPersist.screen === 'menu' && achvPersist.count === 2 &&
+        !!achvPersist.data.unlocked.a_first_win && !!achvPersist.data.unlocked.a_pure3 &&
+        achvPersist.texts.includes('2/7'),
+      JSON.stringify({ count: achvPersist.count, screen: achvPersist.screen })
+    );
+
+    // ---------------- R-405 TapTap 激励视频广告 / 隐私政策 v2.0 同意弹层 专项 ----------------
+    const { runAdsSuite } = require('./ads-e2e.js');
+    await runAdsSuite({
+      cdp,
+      check,
+      sleep,
+      SHOT_DIR,
+      INJECT_HELPERS,
+      TEXT_RECORDER,
+      NORMAL_FORCE_LOSE,
+      privacyDocs,
+      PORT,
+    });
 
     // ---------------- 页面错误 ----------------
     console.log('\n[E2E 运行时错误]');

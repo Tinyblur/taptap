@@ -88,6 +88,15 @@
       ctx.fill();
     }
     ctx.restore();
+    if (opts.redStroke) {
+      // R-105 减少动效（§11.7）：暗牌无效反馈改 3px #FF6B6B 描边 120ms（不位移、不闪白）
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#FF6B6B';
+      roundRectPath(ctx, rect.x - 1.5, rect.y - 1.5, rect.w + 3, rect.h + 3, rect.w * 0.14);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (opts.hintGlow) {
       const pulse = 0.55 + 0.45 * Math.sin(opts.now / 140);
       ctx.save();
@@ -112,9 +121,18 @@
   }
 
   /**
+   * R-105 减少动效（§11.7）：暗牌无效反馈改 3px #FF6B6B 描边 120ms（不位移、不闪白）。
+   * 引擎 shakeUntil=点击+240ms；描边仅显示在前 120ms（剩余 >120ms 段）。
+   */
+  function reducedShakeState(tile, now) {
+    if (!tile.shakeUntil || now >= tile.shakeUntil) return { off: 0, flash: 0, red: false };
+    return { off: 0, flash: 0, red: tile.shakeUntil - now > SHAKE_MS - 120 };
+  }
+
+  /**
    * 牌堆绘制。
    * @param {object} g 引擎
-   * @param {object} view { tf, pressedId, pressT0, now }
+   * @param {object} view { tf, pressedId, pressT0, now, reduced }
    */
   function drawPile(ctx, g, layout, assets, fx, view) {
     drawBoardBg(ctx, layout, assets);
@@ -126,9 +144,10 @@
       const override = fx.tileOverride(t.id, view.now);
       // 飞行中的牌由覆盖矩形接管（撤回飞回等）；纯 scaleX/换图类仍用原矩形
       const covered = g.covered.has(t.id);
-      const sh = shakeState(t, view.now);
+      const sh = view.reduced ? reducedShakeState(t, view.now) : shakeState(t, view.now);
       let pressScale = 0;
-      if (view.pressedId === t.id && !covered) {
+      // §11.7 减少动效：取消按下缩放（保留按下态的其余表现）
+      if (view.pressedId === t.id && !covered && !view.reduced) {
         const p = Math.min(1, (view.now - view.pressT0) / 80);
         pressScale = 1 - 0.08 * p; // §5.2 按下缩放 1→0.92
       }
@@ -138,6 +157,7 @@
         pressScale: pressScale || null,
         shakeOff: sh.off || null,
         flashAlpha: sh.flash,
+        redStroke: !!sh.red,
         hintGlow: !!(g.hint && g.hint.tileId === t.id),
         now: view.now,
       });
@@ -153,10 +173,14 @@
         drawTile(ctx, assets, t.type, { x: 0, y: 0, w: 0, h: 0 }, {
           dark: false,
           override: o,
+          // R-105 减少动效：消除高亮（白覆盖 alpha 0→0.5→0，≤120ms）
+          flashAlpha: o.flash || 0,
           now,
         });
         continue;
       }
+      // R-105 减少动效：消除高亮已结束（≤120ms）→ 直接消失，不再兜底绘制
+      if (fx.vanishEnded && fx.vanishEnded(t.id, now)) continue;
       // fx 尚未开始（如等待入槽飞行的 160ms 延迟）：画在消除前所在格
       if (t.fx && t.fx.kind === 'vanish') {
         const rect =
@@ -178,6 +202,7 @@
   function drawSlotBar(ctx, g, layout, assets, fx, view) {
     const bar = layout.slotBar;
     const slotFx = view.slotFx || {};
+    const reduced = !!view.reduced;
     const danger = g.slot.tiles.length === g.slot.capacity - 1 && g.status === 'playing';
     const gray = !!slotFx.gray;
     let ox = 0;
@@ -188,13 +213,22 @@
     ctx.translate(ox, 0);
     const img = assets[gray ? 'slot_bar_gray' : 'slot_bar'];
     if (img) ctx.drawImage(img, bar.x, bar.y, bar.w, bar.h);
-    if (danger && assets.slot_bar_danger) {
+    if (danger && !reduced && assets.slot_bar_danger) {
       // §5.4：alpha 0.3→1→0.3，周期 1000ms，easeInOutSine
       const tri = 1 - Math.abs(2 * ((view.now % 1000) / 1000) - 1);
       const alpha = 0.3 + 0.7 * fx.easeInOutSine(tri);
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.drawImage(assets.slot_bar_danger, bar.x, bar.y, bar.w, bar.h);
+      ctx.restore();
+    }
+    if (danger && reduced) {
+      // R-105 减少动效（§11.7）：告急呼吸改静态红描边（槽位栏 2px #FF6B6B alpha 1，不呼吸）
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#FF6B6B';
+      roundRectPath(ctx, bar.x - 1, bar.y - 1, bar.w + 2, bar.h + 2, 20);
+      ctx.stroke();
       ctx.restore();
     }
     if (slotFx.cracks > 0) {
@@ -266,21 +300,33 @@
   // ------------------------------------------------------------ 命中测试
 
   /**
-   * 牌堆命中：最上层优先；可点牌允许 +8px 容差（§7）；返回牌或 null。
+   * 牌命中容差（逻辑像素，750×1334 基准）：明牌向外扩 6px（ued-spec v1.4 §11.8，
+   * 取代 §7 旧 8px）；暗牌扩展区不生效（tol=0，仅牌本体可命中并给无效反馈）。
+   */
+  const HIT_TOL_LIGHT = 6;
+
+  /**
+   * 牌堆命中（ued-spec v1.4 §11.8）：明牌命中矩形外扩 6px、暗牌不外扩；
+   * 多候选按「层级高 → 距离牌中心近」优先；返回牌或 null。
    */
   function hitTestPile(g, tf, x, y) {
-    const ordered = g
-      .pileTiles()
-      .sort((a, b) => a.layer - b.layer || a.y - b.y || a.x - b.x);
-    for (let i = ordered.length - 1; i >= 0; i--) {
-      const t = ordered[i];
+    let best = null;
+    let bestLayer = -Infinity;
+    let bestDist = Infinity;
+    for (const t of g.pileTiles()) {
       const r = pileTileRect(t, tf);
-      const tol = g.covered.has(t.id) ? 0 : 8;
-      if (x >= r.x - tol && x <= r.x + r.w + tol && y >= r.y - tol && y <= r.y + r.h + tol) {
-        return t;
+      const tol = g.covered.has(t.id) ? 0 : HIT_TOL_LIGHT;
+      if (x < r.x - tol || x > r.x + r.w + tol || y < r.y - tol || y > r.y + r.h + tol) continue;
+      const cx = r.x + r.w / 2;
+      const cy = r.y + r.h / 2;
+      const dist = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+      if (t.layer > bestLayer || (t.layer === bestLayer && dist < bestDist)) {
+        best = t;
+        bestLayer = t.layer;
+        bestDist = dist;
       }
     }
-    return null;
+    return best;
   }
 
   /** 临时区命中 */
@@ -306,6 +352,9 @@
     hitTestPile,
     hitTestTemp,
     roundRectPath,
+    shakeState,
+    reducedShakeState,
+    HIT_TOL_LIGHT,
     SHAKE_MS,
   };
 })(typeof self !== 'undefined' ? self : this);

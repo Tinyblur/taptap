@@ -18,6 +18,7 @@
   function createAudio() {
     let ctx = null;
     let muted = false;
+    let suppressed = false; // R-405：广告加载/展示期间静音（不改变用户 ddx_sound 设置）
     const samples = {}; // name -> HTMLAudioElement（预留给真实素材）
 
     function ensureCtx() {
@@ -59,7 +60,7 @@
        * @param {object} [opts] { combo: 连消次数（match 用）, star: 星序号 0..2（winStar 用） }
        */
       play(name, opts) {
-        if (muted) return;
+        if (muted || suppressed) return;
         if (samples[name]) {
           try {
             samples[name].currentTime = 0;
@@ -123,6 +124,13 @@
       },
       isMuted() {
         return muted;
+      },
+      /** R-405：广告加载/展示期间临时静音（与用户音效开关独立；不写存档） */
+      setSuppressed(v) {
+        suppressed = !!v;
+      },
+      isSuppressed() {
+        return suppressed;
       },
       /** 首次用户手势时调用，解锁移动端的音频上下文（ued-spec §7） */
       unlock() {

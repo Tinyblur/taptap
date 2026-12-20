@@ -1,0 +1,276 @@
+{
+  "id": "starry",
+  "name": "星夜",
+  "nameEn": "Starry Night",
+  "version": 1,
+  "tileMotifVersion": 2,
+  "motifSet": "starry-v2",
+  "type": "theme",
+  "basePath": "assets/skins/starry/",
+  "unlock": {
+    "rewardId": "tile_starry",
+    "condition": "通关第 10 关"
+  },
+  "logicalSize": {
+    "tile": [
+      72,
+      96
+    ],
+    "boardBg": [
+      710,
+      880
+    ]
+  },
+  "patternOrder": [
+    "circle",
+    "triangle",
+    "square",
+    "star",
+    "heart",
+    "diamond",
+    "hexagon",
+    "cross"
+  ],
+  "patterns": [
+    {
+      "id": "circle",
+      "shape": "circle",
+      "motif": "sun",
+      "motifName": "太阳",
+      "motifNameEn": "Sun",
+      "motifDesc": "圆形日轮 + 8 道交替长短焰芒（红/玫红）",
+      "colors": {
+        "bright": "#FF6B8E",
+        "highlight": "#FFD0DB",
+        "stroke": "#B8345A",
+        "dark": "#8D4976"
+      },
+      "files": {
+        "bright": "pieces/tile_circle.png",
+        "dark": "pieces/tile_circle_dark.png"
+      }
+    },
+    {
+      "id": "triangle",
+      "shape": "triangle",
+      "motif": "comet",
+      "motifName": "彗星",
+      "motifNameEn": "Comet",
+      "motifDesc": "圆头 + 中央主尾与两侧尾焰扇开（橙/琥珀）",
+      "colors": {
+        "bright": "#FFB347",
+        "highlight": "#FFE4B5",
+        "stroke": "#BE7814",
+        "dark": "#8D6C54"
+      },
+      "files": {
+        "bright": "pieces/tile_triangle.png",
+        "dark": "pieces/tile_triangle_dark.png"
+      }
+    },
+    {
+      "id": "square",
+      "shape": "square",
+      "motif": "satellite",
+      "motifName": "卫星",
+      "motifNameEn": "Satellite",
+      "motifDesc": "两片方形太阳能板 + 机身 + 天线信号弧（黄/金）",
+      "colors": {
+        "bright": "#FFE066",
+        "highlight": "#FFF7C4",
+        "stroke": "#C29A12",
+        "dark": "#8D8163"
+      },
+      "files": {
+        "bright": "pieces/tile_square.png",
+        "dark": "pieces/tile_square_dark.png"
+      }
+    },
+    {
+      "id": "star",
+      "shape": "star",
+      "motif": "constellation",
+      "motifName": "星座",
+      "motifNameEn": "Constellation",
+      "motifDesc": "风筝形星图：4 主星 + 尾星由星线相连（绿/薄荷）",
+      "colors": {
+        "bright": "#7BF0A6",
+        "highlight": "#DCFFE8",
+        "stroke": "#2C9A5A",
+        "dark": "#4E8982"
+      },
+      "files": {
+        "bright": "pieces/tile_star.png",
+        "dark": "pieces/tile_star_dark.png"
+      }
+    },
+    {
+      "id": "heart",
+      "shape": "heart",
+      "motif": "nebula",
+      "motifName": "星云",
+      "motifNameEn": "Nebula",
+      "motifDesc": "心形涡状星云团 + 内核四角亮星（粉/桃）",
+      "colors": {
+        "bright": "#FF8FD8",
+        "highlight": "#FFD9F3",
+        "stroke": "#C2408F",
+        "dark": "#8D5A9A"
+      },
+      "files": {
+        "bright": "pieces/tile_heart.png",
+        "dark": "pieces/tile_heart_dark.png"
+      }
+    },
+    {
+      "id": "diamond",
+      "shape": "diamond",
+      "motif": "crystal",
+      "motifName": "水晶",
+      "motifNameEn": "Crystal",
+      "motifDesc": "高棱柱主晶 + 两侧小晶体的紫晶簇（紫/薰衣草）",
+      "colors": {
+        "bright": "#B592FF",
+        "highlight": "#E8DCFF",
+        "stroke": "#6E44D4",
+        "dark": "#6A5CAC"
+      },
+      "files": {
+        "bright": "pieces/tile_diamond.png",
+        "dark": "pieces/tile_diamond_dark.png"
+      }
+    },
+    {
+      "id": "hexagon",
+      "shape": "hexagon",
+      "motif": "planet",
+      "motifName": "行星",
+      "motifNameEn": "Planet",
+      "motifDesc": "蓝气球体 + 倾斜星环（前/后弧分层）+ 条带（蓝/天）",
+      "colors": {
+        "bright": "#6DAEFF",
+        "highlight": "#D6E9FF",
+        "stroke": "#3168CC",
+        "dark": "#4769AC"
+      },
+      "files": {
+        "bright": "pieces/tile_hexagon.png",
+        "dark": "pieces/tile_hexagon_dark.png"
+      }
+    },
+    {
+      "id": "cross",
+      "shape": "cross",
+      "motif": "moon",
+      "motifName": "月",
+      "motifNameEn": "Moon",
+      "motifDesc": "冰蓝月牙 + 陨石坑 + 伴星（青/冰蓝）",
+      "colors": {
+        "bright": "#5BE7FF",
+        "highlight": "#D6FBFF",
+        "stroke": "#1597BC",
+        "dark": "#3E85AC"
+      },
+      "files": {
+        "bright": "pieces/tile_cross.png",
+        "dark": "pieces/tile_cross_dark.png"
+      }
+    }
+  ],
+  "boardBg": {
+    "file": "backgrounds/board_bg.png",
+    "logicalSize": [
+      710,
+      880
+    ],
+    "rounded": 28,
+    "opaqueOutside": false
+  },
+  "vfx": {
+    "particles": {
+      "colors": [
+        "#FFE08A",
+        "#9AE8FF",
+        "#FFF6D8",
+        "#FFA8DD"
+      ],
+      "images": [
+        "fx/particle_star.png",
+        "fx/particle_spark.png",
+        "fx/particle_dot.png",
+        "fx/particle_moon.png"
+      ],
+      "perBurst": 12,
+      "perBurstCombo": 14,
+      "maxPerBurst": 16,
+      "lifeMs": 380,
+      "speed": [
+        140,
+        280
+      ],
+      "comboSpeedMul": 1.5
+    },
+    "burstRing": {
+      "colors": [
+        "#FFE08A",
+        "#8FE3FF"
+      ],
+      "durationMs": 180,
+      "maxScale": 1.4,
+      "width": 5
+    },
+    "flashTint": "#FFF1C9",
+    "glowTint": "#FFE9A8",
+    "comboText": {
+      "fill": "#FFE066",
+      "stroke": "#1E2258",
+      "strokeWidth": 6,
+      "fontSize": 48
+    },
+    "confetti": {
+      "colors": [
+        "#FFE08A",
+        "#8FE3FF",
+        "#C9A8FF",
+        "#FF9EDB"
+      ],
+      "images": [
+        "fx/confetti_1.png",
+        "fx/confetti_2.png",
+        "fx/confetti_3.png",
+        "fx/confetti_4.png"
+      ],
+      "count": 60
+    },
+    "trail": {
+      "colors": [
+        "#FFF2B8",
+        "#9AD8FF"
+      ],
+      "lifeMs": 120,
+      "maxActive": 8,
+      "perFrame": 2,
+      "landingSparks": 4
+    },
+    "ambient": {
+      "colors": [
+        "#FFFFFF",
+        "#FFE9A8",
+        "#9AD8FF"
+      ],
+      "count": 12,
+      "alphaMax": 0.35,
+      "updateHz": 24,
+      "screens": [
+        "start"
+      ],
+      "inGame": 0
+    },
+    "hint": {
+      "color": "#FFE066",
+      "glow": "rgba(255,224,102,0.9)"
+    },
+    "dangerRed": "#FF6B6B"
+  },
+  "notes": "文件命名与默认资产一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认资产与键不变。牌面图案为 v2 徽记套装（太阳/彗星/卫星/星座/星云/水晶/行星/月）：图案 id 与默认 8 图案、色相语义一一映射（patterns[].motif / motifName / motifDesc），研发按 id 取图即可，无需改键。"
+}

@@ -15,6 +15,7 @@ const Stars = require('../src/js/core/stars.js');
 const Storage = require('../src/js/core/storage.js');
 const Gen = require('../src/js/core/generator.js');
 const Daily = require('../src/js/core/daily.js');
+const Achievements = require('../src/js/core/achievements.js');
 
 __file('core/rng');
 __register('makeRng: 同种子结果一致，shuffle 为同一元素集合', () => {
@@ -635,4 +636,760 @@ __register('D-12③ ddx_daily 损坏/非法时静默降级为默认值，不抛�
   impl2.setItem('ddx_daily', '???');
   const st3 = Storage.createStorage(impl2);
   assert.deepStrictEqual(st3.load(), { v: 1, unlocked: 1, best: {}, muted: false });
+});
+__file('core/storage ddx_motion（R-105 减少动效开关读写与降级）');
+
+__register('ddx_motion 默认 "1"（完整动效）；"0"/"1" 往返一致', () => {
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  assert.strictEqual(st.loadMotion(), '1', '未写入时默认 "1"（保持 v1 完整动效）');
+  st.saveMotion('0');
+  assert.strictEqual(impl.getItem('ddx_motion'), '0');
+  assert.strictEqual(st.loadMotion(), '0', '写入 "0" 后读回 "0"（减少动效）');
+  st.saveMotion('1');
+  assert.strictEqual(st.loadMotion(), '1');
+  // 非法值一律回落默认 "1"（勿按字面反读）
+  impl.setItem('ddx_motion', 'yes');
+  assert.strictEqual(st.loadMotion(), '1');
+  impl.setItem('ddx_motion', '');
+  assert.strictEqual(st.loadMotion(), '1');
+  // 只追加新 key：不触碰既有 key
+  assert.ok(impl._map.has('ddx_motion'));
+});
+
+__register('ddx_motion 存储不可用/损坏静默降级（不抛错、回落默认）', () => {
+  const throwing = {
+    getItem: () => {
+      throw new Error('denied');
+    },
+    setItem: () => {
+      throw new Error('denied');
+    },
+  };
+  const st = Storage.createStorage(throwing);
+  assert.strictEqual(st.loadMotion(), '1', '读取抛异常 → 默认 "1"');
+  st.saveMotion('0'); // 写入抛异常 → 静默不抛错
+  assert.strictEqual(st.loadMotion(), '1');
+});
+
+__file('core/achievements（R-102 成就墙 7 项）');
+
+__register('DEFS：7 项 id/顺序与 roadmap 一致，TOTAL=7', () => {
+  assert.deepStrictEqual(Achievements.DEFS.map((d) => d.id), [
+    'a_first_win', 'a_level10', 'a_pure3', 'a_all_star', 'a_rescue', 'a_combo5', 'a_daily3',
+  ]);
+  assert.strictEqual(Achievements.TOTAL, 7);
+});
+
+__register('a_first_win / a_pure3：首次胜利 3 星零道具解锁；用道具 2 星不解锁 a_pure3', () => {
+  const ids = Achievements.evaluate({ event: 'win', level: 1, stars: 3, itemUses: 0, bestStars: { '1': 3 } }, {});
+  assert.ok(ids.includes('a_first_win'));
+  assert.ok(ids.includes('a_pure3'));
+  assert.ok(!ids.includes('a_level10'));
+  assert.ok(!ids.includes('a_all_star'));
+  const ids2 = Achievements.evaluate({ event: 'win', level: 1, stars: 2, itemUses: 1, bestStars: { '1': 2 } }, {});
+  assert.ok(ids2.includes('a_first_win'));
+  assert.ok(!ids2.includes('a_pure3'));
+});
+
+__register('a_level10：通关第 10 关解锁，第 9 关不解锁', () => {
+  const ctx = { event: 'win', level: 9, stars: 2, itemUses: 1, bestStars: {} };
+  assert.ok(!Achievements.evaluate(ctx, {}).includes('a_level10'));
+  assert.ok(Achievements.evaluate({ event: 'win', level: 10, stars: 2, itemUses: 1, bestStars: {} }, {}).includes('a_level10'));
+});
+
+__register('a_all_star：1–10 关最佳全部 3 星解锁；差一关不解锁', () => {
+  const best = {};
+  for (let i = 1; i <= 10; i++) best[String(i)] = 3;
+  best['7'] = 2;
+  assert.ok(!Achievements.evaluate({ event: 'win', level: 3, stars: 3, itemUses: 0, bestStars: best }, {}).includes('a_all_star'));
+  best['7'] = 3;
+  assert.ok(Achievements.evaluate({ event: 'win', level: 3, stars: 3, itemUses: 0, bestStars: best }, {}).includes('a_all_star'));
+});
+
+__register('a_rescue / a_combo5：挽救后通关、单局最高连消≥5 才解锁', () => {
+  const base = { event: 'win', level: 2, stars: 1, itemUses: 2, bestStars: {}, rescued: true, maxCombo: 5 };
+  const ids = Achievements.evaluate(base, {});
+  assert.ok(ids.includes('a_rescue'));
+  assert.ok(ids.includes('a_combo5'));
+  const n = Achievements.evaluate({ event: 'win', level: 2, stars: 1, itemUses: 2, bestStars: {}, rescued: false, maxCombo: 4 }, {});
+  assert.ok(!n.includes('a_rescue'));
+  assert.ok(!n.includes('a_combo5'));
+  const c = Achievements.evaluate({ event: 'combo', maxCombo: 5 }, {});
+  assert.deepStrictEqual(c, ['a_combo5']);
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'combo', maxCombo: 4 }, {}), []);
+});
+
+__register('a_daily3：连续打卡 ≥3 天解锁；2 天不解锁；rescue 事件不解锁', () => {
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'daily', streak: 3 }, {}), ['a_daily3']);
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'daily', streak: 2 }, {}), []);
+  assert.deepStrictEqual(Achievements.evaluate({ event: 'rescue' }, {}), []);
+});
+
+__register('重复达成幂等：已解锁项不出现在 evaluate 返回中', () => {
+  const ids = Achievements.evaluate({ event: 'win', level: 1, stars: 3, itemUses: 0, bestStars: { '1': 3 } }, { a_first_win: '2026-12-19T00:00:00.000Z' });
+  assert.ok(!ids.includes('a_first_win'));
+  assert.ok(ids.includes('a_pure3'));
+});
+
+__file('core/storage ddx_achv（R-102 成就存档）');
+
+__register('ddx_achv：默认空对象；写入/读回一致；不覆盖旧 key', () => {
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  assert.deepStrictEqual(st.loadAchv(), { v: 1, unlocked: {} });
+  st.saveAchv({ v: 1, unlocked: { a_first_win: '2026-12-19T00:00:00.000Z' } });
+  assert.deepStrictEqual(st.loadAchv().unlocked.a_first_win, '2026-12-19T00:00:00.000Z');
+  // 只追加新 key：ddx_achv 独立存储，不因读写成就覆盖既有 key
+  assert.ok(impl._map.has('ddx_achv'));
+});
+
+__register('ddx_achv：损坏/不可用静默降级（默认空对象、不抛错）', () => {
+  const impl = fakeStorage();
+  impl.setItem('ddx_achv', '{not json');
+  const st = Storage.createStorage(impl);
+  assert.deepStrictEqual(st.loadAchv(), { v: 1, unlocked: {} });
+  const throwing = {
+    getItem: () => { throw new Error('denied'); },
+    setItem: () => { throw new Error('denied'); },
+  };
+  const st2 = Storage.createStorage(throwing);
+  assert.deepStrictEqual(st2.loadAchv(), { v: 1, unlocked: {} });
+  st2.saveAchv({ v: 1, unlocked: {} }); // 静默不抛错
+});
+
+__file('core/share-text（R-104 分享文案纯函数，roadmap R-104.4 定稿 / ued-spec v1.4 §11.4）');
+const ShareText = require('../src/js/core/share-text.js');
+
+__register('胜利模板逐字（第 8 关 2 星 用时 1 分 42 秒）', () => {
+  assert.strictEqual(
+    ShareText.winText(8, 2, 102000),
+    '我在《消消星球》第 8 关拿到 2 星，用时 1 分 42 秒。来试试你能拿几星？'
+  );
+});
+
+__register('用时文案：<60 秒写「42 秒」；=59/60 秒边界；≥60 秒写「1 分 42 秒」', () => {
+  assert.strictEqual(ShareText.formatDuration(42), '42 秒');
+  assert.strictEqual(ShareText.formatDuration(59), '59 秒');
+  assert.strictEqual(ShareText.formatDuration(60), '1 分 0 秒');
+  assert.strictEqual(ShareText.formatDuration(102), '1 分 42 秒');
+  assert.strictEqual(ShareText.formatDurationMs(42000), '42 秒');
+  assert.strictEqual(ShareText.formatDurationMs(102400), '1 分 42 秒'); // 四舍五入到秒
+  assert.ok(ShareText.winText(3, 1, 42000).indexOf('用时 42 秒') > 0);
+});
+
+__register('失败模板逐字（第 10 关 最佳 2 星；不写用时）', () => {
+  assert.strictEqual(
+    ShareText.loseText(10, 2),
+    '我在《消消星球》第 10 关卡住了（最佳 2 星）。你能过吗？'
+  );
+  assert.ok(ShareText.loseText(10, 2).indexOf('用时') < 0);
+  assert.ok(ShareText.loseText(10, 2).indexOf('秒') < 0);
+});
+
+__register('失败模板：无最佳记录（0/undefined/null）省略「（最佳 X 星）」', () => {
+  const base = '我在《消消星球》第 10 关卡住了。你能过吗？';
+  assert.strictEqual(ShareText.loseText(10, 0), base);
+  assert.strictEqual(ShareText.loseText(10, undefined), base);
+  assert.strictEqual(ShareText.loseText(10, null), base);
+  assert.ok(ShareText.loseText(10, 0).indexOf('最佳') < 0);
+});
+
+__register('每日胜利模板逐字（01月02日 3 星 连续打卡 4 天；日期两位补零）', () => {
+  assert.strictEqual(
+    ShareText.dailyWinText('2026-01-02', 3, 4),
+    '我在《消消星球》每日挑战（01月02日）拿到 3 星，连续打卡 4 天。'
+  );
+  assert.ok(ShareText.dailyWinText('2026-09-05', 1, 1).indexOf('09月05日') > 0);
+});
+
+__register('每日失败模板逐字（「没通关」不用「卡住了」；今日最佳 0 星省略括号）', () => {
+  assert.strictEqual(
+    ShareText.dailyLoseText('2026-01-02', 2),
+    '我在《消消星球》每日挑战（01月02日）没通关（最佳 2 星）。你能过吗？'
+  );
+  assert.strictEqual(
+    ShareText.dailyLoseText('2026-01-02', 0),
+    '我在《消消星球》每日挑战（01月02日）没通关。你能过吗？'
+  );
+  const t = ShareText.dailyLoseText('2026-01-02', 2);
+  assert.ok(t.indexOf('没通关') > 0 && t.indexOf('卡住了') < 0);
+  assert.ok(t.indexOf('用时') < 0); // 失败模板不写用时
+});
+
+__register('monthDay：两位补零；非法输入返回空串', () => {
+  assert.strictEqual(ShareText.monthDay('2026-01-02'), '01月02日');
+  assert.strictEqual(ShareText.monthDay('2026-12-20'), '12月20日');
+  assert.strictEqual(ShareText.monthDay(''), '');
+  assert.strictEqual(ShareText.monthDay('2026-1-2'), '');
+  assert.strictEqual(ShareText.monthDay(null), '');
+  assert.strictEqual(ShareText.monthDay(undefined), '');
+});
+
+__register('mmss：分享图「用时 mm:ss」；分钟直接累计不进位转小时', () => {
+  assert.strictEqual(ShareText.mmss(0), '00:00');
+  assert.strictEqual(ShareText.mmss(45000), '00:45');
+  assert.strictEqual(ShareText.mmss(102000), '01:42');
+  assert.strictEqual(ShareText.mmss(3661000), '61:01'); // 61 分 1 秒，不进位为小时
+});
+
+__register('四模板红线自查：无第三方品牌/绝对化用语/虚构数据（SH-09/G-04 口径）', () => {
+  const texts = [
+    ShareText.winText(8, 2, 102000),
+    ShareText.loseText(10, 2),
+    ShareText.dailyWinText('2026-01-02', 3, 4),
+    ShareText.dailyLoseText('2026-01-02', 2),
+  ];
+  const FORBIDDEN = ['消消乐', '羊了个羊', '第一', '唯一', '顶级', '必得', '100%', '百万', '绝对'];
+  for (const t of texts) {
+    for (const w of FORBIDDEN) assert.ok(t.indexOf(w) < 0, '含红线词 ' + w + '：' + t);
+    // 「最」仅允许出现在「最佳」（本关最佳/今日最佳 事实记录口径）
+    assert.ok(t.replace(/最佳/g, '').indexOf('最') < 0, '出现「最佳」以外的「最」：' + t);
+    assert.ok(t.indexOf('《消消星球》') > 0);
+  }
+  // 每日模板日期统一两位补零 MM月DD日
+  for (const t of texts.slice(2)) assert.ok(/\d{2}月\d{2}日/.test(t));
+});
+
+__register('share-text 容错：非法入参不抛错（toInt 兜底）', () => {
+  assert.doesNotThrow(() => ShareText.winText(null, undefined, null));
+  assert.doesNotThrow(() => ShareText.loseText('x', 'y'));
+  assert.doesNotThrow(() => ShareText.dailyWinText('bad', NaN, undefined));
+  assert.doesNotThrow(() => ShareText.formatDurationMs('abc'));
+  assert.strictEqual(ShareText.formatDurationMs('abc'), '0 秒');
+});
+
+// ============================================================ R-405 TapTap 激励视频广告核心纯逻辑
+const Ads = require('../src/js/core/ads.js');
+
+__file('core/ads（R-405 频控/状态/容错）');
+
+function memStorage() {
+  const map = {};
+  return {
+    map,
+    getItem(k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; },
+    setItem(k, v) { map[k] = String(v); },
+    removeItem(k) { delete map[k]; },
+  };
+}
+
+const AD_CTX = {
+  slot: 'a',
+  capability: true,
+  online: true,
+  mode: 'level',
+  levelId: 2,
+  clearedFirst: true,
+};
+
+function readyAds(now) {
+  const t = now || 1700000000000;
+  const d = Ads.ensureFirstLaunch(Ads.defaultAds(t), t - 61000);
+  return d;
+}
+
+__register('ads dateKey：UTC+8 北京时间自然日，与 daily.js 一致（跨 UTC 零点/北京零点边界）', () => {
+  const samples = [
+    Date.parse('2026-12-20T15:59:59Z'),
+    Date.parse('2026-12-20T16:00:00Z'),
+    Date.parse('2026-12-20T16:00:01Z'),
+    Date.parse('2026-01-01T00:00:00Z'),
+  ];
+  for (const t of samples) assert.strictEqual(Ads.dateKey(t), Daily.dateKey(t));
+  assert.strictEqual(Ads.dateKey(Date.parse('2026-12-20T15:59:59Z')), '2026-12-20');
+  assert.strictEqual(Ads.dateKey(Date.parse('2026-12-20T15:59:59.999Z')), '2026-12-20');
+  assert.strictEqual(Ads.dateKey(Date.parse('2026-12-20T16:00:00Z')), '2026-12-21');
+});
+
+__register('ads ddx_ads 默认/解析/容错：缺省/损坏/旧存档/非法字段静默回落，仅归一 6 字段', () => {
+  const t = Date.parse('2026-12-20T04:00:00Z');
+  const def = Ads.defaultAds(t);
+  assert.deepStrictEqual(def, { v: 1, day: '2026-12-20', dayCount: 0, lastAt: 0, firstLaunchAt: 0, runCount: { a: 0, b: 0 } });
+  assert.deepStrictEqual(Ads.normalizeAds(null, t), def);
+  assert.deepStrictEqual(Ads.normalizeAds('{{{broken', t), def);
+  assert.deepStrictEqual(Ads.normalizeAds('[]', t), def);
+  assert.deepStrictEqual(Ads.normalizeAds({ v: 1 }, t), def);
+  const dirty = {
+    v: 99,
+    day: 'bad-date',
+    dayCount: -5,
+    lastAt: 'abc',
+    firstLaunchAt: { x: 1 },
+    runCount: { a: -1, b: '3' },
+    extra: 'should-not-persist',
+  };
+  const out = Ads.normalizeAds(dirty, t);
+  assert.strictEqual(out.v, 1);
+  assert.strictEqual(out.day, '2026-12-20');
+  assert.strictEqual(out.dayCount, 0);
+  assert.strictEqual(out.lastAt, 0);
+  assert.strictEqual(out.firstLaunchAt, 0);
+  assert.strictEqual(out.runCount.a, 0);
+  assert.strictEqual(out.runCount.b, 3);
+  assert.strictEqual('extra' in Ads.cleanAds(dirty, t), false);
+});
+
+__register('ads 跨日重置（北京时间）：day 变化 → dayCount=0；lastAt/firstLaunchAt/runCount 保留', () => {
+  const t = Date.parse('2026-12-20T04:00:00Z');
+  const data = { v: 1, day: '2026-12-20', dayCount: 4, lastAt: 123, firstLaunchAt: 100, runCount: { a: 1, b: 1 } };
+  const same = Ads.rolloverDay(data, t);
+  assert.strictEqual(same.dayCount, 4);
+  // 北京时间 23:59:59（UTC 15:59:59）不跨日，dayCount 保持
+  const sameEnd = Ads.rolloverDay(data, Date.parse('2026-12-20T15:59:59Z'));
+  assert.strictEqual(sameEnd.day, '2026-12-20');
+  assert.strictEqual(sameEnd.dayCount, 4);
+  const next = Ads.rolloverDay(data, Date.parse('2026-12-20T16:00:00Z')); // 北京 12-21 00:00:00 精确跨日
+  assert.strictEqual(next.day, '2026-12-21');
+  assert.strictEqual(next.dayCount, 0);
+  assert.strictEqual(next.lastAt, 123);
+  assert.strictEqual(next.firstLaunchAt, 100);
+  assert.deepStrictEqual(next.runCount, { a: 1, b: 1 });
+});
+
+__register('ads 首启 60s 边界（0/59/59.999/60/60.001s）；firstLaunchAt 只写一次；时钟回拨按未满', () => {
+  const t0 = 1700000000000;
+  let d = Ads.defaultAds(t0);
+  d = Ads.ensureFirstLaunch(d, t0);
+  assert.strictEqual(d.firstLaunchAt, t0);
+  const d2 = Ads.ensureFirstLaunch(d, t0 + 5000);
+  assert.strictEqual(d2.firstLaunchAt, t0, '已有 firstLaunchAt 不覆盖');
+  assert.strictEqual(Ads.firstLaunchReady(d, t0), false);
+  assert.strictEqual(Ads.firstLaunchReady(d, t0 + 59999), false);
+  assert.strictEqual(Ads.firstLaunchReady(d, t0 + 60000), true);
+  assert.strictEqual(Ads.firstLaunchReady(d, t0 + 60001), true);
+  assert.strictEqual(Ads.firstLaunchReady(d, t0 - 1), false, '时钟回拨按未满 60s');
+  assert.strictEqual(Ads.firstLaunchReady(Ads.defaultAds(t0), t0 + 999999), false, '未记录 firstLaunchAt');
+});
+
+__register('ads 每日 ≤4：仅 rewarded +1；failed/cancelled 不计但更新 lastAt；第 5 次隐藏', () => {
+  const t0 = 1700000000000;
+  let state = readyAds(t0);
+  let rt = Ads.defaultRuntime();
+  // 3 次成功 + 1 次失败（跨日/间隔由时间推进满足）
+  for (let i = 0; i < 3; i++) {
+    const r = Ads.applyResult(state, rt, { slot: i % 2 ? 'b' : 'a', outcome: 'rewarded', now: t0 + 1000 + i * 70000 });
+    state = r.data; rt = r.runtime;
+  }
+  assert.strictEqual(state.dayCount, 3);
+  // 失败：dayCount 不变、lastAt 更新
+  let r = Ads.applyResult(state, rt, { slot: 'a', outcome: 'failed', now: t0 + 300000, error: { errCode: '1004' } });
+  state = r.data; rt = r.runtime;
+  assert.strictEqual(state.dayCount, 3);
+  assert.strictEqual(state.lastAt, t0 + 300000);
+  // 中途关闭：dayCount 不变、lastAt 更新、failure 不增加
+  const beforeFail = rt.failure.a;
+  r = Ads.applyResult(state, rt, { slot: 'a', outcome: 'cancelled', now: t0 + 400000 });
+  state = r.data; rt = r.runtime;
+  assert.strictEqual(state.dayCount, 3);
+  assert.strictEqual(state.lastAt, t0 + 400000);
+  assert.strictEqual(rt.failure.a, beforeFail, '中途关闭不计失败计数');
+  // 第 4 次成功 → dayCount=4
+  r = Ads.applyResult(state, rt, { slot: 'a', outcome: 'rewarded', now: t0 + 500000 });
+  state = r.data; rt = r.runtime;
+  assert.strictEqual(state.dayCount, 4);
+  const st = Ads.entryState(state, Ads.CONSENT_AGREED, Object.assign({}, AD_CTX, { now: t0 + 600000, runtime: Ads.defaultRuntime() }));
+  assert.strictEqual(st.state, 'hidden');
+  assert.strictEqual(st.reason, Ads.REASONS.DAILY_LIMIT);
+  // 跨日后可再次成功
+  const nextDay = Date.parse('2026-12-20T16:05:00Z');
+  const r2 = Ads.applyResult(state, Ads.defaultRuntime(), { slot: 'a', outcome: 'rewarded', now: nextDay });
+  assert.strictEqual(r2.data.day, '2026-12-21');
+  assert.strictEqual(r2.data.dayCount, 1);
+});
+
+__register('ads 间隔 59/60s 边界：lastAt 每次终止更新，<60 隐藏、≥60 可发起；时钟回拨不可', () => {
+  const t0 = 1700000000000;
+  const state = Ads.applyResult(readyAds(t0), Ads.defaultRuntime(), {
+    slot: 'a', outcome: 'cancelled', now: t0,
+  }).data;
+  const ctx = (now) => Object.assign({}, AD_CTX, { now, runtime: Ads.defaultRuntime() });
+  assert.strictEqual(state.lastAt, t0);
+  assert.strictEqual(Ads.entryState(state, 'agreed', ctx(t0 + 59000)).state, 'hidden');
+  assert.strictEqual(Ads.entryState(state, 'agreed', ctx(t0 + 59999)).state, 'hidden');
+  assert.strictEqual(Ads.entryState(state, 'agreed', ctx(t0 + 60000)).state, 'active');
+  assert.strictEqual(Ads.entryState(state, 'agreed', ctx(t0 + 60001)).state, 'active');
+  assert.strictEqual(Ads.entryState(state, 'agreed', ctx(t0 - 1000)).state, 'hidden', '时钟回拨');
+});
+
+__register('ads 每局 A≤1 / B≤1 / 合计≤2；resetRun 跨局重置但不影响 dayCount', () => {
+  const t0 = 1700000000000;
+  let r = Ads.applyResult(readyAds(t0), Ads.defaultRuntime(), { slot: 'a', outcome: 'rewarded', now: t0 });
+  let state = r.data; let rt = r.runtime;
+  assert.deepStrictEqual(state.runCount, { a: 1, b: 0 });
+  const base = Object.assign({}, AD_CTX, { now: t0 + 70000, runtime: rt });
+  assert.strictEqual(Ads.entryState(state, 'agreed', Object.assign({}, base, { slot: 'a' })).reason, Ads.REASONS.RUN_LIMIT);
+  assert.strictEqual(Ads.entryState(state, 'agreed', Object.assign({}, base, { slot: 'b' })).state, 'active');
+  r = Ads.applyResult(state, rt, { slot: 'b', outcome: 'rewarded', now: t0 + 70000 });
+  state = r.data; rt = r.runtime;
+  assert.deepStrictEqual(state.runCount, { a: 1, b: 1 });
+  assert.strictEqual(state.dayCount, 2);
+  const newRun = Ads.resetRun(state, t0 + 140000);
+  assert.deepStrictEqual(newRun.runCount, { a: 0, b: 0 });
+  assert.strictEqual(newRun.dayCount, 2, '新局不清每日计数');
+  assert.strictEqual(newRun.lastAt, state.lastAt, '新局不清间隔');
+  assert.strictEqual(Ads.entryState(newRun, 'agreed', Object.assign({}, base, { now: t0 + 150000, slot: 'a' })).state, 'active');
+});
+
+__register('ads 隐私同意三态 + 撤回：未决定/拒绝/撤回隐藏；仅 agreed 可用；v2 JSON 写入', () => {
+  const st = memStorage();
+  const now = 1700000000000;
+  assert.strictEqual(Ads.loadConsent(st), 'undecided');
+  const s0 = Ads.ensureFirstLaunch(Ads.defaultAds(now), now - 61000);
+  const ctx = Object.assign({}, AD_CTX, { now, runtime: Ads.defaultRuntime() });
+  assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'hidden');
+  Ads.saveConsent(st, 'agree', now);
+  const raw = JSON.parse(st.getItem('ddx_privacy_consent'));
+  assert.deepStrictEqual(raw, { version: 'v2', choice: 'agree', at: now });
+  assert.strictEqual(Ads.loadConsent(st), 'agreed');
+  assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'active');
+  Ads.saveConsent(st, 'decline', now + 1);
+  assert.deepStrictEqual(JSON.parse(st.getItem('ddx_privacy_consent')), { version: 'v2', choice: 'decline', at: now + 1 });
+  assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'hidden');
+  assert.strictEqual(Ads.needsConsentPrompt(st), false);
+  // v2 正本 JSON 读取（含已 JSON.stringify 字符串）：agree→agreed / decline→refused
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: 7 }));
+  assert.strictEqual(Ads.loadConsent(st), 'agreed');
+  assert.deepStrictEqual(Ads.loadConsentRecord(st), { version: 'v2', choice: 'agree', at: 7 });
+  assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'active');
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 8 }));
+  assert.strictEqual(Ads.loadConsent(st), 'refused');
+  assert.strictEqual(Ads.needsConsentPrompt(st), false);
+  assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'hidden');
+  // 收紧校验：旧原型字符串/旧 choice/缺 version/非对象一律视为未决定（不再兼容）
+  for (const legacy of ['agreed', 'agree', 'refused', 'decline', 'declined', 'withdrawn']) {
+    st.setItem('ddx_privacy_consent', legacy);
+    assert.strictEqual(Ads.normalizeConsent(legacy), 'undecided', '旧原型字符串应拒绝: ' + legacy);
+    assert.strictEqual(Ads.loadConsent(st), 'undecided', '旧原型字符串应未决定: ' + legacy);
+    assert.strictEqual(Ads.loadConsentRecord(st), null, '旧原型字符串不应解析出同意记录: ' + legacy);
+    assert.strictEqual(Ads.needsConsentPrompt(st), true);
+    assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).reason, Ads.REASONS.NO_CONSENT);
+  }
+  for (const bad of [
+    { choice: 'agree', at: 1 },
+    { version: 'v1', choice: 'agree', at: 1 },
+    { version: 'v2', choice: 'agreed', at: 1 },
+    { version: 'v2', choice: 'refused', at: 1 },
+    { version: 'v2', choice: 'withdrawn', at: 1 },
+  ]) {
+    st.setItem('ddx_privacy_consent', JSON.stringify(bad));
+    assert.strictEqual(Ads.loadConsent(st), 'undecided', '非 v2/{agree,decline} 应未决定: ' + JSON.stringify(bad));
+    assert.strictEqual(Ads.needsConsentPrompt(st), true);
+  }
+  // 写入命令仅接受 'agree'/'decline'（或 v2 对象）；旧字符串 'agreed' 作为写入值同样拒绝并清除 key
+  Ads.saveConsent(st, 'agreed');
+  assert.strictEqual(st.getItem('ddx_privacy_consent'), null);
+  assert.strictEqual(Ads.loadConsent(st), 'undecided');
+  Ads.saveConsent(st, { version: 'v2', choice: 'agree', at: 99 }, now);
+  assert.strictEqual(Ads.loadConsent(st), 'agreed');
+  Ads.saveConsent(st, { version: 'v3', choice: 'agree', at: 99 }, now);
+  assert.strictEqual(st.getItem('ddx_privacy_consent'), null);
+  // 版本升级/损坏 → 未决定需重新弹窗
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v3', choice: 'agree', at: 1 }));
+  assert.strictEqual(Ads.loadConsent(st), 'undecided');
+  assert.strictEqual(Ads.needsConsentPrompt(st), true);
+  // 版本升级重弹：旧版本 decline 同样失效为未决定
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v3', choice: 'decline', at: 1 }));
+  assert.strictEqual(Ads.loadConsent(st), 'undecided');
+  assert.strictEqual(Ads.needsConsentPrompt(st), true);
+  st.setItem('ddx_privacy_consent', '{{{bad');
+  assert.strictEqual(Ads.loadConsent(st), 'undecided');
+  assert.strictEqual(Ads.needsConsentPrompt(st), true);
+  // save undecided 清除 key
+  Ads.saveConsent(st, 'undecided');
+  assert.strictEqual(st.getItem('ddx_privacy_consent'), null);
+});
+
+__register('ads 入口隐藏条件：无能力/离线/非普通关/第 1 关/未通关第 1 关前/首启 60s', () => {
+  const t0 = 1700000000000;
+  const state = Ads.ensureFirstLaunch(Ads.defaultAds(t0), t0 - 61000);
+  const base = Object.assign({}, AD_CTX, { now: t0, runtime: Ads.defaultRuntime() });
+  const reason = (patch) => Ads.entryState(state, 'agreed', Object.assign({}, base, patch)).reason;
+  assert.strictEqual(Ads.entryState(state, 'agreed', base).state, 'active');
+  assert.strictEqual(reason({ capability: false }), Ads.REASONS.NO_CAPABILITY);
+  assert.strictEqual(reason({ online: false }), Ads.REASONS.OFFLINE);
+  assert.strictEqual(reason({ mode: 'daily' }), Ads.REASONS.NOT_NORMAL_LEVEL);
+  assert.strictEqual(reason({ mode: 'endless' }), Ads.REASONS.NOT_NORMAL_LEVEL);
+  assert.strictEqual(reason({ mode: 'menu' }), Ads.REASONS.NOT_NORMAL_LEVEL);
+  assert.strictEqual(reason({ levelId: 1 }), Ads.REASONS.LEVEL_1);
+  assert.strictEqual(reason({ clearedFirst: false }), Ads.REASONS.FIRST_LEVEL_NOT_CLEARED);
+  const fresh = Ads.defaultAds(t0);
+  fresh.firstLaunchAt = t0;
+  assert.strictEqual(Ads.entryState(fresh, 'agreed', base).reason, Ads.REASONS.FIRST_LAUNCH);
+  assert.strictEqual(Ads.entryState(fresh, 'agreed', Object.assign({}, base, { now: t0 + 59999 })).reason, Ads.REASONS.FIRST_LAUNCH);
+  assert.strictEqual(Ads.entryState(fresh, 'agreed', Object.assign({}, base, { now: t0 + 60000 })).state, 'active');
+  // B 槽同样受控
+  assert.strictEqual(Ads.entryState(state, 'agreed', Object.assign({}, base, { slot: 'b', levelId: 1 })).state, 'hidden');
+});
+
+__register('ads 错误码归一：iOS 字符串 / Android {errno:-1,errCode} / 2004/2005 / 1004 / 非法', () => {
+  assert.strictEqual(Ads.normalizeErrorCode({ errCode: '1004' }), 1004);
+  assert.strictEqual(Ads.normalizeErrorCode({ errno: -1, errCode: 1004 }), 1004);
+  assert.strictEqual(Ads.normalizeErrorCode({ errCode: '2004' }), 2004);
+  assert.strictEqual(Ads.normalizeErrorCode({ errCode: 2005 }), 2005);
+  assert.strictEqual(Ads.normalizeErrorCode({ errno: -1, errCode: 2004 }), 2004);
+  assert.strictEqual(Ads.normalizeErrorCode({ errno: -1 }), -1);
+  assert.strictEqual(Ads.normalizeErrorCode({ errno: 2005 }), 2005, '仅 errno（无 errCode）');
+  assert.strictEqual(Ads.normalizeErrorCode({ errno: 1004 }), 1004, '仅 errno（无 errCode）');
+  assert.strictEqual(Ads.normalizeErrorCode({ errCode: 9999 }), 9999, '未知错误码');
+  assert.strictEqual(Ads.normalizeErrorCode('1004'), 1004);
+  assert.ok(Number.isNaN(Ads.normalizeErrorCode(null)));
+  assert.ok(Number.isNaN(Ads.normalizeErrorCode({})));
+  assert.strictEqual(Ads.isNoFillCode(1004), true);
+  assert.strictEqual(Ads.isNoFillCode('1004'), true);
+  assert.strictEqual(Ads.isFrequencyErrorCode(2004), true);
+  assert.strictEqual(Ads.isFrequencyErrorCode(2005), true);
+  assert.strictEqual(Ads.isFrequencyErrorCode(9999), false);
+  assert.strictEqual(Ads.isFrequencyErrorCode(1004), false);
+  assert.deepStrictEqual(Ads.classifyError({ errCode: '2004' }), { code: 2004, noFill: false, frequency: true, other: false });
+  assert.deepStrictEqual(Ads.classifyError({ errno: 2005 }), { code: 2005, noFill: false, frequency: true, other: false });
+  assert.deepStrictEqual(Ads.classifyError({ errno: 1004 }), { code: 1004, noFill: true, frequency: false, other: false });
+  assert.deepStrictEqual(Ads.classifyError({ errno: -1, errCode: 1004 }), { code: 1004, noFill: true, frequency: false, other: false });
+  assert.deepStrictEqual(Ads.classifyError({ errCode: 9999 }), { code: 9999, noFill: false, frequency: false, other: true });
+});
+
+__register('ads 失败计数/冷却：连续 2 次失败置灰冷却 30s（与 60s 间隔取大）；2004/2005 首次即冷却；成功/新局重置', () => {
+  const t0 = 1700000000000;
+  let state = readyAds(t0);
+  let rt = Ads.defaultRuntime();
+  // 第 1 次失败（1004）：failure=1，不进入冷却（隐藏由 60s 间隔决定）
+  let r = Ads.applyResult(state, rt, { slot: 'a', outcome: 'failed', now: t0, error: { errCode: '1004' } });
+  state = r.data; rt = r.runtime;
+  assert.strictEqual(rt.failure.a, 1);
+  assert.strictEqual(rt.cooldownUntil.a, 0);
+  assert.strictEqual(rt.greyUntil.a, 0);
+  assert.strictEqual(Ads.entryState(state, 'agreed', Object.assign({}, AD_CTX, { now: t0 + 1000, runtime: rt })).state, 'hidden');
+  // 第 2 次失败（60s 后）：failure=2 → cooldownUntil=+30s、greyUntil=+60s
+  const t1 = t0 + 60000;
+  r = Ads.applyResult(state, rt, { slot: 'a', outcome: 'failed', now: t1, error: { errno: -1, errCode: '1004' } });
+  state = r.data; rt = r.runtime;
+  assert.strictEqual(rt.failure.a, 2);
+  assert.strictEqual(rt.cooldownUntil.a, t1 + Ads.COOLDOWN_MS);
+  assert.strictEqual(rt.greyUntil.a, t1 + Ads.COOLDOWN_MS);
+  // 立即：置灰态（可见、禁用、点击仅 Toast）
+  let st = Ads.entryState(state, 'agreed', Object.assign({}, AD_CTX, { now: t1 + 1, runtime: rt }));
+  assert.strictEqual(st.state, 'grey');
+  assert.strictEqual(st.visible, true);
+  assert.strictEqual(st.reason, Ads.REASONS.COOLDOWN);
+  // +30s：冷却 30s 已到但 60s 间隔未到 → 回隐藏（条件 3，不置灰占位）
+  st = Ads.entryState(state, 'agreed', Object.assign({}, AD_CTX, { now: t1 + 30001, runtime: rt }));
+  assert.strictEqual(st.state, 'hidden');
+  assert.strictEqual(st.reason, Ads.REASONS.INTERVAL);
+  // +60s：可重试
+  st = Ads.entryState(state, 'agreed', Object.assign({}, AD_CTX, { now: t1 + 60000, runtime: rt }));
+  assert.strictEqual(st.state, 'active');
+  // 成功发奖重置该入口失败计数与冷却
+  r = Ads.applyResult(state, rt, { slot: 'a', outcome: 'rewarded', now: t1 + 60000 });
+  assert.strictEqual(r.runtime.failure.a, 0);
+  assert.strictEqual(r.runtime.cooldownUntil.a, 0);
+  assert.strictEqual(r.runtime.greyUntil.a, 0);
+  // 2004/2005 平台频控：首次失败即置灰冷却 30s（iOS 字符串与 Android 数字均识别）
+  const r2 = Ads.applyResult(readyAds(t0), Ads.defaultRuntime(), { slot: 'b', outcome: 'failed', now: t0, error: { errCode: '2005' } });
+  assert.strictEqual(r2.runtime.failure.b, 1);
+  assert.strictEqual(r2.runtime.cooldownUntil.b, t0 + Ads.COOLDOWN_MS);
+  assert.strictEqual(r2.runtime.lastErrorCode, 2005);
+  assert.strictEqual(
+    Ads.entryState(r2.data, 'agreed', Object.assign({}, AD_CTX, { slot: 'b', now: t0 + 1000, runtime: r2.runtime })).state,
+    'grey'
+  );
+  // 仅 {errno:2005}（无 errCode）同样识别为平台频控，首次即置灰
+  const r2b = Ads.applyResult(readyAds(t0), Ads.defaultRuntime(), { slot: 'b', outcome: 'failed', now: t0, error: { errno: 2005 } });
+  assert.strictEqual(r2b.runtime.failure.b, 1);
+  assert.strictEqual(r2b.runtime.lastErrorCode, 2005);
+  assert.strictEqual(r2b.runtime.cooldownUntil.b, t0 + Ads.COOLDOWN_MS);
+  // 未知错误码 9999：首次不置灰（按 60s 间隔隐藏），同局连续 2 次失败后置灰冷却 30s
+  const u1 = Ads.applyResult(readyAds(t0), Ads.defaultRuntime(), { slot: 'b', outcome: 'failed', now: t0, error: { errCode: 9999 } });
+  assert.strictEqual(u1.runtime.failure.b, 1);
+  assert.strictEqual(u1.runtime.lastErrorCode, 9999);
+  assert.strictEqual(u1.runtime.cooldownUntil.b, 0);
+  assert.strictEqual(
+    Ads.entryState(u1.data, 'agreed', Object.assign({}, AD_CTX, { slot: 'b', now: t0 + 1000, runtime: u1.runtime })).reason,
+    Ads.REASONS.INTERVAL
+  );
+  const u2 = Ads.applyResult(u1.data, u1.runtime, { slot: 'b', outcome: 'failed', now: t0 + 60000, error: { errCode: 9999 } });
+  assert.strictEqual(u2.runtime.failure.b, 2);
+  assert.strictEqual(u2.runtime.cooldownUntil.b, t0 + 90000);
+  assert.strictEqual(
+    Ads.entryState(u2.data, 'agreed', Object.assign({}, AD_CTX, { slot: 'b', now: t0 + 60001, runtime: u2.runtime })).state,
+    'grey'
+  );
+  // 中途关闭不增加失败计数（也不重置已有失败计数）
+  const c = Ads.applyResult(r.data, r.runtime, { slot: 'a', outcome: 'cancelled', now: t1 + 70000 });
+  assert.strictEqual(c.runtime.failure.a, 0);
+  // 新局重置失败/冷却（resetRun + defaultRuntime）
+  const fresh = Ads.resetRun(state, t1 + 5000);
+  assert.strictEqual(Ads.entryState(fresh, 'agreed', Object.assign({}, AD_CTX, { now: t1 + 60000, runtime: Ads.defaultRuntime() })).state, 'active');
+});
+
+__register('ads 文案常量逐字（A 两分支 / B 四道具标题正文 / Toast）', () => {
+  assert.strictEqual(Ads.RESCUE_LABELS.out, '看视频广告 · 用移出挽救（本局剩 1 次）');
+  assert.strictEqual(Ads.RESCUE_LABELS.undo, '看视频广告 · 用撤销挽救（本局剩 1 次）');
+  assert.strictEqual(Ads.TOAST_NOT_COMPLETED, '需完整观看视频才可获得奖励');
+  assert.strictEqual(Ads.TOAST_UNAVAILABLE, '广告暂时不可用，请稍后再试');
+  const names = { out: '移出', undo: '撤销', shuffle: '洗牌', hint: '提示' };
+  for (const k of ['out', 'undo', 'shuffle', 'hint']) {
+    assert.strictEqual(Ads.adConfirmTitle(k), '看视频广告 · 获得 +1 次' + names[k]);
+    assert.strictEqual(
+      Ads.adConfirmBody(k),
+      '观看完整视频广告，可获得 1 次' + names[k] +
+        '（本局剩 1 次）。使用该道具将计入本局道具使用次数，影响星级。仅完整观看后发放；中途关闭或加载失败不发放，也不扣除任何道具。'
+    );
+  }
+});
+
+__register('storage 新增 key：ddx_ads / ddx_privacy_consent 容错读写、不覆盖旧 key、抛异常降级', () => {
+  const st = memStorage();
+  st.setItem('ddx_progress', '3');
+  st.setItem('ddx_stars', '{"1":3}');
+  st.setItem('ddx_daily', '{"v":1}');
+  const S = Storage.createStorage(st);
+  assert.strictEqual(S.KEY_ADS, 'ddx_ads');
+  assert.strictEqual(S.KEY_CONSENT, 'ddx_privacy_consent');
+  assert.strictEqual(S.loadAdsRaw(), null);
+  S.saveAdsRaw({ v: 1, day: '2026-12-20', dayCount: 1, lastAt: 1, firstLaunchAt: 1, runCount: { a: 0, b: 0 } });
+  assert.strictEqual(S.loadAdsRaw().dayCount, 1);
+  st.setItem('ddx_ads', '{{{bad');
+  assert.strictEqual(S.loadAdsRaw(), null);
+  // 同意读写（JSON v2 正本结构）
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  const rec = S.savePrivacyConsent('agree', 12345);
+  assert.deepStrictEqual(rec, { version: 'v2', choice: 'agree', at: 12345 });
+  assert.deepStrictEqual(S.loadPrivacyConsent(), { version: 'v2', choice: 'agree', at: 12345 });
+  // 收紧：旧原型字符串不再兼容（视为未决定）；仅 v2 正本 JSON 有效
+  st.setItem('ddx_privacy_consent', 'agreed');
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  st.setItem('ddx_privacy_consent', 'withdrawn');
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v3', choice: 'agree', at: 1 }));
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agreed', at: 1 }));
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  // 写入仅接受 'agree'/'decline'；旧字符串 'agreed' 清除 key 并返回 null
+  assert.strictEqual(S.savePrivacyConsent('agreed', 1), null);
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  const rec2 = S.savePrivacyConsent('agree', 12346);
+  assert.deepStrictEqual(rec2, { version: 'v2', choice: 'agree', at: 12346 });
+  S.savePrivacyConsent('decline');
+  assert.strictEqual(S.loadPrivacyConsent().choice, 'decline');
+  S.savePrivacyConsent(null);
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  // 旧 key 未受影响
+  assert.strictEqual(st.getItem('ddx_progress'), '3');
+  assert.strictEqual(st.getItem('ddx_stars'), '{"1":3}');
+  assert.strictEqual(st.getItem('ddx_daily'), '{"v":1}');
+  // 读取抛异常静默降级
+  const broken = Storage.createStorage({
+    getItem() { throw new Error('denied'); },
+    setItem() { throw new Error('denied'); },
+  });
+  assert.strictEqual(broken.loadAdsRaw(), null);
+  assert.strictEqual(broken.loadPrivacyConsent(), null);
+  assert.doesNotThrow(() => broken.saveAdsRaw({}));
+  assert.doesNotThrow(() => broken.savePrivacyConsent('agree'));
+  assert.strictEqual(Ads.loadConsent(broken), 'undecided');
+  assert.deepStrictEqual(Ads.loadAds(broken, 0), Ads.defaultAds(0));
+});
+
+
+// ============================================================ R-405 收尾：适配层（src/js/ads.js）create 抛错/无效实例失败降级
+const AdsAdapter = require('../src/js/ads.js');
+
+__file('ads adapter（R-405 create 同步抛错/无效实例失败降级，PM 71874ec / QA 83447d0）');
+
+__register('ads adapter：create 同步抛错/返回无效实例 → 入口按条件显示且不预调用 create；点击后捕获失败降级（load/show=0、不发奖不扣次、Toast 原文、连续 2 次置灰冷却 30s）', () => {
+  const st = memStorage();
+  let clock = 1700000000000;
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: clock - 1000 }));
+  st.setItem('ddx_ads', JSON.stringify({ v: 1, day: Ads.dateKey(clock), dayCount: 0, lastAt: 0, firstLaunchAt: clock - 61000, runCount: { a: 0, b: 0 } }));
+  const counters = { creates: 0, loads: 0, shows: 0 };
+  let mode = 'throw';
+  const root = {
+    tap: {
+      createRewardedVideoAd() {
+        counters.creates++;
+        if (mode === 'throw') throw new Error('boom');
+        return {}; // 无效实例：缺少 load/show
+      },
+    },
+  };
+  let toast = null;
+  let started = 0;
+  let ended = 0;
+  let rewarded = 0;
+  let failed = 0;
+  const adapter = AdsAdapter.create({
+    core: Ads,
+    storage: st,
+    getRoot: () => root,
+    now: () => clock,
+    getContext: () => ({ mode: 'level', levelId: 2, clearedFirst: true }),
+    onAdStart: () => { started++; },
+    onAdEnd: () => { ended++; },
+    toastAd: (m) => { toast = m; },
+  });
+  adapter.init();
+  adapter.newRun();
+  // 入口按条件显示；启动/渲染/入口判定阶段绝不预调用 create
+  assert.strictEqual(adapter.entryState('a').state, 'active');
+  assert.strictEqual(counters.creates, 0);
+  assert.strictEqual(adapter.attempt('a', { onReward: () => { rewarded++; }, onFail: () => { failed++; } }), true);
+  // 同步抛错：捕获为失败降级，create=1、load/show=0、不发奖不扣次、Toast 原文
+  assert.strictEqual(counters.creates, 1);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(toast, Ads.TOAST_UNAVAILABLE);
+  assert.strictEqual(adapter.lastOutcome, 'failed');
+  assert.strictEqual(adapter.failureCount, 1);
+  assert.strictEqual(adapter.dayCount, 0);
+  assert.strictEqual(rewarded, 0);
+  assert.strictEqual(failed, 1);
+  assert.strictEqual(started, 1);
+  assert.strictEqual(ended, 1);
+  assert.strictEqual(adapter.currentRequest, null);
+  assert.strictEqual(adapter.entryState('a').reason, Ads.REASONS.INTERVAL);
+  // 60s 后可重试；第二次同步抛错 → failure=2 → 置灰冷却 30s
+  clock += 60000;
+  assert.strictEqual(adapter.entryState('a').state, 'active');
+  adapter.attempt('a', { onReward: () => { rewarded++; }, onFail: () => { failed++; } });
+  assert.strictEqual(counters.creates, 2);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(adapter.lastOutcome, 'failed');
+  assert.strictEqual(adapter.failureCount, 2);
+  assert.strictEqual(adapter.dayCount, 0);
+  assert.strictEqual(adapter.slots.a.cooldownUntil, clock + 30000);
+  assert.strictEqual(adapter.slots.a.greyUntil, clock + 30000);
+  let stGrey = adapter.entryState('a');
+  assert.strictEqual(stGrey.state, 'grey');
+  assert.strictEqual(stGrey.visible, true);
+  // 置灰态点击/attempt 不请求：create/load/show 不增加
+  assert.strictEqual(adapter.attempt('a', {}), false);
+  assert.strictEqual(counters.creates, 2);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  // 新局 + create 返回无效实例（缺 load/show）：入口显示且不预调用；点击后 load/show=0 失败降级，连续 2 次置灰
+  mode = 'invalid';
+  clock += 60000;
+  adapter.newRun();
+  assert.strictEqual(adapter.entryState('b').state, 'active');
+  const createsBeforeInvalid = counters.creates;
+  adapter.attempt('b', { onReward: () => { rewarded++; }, onFail: () => { failed++; } });
+  assert.strictEqual(counters.creates, createsBeforeInvalid + 1);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(toast, Ads.TOAST_UNAVAILABLE);
+  assert.strictEqual(adapter.lastOutcome, 'failed');
+  assert.strictEqual(adapter.slots.b.failureCount, 1);
+  assert.strictEqual(adapter.dayCount, 0);
+  assert.strictEqual(rewarded, 0);
+  clock += 60000;
+  assert.strictEqual(adapter.entryState('b').state, 'active');
+  adapter.attempt('b', { onReward: () => { rewarded++; }, onFail: () => { failed++; } });
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(adapter.slots.b.failureCount, 2);
+  assert.strictEqual(adapter.slots.b.cooldownUntil, clock + 30000);
+  assert.strictEqual(adapter.entryState('b').state, 'grey');
+  assert.strictEqual(rewarded, 0);
+  assert.strictEqual(adapter.dayCount, 0);
 });

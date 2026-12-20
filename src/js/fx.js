@@ -58,9 +58,24 @@
       flies.push({ kind: 'linear', tileId, from, to, t0: t0 + (delay || 0), dur: dur || 200 });
     }
 
-    /** 消除（§5.4）：聚拢 120ms → 闪光 80ms → 消散粒子 300ms */
-    function addVanish(tiles, anchorRect, t0, combo) {
-      vanishes.push({ tiles, anchorRect, t0, combo: combo || 1, particleSpawned: false });
+    /**
+     * R-105 减少动效（§11.7）：牌在目标位置 80ms 淡入（alpha 0→1），
+     * 不飞行、不缩放插值、无落位弹跳。入槽/取回/撤回/移出共用。
+     */
+    function fadeIn(tileId, rect, t0, dur) {
+      flies.push({ kind: 'fade', tileId, from: rect, to: rect, t0: t0 || 0, dur: dur || 80 });
+    }
+
+    /** 消除（§5.4）：聚拢 120ms → 闪光 80ms → 消散粒子 300ms；reduced=减少动效静态替代 */
+    function addVanish(tiles, anchorRect, t0, combo, reduced) {
+      vanishes.push({
+        tiles,
+        anchorRect,
+        t0,
+        combo: combo || 1,
+        particleSpawned: false,
+        reduced: !!reduced,
+      });
     }
 
     /** 洗牌翻面（§5.7）：scaleX 1→0→1 300ms，stagger 0-150ms，中点换图案 */
@@ -115,18 +130,38 @@
       confetti.parts = [];
     }
 
-    function addComboFloat(text, x, y, t0) {
-      floats.push({ text, x, y, t0, dur: 400 });
+    /**
+     * 清空全部动画/粒子状态（R-103 重开复位清单「粒子与特效状态」）。
+     * 重开新局时调用，避免上一局的飞行/消除/彩带残留到新一局。
+     */
+    function clearAll() {
+      flies.length = 0;
+      vanishes.length = 0;
+      flips.length = 0;
+      particles.length = 0;
+      floats.length = 0;
+      stopConfetti();
+    }
+
+    function addComboFloat(text, x, y, t0, reduced) {
+      // R-105 减少动效（§11.7）：「连消 ×N」静态显示 600ms（80ms 淡入/80ms 淡出），不上飘、不放大闪光
+      floats.push(reduced ? { text, x, y, t0, dur: 600, static: true } : { text, x, y, t0, dur: 400 });
     }
 
     /**
      * 某牌当前的动画覆盖（渲染层查询）。
-     * @returns {null | {x,y,w,h,scaleX,alpha,typeOverride}}
+     * @returns {null | {x,y,w,h,scaleX,alpha,typeOverride,flash?}}
      */
     function tileOverride(tileId, now) {
       for (const f of flies) {
         if (f.tileId !== tileId) continue;
         if (now < f.t0) continue;
+        if (f.kind === 'fade') {
+          // R-105 减少动效：目标位置 80ms 淡入（alpha 0→1），不飞行不缩放
+          const age = now - f.t0;
+          if (age > f.dur) continue;
+          return { x: f.to.x, y: f.to.y, w: f.to.w, h: f.to.h, scaleX: 1, alpha: age / f.dur };
+        }
         if (f.kind === 'slot') {
           const total = f.dur + f.bounce;
           const age = now - f.t0;
@@ -167,6 +202,21 @@
         if (!found) continue;
         const age = now - v.t0;
         if (age < 0 || age > 500) continue;
+        if (v.reduced) {
+          // R-105 减少动效（§11.7）：三牌高亮 ≤120ms 后直接消失
+          // （高亮 = 白覆盖 alpha 0→0.5→0；无粒子、无聚拢、无位移）
+          if (age >= 120) continue;
+          const hp = age < 60 ? age / 60 : 1 - (age - 60) / 60; // 0→1→0
+          return {
+            x: found.rect.x,
+            y: found.rect.y,
+            w: found.rect.w,
+            h: found.rect.h,
+            scaleX: 1,
+            alpha: 1,
+            flash: hp * 0.5,
+          };
+        }
         if (age <= 120) {
           const p = easeOutCubic(age / 120);
           const s = lerp(1, 0.9, p);
@@ -208,9 +258,24 @@
       return null;
     }
 
+    /**
+     * R-105 减少动效：某牌的消除是否已结束高亮窗口（≤120ms）——
+     * 渲染层据此不再兜底绘制该牌（直接消失，无残留静态帧）。
+     */
+    function vanishEnded(tileId, now) {
+      for (const v of vanishes) {
+        if (!v.reduced) continue;
+        const found = v.tiles.find((t) => t.tileId === tileId);
+        if (!found) continue;
+        return now - v.t0 >= 120;
+      }
+      return false;
+    }
+
     /** 每帧更新：粒子物理、彩带循环、消除粒子生成、过期清理 */
     function update(now, dt, logicalH) {
       for (const v of vanishes) {
+        if (v.reduced) continue; // 减少动效：无消除粒子
         if (!v.particleSpawned && now - v.t0 >= 120) {
           v.particleSpawned = true;
           spawnParticles(
@@ -259,6 +324,7 @@
     function drawTop(ctx, now, assets, logicalH) {
       // 消除闪光（§5.4：120-200ms，白覆盖 alpha 0→1→0；连消半径 ×1.5）
       for (const v of vanishes) {
+        if (v.reduced) continue; // R-105 减少动效：无闪光图（高亮已在牌面覆盖层内）
         const age = now - v.t0;
         if (age < 120 || age > 200 || !assets.flash) continue;
         const p = (age - 120) / 80;
@@ -299,18 +365,26 @@
           ctx.restore();
         }
       }
-      // 连消文字（§5.4：48px #FF6B6B 上飘 400ms）
+      // 连消文字（§5.4：48px #FF6B6B 上飘 400ms；R-105 减少动效：静态 600ms 不上飘）
       for (const f of floats) {
         const age = now - f.t0;
         if (age < 0 || age > f.dur) continue;
-        const p = age / f.dur;
+        let alpha;
+        let dy = 0;
+        if (f.static) {
+          alpha = age < 80 ? age / 80 : age > f.dur - 80 ? (f.dur - age) / 80 : 1;
+        } else {
+          const p = age / f.dur;
+          alpha = p > 0.7 ? (1 - p) / 0.3 : 1;
+          dy = 40 * easeOutCubic(p);
+        }
         ctx.save();
-        ctx.globalAlpha = p > 0.7 ? (1 - p) / 0.3 : 1;
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
         ctx.font = 'bold 48px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#FF6B6B';
-        ctx.fillText(f.text, f.x, f.y - 40 * easeOutCubic(p));
+        ctx.fillText(f.text, f.x, f.y - dy);
         ctx.restore();
       }
     }
@@ -319,19 +393,38 @@
       return flips.length > 0;
     }
 
+    /** E2E/自检测试钩子：各类动画/粒子当前数量与彩带状态（断言重开复位用）。 */
+    function _debug() {
+      return {
+        flies: flies.length,
+        flyKinds: flies.map((f) => f.kind),
+        vanishes: vanishes.length,
+        vanishReduced: vanishes.map((v) => !!v.reduced),
+        flips: flips.length,
+        particles: particles.length,
+        floats: floats.length,
+        floatStatic: floats.map((f) => !!f.static),
+        confetti: confetti.active,
+      };
+    }
+
     return {
       addFly,
       flyToSlot,
       flyLinear,
+      fadeIn,
       addVanish,
       addFlip,
       startConfetti,
       stopConfetti,
+      clearAll,
       addComboFloat,
       tileOverride,
+      vanishEnded,
       update,
       drawTop,
       hasFlips,
+      _debug,
       easeOutCubic,
       easeOutBack,
       easeInOutSine,

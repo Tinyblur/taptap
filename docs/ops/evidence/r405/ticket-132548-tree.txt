@@ -1,0 +1,132 @@
+Google Chrome (pid 76072, com.google.Chrome)
+  Window: id:8125 "TapTap 开发者服务 - Google Chrome" (1464x949 @ 48,33)
+  Visible elements: 129  Focused: #340  Coordinates: window
+  Truncated: no
+  Screenshot skipped (--no-screenshot)
+
+App=com.google.Chrome (pid 76072)
+Window: "TapTap 开发者服务 - Google Chrome", App: Google Chrome.
+
+Showing the first 120 of 129 elements.
+0 standard window TapTap 开发者服务 - Google Chrome
+	1 container TapTap 开发者服务 - Google Chrome
+		2 toolbar
+			3 button 返回
+			4 button (disabled) 前进
+			5 button 重新加载
+			6 button 首页
+			7 pop up button 查看网站信息
+			8 text field (settable) 地址和搜索栏, Value: developer.taptap.cn/v3/tickets/6b27d381fbd32e67653edae0, Placeholder: 在 Google 中搜索，或输入网址
+			9 button 为此标签页添加书签
+			10 pop up button 书签 可以访问此网站
+			11 pop up button ZeroOmega:: [系统代理] (由其他扩展或系统环境控制) 可以访问此网站
+			12 pop up button OpenCode Browse · Click to let agents use this tab 可以访问此网站
+			13 pop up button 扩展程序
+			14 button blur
+			15 pop up button Chrome
+		16 toolbar 书签
+			17 toolbar 已保存的标签页分组
+				18 button 标签页分组
+			19 splitter 分隔符
+			20 书签文件夹按钮 官网
+			21 书签文件夹按钮 数仓
+			22 书签文件夹按钮 xt
+			23 书签文件夹按钮 B站
+			24 书签文件夹按钮 装机
+			25 书签文件夹按钮 常用
+			26 书签文件夹按钮 on and on
+			27 书签文件夹按钮 nas
+			28 书签文件夹按钮 out
+			29 书签按钮 Google
+			30 书签按钮 搜索 - Microsoft 必应
+			31 书签按钮 工作台 · 语雀
+		339 scroll area
+			340 HTML 内容 TapTap 开发者服务
+				578 container
+					709 container
+						710 container
+							711 container
+								712 container
+									713 link 返回官网
+										714 image TapTap
+									715 link TapTap CLI
+										716 text TapTap CLI
+									717 link 文档
+										718 text 文档
+									719 link 论坛
+										720 text 论坛
+									721 link 工单
+										722 text 工单
+									723 button 消息，未读 1 条
+									724 button 打开用户中心
+								867 container
+									868 button 返回
+									869 heading 工单详情
+									870 button 关闭
+								871 container
+									872 container 工单当前状态
+										873 heading H5小游戏激励视频广告：测试位/协议条款/未成年人能力咨询
+										874 container 工单当前状态
+											875 text 当前状态
+											876 text 工单处理进度、编号与提出时间
+											877 text 状态
+											878 text 处理中
+											879 text 编号
+											880 container, Text: # 132548
+											881 text 提出时间
+											882 text 2026-12-20 21:09:21
+									883 text 感谢提交工单。TapTap 开发者服务团队将在 1-3 个工作日内回复。
+									884 container
+										885 heading 问题描述
+										886 text 厂商名称
+										887 container, Text: 橘星工作室 ID: 590839
+										888 text 分类
+										889 text 开发者中心 > TapTap 制造 / 创意工坊
+										890 text 游戏
+										891 container, Text: 消消星球 ID: 1182353
+										892 text 内容
+										893 text 《消消星球》(H5, app 1182353)拟在TapTap宿主接入激励视频（仅TapTap宿主激励视频，无内购/第三方SDK，测试遵守不刷正式位）。后台广告变现已开启，ad-config status=active，位1065042竖/1065044横，开发版 h5VersionId 904131（未绑主包）。请书面/截图答复三组问题：
+										894 text 一、测试位/正式位：1) 开发版904131的激励视频请求是走测试库存/测试模式，还是命中正式位1065042？2) H5/Maker如需测试位/测试工具，申请路径、space_id？3) 1065042/1065044是否需单独正式广告位审核？当前审批状态/记录？
+										895 text 二、广告条款与数据：4) 除激励协议#38389（§7仅运行/运营数据与保密）外，有无单独广告服务协议/商用声明/数据条款？无则请确认适用文本清单。5) 请确认H5宿主链路实际聚合广告方名单及隐私政策（TapADN隐私政策列穿山甲/优量汇/爱奇艺/百度，但自述适用于集成SDK的开发者应用）。6) 请确认H5宿主链路数据存储地点/是否出境（TapADN称境内存储不转境外；TapTap隐私政策§2.1境内存储）。
+										896 text 三、未成年人：7) H5宿主如何识别未成年人/儿童（实名年龄等）并传给广告链路？8) 是否默认关闭未成年人个性化广告？若H5无法调TapADN personal_ads_type，有何方式关闭/保证不推个性化？9) 是否提供不适宜品类过滤/屏蔽清单？10) 若平台无上述能力请书面说明，我方将按实际能力修订隐私政策，不作未核实承诺。
+										897 text 请以文字或后台截图回复，谢谢。
+										898 text TapTap 开发者服务团队将在 1-3 个工作日内回复。
+									899 container
+										900 heading 沟通记录
+										901 text 查看历史回复，并继续补充问题信息
+										902 image 暂无数据
+										903 text 暂无沟通记录
+										904 text entry area (settable) Placeholder: 请输入问题内容描述
+										905 button 添加附件
+										906 button (disabled) 发送回复
+							756 button 展开智能助手
+						757 pop up button 更新公告
+					696 HTML 内容
+						697 container
+							698 container
+								699 heading 551 书签
+								700 container
+									701 text field (settable) Placeholder: 搜索书签
+							702 content list
+								703 container
+									704 text 书签栏
+									705 text
+								706 container
+									707 text 其他书签
+									708 text
+					907 container
+						908 image check-circle
+						909 text 感谢提交工单。TapTap 开发者服务团队将在 1-3 个工作日内回复。
+		320 pop up button 标签页搜索
+		321 tab group
+			322 tab (settable) 仪表盘 - NanoCloud, Value: 0
+			323 tab (settable) 优化提示词 - DeepSeek, Value: 0
+			324 tab (settable) 控制台 - oMLX 管理后台, Value: 0
+			325 tab (settable) Tinyblur, Value: 0
+			326 tab (settable) Tinyblur/taptap: TapTap H5 休闲消除类小游戏工厂：设计文档/商店页/合规/测试/资产/实现, Value: 0
+			327 tab (settable) TapTap 开发者服务, Value: 0
+			328 tab (settable) Android SDK 开发指南 | TapTap 开发者文档, Value: 0
+			329 tab (settable) 广告变现 - 飞书云文档, Value: 0
+			330 tab (settable) Google, Value: 0
+
+The focused UI element is 340 HTML 内容 TapTap 开发者服务.

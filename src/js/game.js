@@ -58,6 +58,14 @@
       // 连消（ued-spec §5.4：2s 内连续消除）
       this.combo = 0;
       this.lastElimAt = 0;
+      // R-102 成就墙结算上下文（不改玩法规则，仅记录）：
+      // maxCombo = 本局最高连消（a_combo5）；rescuedThisRun = 本局是否用过挽救（a_rescue，
+      // 需「挽救后本局通关」，由结算场景层在 win 时读取）。每局 startLevel/reset 复位。
+      this.maxCombo = 0;
+      this.rescuedThisRun = false;
+      // R-105 快速连点保护（ued-spec §11.8）：同一 tileId 在途（已点击、尚未落位/消除
+      // 判定）重复点击只处理第一次；重开（reset/startLevel）随状态一并清空。
+      this.inFlight = new Set();
     }
 
     // ---------------------------------------------------------------- 关卡
@@ -145,7 +153,9 @@
     /** 当前可执行的挽救道具（移出优先，其次撤回）；无则 null */
     rescueItem() {
       if (this.status !== 'lost') return null;
-      if (this.items.out > 0 && this.slot.tiles.length > 0) {
+      // 移出可用 = 有次数 + 卡槽有牌 + 临时区有空位（与 Items.canUseOut / itemAvailability 同口径；
+      // R-405 奖励位 A 的「移出可用（卡槽有牌且临时区有空位）」沿用该判定）。
+      if (Items.canUseOut(this.items.out, this.slot.tiles.length, this.temp.length, TEMP_CAPACITY)) {
         return { item: 'out', count: this.items.out };
       }
       if (this.items.undo > 0 && Items.canUndo(this.history)) {
@@ -171,6 +181,7 @@
         this.status = 'lost';
         return res;
       }
+      this.rescuedThisRun = true; // R-102 a_rescue：本局用过挽救（是否通关由结算判定）
       this.emit({ type: 'rescued', item: r.item });
       return res;
     }
@@ -194,11 +205,26 @@
         elapsedMs: this.getElapsedMs(),
         paused: this.paused,
         combo: this.combo,
+        maxCombo: this.maxCombo, // R-102 结算上下文（a_combo5）
+        rescuedThisRun: this.rescuedThisRun, // R-102 结算上下文（a_rescue）
       };
     }
 
     pileTiles() {
       return this.tiles.filter((t) => t.state === 'pile');
+    }
+
+    /**
+     * 本局进度口径（ued-spec v1.4 §11.3 数值口径，R-103 失败面板信息卡）：
+     * - total：本关总牌数 Y；
+     * - eliminated：本局已被三消移除的牌数 X（state==='gone'；撤销回退的牌不计）；
+     * - remaining：Z = Y − X（未消除牌总数 = 牌堆 + 槽位 + 临时区）。
+     */
+    getProgress() {
+      const total = this.tiles.length;
+      let eliminated = 0;
+      for (const t of this.tiles) if (t.state === 'gone') eliminated++;
+      return { total, eliminated, remaining: total - eliminated };
     }
 
     clickableTiles() {
@@ -217,6 +243,15 @@
      */
     tapPileTile(id) {
       if (this.status !== 'playing') return { ok: false, reason: 'notPlaying' };
+      // R-105 在途去重：同一 tileId 已点击且尚未落位/消除判定时，重复点击只处理第一次。
+      // 牌状态已转移（撤销回堆/移出入临时区等）则旧在途记录失效，放行新的合法点击。
+      if (this.inFlight.has(id)) {
+        const inflightTile = this.tileById(id);
+        if (inflightTile && inflightTile.state === 'slot') {
+          return { ok: false, reason: 'inFlight' };
+        }
+        this.inFlight.delete(id);
+      }
       const tile = this.tileById(id);
       if (!tile || tile.state !== 'pile') return { ok: false, reason: 'notInPile' };
       if (this.covered.has(id)) {
@@ -230,6 +265,7 @@
       const res = Slot.insert(this.slot, tile);
       tile.state = 'slot';
       tile.fx = { kind: 'fly', from: 'pile', start: now() };
+      this.inFlight.add(id);
       this.history.push({ tileId: id, eliminated: res.eliminated });
       this.pileCount--;
       this.recomputeCovered();
@@ -246,6 +282,13 @@
     /** 点击临时区中的一张牌 → 移回卡槽 */
     tapTempTile(id) {
       if (this.status !== 'playing') return { ok: false, reason: 'notPlaying' };
+      // R-105 在途去重（与 tapPileTile 同规则）：仅牌仍处落位态（slot）时拦截重复点击；
+      // 状态已转移（移出入临时区等）则旧在途记录失效，放行
+      if (this.inFlight.has(id)) {
+        const st = this.tileById(id);
+        if (st && st.state === 'slot') return { ok: false, reason: 'inFlight' };
+        this.inFlight.delete(id);
+      }
       const idx = this.temp.findIndex((t) => t.id === id);
       if (idx < 0) return { ok: false, reason: 'notInTemp' };
       // ued-spec §5.7：槽位无空位则不允许取回（牌抖动 + Toast「槽位已满」）
@@ -257,6 +300,7 @@
       const res = Slot.insert(this.slot, tile);
       tile.state = 'slot';
       tile.fx = { kind: 'fly', from: 'temp', fromTempIndex: idx, start: now() };
+      this.inFlight.add(id);
       this.playSound('click');
       if (res.eliminated.length > 0) {
         this.markVanish(res.eliminated.map((t, i) => ({ tile: t, at: res.eliminatedAt[i] })), 'slot');
@@ -414,6 +458,7 @@
       const t = now();
       this.combo = t - this.lastElimAt < 2000 ? this.combo + 1 : 1;
       this.lastElimAt = t;
+      if (this.combo > this.maxCombo) this.maxCombo = this.combo; // R-102 a_combo5 口径
       this.playSound('match', { combo: this.combo });
       this.emit({
         type: 'eliminated',
@@ -453,6 +498,8 @@
           itemsUsed: this.itemsUsed,
           mode: this.mode,
           dateKey: this.dateKey, // 每日挑战结算归属日期（开局日期）；普通关为 null
+          maxCombo: this.maxCombo, // R-102 结算上下文（a_combo5 口径）
+          rescuedThisRun: this.rescuedThisRun, // R-102 结算上下文（a_rescue 口径）
         });
         return;
       }
@@ -476,7 +523,7 @@
       this.onEvent(evt);
     }
 
-    /** 每帧调用：清理过期动画/提示 */
+    /** 每帧调用：清理过期动画/提示/在途去重表 */
     update(nowMs) {
       if (this.hint && nowMs >= this.hint.until) this.hint = null;
       for (const t of this.tiles) {
@@ -484,6 +531,13 @@
         const age = nowMs - t.fx.start;
         if (t.fx.kind === 'fly' && age > 300) t.fx = null;
         else if (t.fx.kind === 'vanish' && age > 400) t.fx = null;
+      }
+      // R-105 在途去重表清理：牌已离开落位态（gone/pile/temp）或动画结束（fx 已清）即出表
+      if (this.inFlight.size > 0) {
+        for (const id of this.inFlight) {
+          const t = this.byId.get(id);
+          if (!t || t.state !== 'slot' || !t.fx) this.inFlight.delete(id);
+        }
       }
     }
   }

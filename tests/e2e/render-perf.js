@@ -8,6 +8,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { startStaticServer } = require('./static-server.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'src');
@@ -49,14 +50,14 @@ class Cdp {
   try {
     const probe = await fetch('http://127.0.0.1:' + PORT + '/', { method: 'GET' });
     await probe.arrayBuffer();
-    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的 http.server');
+    throw new Error('静态端口 ' + PORT + ' 已被占用，请先关闭残留的静态服务');
   } catch (e) {
     if (/已被占用/.test(e.message)) throw e;
   }
-  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', path.join(ROOT)], { stdio: 'ignore' });
+  const server = await startStaticServer(ROOT, PORT); // QA R-08：Node 静态服务器（backlog 511，替代 python http.server）
   const profile = fs.mkdtempSync('/tmp/ddx-perf-');
   const chrome = spawn(CHROME, ['--headless=new','--no-sandbox','--disable-setuid-sandbox','--disable-gpu','--no-first-run','--disable-dev-shm-usage','--remote-debugging-port='+DEBUG_PORT,'--user-data-dir='+profile,'--window-size=390,844','about:blank']);
-  const cleanup = () => { try{chrome.kill('SIGKILL');}catch(e){} try{server.kill('SIGKILL');}catch(e){} };
+  const cleanup = () => { try{chrome.kill('SIGKILL');}catch(e){} try{server.close();}catch(e){} };
   let cdp;
   try {
     await sleep(700);
@@ -67,6 +68,10 @@ class Cdp {
     await cdp.send('Page.enable'); await cdp.send('Runtime.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/src/` });
+    for (let i = 0; i < 100; i++) { if (await cdp.eval('window.__ready === true').catch(()=>false)) break; await sleep(150); }
+    // R-405：含广告版本首启弹隐私政策 v2.0 同意弹层；性能基线以 decline（无广告界面 + v1.1 行为）测
+    await cdp.eval(`(() => { try { localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 1 })); } catch (e) {} window.__ready = false; return true; })()`);
+    await cdp.send('Page.reload', { ignoreCache: true });
     for (let i = 0; i < 100; i++) { if (await cdp.eval('window.__ready === true').catch(()=>false)) break; await sleep(150); }
 
     // 直接进入第 10 关（168 张牌、6 层、极高遮挡）
@@ -115,6 +120,7 @@ class Cdp {
     const perfOk = fps.fps >= 30;
     console.log(perfOk ? '✓ 性能达标（≥30fps）' : '✗ 性能不达标');
 
+    fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true }); // QA R-08：shots 目录不存在时自动创建
     await cdp.send('Page.captureScreenshot', { format: 'png' }).then((r) => {
       fs.writeFileSync(path.join(__dirname, 'shots', '05-level10.png'), Buffer.from(r.data, 'base64'));
     });

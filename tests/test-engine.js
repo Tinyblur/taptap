@@ -705,3 +705,218 @@ __register('回归：普通关行为不变（无 opts 开局、胜利仍写存�
   assert.strictEqual(impl.getItem('ddx_progress'), '2', '普通关胜利仍写解锁');
   assert.deepStrictEqual(JSON.parse(impl.getItem('ddx_stars')), { 1: won[0].stars });
 });
+
+__file('engine/R-103 失败页进度口径与极速重开复位');
+
+__register('getProgress：X/Y/Z 口径（已消除/总/剩余），消除与撤销下守恒', () => {
+  const { game } = makeEngine(L1, { seed: 7 });
+  game.startLevel(L1);
+  let p = game.getProgress();
+  assert.deepStrictEqual(p, { total: 24, eliminated: 0, remaining: 24 }, '开局 X=0/Y=24/Z=24');
+  // 会玩策略：边打边校验守恒（X + Z ≡ Y；Z = 牌堆 + 槽 + 临时区）
+  let guard = 0;
+  let sawEliminated = false;
+  while (game.status === 'playing' && guard++ < 100) {
+    playStep(game);
+    p = game.getProgress();
+    assert.strictEqual(p.eliminated + p.remaining, p.total, '守恒 X+Z=Y');
+    const liveCount = game.pileCount + game.slot.tiles.length + game.temp.length;
+    assert.strictEqual(p.remaining, liveCount, 'Z = 牌堆+槽位+临时区');
+    if (p.eliminated > 0) sawEliminated = true;
+  }
+  assert.ok(sawEliminated, '对局中应发生过消除');
+  p = game.getProgress();
+  assert.strictEqual(p.eliminated, 24, '通关后 X=Y');
+  assert.strictEqual(p.remaining, 0, '通关后 Z=0');
+});
+
+__register('getProgress：撤销回退的牌不计入已消除（X 随撤销减少）', () => {
+  const { game } = makeEngine(L4, { seed: 11 });
+  game.startLevel(L4);
+  // 先打出一张未消除的牌并入槽，再撤销 → 牌回牌堆
+  const before = game.getProgress();
+  const c = game.clickableTiles()[0];
+  game.tapPileTile(c.id);
+  assert.strictEqual(game.getProgress().eliminated, before.eliminated, '入槽未消除 X 不变');
+  const r = game.useItem('undo');
+  assert.ok(r.ok, '撤销应成功');
+  const after = game.getProgress();
+  assert.strictEqual(after.eliminated, before.eliminated, '撤销不影响 X');
+  assert.strictEqual(after.remaining, before.remaining, '撤销后 Z 不变（牌回牌堆）');
+  assert.strictEqual(after.total, before.total);
+});
+
+__register('R-103 重开复位：脏状态（道具/入槽/连消/计时）后 startLevel 完整清空', () => {
+  const { game } = makeEngine(L4, { seed: 11 });
+  game.startLevel(L4);
+  // 脏状态：用提示、点几张牌、移动几秒
+  game.useItem('hint');
+  for (let i = 0; i < 3; i++) {
+    const c = game.clickableTiles();
+    if (c.length) game.tapPileTile(c[0].id);
+  }
+  game.useItem('shuffle');
+  assert.ok(game.itemsUsed > 0 && game.items.hint === 1, '前置：道具已用');
+  assert.ok(game.slot.tiles.length + game.pileCount !== 72 || game.history.length > 0, '前置：状态已脏');
+  // 重开（restartLevel 路径 = startLevel 同配置重新生成）
+  game.startLevel(L4);
+  assert.strictEqual(game.status, 'playing');
+  assert.strictEqual(game.pileCount, 72, '牌堆重置');
+  assert.strictEqual(game.tiles.length, 72);
+  assert.strictEqual(game.slot.tiles.length, 0, '槽位清空');
+  assert.strictEqual(game.temp.length, 0, '临时区清空');
+  assert.deepStrictEqual(game.history, [], '撤销历史清空');
+  assert.deepStrictEqual(game.items, { undo: 1, shuffle: 1, hint: 2, out: 1 }, '道具次数重置为本关配置');
+  assert.strictEqual(game.itemsUsed, 0, '道具使用计数清零');
+  assert.strictEqual(game.combo, 0, '连消计数清零');
+  assert.strictEqual(game.lastElimAt, 0, '连消窗口清零');
+  assert.strictEqual(game.hint, null, '提示高亮清空');
+  assert.strictEqual(game.starsEarned, 0, '星级结算状态清零');
+  assert.ok(game.getElapsedMs() < 50, '计时自复位起算');
+  assert.strictEqual(game.paused, false);
+  const p = game.getProgress();
+  assert.deepStrictEqual(p, { total: 72, eliminated: 0, remaining: 72 }, '进度口径复位');
+});
+
+__register('R-103 每日重开：同种子重开牌面逐一相同（重开仍用当日/开局日期种子）', () => {
+  const { game } = makeEngine(DAILY_CFG, { seed: 3 });
+  const dk = '2026-12-21';
+  game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  const sig1 = tileSig(game);
+  // 打几张弄脏
+  for (let i = 0; i < 5; i++) {
+    const c = game.clickableTiles();
+    if (c.length) game.tapPileTile(c[0].id);
+  }
+  // 重开（同日期种子）
+  game.startLevel(DAILY_CFG, { seed: 'daily-' + dk, dateKey: dk });
+  assert.strictEqual(tileSig(game), sig1, '重开牌面与开局逐一相同');
+  assert.strictEqual(game.dateKey, dk);
+  assert.strictEqual(game.pileCount, 96);
+  assert.deepStrictEqual(game.items, { undo: 1, shuffle: 1, hint: 2, out: 1 }, '每日道具重开重置');
+});
+
+__file('engine/R-105 快速连点保护与命中容差（ued-spec §11.8）');
+
+// render.js 为浏览器脚本（无 DOM 依赖的纯命中函数），受控加载进 Node 做命中单测
+function loadRender() {
+  const g = { DDX: {} };
+  const code = fs.readFileSync(path.join(__dirname, '../src/js/render.js'), 'utf8');
+  // eslint-disable-next-line no-new-func
+  const fn = new Function('self', 'window', 'module', 'exports', '__filename', '__dirname', code);
+  fn(g, g, undefined, undefined, '', '');
+  return g.DDX.Render;
+}
+const RenderMod = loadRender();
+
+/** 合成牌堆引擎替身：hitTestPile 只依赖 pileTiles()/covered/牌矩形 */
+function fakePile(tiles, coveredIds) {
+  return {
+    pileTiles: () => tiles.filter((t) => t.state === 'pile'),
+    covered: new Set(coveredIds || []),
+  };
+}
+function mkTile(id, x, y, layer, extra) {
+  return Object.assign({ id, x, y, w: 72, h: 96, layer, jx: 0, jy: 0, state: 'pile', type: 0 }, extra || {});
+}
+const TF_ID = { s: 1, ox: 0, oy: 0 }; // 1:1 无偏移，牌矩形 = (x, y, 72, 96)
+
+__register('R-105 明牌命中外扩 6px（取代旧 8px）：6px 内可命中、>6px 不命中', () => {
+  const t = mkTile(1, 0, 0, 0);
+  const g = fakePile([t]);
+  // 右缘 x=72：内缩 5px 命中；外扩 5px（≤78=72+6）命中；外扩 7px（>78）不命中（旧 8px 会命中）
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 67, 48), t, '牌内可命中');
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 77, 48), t, '外扩 5px 命中（6px 容差内）');
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 78, 48), t, '外扩 6px 边界命中');
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 79, 48), null, '外扩 7px 不命中（旧 8px 容差已作废）');
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 36, -5), t, '上缘外扩 5px 命中');
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 36, -7), null, '上缘外扩 7px 不命中');
+  assert.strictEqual(RenderMod.HIT_TOL_LIGHT, 6, '容差常量为 6px');
+});
+
+__register('R-105 暗牌扩展区不生效：外扩区不命中暗牌、牌本体仍可命中（无效反馈）', () => {
+  const t = mkTile(1, 0, 0, 0);
+  const g = fakePile([t], [1]); // covered → 暗牌
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 36, 48), t, '暗牌本体可命中（引擎给无效反馈）');
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 77, 48), null, '暗牌外扩区不生效（6px 扩边只让明牌更易点中）');
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 36, -5), null, '暗牌上缘外扩区不生效');
+});
+
+__register('R-105 多候选优先级：层级高 → 距离牌中心近', () => {
+  // 同层两牌扩展区/本体均覆盖点 (66,48)：取距中心更近者
+  const a = mkTile(1, 0, 0, 0);
+  const b = mkTile(2, 60, 0, 0);
+  let g = fakePile([a, b]);
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 70, 48), b, '同层：距中心近者优先（70 距 b 中心 26 < 距 a 中心 34）');
+  // 跨层：高层牌优先，即使距离更远
+  const top = mkTile(3, 0, 0, 1);
+  const bottom = mkTile(2, 60, 0, 0);
+  g = fakePile([bottom, top]);
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 66, 48), top, '层级高者优先（即使距离中心更远）');
+  // 相邻牌边界情形：点位于两牌交界 → 取层级高者，不误选下层
+  const l0 = mkTile(4, 0, 0, 0);
+  const l1 = mkTile(5, 66, 0, 1);
+  g = fakePile([l0, l1]);
+  assert.strictEqual(RenderMod.hitTestPile(g, TF_ID, 69, 48), l1, '边界情形取最上层');
+});
+
+__register('R-105 同一 tileId 在途去重：落位态重复点击只处理第一次', () => {
+  const { game } = makeEngine(L1, { seed: 7 });
+  game.startLevel(L1);
+  const id = game.clickableTiles()[0].id;
+  const r1 = game.tapPileTile(id);
+  assert.ok(r1.ok, '第一次点击应处理');
+  assert.ok(game.inFlight.has(id), '点击后进入在途去重表');
+  const r2 = game.tapPileTile(id); // 在途重复点击（牌仍在槽位态）
+  assert.strictEqual(r2.ok, false);
+  assert.strictEqual(r2.reason, 'inFlight', '重复点击返回 inFlight');
+  assert.strictEqual(game.slot.tiles.length, 1, '不重复入槽');
+  // 动画窗口结束（update 清理 fx）→ 出表
+  game.update(Date.now() + 10000);
+  assert.strictEqual(game.inFlight.has(id), false, '动画结束后出去重表');
+});
+
+__register('R-105 状态转移后旧在途记录失效：移出入临时区可立即取回（不被去重拦截）', () => {
+  const { game } = makeEngine(L4, { seed: 61 });
+  game.startLevel(L4);
+  for (let i = 0; i < 4; i++) {
+    game.tapPileTile(game.clickableTiles()[0].id);
+  }
+  const r = game.useItem('out');
+  assert.ok(r.ok);
+  const t = game.temp[0];
+  assert.ok(game.inFlight.has(t.id), '移出的牌仍在旧在途表内（状态已转移）');
+  const back = game.tapTempTile(t.id); // 立即取回（同一时刻，动画窗口内）
+  assert.ok(back.ok, '取回应放行（状态转移使旧在途记录失效）');
+  assert.strictEqual(t.state, 'slot');
+  // 取回本身成为新的在途点击（牌回槽位态）；动画窗口结束后出表
+  game.update(Date.now() + 10000);
+  assert.strictEqual(game.inFlight.has(t.id), false, '动画结束后出去重表');
+});
+
+__register('R-105 重开清空在途去重表（§11.5 复位清单）', () => {
+  const { game } = makeEngine(L1, { seed: 7 });
+  game.startLevel(L1);
+  const id = game.clickableTiles()[0].id;
+  game.tapPileTile(id);
+  assert.ok(game.inFlight.size > 0);
+  game.startLevel(L1); // 重开
+  assert.strictEqual(game.inFlight.size, 0, '重开清空空在途去重表');
+  // 重开后该牌可正常再点（新局）
+  const again = game.tapPileTile(id);
+  assert.ok(again.ok, '重开后牌可再次点击');
+});
+
+__register('R-105 消除动画期间不锁其他卡牌输入（按牌去重，非全局锁）', () => {
+  const { game } = makeEngine(L1, { seed: 7 });
+  game.startLevel(L1);
+  const ids = game.clickableTiles().slice(0, 3).map((t) => t.id);
+  const r1 = game.tapPileTile(ids[0]);
+  assert.ok(r1.ok);
+  // 第一张的消除/飞行动画窗口内，点其他牌不受锁（不同 tileId 正常处理）
+  const r2 = game.tapPileTile(ids[1]);
+  assert.ok(r2.ok, '消除动画期间其他牌可点（不锁卡牌输入）');
+  const r3 = game.tapPileTile(ids[2]);
+  assert.ok(r3.ok);
+  assert.strictEqual(game.slot.tiles.length + game.tiles.filter((t) => t.state === 'gone').length, 3);
+});

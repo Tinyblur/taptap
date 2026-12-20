@@ -1,0 +1,143 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "fields": {
+        "category": {
+          "current_value": "casual",
+          "field_id": "category",
+          "filled": true,
+          "input_type": "select",
+          "label": "游戏类型",
+          "options": [
+            "rpg",
+            "casual",
+            "action",
+            "strategy",
+            "simulation",
+            "trivia",
+            "arcade",
+            "adventure",
+            "card",
+            "sports",
+            "racing",
+            "puzzle",
+            "educational",
+            "music",
+            "word",
+            "board"
+          ],
+          "state": "required",
+          "value_labels": {
+            "action": "动作",
+            "adventure": "冒险",
+            "arcade": "街机",
+            "board": "桌面和棋类",
+            "card": "卡牌",
+            "casual": "休闲",
+            "educational": "教育",
+            "music": "音乐",
+            "puzzle": "益智",
+            "racing": "竞速",
+            "rpg": "角色扮演",
+            "simulation": "模拟",
+            "sports": "体育",
+            "strategy": "策略",
+            "trivia": "知识问答",
+            "word": "文字"
+          }
+        },
+        "description": {
+          "current_value": "《消消星球》是一款上手只要 3 秒、一局接一局停不下来的堆叠消除小游戏。\n\n玩法一句话：点击明牌收入底部槽位，三张相同自动消除；7 个槽位塞满即败，清空牌堆即胜。核心玩法可离线游玩；广告需在 TapTap 客户端内联网使用。\n\n- 10 关手工挑战：从 1 层 24 张牌的教学关，到第 10 关 6 层 168 张牌的极限互压，难度层层递进——第 10 关，你敢来吗；\n- 只有明牌能点：被压住的牌看得见点不着——观察堆叠顺序，比手速更重要的是规划；\n- 4 种道具、每关配给：撤销、洗牌、提示、移出，每关次数有限，怎么用才是真玩法；次数用尽后，可按需主动观看激励视频广告获得 +1 次（使用该道具计入本局道具使用次数，影响星级）；\n- 失败可挽救：槽位塞满时，若还有移出/撤销次数，可当场挽救、绝处逢生；也可在失败面板主动观看激励视频广告获得 1 次挽救（计入本局道具使用次数，影响星级）；\n- 星级结算：按本局道具使用次数评定——不用任何道具通关才是真 3 星；用时只记录、不评判（观看广告本身不计次数；通过广告获得的道具/挽救如实际使用，同样计入本局道具使用次数并影响星级）；\n- 无体力、无内购：10 关一次玩完，失败无限重开，免费游玩；\n- 含玩家主动选择的 TapTap 平台激励视频广告：仅在 TapTap 客户端内、普通关卡提供，由玩家主动点击后播放；完整观看后可获得 1 次额外道具或失败挽救机会，不自动弹出、不强制观看、不影响正常游玩，不观看也能正常通关；入口带「广告/视频」标识并说明奖励。首次启动 60 秒内不展示；第 1 关始终无入口（含已通关后复玩）；每日挑战、无尽模式不设广告；离线或普通浏览器不显示广告入口。每局最多 2 次（失败挽救与对局内道具 +1 各 1 次）、每日最多 4 次、两次广告间隔不少于 60 秒；\n- 进度本地保存：无需账号，进度保存在本地浏览器；游戏本体不申请相机、麦克风、定位等敏感权限（广告由 TapTap 平台提供，权限以平台说明为准）；核心玩法无需联网，广告请求仅由 TapTap 平台广告组件发起（玩家主动选择观看时），游戏本体不新增自采集请求，详见隐私政策 v2.0；包体不到 2MB。\n\n竖屏单手操作，节奏快、失败无限重开零成本，适合通勤、午休、睡前；2 秒内连续消除还有连消反馈。\n\n健康游戏忠告：\n抵制不良游戏，拒绝盗版游戏。\n注意自我保护，谨防受骗上当。\n适度游戏益脑，沉迷游戏伤身。\n合理安排时间，享受健康生活。\n隐私政策：核心玩法可离线游玩；含 TapTap 平台激励视频广告，详见《消消星球》隐私政策 v2.0（2026-12-20 生效，可在游戏启动页底部「隐私政策」入口查看）。",
+          "field_id": "description",
+          "filled": true,
+          "input_type": "textarea",
+          "label": "游戏简介",
+          "state": "required"
+        },
+        "description_ios": {
+          "field_id": "description_ios",
+          "filled": false,
+          "input_type": "textarea",
+          "label": "游戏简介(iOS)",
+          "state": "optional"
+        },
+        "icon": {
+          "current_value": {
+            "info": {
+              "format": "png",
+              "height": 512,
+              "image_ave": {
+                "rgb": "0xe0a650"
+              },
+              "size": 147890,
+              "width": 512
+            },
+            "url": "https://img-tc.tapimg.com/market/images/d551a410821bf3b85fad8a58cd71bd8c.png"
+          },
+          "field_id": "icon",
+          "filled": true,
+          "image_spec": {
+            "aspect_ratio": "1:1",
+            "content_note": "必须为方图，禁止自行切圆角",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "min_height": 512,
+            "min_width": 512
+          },
+          "input_type": "image",
+          "label": "游戏图标",
+          "state": "required"
+        },
+        "icon_ios": {
+          "field_id": "icon_ios",
+          "filled": false,
+          "image_spec": {
+            "aspect_ratio": "1:1",
+            "content_note": "必须为方图，禁止自行切圆角",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "min_height": 512,
+            "min_width": 512
+          },
+          "input_type": "image",
+          "label": "游戏图标(iOS)",
+          "state": "optional"
+        },
+        "title": {
+          "constraints": {
+            "max_length": 50,
+            "min_length": 1
+          },
+          "current_value": "消消星球",
+          "field_id": "title",
+          "filled": true,
+          "input_type": "text",
+          "label": "游戏名称",
+          "state": "required"
+        },
+        "title_ios": {
+          "field_id": "title_ios",
+          "filled": false,
+          "input_type": "text",
+          "label": "游戏名称(iOS)",
+          "state": "optional"
+        }
+      },
+      "module_id": "basic-info",
+      "revision": 1539794
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}
