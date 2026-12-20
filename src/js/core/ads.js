@@ -183,12 +183,15 @@
   }
 
   /**
-   * 隐私同意状态归一（仅 UED v1.5/隐私政策 v2.0 正本 JSON 结构）：
-   *   合法正本：恰好 {version:'v2', choice:'agree'|'decline', at:ts}（也接受已 JSON.stringify 的字符串）
+   * 隐私同意状态归一（UED v1.5/隐私政策 v2.0 正本 JSON 结构）：
+   *   合法正本写为 {version:'v2', choice:'agree'|'decline', at:ts}（也接受已 JSON.stringify 的字符串）。
+   *   门禁仅看 version 与 choice 两个字段：
    *   - version==='v2' && choice==='agree' → agreed；
    *   - version==='v2' && choice==='decline' → refused；
    *   - 旧原型字符串 'agreed'/'agree'/'refused'/'withdrawn'、choice:'agreed' 等旧字段、
    *     version 缺省/不符（如 v3）、损坏/缺失 → 一律 undecided（未决定/未同意）。
+   *   容忍多余字段（忽略，不参与门禁、不绕过 version/choice）；at 缺失/非法时
+   *   loadConsentRecord 归一化为 0（QA R-06 口径，见交付报告）。
    *   线上 v1/v1.1 从未写入 ddx_privacy_consent，无存量兼容影响。
    * 返回 canonical：'agreed' | 'refused' | 'undecided'。
    */

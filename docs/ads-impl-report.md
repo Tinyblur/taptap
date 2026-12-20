@@ -217,3 +217,13 @@ window.tap = {
   - 真机/PC TapTap 宿主联调、平台 `status=active`、正式广告位提审、真实权限/广告画面/关闭热区/真实错误码/无填充/未成年人能力/聚合名单/协议与数据出境等外部与真机证据（平台仍 `NOT_ENABLED`，见 §六/QA §4）。
   - QA F-01 已按 PM 71874ec / QA 83447d0 裁定归入 AD-02/AD-11 失败降级并补齐单测/E2E（见上 4)），生产逻辑无需改动；R-01/R-02 已按同裁定确认并补齐 E2E（见上 4)），生产逻辑无需改动。
   - 本轮未新增：B 入口四态像素级颜色/徽标几何、隐私弹层滚动到底、同意拒绝提示约 2.85s 时长的逐段时间断言（均由 QA 独立脚本覆盖；如需纳入仓库可后续补充）。
+
+---
+
+## 十一、QA 第二轮复验修订（2026-12-20，commit 说明）
+
+针对 QA 第二轮复验（分支 f4f7de4）提出的 3 项研发侧事项，最小改动如下（不改奖励逻辑/UI/冻结文案）：
+
+1. **R-08（P2 测试基础设施）**：新增 `tests/e2e/static-server.js`（Node `http.createServer` 极简静态服务器，默认 backlog 511、keep-alive，支持 GET/HEAD 与 MIME），`tests/e2e/run-e2e.js` 与 `tests/e2e/render-perf.js` 不再 spawn `python3 -m http.server`（原默认 backlog=5，并发重载偶发 `ERR_CONNECTION_RESET`）；`render-perf.js` 截图前 `fs.mkdirSync(tests/e2e/shots, {recursive:true})` 修复首次运行 ENOENT。验证方式：连续两次完整 E2E + render-perf 全绿（本次修订后复跑数字见回报）。
+2. **R-06（P3 口径）**：`core/ads.js normalizeConsent` 门禁仍仅看 `version==='v2'` 与 `choice==='agree'|'decline'`；明确容忍多余字段（忽略、不参与门禁、不绕过 version/choice）；`at` 缺失/非法时 `loadConsentRecord` 归一化为 `0`；已修订源码注释口径与本文说明（与 QA 报告要求「严格拒绝或修订注释/交付报告措辞」一致）。
+3. **R-07（P3 健壮性）**：`src/js/ads.js ensureAd()` 收到缺少 `load`/`show` 的无效实例时不再缓存（如实例带 `destroy` 先安全销毁并清空 `adInstance/adTap`），下次点击可重新 `createRewardedVideoAd({})` 一次；仍按失败降级处理（load/show=0、不发奖不扣次、Toast 原文、连续失败 2 次置灰冷却 30s）。对应单测/E2E 断言兼容（原断言未限制无效实例二次 creates 次数）。

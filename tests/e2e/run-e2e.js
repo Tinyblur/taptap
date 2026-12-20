@@ -31,6 +31,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { startStaticServer } = require('./static-server.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 // 端口可用环境变量覆盖（多 worker 并行跑 E2E 时避免端口占用冲突；默认 8123/9333 不变）
@@ -652,10 +653,8 @@ async function main() {
   }
 
   // 静态服务器：仓库根（入口 /src/，资产 /assets/）
-  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', ROOT], {
-    stdio: 'ignore',
-  });
-  await sleep(600);
+  // QA R-08：改用 Node 静态服务器（默认 backlog 511，避免 python http.server backlog=5 在并发重载时 ERR_CONNECTION_RESET）
+  const server = await startStaticServer(ROOT, PORT);
 
   const profileDir = fs.mkdtempSync('/tmp/ddx-e2e-');
   const chrome = spawn(chromeBin, [
@@ -675,7 +674,7 @@ async function main() {
 
   const cleanup = () => {
     try { chrome.kill('SIGKILL'); } catch (e) {}
-    try { server.kill('SIGKILL'); } catch (e) {}
+    try { server.close(); } catch (e) {}
   };
 
   let cdp = null;

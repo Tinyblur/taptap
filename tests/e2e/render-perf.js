@@ -8,6 +8,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { startStaticServer } = require('./static-server.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = path.join(ROOT, 'src');
@@ -53,10 +54,10 @@ class Cdp {
   } catch (e) {
     if (/已被占用/.test(e.message)) throw e;
   }
-  const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1', '-d', path.join(ROOT)], { stdio: 'ignore' });
+  const server = await startStaticServer(ROOT, PORT); // QA R-08：Node 静态服务器（backlog 511，替代 python http.server）
   const profile = fs.mkdtempSync('/tmp/ddx-perf-');
   const chrome = spawn(CHROME, ['--headless=new','--no-sandbox','--disable-setuid-sandbox','--disable-gpu','--no-first-run','--disable-dev-shm-usage','--remote-debugging-port='+DEBUG_PORT,'--user-data-dir='+profile,'--window-size=390,844','about:blank']);
-  const cleanup = () => { try{chrome.kill('SIGKILL');}catch(e){} try{server.kill('SIGKILL');}catch(e){} };
+  const cleanup = () => { try{chrome.kill('SIGKILL');}catch(e){} try{server.close();}catch(e){} };
   let cdp;
   try {
     await sleep(700);
@@ -119,6 +120,7 @@ class Cdp {
     const perfOk = fps.fps >= 30;
     console.log(perfOk ? '✓ 性能达标（≥30fps）' : '✗ 性能不达标');
 
+    fs.mkdirSync(path.join(__dirname, 'shots'), { recursive: true }); // QA R-08：shots 目录不存在时自动创建
     await cdp.send('Page.captureScreenshot', { format: 'png' }).then((r) => {
       fs.writeFileSync(path.join(__dirname, 'shots', '05-level10.png'), Buffer.from(r.data, 'base64'));
     });

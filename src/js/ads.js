@@ -209,8 +209,14 @@
       adTap = tap;
       // 单例：createRewardedVideoAd({})，无 adUnitId、无参数
       var inst = tap.createRewardedVideoAd({});
-      if (!inst) {
+      // QA R-07：缺少 load/show 的无效实例不缓存（下次点击可重新 create 一次），
+      // 避免首次返回无效实例后永久复用坏实例；如实例带 destroy 先安全销毁。
+      if (!inst || typeof inst.load !== 'function' || typeof inst.show !== 'function') {
+        if (inst && typeof inst.destroy === 'function') {
+          try { inst.destroy(); } catch (e) {}
+        }
         adTap = null;
+        adInstance = null;
         return null;
       }
       adInstance = inst;
