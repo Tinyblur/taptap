@@ -37,8 +37,10 @@ python3 assets/gen/generate_assets.py
 | achievements/ | badge_a_first_win / a_level10 / a_pure3 / a_all_star / a_rescue / a_combo5 / a_daily3（+ `_locked`） | 96×96 | **v1.1** R-102 7 枚成就徽章（解锁态 + 锁定态灰度 60%） |
 | backgrounds/ | share_bg | 750×1000 | **v1.1** R-104 分享卡底板（对齐 ued-spec v1.4 §11.4；文字/星组研发端绘制） |
 | skins/starry/ | pieces/tile_*（16 张，**v2 主题徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.2 视觉奖励 MVP**「星夜」主题皮肤（牌面 8 徽记×明暗 + 对局背景 + 星夜 VFX 色板/小图；运行期 PNG 139.8KB；待 owner/UED/研发/QA 验收） |
+| skins/dawn/ | pieces/tile_*（16 张，**晨曦徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.3 第二套主题**「晨曦」Dawn 全套（牌面 8 徽记×明暗 + 晨曦天空背景 + 晨曦 VFX 色板/小图；运行期 PNG 105.8KB；待 owner/UED/研发/QA 验收） |
+| preview/ | preview_dawn.png、shot_dawn.jpg（晨曦验收）；preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（星夜 v2）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×2988 / 750×1334 | 对比海报与实机截图（仅内部验收，不入运行包） |
 | preview/ | preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（v2 图案验收）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×2532 / 750×1334 | **v1.2 视觉奖励 MVP** 默认 vs「星夜」对比海报与实机截图（仅内部验收，不入运行包） |
-| gen/ | capture_starry_shots.js、generate_starry_preview.py、generate_motifs_v2_preview.py | — | 星夜主题实机截图与海报生成脚本（配合 generate_assets.py 可复现；v2 图案海报用 generate_motifs_v2_preview.py） |
+| gen/ | capture_starry_shots.js（支持 `--theme dawn --out ...`）、generate_starry_preview.py、generate_motifs_v2_preview.py、generate_dawn_preview.py | — | 主题实机截图与海报生成脚本（配合 generate_assets.py 可复现；晨曦海报用 generate_dawn_preview.py） |
 | spec/ | colors.md | — | 配色与视觉规范（色板、卡牌/槽位/按钮规范、字体、动效参数） |
 | gen/ | generate_assets.py | — | 生成脚本（唯一事实来源） |
 
@@ -119,3 +121,15 @@ m.share_bg = 'backgrounds/share_bg.png';
 - **预算**：运行期 PNG **139.8KB ≤ 180KB**（v2 徽记牌面 73.9 + 背景 58.0 + VFX 8.0）；SVG 母版/`skin.json`/README/预览图不入运行包。
 - **范围**：只换牌面 + 对局背景 + 星夜 VFX（v2 仅换图案造型）；`start_bg` / `share_bg` / 槽位栏 / 按钮 / 图标 / 游戏逻辑均不改（默认 v1/v1.1 资产字节不变；`board_bg`、`fx/`、`vfx` 色板未改）。
 - **复现**：`python3 assets/gen/generate_assets.py` →（可选实机截图）`node assets/gen/capture_starry_shots.js --starry-out assets/preview/shot_starry_motifs_v2.jpg` → `python3 assets/gen/generate_motifs_v2_preview.py`（v2 海报）；`generate_starry_preview.py` 为 v1 海报脚本（重跑会渲染当前 v2 牌面）。
+
+## v1.3 第二套主题「晨曦」Dawn（`assets/skins/dawn/`，待验收）
+
+> 依据 `docs/skin-reward-plan.md` §1/§1.1/§1.2 + owner 2026-12-20 批准继续；**独立分支 `Tinyblur/visual-rewards-dawn`，未合 main**；不改默认/星夜资产、不改 `src/` 逻辑、不改活动/官方帖/商店页。
+
+- **设计说明与研发接入（先读）**：`assets/skins/dawn/README.md`（8 徽记语义/轮廓/小尺寸、色板与映射、可读性指标、VFX 色板与接入、换肤方式、预算、待验证项）。
+- **机器可读**：`assets/skins/dawn/skin.json`（`patterns` 含 `motif`/`motifName`/`motifDesc` + 色板/文件映射、`boardBg`、`vfx` 色板、解锁映射建议 `dawn`＝通关第 5 关，以产品/owner 最终为准）。
+- **对比预览**：`assets/preview/preview_dawn.png`（默认 / 星夜 v2 / 晨曦 三主题 8 图案明暗全对照 + 晨曦 2× 放大 + 54×72 / 36×48 小尺寸 + 真实槽位 1:1 + 实机截图 + 牌堆近景 + 指标/预算 + 晨曦 VFX 示意与色板）；实机截图 `assets/preview/shot_dawn.jpg`（第 8 关同状态）。
+- **资产**：`pieces/` 16 张（8 徽记 × 明/暗：日出/热气球/风筝/彩虹/气球/灯塔/飞鸟/云朵；72×96 逻辑 @2x，命名与默认一致 `tile_<pattern>{,_dark}.png`）+ `backgrounds/board_bg.png`（710×880，圆角 28；晨曦天空 + 朝阳 + 云层 + 飞鸟 + 山丘）+ `fx/` 8 张（4 粒子 32×32：日芒/花瓣/云絮/天青火花 + 4 彩带 30×18）+ 同名 SVG 母版。
+- **预算**：运行期 PNG **105.8KB ≤ 150KB 目标（上限 180KB）**（牌面 59.1 + 背景 38.6 + VFX 8.0）；SVG 母版/`skin.json`/README/预览图不入运行包。
+- **风格**：高亮暖调「纸雕 / 柔光」——奶油金日光牌面 + 暖橘金边 + 桃粉/天青晨曦天空；暗牌暮色紫褐沉色。亮/暗/背景平均亮度 225 / 88 / 172（亮暗比 2.56）。
+- **复现**：`python3 assets/gen/generate_assets.py` → `node assets/gen/capture_starry_shots.js --theme dawn --out assets/preview/shot_dawn.jpg` → `python3 assets/gen/generate_dawn_preview.py`。
