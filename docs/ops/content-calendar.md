@@ -23,7 +23,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 12-19/12-20 | 六/日 | T0/T+1 | 上线公告 + 新手 FAQ 置顶 + 「通关报站」活动帖 + #通关报站 话题 | launch-announcement / newbie-faq / activity-tongguan-baozhan | **3 帖已发布**（2026-12-19 21:07~21:08，回执见 README）；置顶/加精与 #通关报站 标签待 owner |
 | 12-21 | 一 | T+2 | v1.1 更新公告 + #每日挑战打卡 #晒成绩卡 话题；本周挑战预告；R-405 广告方案评审报 owner 审批 | v1.1-update-announcement / topics-daily-challenge-share；roadmap 三·补 | **v1.1 已提审 reviewing（audit 1532509，单测110/E2E163/58.6fps，5项含R-104）**；审核通过后由 lead 用 TapTap CLI 发布公告；广告公告/商店页 v1.5 草案备好待法务+owner |
-| 广告版本上线日（待定：拟 v1.1.5 最快 12-24 或并入 v1.2 01-02） | 待定 | 待定 | 广告版本更新公告 + 社区沟通话术 + 商店页 v1.5/隐私政策 v2 上线 + 旧帖/FAQ 口径更正 | ads-update-announcement-draft / docs/store-page.md §八 / v1.2-store-page-update-draft | **未过法务+QA+owner 不发布**；上线前不得对外宣称新广告口径或继续「无广告」 |
+| 广告版本上线日（待定：拟 v1.1.5 最快 12-24 或并入 v1.2 01-02） | 待定 | 待定 | 广告版本更新公告 + 社区沟通话术 + 商店页 v1.5/隐私政策 v2.0 上线 + 旧帖/FAQ 口径更正 | ads-update-announcement-draft / docs/store-page.md §八 / v1.2-store-page-update-draft / docs/privacy-policy-v2.md | **未过法务+QA+owner 不发布**；隐私政策 v2.0 已定稿（2026-12-20 生效），上线时四处逐字同步（启动页弹层/商店页独立页链接/开发者中心/compliance §3.1）；上线前不得对外宣称新广告口径或继续「无广告」；线上 v1.4 保持 v1 政策 |
 | 12-22 | 二 | T+3 | 「3 星挑战周」活动帖（12-22~12-28）+ 3 星攻略贴 | activity-3star-week / guide-3star | **⛔ 暂停（活动冻结）**：平台规范禁止实物抽奖 + 未获 owner 审批；不发布、不预告奖品；待 owner 最终方案 |
 | 12-23 | 三 | T+4 | 技巧小课堂 #1（明牌遮挡与槽位管理；可复用攻略贴第 1~3 条） | 用实机截图 | 待出稿 |
 | 12-25 | 五 | T+6 | 首期「报站周报」（活动冻结期间**暂停发布**；不开奖） | 2026-12-25-baozhan-weekly-report-draft.md | **⛔ 活动冻结**：通关报站全部暂停；不发布周报/不开奖/不更新官方帖，待 owner 定最终方案；内部数据可先行人工采集 |
