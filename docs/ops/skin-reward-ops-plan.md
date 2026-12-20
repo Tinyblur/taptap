@@ -1,6 +1,6 @@
 # 皮肤/主题奖励 · 运营执行清单与把关意见（内部规划稿）
 
-> **状态：仅内部规划，待 owner 审批；不写/不发任何对外稿、不发帖、不改已冻结活动、不新开 worker、不通知其他 bot。**
+> **状态：owner 2026-12-20 已批准（「3 同意」）；仍仅内部准备/按 lead 串行排期，不提前对外、不写/不发对外稿、不发帖、不改已冻结活动、不新开 worker。**
 > 撰写：资深游戏运营 · 2026-12-20；依据产品稿 `docs/skin-reward-plan.md`（commit c8b9939）、`docs/visual-rewards-validation.md`、`docs/ued-spec.md` v1.6、`docs/privacy-policy-v2.md`、`docs/ops/platform-rules-activity-prize-review.md`、owner 2026-12-20 活动铁律。
 > 配套前提：当前所有活动（通关报站 v1/v2、3 星挑战周、全清挑战、云通关挑战赛、S7 模板）保持冻结；广告 R-405 为最高优先级，主题内容按 owner 批准后由 lead 串行安排；本文档所有「内容日历/话术/物料」均为待命草案，非发布指令。
 
