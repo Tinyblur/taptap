@@ -1,0 +1,114 @@
+{
+ "changes": [
+  {
+   "field_id": "banner_4",
+   "expected": null,
+   "value": {
+    "url": "https://img-tc.tapimg.com/market/images/845e52014662345e7560c1b07c631ef5.png",
+    "info": {
+     "format": "png",
+     "height": 1080,
+     "image_ave": {
+      "rgb": "0x000000"
+     },
+     "size": 1255293,
+     "width": 1920
+    }
+   }
+  },
+  {
+   "field_id": "square_promo_image",
+   "expected": null,
+   "value": {
+    "url": "https://img-tc.tapimg.com/market/images/07a40a9ad1fb0cb57306c7f4f3839b45.png",
+    "info": {
+     "format": "png",
+     "height": 1440,
+     "image_ave": {
+      "rgb": "0x000000"
+     },
+     "size": 1219879,
+     "width": 1440
+    }
+   }
+  },
+  {
+   "field_id": "screenshots",
+   "expected": null,
+   "value": [
+    {
+     "url": "https://img-tc.tapimg.com/market/images/2b6e07623d694bfcdba6c2d41646b7d8.png",
+     "info": {
+      "format": "png",
+      "height": 1080,
+      "image_ave": {
+       "rgb": "0x000000"
+      },
+      "size": 765503,
+      "width": 1920
+     }
+    },
+    {
+     "url": "https://img-tc.tapimg.com/market/images/1a9145a7f6009819b4b14f1021a52d97.png",
+     "info": {
+      "format": "png",
+      "height": 1080,
+      "image_ave": {
+       "rgb": "0x000000"
+      },
+      "size": 263050,
+      "width": 1920
+     }
+    },
+    {
+     "url": "https://img-tc.tapimg.com/market/images/2bec5de934daba69cfbd9625216e0fdd.png",
+     "info": {
+      "format": "png",
+      "height": 1080,
+      "image_ave": {
+       "rgb": "0x000000"
+      },
+      "size": 312723,
+      "width": 1920
+     }
+    },
+    {
+     "url": "https://img-tc.tapimg.com/market/images/911ba558dfeb474e1a7349b09d335154.png",
+     "info": {
+      "format": "png",
+      "height": 1080,
+      "image_ave": {
+       "rgb": "0x000000"
+      },
+      "size": 406397,
+      "width": 1920
+     }
+    },
+    {
+     "url": "https://img-tc.tapimg.com/market/images/0fcbfad262b66b2028832290302b7251.png",
+     "info": {
+      "format": "png",
+      "height": 1080,
+      "image_ave": {
+       "rgb": "0x000000"
+      },
+      "size": 331703,
+      "width": 1920
+     }
+    },
+    {
+     "url": "https://img-tc.tapimg.com/market/images/617174f1a48ac2842100410dad9a9510.png",
+     "info": {
+      "format": "png",
+      "height": 1080,
+      "image_ave": {
+       "rgb": "0x000000"
+      },
+      "size": 496471,
+      "width": 1920
+     }
+    }
+   ]
+  }
+ ]
+}

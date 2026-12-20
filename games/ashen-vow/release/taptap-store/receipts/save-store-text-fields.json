@@ -1,0 +1,47 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "revision": 1540802,
+      "stale": [],
+      "updated_fields": [
+        {
+          "field_id": "title"
+        },
+        {
+          "field_id": "category"
+        },
+        {
+          "field_id": "description"
+        },
+        {
+          "field_id": "icon"
+        },
+        {
+          "field_id": "author_name"
+        },
+        {
+          "field_id": "publisher_name"
+        },
+        {
+          "field_id": "developer_message"
+        },
+        {
+          "field_id": "promotion_material_type"
+        },
+        {
+          "field_id": "promotion_text"
+        }
+      ],
+      "version_id": "1540802"
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "revision": 1540802,
+      "stale": [],
+      "updated_fields": [
+        {
+          "field_id": "region_flag_android"
+        },
+        {
+          "field_id": "region_flag_ios"
+        }
+      ],
+      "version_id": "1540802"
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

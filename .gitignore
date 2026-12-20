@@ -1,7 +1,12 @@
-# 测试产物
-tests/e2e/shots/
+# 依赖 / 系统
 node_modules/
-*.log
 .DS_Store
-# 本地构建/发布中间产物
+
+# 日志（保留《烬誓》验收日志作为证据）
+*.log
+!games/ashen-vow/tests/qa/*.log
+
+# 构建与测试临时产物
 dist/
+games/*/tests/e2e/shots/
+work/

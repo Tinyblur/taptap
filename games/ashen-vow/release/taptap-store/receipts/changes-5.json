@@ -1,0 +1,31 @@
+{
+ "changes": [
+  {
+   "field_id": "banner_4",
+   "expected": {
+    "info": {
+     "format": "png",
+     "height": 1080,
+     "image_ave": {
+      "rgb": "0x000000"
+     },
+     "size": 1127973,
+     "width": 1920
+    },
+    "url": "https://img-tc.tapimg.com/market/images/f507edf600eced379c5bf8e8826504cd.png"
+   },
+   "value": {
+    "url": "https://img-tc.tapimg.com/market/images/1d314f4e58e6d51f95f532b06fc0f3fc.png",
+    "info": {
+     "format": "png",
+     "height": 1080,
+     "image_ave": {
+      "rgb": "0x000000"
+     },
+     "size": 1193609,
+     "width": 1920
+    }
+   }
+  }
+ ]
+}

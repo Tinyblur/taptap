@@ -1,0 +1,74 @@
+[0.0s real | 0.3s sim] mode=playing overlay=null x=112 hp=100/100 fl=3 kills=0 deaths=0 skills=1 boss=- fps=56
+[5.1s real | 5.0s sim] mode=playing overlay=null x=471 hp=89/100 fl=3 kills=1 deaths=0 skills=1 boss=- fps=60
+[10.2s real | 9.4s sim] mode=playing overlay=null x=580 hp=89/100 fl=3 kills=4 deaths=0 skills=1 boss=- fps=60
+[15.3s real | 14.3s sim] mode=playing overlay=null x=624 hp=89/100 fl=3 kills=6 deaths=0 skills=1 boss=- fps=60
+[20.4s real | 19.0s sim] mode=playing overlay=null x=958 hp=78/100 fl=3 kills=7 deaths=0 skills=1 boss=- fps=60
+[25.5s real | 23.7s sim] mode=playing overlay=null x=1113 hp=95/100 fl=2 kills=9 deaths=0 skills=2 boss=- fps=60
+[30.6s real | 28.4s sim] mode=playing overlay=null x=1107 hp=73/100 fl=2 kills=9 deaths=0 skills=2 boss=- fps=60
+[35.7s real | 32.8s sim] mode=playing overlay=null x=1163 hp=91/100 fl=1 kills=10 deaths=0 skills=3 boss=- fps=60
+[40.7s real | 36.8s sim] mode=playing overlay=null x=1460 hp=82/100 fl=3 kills=10 deaths=0 skills=3 boss=219/380 p1 fps=60
+[45.8s real | 41.1s sim] mode=playing overlay=null x=1432 hp=82/100 fl=3 kills=10 deaths=0 skills=3 boss=135/380 p1 fps=60
+[51.0s real | 46.0s sim] mode=playing overlay=null x=1433 hp=82/100 fl=3 kills=10 deaths=0 skills=3 boss=73/380 p2 fps=60
+[56.1s real | 50.1s sim] mode=victory overlay=victory x=1429 hp=102/120 fl=3 kills=11 deaths=0 skills=4 boss=- fps=60
+==== PLAYTHROUGH RESULT ====
+{
+  "ok": true,
+  "width": 844,
+  "height": 390,
+  "mobile": true,
+  "consent": "declined",
+  "bootMs": 15,
+  "fps": 60,
+  "rests": [
+    2,
+    3
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "progress": {
+    "bossDefeated": true,
+    "eliteDefeated": true,
+    "skills": [
+      "ember_slash",
+      "skyfall",
+      "shadow_raid",
+      "finale"
+    ],
+    "passives": [
+      "ember_heart"
+    ],
+    "achievements": [
+      "first_blood",
+      "first_rest",
+      "combo_10",
+      "elite_sentinel",
+      "perfect_dodge_1",
+      "boss_slayer"
+    ],
+    "stats": {
+      "kills": 11,
+      "deaths": 0,
+      "rests": 2,
+      "parries": 1,
+      "perfectDodges": 3,
+      "maxCombo": 18,
+      "adRevives": 0,
+      "adDropProtects": 0,
+      "playTimeSec": 48,
+      "bossAttempts": 1,
+      "bossDefeats": 1,
+      "quenchCount": 0,
+      "totalSoulsEarned": 376,
+      "flasksUsed": 2,
+      "hitsTaken": 8
+    }
+  },
+  "ads": {
+    "lastRequestAt": 0,
+    "runRevives": 0,
+    "checkpointCycleRevives": 0,
+    "bossReviveUsed": 0
+  },
+  "errors": [],
+  "finalMode": null
+}

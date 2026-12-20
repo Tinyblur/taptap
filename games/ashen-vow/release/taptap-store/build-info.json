@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-12-20T15:49:30.045Z",
+  "stage": "release/taptap-store/ashen-vow",
+  "zip": "release/taptap-store/ashen-vow-h5-store.zip",
+  "zipBytes": 162894,
+  "sha256": "828a1a3e4bbe74c48eaca02b6b0efd51c70d177ed4afae2e224bbfd3053821bb",
+  "topLevel": [
+    "ashen-vow/"
+  ],
+  "entry": "ashen-vow/index.html"
+}

@@ -1,0 +1,80 @@
+==== LOG ====
+[0.0s] x=114 hp=100/100 fl=3 st=100 zone=zone_ash souls=0 kill=0 unlock=[ember_slash] pass=[] boss=-
+[5.0s] x=470 hp=89/100 fl=3 st=90 zone=zone_ash souls=18 kill=1 unlock=[ember_slash] pass=[] boss=-
+[7.8s] 休息 @断桥祭坛 (CP2)
+[7.8s] x=678 hp=100/100 fl=3 st=78 zone=zone_ash souls=52 kill=3 unlock=[ember_slash] pass=[] boss=-
+[10.0s] x=554 hp=89/100 fl=3 st=78 zone=zone_ash souls=70 kill=4 unlock=[ember_slash] pass=[] boss=-
+[15.0s] x=685 hp=89/100 fl=3 st=100 zone=zone_bridge souls=104 kill=6 unlock=[ember_slash] pass=[] boss=-
+[20.0s] x=954 hp=66/100 fl=3 st=38 zone=zone_bridge souls=122 kill=7 unlock=[ember_slash] pass=[] boss=-
+[25.0s] x=1012 hp=95/100 fl=2 st=12 zone=zone_bridge souls=156 kill=9 unlock=[ember_slash,skyfall] pass=[] boss=-
+[event] poise_break sentinel @25.9
+[30.0s] x=1021 hp=73/100 fl=2 st=10 zone=zone_bridge souls=156 kill=9 unlock=[ember_slash,skyfall] pass=[] boss=-
+[35.0s] x=1128 hp=91/100 fl=1 st=36 zone=zone_bridge souls=226 kill=10 unlock=[ember_slash,skyfall,shadow_raid] pass=[] boss=-
+[35.8s] 休息 @王座前厅 (CP3)
+[35.8s] x=1256 hp=100/100 fl=3 st=100 zone=zone_throne souls=226 kill=10 unlock=[ember_slash,skyfall,shadow_raid] pass=[] boss=-
+[event] boss_start hp=380 max=380
+[event] poise_break boss @37.9
+[40.0s] x=1468 hp=82/100 fl=3 st=10 zone=zone_throne souls=226 kill=10 unlock=[ember_slash,skyfall,shadow_raid] pass=[] boss=216/380 p1
+[event] boss_roar hp=186
+[event] boss_phase phase=2 hp=155
+[event] poise_break boss @44.7
+[45.0s] x=1439 hp=82/100 fl=3 st=10 zone=zone_throne souls=226 kill=10 unlock=[ember_slash,skyfall,shadow_raid] pass=[] boss=134/380 p2
+[50.0s] x=1441 hp=64/100 fl=3 st=10 zone=zone_throne souls=226 kill=10 unlock=[ember_slash,skyfall,shadow_raid] pass=[] boss=74/380 p2
+[event] poise_break boss @50.6
+[55.0s] x=1423 hp=64/100 fl=3 st=16 zone=zone_throne souls=226 kill=10 unlock=[ember_slash,skyfall,shadow_raid] pass=[] boss=5/380 p2
+==== RESULT ====
+{
+  "victory": true,
+  "simTime": 55.3,
+  "steps": 3658,
+  "god": false,
+  "zone": "zone_throne",
+  "x": 1433,
+  "hp": 84,
+  "checkpoint": 2,
+  "rests": 2,
+  "restDone": [
+    1,
+    2
+  ],
+  "stats": {
+    "kills": 11,
+    "deaths": 0,
+    "rests": 2,
+    "parries": 1,
+    "perfectDodges": 4,
+    "maxCombo": 20,
+    "adRevives": 0,
+    "adDropProtects": 0,
+    "playTimeSec": 54,
+    "bossAttempts": 1,
+    "bossDefeats": 1,
+    "quenchCount": 0,
+    "totalSoulsEarned": 376,
+    "flasksUsed": 2,
+    "hitsTaken": 9
+  },
+  "skills": [
+    "ember_slash",
+    "skyfall",
+    "shadow_raid",
+    "finale"
+  ],
+  "passives": [
+    "ember_heart"
+  ],
+  "ach": [
+    "first_blood",
+    "first_rest",
+    "combo_10",
+    "perfect_dodge_1",
+    "elite_sentinel",
+    "boss_slayer"
+  ],
+  "boss": {
+    "hp": 0,
+    "maxHp": 380,
+    "dead": true,
+    "phase": 2
+  }
+}

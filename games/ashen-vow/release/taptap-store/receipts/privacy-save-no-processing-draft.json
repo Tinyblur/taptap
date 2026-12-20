@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "data": {
+    "handoff": {
+      "stage": "mini_app_privacy_progress",
+      "userActionRequired": false,
+      "userActionSummary": "本次保存完成时，“不处理个人信息”的声明已存为草稿。保存时无需补填联系人或留存期限。当时线上尚未设置隐私声明。可运行以下命令查询最新进度。\ntaptap-cli --profile default qualification get-privacy-progress --dev-id 590839 --app-id 1187769",
+      "nextActions": [
+        {
+          "id": "get-mini-app-privacy-progress",
+          "label": "查询隐私声明审核进度",
+          "requiresConfirmation": false
+        }
+      ]
+    },
+    "result": {
+      "audit_id": 39832,
+      "confirmation_guarantee": "preflight_only_no_atomic_cas",
+      "contacts_saved": false,
+      "effective_state": "not_set",
+      "no_processing": true,
+      "personal_data_count": 0,
+      "retention_saved": false,
+      "review_state": "draft",
+      "sdk_count": 0,
+      "snapshot": "4c3d54998e5ea1fd80e2421c3ae6065a30739716bb66a3fbd586c46124854ce4",
+      "submit_blockers": [],
+      "withdraw_blockers": [
+        "independent_review_required"
+      ]
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

@@ -1,0 +1,94 @@
+
+== 场景 1：复活成功 / 周期·冷却·单局限制 / 休息 / 守护余火 ==
+  ok  击杀烬骸获得 18 余火
+  ok  通过真实 Game.enemyStrike 死亡并进入 pendingDeath
+  ok  死亡弹窗标题与按钮文案合规
+  ok  出现瞬间广告按钮禁用（防误触）且默认焦点不在广告按钮
+  ok  约 450ms 后广告按钮解除防误触（实测 493ms 轮询口径）
+  ok  展示埋点记录 revive 与 drop_protect 可选
+  ok  点击后弹出本地测试广告覆盖层并标注非真实广告
+  ok  倒计时未结束时奖励按钮禁用，关闭按钮始终可用
+  ok  请求已发出、lastRequestAt 已落盘、adBusy=true
+  ok  复活后：HP=ceil(50%maxHp)=50、精力满、1.5s 无敌、原地复活
+  ok  复活后余火/旧堆回滚（本次未真正掉落），死亡计数与复活次数 +1
+  ok  附近存活敌人被重置警戒（aggro=false、state=idle/alertCooldown>0）
+  ok  埋点：ad_click/ad_request/ad_complete/ad_reward_granted/revive_success 均记录
+  ok  本地广告数据：复活成功 1 次、按请求成功率 100%
+  ok  状态机最终回到 ALIVE 且历史包含 AD_PLAYING→REVIVE→ALIVE
+  ok  同周期再次死亡：复活按钮禁用并显示周期/冷却原因
+  ok  放弃并回祭坛：回 CP1 满状态、携带余火成堆、余火清零、不重置周期复活次数
+  ok  祭坛面板休息：checkpointCycleRevives=0、runRevives 保持 1、余火堆保留、满状态
+  ok  休息后同一会话再次死亡：因 180s 冷却被禁用并提示倒计时
+  ok  冷却时间达到 180s 后按钮恢复可用
+  ok  第 2 次复活成功：runRevives=2/周期=1、HP=50、旧余火堆恢复、旧堆不被新堆覆盖
+  ok  单局 2 次后第 3 次死亡：revive 因 run_limit 禁用，drop_protect 仍可用（不占复活次数）
+  ok  守护余火广告覆盖层标题正确
+  ok  守护余火成功：携带余火全额返还、不产生新堆（旧堆保留）、回 CP1 满状态、不增 runRevives
+  ok  埋点：drop_protect_success / checkpoint_return 记录
+  ok  守护余火后共享 180s 冷却：再次死亡 drop_protect 被冷却禁用，revive 仍受 run_limit
+  ok  全程无页面异常/console 错误
+  ok  无任何外网请求（全部本地静态/数据 URI）
+
+== 场景 2：Boss 战复活（保留当前血量/阶段/单场 1 次）+ 存档刷新继续 ==
+  ok  布置到 CP3 并休息（真实休息逻辑）
+  ok  进入 Boss 战：bossActive=true、血量 380、第一阶段
+  ok  Boss 战中死亡：pendingDeath.bossActive=true
+  ok  Boss 战死亡弹窗：无余火时隐藏守护按钮；复活说明标注 Boss 保留当前血量；可复活
+  ok  Boss 战复活成功：Boss 保留当前血量 250、未回满、仍为同一场 Boss 战（bossActive=true）
+  ok  复活效果：HP=50、满精力、1.5s 无敌、原地；复活计数 +1 且 bossReviveUsed=1
+  ok  复活时 Boss 当前出招被打断并进入短暂停手（无致命压起身）
+  ok  同一场 Boss 战再次死亡：复活按钮禁用（周期/冷却限制），不扣任何资源
+  ok  Boss 战单场限制：即使周期与冷却可用，仍因 boss_limit 拒绝（每场 Boss 最多 1 次）
+  ok  Boss 战放弃回祭坛：回 CP3、Boss 重置满血/第一阶段/未激活、bossReviveUsed 清零、runRevives 保留
+  ok  localStorage 已写入存档（含 ads.lastRequestAt/runRevives/checkpoint）
+  ok  刷新后本地存档生效：标题显示继续旅程、新旅程按钮出现、不重复弹同意
+  ok  继续旅程：回到 CP3 重生点、保留 runRevives 与 lastRequestAt 冷却、不重复弹教学
+  ok  刷新后冷却仍基于持久化 lastRequestAt 生效（不因刷新重置）
+  ok  全程无页面异常/console 错误
+
+== 场景 3.1：广告加载失败（失败降级，不扣次数/资源） ==
+  ok  设置面板切换本地测试广告模式为 fail 并写入存档
+  ok  布置携带 18 余火
+  ok  广告覆盖层出现且奖励按钮禁用（未完成）
+  ok  失败模式显示“广告加载失败（本地模拟）”且不自动关闭
+  ok  失败/取消后仍在死亡结算页，显示固定提示“广告未完成，可回祭坛继续。”
+  ok  不扣次数：runRevives/checkpointCycleRevives/bossReviveUsed/adRevives 均未增加
+  ok  不扣资源、不复活：玩家仍死亡、携带余火/余火堆/位置与点击前一致
+  ok  请求时间戳已记录，广告按钮因冷却禁用并显示原因
+  ok  埋点：ad_fail:revive=1、revive_fail=1，无 ad_complete/revive_success
+  ok  失败后“放弃并回祭坛”仍可用：回 CP1 满状态、余火堆留在死亡处、次数未被扣
+  ok  无页面异常/console 错误
+
+== 场景 3.2：广告中途取消（失败降级，不扣次数/资源） ==
+  ok  设置面板切换本地测试广告模式为 cancel 并写入存档
+  ok  布置携带 18 余火
+  ok  广告覆盖层出现且奖励按钮禁用（未完成）
+  ok  失败/取消后仍在死亡结算页，显示固定提示“广告未完成，可回祭坛继续。”
+  ok  不扣次数：runRevives/checkpointCycleRevives/bossReviveUsed/adRevives 均未增加
+  ok  不扣资源、不复活：玩家仍死亡、携带余火/余火堆/位置与点击前一致
+  ok  请求时间戳已记录，广告按钮因冷却禁用并显示原因
+  ok  埋点：ad_cancel:revive=1、revive_fail=1，无 ad_complete/revive_success
+  ok  失败后“放弃并回祭坛”仍可用：回 CP1 满状态、余火堆留在死亡处、次数未被扣
+  ok  无页面异常/console 错误
+
+== 场景 3.3：倒计时中点击关闭（未看完）（失败降级，不扣次数/资源） ==
+  ok  布置携带 18 余火
+  ok  广告覆盖层出现且奖励按钮禁用（未完成）
+  ok  失败/取消后仍在死亡结算页，显示固定提示“广告未完成，可回祭坛继续。”
+  ok  不扣次数：runRevives/checkpointCycleRevives/bossReviveUsed/adRevives 均未增加
+  ok  不扣资源、不复活：玩家仍死亡、携带余火/余火堆/位置与点击前一致
+  ok  请求时间戳已记录，广告按钮因冷却禁用并显示原因
+  ok  埋点：ad_cancel:revive=1、revive_fail=1，无 ad_complete/revive_success
+  ok  失败后“放弃并回祭坛”仍可用：回 CP1 满状态、余火堆留在死亡处、次数未被扣
+  ok  无页面异常/console 错误
+
+== 场景 4：拒绝同意（无广告模式）— 广告禁用、正常回祭坛、provider=none ==
+  ok  拒绝同意：consent=declined、广告服务未初始化（provider=none）
+  ok  拒绝广告后死亡：revive 与 drop_protect 均禁用并说明未开启广告，无 mock 覆盖层
+  ok  拒绝广告路线仍可正常回祭坛（满状态、余火堆保留、无额外惩罚）
+  ok  无广告模式未发起任何广告点击/请求/完成事件
+  ok  无页面异常/console 错误
+
+==== AD-FLOW RESULTS ====
+pass=78 fail=0
+tutorial button rect {"top":293,"bottom":335,"vw":844,"vh":390}

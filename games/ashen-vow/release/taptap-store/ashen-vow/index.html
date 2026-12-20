@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1">
+  <meta name="theme-color" content="#070812">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="烬誓 ASHEN VOW — TapTap H5 像素魂类动作游戏：探索残城、弹反强敌、觉醒四式战技，在王座前熄灭无主之冠。">
+  <title>烬誓 ASHEN VOW · 像素魂类动作</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070812'/%3E%3Cpath d='M16 3l4 8 6 2-5 4 1 8-6-4-6 4 1-8-5-4 6-2z' fill='%23ffb347'/%3E%3Cpath d='M16 11l2 5 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z' fill='%23fff3c4'/%3E%3C/svg%3E">
+  <script>window.AV_STORE_RELEASE = true; document.documentElement.classList.add('store-release');</script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" data-scene="title" data-mode="title" data-overlay="">
+  <canvas id="game-canvas" width="1280" height="720" aria-label="烬誓 游戏画面"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- ===================== 游戏内 HUD ===================== -->
+  <div id="hud" class="hud is-hidden">
+    <div class="hud-left">
+      <div class="crest" aria-hidden="true">烬</div>
+      <div class="bars">
+        <div class="bar hp-bar" id="hp-bar" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="bar-chunk" id="hp-chunk"></div>
+          <div class="bar-fill" id="hp-fill"></div>
+          <span class="bar-text" id="hp-text">100 / 100</span>
+        </div>
+        <div class="bar stamina-bar" id="stamina-bar" role="progressbar" aria-label="精力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="bar-fill" id="stamina-fill"></div>
+        </div>
+        <div class="hud-meta">
+          <span class="meta-pill soul-pill"><i class="pip pip-soul"></i>余火 <b id="soul-count">0</b></span>
+          <span class="meta-pill quench-pill">淬火 <b id="quench-level">Lv.0</b></span>
+          <span class="meta-pill zone-pill" id="zone-chip">灰烬回廊</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-center">
+      <div class="boss-bar is-hidden" id="boss-bar" role="group" aria-label="Boss 血量">
+        <div class="boss-head">
+          <span class="boss-title"><span class="boss-name" id="boss-name">无冠者·厄瑞波斯</span><span class="boss-tag">THE UNCROWNED</span></span>
+          <span class="boss-phase" id="boss-phase">第一阶段</span>
+        </div>
+        <div class="bar boss-hp">
+          <div class="bar-chunk" id="boss-chunk"></div>
+          <div class="bar-fill" id="boss-fill"></div>
+          <i class="boss-mark" aria-hidden="true"></i>
+        </div>
+        <div class="boss-sub">
+          <span id="boss-parry">逆火试炼：单场弹反 0 / 2</span>
+          <span id="boss-hp-text">380 / 380</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-right">
+      <button class="icon-btn" id="btn-sound" type="button" aria-label="切换音效" title="音效">♪</button>
+      <button class="icon-btn" id="btn-codex-hud" type="button" aria-label="打开余火殿堂" title="余火殿堂">匣</button>
+      <button class="icon-btn" id="btn-pause" type="button" aria-label="暂停游戏" title="暂停 (Esc)">Ⅱ</button>
+    </div>
+  </div>
+
+  <div id="combo" class="combo is-hidden" aria-live="polite">
+    <span class="combo-num" id="combo-num">0</span>
+    <span class="combo-label">连击</span>
+    <span class="combo-rank" id="combo-rank"></span>
+  </div>
+
+  <div id="zone-banner" class="zone-banner is-hidden" aria-live="polite">
+    <span class="zone-kicker">NOW ENTERING</span>
+    <span class="zone-name" id="zone-banner-name">灰烬回廊</span>
+    <span class="zone-sub" id="zone-banner-sub">ASHEN CORRIDOR</span>
+  </div>
+
+  <div id="announce" class="announce is-hidden" aria-live="polite"></div>
+
+  <!-- ===================== 触屏 / 鼠标操作 ===================== -->
+  <div id="touch-controls" class="touch-controls is-hidden" aria-label="战斗操作">
+    <div class="move-pad">
+      <button class="ctrl-btn move-btn" type="button" data-action="left" aria-label="向左移动"><span class="glyph">◀</span><span class="keycap">A</span></button>
+      <button class="ctrl-btn move-btn" type="button" data-action="right" aria-label="向右移动"><span class="glyph">▶</span><span class="keycap">D</span></button>
+    </div>
+
+    <div class="skill-bar" aria-label="技能与饮药">
+      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="ember_slash" data-skill-id="ember_slash" aria-label="余烬斩 Q">
+        <span class="glyph">烬</span><span class="skill-name">余烬斩</span><span class="keycap">Q</span>
+        <span class="skill-cd" data-cd="ember_slash"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
+      </button>
+      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="shadow_raid" data-skill-id="shadow_raid" aria-label="影袭 E">
+        <span class="glyph">影</span><span class="skill-name">影袭</span><span class="keycap">E</span>
+        <span class="skill-cd" data-cd="shadow_raid"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
+      </button>
+      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="skyfall" data-skill-id="skyfall" aria-label="归烬天陨 R">
+        <span class="glyph">陨</span><span class="skill-name">天陨</span><span class="keycap">R</span>
+        <span class="skill-cd" data-cd="skyfall"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
+      </button>
+      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="finale" data-skill-id="finale" aria-label="终式薪火 F">
+        <span class="glyph">薪</span><span class="skill-name">薪火</span><span class="keycap">F</span>
+        <span class="skill-cd" data-cd="finale"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
+      </button>
+      <button class="ctrl-btn skill-btn heal-btn" type="button" data-action="heal" aria-label="饮用余火露 H">
+        <span class="glyph">露</span><span class="skill-name">余火露</span><span class="keycap">H</span>
+        <span class="heal-count" id="flask-count">×3</span>
+      </button>
+    </div>
+
+    <div class="action-pad" aria-label="攻击与防御">
+      <button class="ctrl-btn act-btn parry-btn" type="button" data-action="guard" aria-label="格挡与弹反 L"><span class="glyph">弹</span><span class="keycap">L</span></button>
+      <button class="ctrl-btn act-btn heavy-btn" type="button" data-action="heavy" aria-label="重击 K"><span class="glyph">重</span><span class="keycap">K</span></button>
+      <button class="ctrl-btn act-btn dodge-btn" type="button" data-action="dodge" aria-label="闪避 空格"><span class="glyph">闪</span><span class="keycap">空格</span></button>
+      <button class="ctrl-btn act-btn light-btn" type="button" data-action="light" aria-label="轻击 J"><span class="glyph">斩</span><span class="keycap">J</span></button>
+    </div>
+  </div>
+
+  <div id="interact-wrap" class="interact-wrap is-hidden">
+    <button id="btn-interact" class="btn btn-interact" type="button" data-action="interact" aria-label="互动">
+      <span class="keycap">W</span><span class="interact-copy"><b id="interact-label">交互</b><small id="interact-sub"></small></span>
+    </button>
+  </div>
+
+  <!-- ===================== 标题画面 ===================== -->
+  <section id="screen-title" class="screen screen-title" aria-label="烬誓 标题画面">
+    <div class="title-copy">
+      <p class="eyebrow"><span class="eyebrow-line"></span>TAPTAP H5 · 像素魂类动作</p>
+      <h1 class="logo" aria-label="烬誓 ASHEN VOW">
+        <span class="logo-cn">烬誓</span>
+        <span class="logo-en">ASHEN VOW</span>
+      </h1>
+      <p class="tagline">余火将熄，誓约未冷。</p>
+      <p class="lede">探索残城，弹反强敌，在死亡与重燃之间觉醒失落的四式战技——然后走到王座前，替那位无冠者熄灭最后一缕余火。</p>
+
+      <div class="title-actions">
+        <button id="btn-primary" class="btn btn-primary btn-xl" type="button">
+          <span class="btn-main" id="btn-primary-label">踏入余烬</span>
+          <span class="btn-sub" id="btn-primary-sub">开始新的旅程 · 单机本地存档</span>
+        </button>
+        <div class="title-row">
+          <button id="btn-new-game" class="btn btn-ghost is-hidden" type="button">新旅程</button>
+          <button class="btn btn-ghost" type="button" data-panel="codex">余火殿堂</button>
+          <button class="btn btn-ghost" type="button" data-panel="settings">设置</button>
+          <button class="btn btn-ghost" type="button" data-panel="privacy">隐私说明</button>
+        </div>
+      </div>
+      <p id="save-summary" class="save-summary">本地存档 · 无后端 · 无广告 · 无内购</p>
+    </div>
+
+    <aside class="title-side" aria-label="玩法亮点">
+      <div class="title-feature">
+        <span class="f-icon f-parry">弹</span>
+        <div><b>弹反 · 破绽</b><span>看准前摇，以守为攻，让强敌露出破绽</span></div>
+      </div>
+      <div class="title-feature">
+        <span class="f-icon f-skill">陨</span>
+        <div><b>四式战技</b><span>里程碑、成就、强敌与 Boss 皆可觉醒</span></div>
+      </div>
+      <div class="title-feature">
+        <span class="f-icon f-ember">烬</span>
+        <div><b>余火不熄</b><span>死亡掉落余火；（当前版本未开放）只是可选助力</span></div>
+      </div>
+    </aside>
+
+    <footer class="title-footer">
+      <span>横屏游玩 · 单机 · 本地存档 · 无广告 · 无内购</span>
+      <button class="link-btn" type="button" data-panel="privacy">隐私说明说明</button>
+    </footer>
+  </section>
+
+  <!-- ===================== 死亡结算 ===================== -->
+  <section id="screen-death" class="overlay-screen death-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="death-title">
+    <div class="death-panel">
+      <p class="kicker">YOU HAVE FALLEN</p>
+      <h2 id="death-title" class="death-title">余火已熄</h2>
+      <p id="death-sub" class="death-sub">余火从指缝滑落，散在倒下的地方。</p>
+
+      <div class="death-stats">
+        <div><span>携带余火</span><b id="death-souls">0</b></div>
+        <div><span>掉落位置</span><b id="death-place">灰烬回廊</b></div>
+        <div class="stat-revives"><span>本次旅程复活</span><b id="death-revives">0 / 2</b></div>
+      </div>
+
+      <div id="death-actions" class="death-actions">
+        <button id="btn-revive" class="btn btn-ad btn-revive" type="button">
+          <span class="ad-tag">AD</span>
+          <span class="btn-copy">
+            <span class="btn-main">（当前版本未开放）</span>
+            <span class="btn-sub" id="revive-desc">恢复 50% 生命 + 满精力，原地复活并获得 1.5 秒无敌</span>
+            <span class="btn-reason" id="revive-reason"></span>
+          </span>
+        </button>
+
+        <button id="btn-drop-protect" class="btn btn-ad-secondary" type="button">
+          <span class="ad-tag">AD</span>
+          <span class="btn-copy">
+            <span class="btn-main">（当前版本未开放）</span>
+            <span class="btn-sub">本次掉落的余火立即全额返还，并回到最近祭坛</span>
+            <span class="btn-reason" id="drop-reason"></span>
+          </span>
+        </button>
+
+        <button id="btn-give-up" class="btn btn-ghost btn-give-up" type="button">
+          <span class="btn-copy">
+            <span class="btn-main">放弃并回祭坛</span>
+            <span class="btn-sub">余火会留在倒下的地方，可再次前往回收</span>
+          </span>
+        </button>
+      </div>
+
+      <p id="death-message" class="notice is-hidden" role="alert"></p>
+      <p class="death-foot">死亡后余火会留在倒下的地方，可再次前往回收 · 单机离线、无广告、无内购</p>
+    </div>
+  </section>
+
+  <!-- ===================== 暂停 ===================== -->
+  <section id="screen-pause" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="panel narrow-panel">
+      <p class="kicker">PAUSED</p>
+      <h2 id="pause-title" class="panel-title">旅途暂歇</h2>
+      <p class="panel-desc" id="pause-summary">余火仍在，暂歇片刻。</p>
+      <div class="panel-actions vertical">
+        <button id="btn-resume" class="btn btn-primary" type="button"><span class="btn-main">继续战斗</span></button>
+        <button id="btn-pause-codex" class="btn btn-ghost" type="button">余火殿堂 · 技能与成就</button>
+        <button id="btn-pause-help" class="btn btn-ghost" type="button">操作说明</button>
+        <button id="btn-pause-settings" class="btn btn-ghost" type="button">设置</button>
+        <button id="btn-pause-ngplus" class="btn btn-ghost is-hidden" type="button">再燃余火 · 新周目</button>
+        <button id="btn-pause-title" class="btn btn-ghost btn-quiet" type="button">保存并回主菜单</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 余火殿堂 ===================== -->
+  <section id="panel-codex" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="codex-title">
+    <div class="panel wide-panel">
+      <div class="panel-head">
+        <div>
+          <p class="kicker">ARCHIVE OF EMBERS</p>
+          <h2 id="codex-title" class="panel-title">余火殿堂</h2>
+        </div>
+        <button class="icon-btn close-x" type="button" data-close-panel aria-label="关闭">✕</button>
+      </div>
+      <div class="tabs" id="codex-tabs" role="tablist">
+        <button class="tab is-active" type="button" data-tab="skills" role="tab" aria-selected="true">主动技能</button>
+        <button class="tab" type="button" data-tab="passives" role="tab" aria-selected="false">余火印记</button>
+        <button class="tab" type="button" data-tab="achievements" role="tab" aria-selected="false">成就</button>
+        <button class="tab" type="button" data-tab="lore" role="tab" aria-selected="false">余火碑文</button>
+      </div>
+      <div id="codex-body" class="codex-body"></div>
+      <p class="panel-foot">所有技能与被动只通过游戏内里程碑、成就、强敌、Boss 与挑战解锁。</p>
+    </div>
+  </section>
+
+  <!-- ===================== 设置 ===================== -->
+  <section id="panel-settings" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="panel narrow-panel">
+      <div class="panel-head">
+        <div>
+          <p class="kicker">SETTINGS</p>
+          <h2 id="settings-title" class="panel-title">设置</h2>
+        </div>
+        <button class="icon-btn close-x" type="button" data-close-panel aria-label="关闭">✕</button>
+      </div>
+      <div class="setting-list">
+        <label class="setting-row">
+          <span><b>音效</b><small>WebAudio 合成占位音 · 可随时静音</small></span>
+          <input id="setting-sound" class="switch-input" type="checkbox" checked>
+          <span class="switch-ui" aria-hidden="true"></span>
+        </label>
+        <label class="setting-row">
+          <span><b>震动反馈</b><small>受击时调用设备震动（若浏览器支持）</small></span>
+          <input id="setting-haptics" class="switch-input" type="checkbox" checked>
+          <span class="switch-ui" aria-hidden="true"></span>
+        </label>
+        <div class="setting-row setting-row-select" id="setting-ad-mode-wrap">
+          <span><b>广告</b><small>当前版本无广告</small></span>
+          <select id="setting-ad-mode" aria-label="广告设置（当前版本无广告）">
+            <option value="complete">完整观看</option>
+            <option value="fail">模拟加载失败</option>
+            <option value="cancel">模拟中途关闭</option>
+          </select>
+        </div>
+        <p class="panel-note" id="settings-note"></p>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-clear-save" class="btn btn-ghost btn-danger-ghost" type="button">清除本地存档</button>
+        <button id="btn-settings-close" class="btn btn-primary" type="button">完成</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 隐私说明 ===================== -->
+  <section id="panel-privacy" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="privacy-title">
+    <div class="panel wide-panel privacy-panel">
+      <div class="panel-head">
+        <div>
+          <p class="kicker">PRIVACY &amp; DATA</p>
+          <h2 id="privacy-title" class="panel-title">隐私说明说明</h2>
+        </div>
+        <button class="icon-btn close-x" type="button" data-close-panel aria-label="关闭">✕</button>
+      </div>
+          <div class="privacy-grid">
+      <div class="privacy-copy">
+        <h3>我们收集什么？</h3>
+        <p>《烬誓》是纯前端单机离线游戏：<b>没有账号、没有后端、没有任何网络上传，也不接入广告或统计 SDK</b>。游戏进度与设置只保存在当前浏览器的 localStorage 中。</p>
+        <h3>数据与权限</h3>
+        <ul>
+          <li>不收集姓名、手机号、设备标识、位置等个人信息，也不需要输入任何账号信息。</li>
+          <li>不发起网络请求，不加载第三方广告、统计或社交 SDK。</li>
+          <li>进度与设置仅保存在本机；可在“设置 → 清除本地存档”一键删除。</li>
+          <li>当前版本无广告、无内购、无付费内容；所有技能与成就只能通过游戏内游玩解锁。</li>
+        </ul>
+        <h3>你的选择</h3>
+        <p>本版本无需同意广告即可完整游玩与通关。若未来版本新增联网、广告或统计功能，会在更新前修订本说明并重新征得同意。</p>
+        <p class="privacy-status" id="privacy-status">当前版本：单机离线，无广告、无内购、不收集个人信息。</p>
+        <div class="panel-actions ad-only">
+          <button id="btn-privacy-enable" class="btn btn-ghost" type="button">（当前版本无广告）</button>
+          <button id="btn-privacy-disable" class="btn btn-ghost" type="button">（当前版本无广告）</button>
+        </div>
+      </div>
+      <aside class="metrics-card ad-only">
+        <h3>本地数据</h3>
+        <div id="ad-metrics" class="ad-metrics"></div>
+      </aside>
+    </div>
+    </div>
+  </section>
+
+  <!-- ===================== 祭坛 ===================== -->
+  <section id="panel-bonfire" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="bonfire-name">
+    <div class="panel narrow-panel bonfire-panel">
+      <p class="kicker">CHECKPOINT · 余火祭坛</p>
+      <h2 id="bonfire-name" class="panel-title">残火营火</h2>
+      <p id="bonfire-sub" class="panel-desc">灰烬回廊 · 起点</p>
+      <div class="bonfire-rows">
+        <div><span>当前状态</span><b id="bonfire-status">当前重生点</b></div>
+        <div><span>携带余火</span><b id="bonfire-souls">0</b></div>
+        <div><span>淬火强化</span><b id="bonfire-quench-info">Lv.0 / 5 · 需 80 余火</b></div>
+      </div>
+      <div class="panel-actions vertical">
+        <button id="btn-rest" class="btn btn-primary" type="button">
+          <span class="btn-main">休息 · 回满状态并保存</span>
+          <span class="btn-sub">恢复生命/精力/余火露 · 重置普通敌人 · 开启新的祭坛周期</span>
+        </button>
+        <button id="btn-quench" class="btn btn-ghost" type="button">淬火强化（余火 80）</button>
+        <button id="btn-ngplus" class="btn btn-ghost is-hidden" type="button">再燃余火 · 进入新周目</button>
+        <button id="btn-bonfire-close" class="btn btn-ghost btn-quiet" type="button">离开祭坛</button>
+      </div>
+      <p class="panel-note">休息会重置普通敌人与当前祭坛的战斗进度；不会补回已花费的余火。</p>
+    </div>
+  </section>
+
+  <!-- ===================== 碑文 ===================== -->
+  <section id="panel-lore" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="lore-title">
+    <div class="panel narrow-panel lore-panel">
+      <p class="kicker">FRAGMENT OF ASH</p>
+      <h2 id="lore-title" class="panel-title">余火纪事 · 一</h2>
+      <div id="lore-lines" class="lore-lines"></div>
+      <div class="panel-actions">
+        <button id="btn-lore-close" class="btn btn-primary" type="button">把这段余火记在心里</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 操作说明 / 教学 ===================== -->
+  <section id="panel-tutorial" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+    <div class="panel medium-panel tutorial-panel">
+      <p class="kicker">FIELD NOTES</p>
+      <h2 id="tutorial-title" class="panel-title">余火笔记</h2>
+      <p class="panel-desc" id="tutorial-desc">余火将熄。记住这些，然后去把王冠熄灭。</p>
+      <ul id="tutorial-lines" class="tutorial-lines"></ul>
+      <div class="key-grid" aria-label="键位一览">
+        <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> 移动</span>
+        <span><kbd>J</kbd> 轻击（可三连）</span>
+        <span><kbd>K</kbd> 重击</span>
+        <span><kbd>空格</kbd> 闪避（完美闪避返还精力）</span>
+        <span><kbd>L</kbd> 按住格挡 · 命中瞬间按下弹反</span>
+        <span><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd><kbd>F</kbd> 已觉醒技能</span>
+        <span><kbd>H</kbd> 饮用余火露</span>
+        <span><kbd>W</kbd> 祭坛 / 碑文互动</span>
+        <span><kbd>Esc</kbd> 暂停</span>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-tutorial-close" class="btn btn-primary" type="button">踏入余烬</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 胜利 ===================== -->
+  <section id="panel-victory" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+    <div class="panel medium-panel victory-panel">
+      <p class="kicker">THE UNCROWNED HAS FALLEN</p>
+      <h2 id="victory-title" class="panel-title victory-title">无冠者已陨落</h2>
+      <p class="panel-desc" id="victory-sub">空悬的王冠碎成余烬，钟楼第一次听见了寂静。可余火还没烧尽——它在你手里。</p>
+      <div id="victory-stats" class="victory-stats"></div>
+      <div class="victory-unlock-note">
+        <span class="unlock-chip">终式·薪火</span><span class="unlock-chip">余火之心</span><span>已解锁 · 新周目可用</span>
+      </div>
+      <div class="panel-actions">
+        <button id="btn-victory-ngplus" class="btn btn-primary" type="button">
+          <span class="btn-main">再燃余火 · 新周目</span>
+          <span class="btn-sub">Boss 生命 +20% · 敌人伤害 +15% · 保留全部成长</span>
+        </button>
+        <button id="btn-victory-continue" class="btn btn-ghost" type="button">留在王座前厅</button>
+        <button id="btn-victory-title" class="btn btn-ghost btn-quiet" type="button">回到主菜单</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 技能 / 被动 / 挑战解锁 ===================== -->
+  <section id="screen-unlock" class="overlay-screen unlock-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="unlock-name">
+    <div class="unlock-panel">
+      <p class="kicker" id="unlock-kicker">NEW POWER AWAKENED</p>
+      <div class="unlock-glow" aria-hidden="true"></div>
+      <div class="unlock-icon" id="unlock-icon">烬</div>
+      <p class="unlock-kind" id="unlock-kind">主动技能 · 已觉醒</p>
+      <h2 class="unlock-name" id="unlock-name">余烬斩</h2>
+      <p class="unlock-desc" id="unlock-desc"></p>
+      <p class="unlock-reason" id="unlock-reason"></p>
+      <div class="unlock-dots" id="unlock-dots" aria-hidden="true"></div>
+      <button id="btn-unlock-continue" class="btn btn-primary btn-xl" type="button">
+        <span class="btn-main">继续战斗</span>
+        <span class="btn-sub" id="unlock-continue-sub">按 Esc 或点击继续</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================== 通用确认 ===================== -->
+  <div id="modal-confirm" class="overlay-screen confirm-screen is-hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="panel narrow-panel">
+      <p class="kicker">CONFIRM</p>
+      <h2 id="confirm-title" class="panel-title">确认</h2>
+      <p id="confirm-text" class="panel-desc"></p>
+      <div class="panel-actions">
+        <button id="btn-confirm-cancel" class="btn btn-ghost" type="button">再想想</button>
+        <button id="btn-confirm-ok" class="btn btn-primary" type="button">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 首次隐私说明同意 ===================== -->
+  <div id="modal-consent" class="overlay-screen consent-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+    <div class="panel consent-panel">
+      <p class="kicker">BEFORE YOU ENTER</p>
+      <h2 id="consent-title" class="panel-title">隐私说明</h2>
+      <p class="panel-desc">本游戏为单机离线版本：不收集个人信息、不联网、无广告、无内购。</p>
+      <div class="consent-actions">
+        <button id="btn-consent-yes" class="btn btn-primary" type="button"><span class="btn-main">开始游戏</span></button>
+        <button id="btn-consent-no" class="btn btn-ghost" type="button"><span class="btn-main">开始游戏</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <!-- 竖屏提示 -->
+  <div id="rotate-gate" class="rotate-gate is-hidden" role="alert">
+    <div class="rotate-icon" aria-hidden="true">▭</div>
+    <h2>请横屏游玩</h2>
+    <p>《烬誓》为横屏动作游戏。请旋转设备；桌面端请拉宽窗口。</p>
+  </div>
+
+  <!-- 启动失败提示 -->
+  <div id="fatal-error" class="fatal-error is-hidden" role="alert">
+    <h2>余火未能点燃</h2>
+    <p id="fatal-error-text">游戏启动失败，请刷新页面重试。</p>
+  </div>
+</div>
+
+<noscript>
+  <div class="noscript">《烬誓 ASHEN VOW》需要启用 JavaScript 才能运行。</div>
+</noscript>
+
+<!-- 经典脚本按依赖顺序加载：无需构建，file:// 与静态服务器均可运行 -->
+<script src="src/config.js"></script>
+<script src="src/render/pixel-font.js"></script>
+<script src="src/game/fx.js"></script>
+<script src="src/core/analytics.js"></script>
+<script src="src/core/storage.js"></script>
+<script src="src/core/progression.js"></script>
+<script src="src/core/ads.js"></script>
+<script src="src/core/revive-fsm.js"></script>
+<script src="src/game/boss-ai.js"></script>
+<script src="src/game/enemies.js"></script>
+<script src="src/game/player.js"></script>
+<script src="src/game/game.js"></script>
+<script src="src/audio/audio.js"></script>
+<script src="src/render/pixel-art.js"></script>
+<script src="src/render/renderer.js"></script>
+<script src="src/ui/input.js"></script>
+<script src="src/ui/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+{
+  "ok": true,
+  "dry_run": true,
+  "data": {
+    "operationId": "saveChanges",
+    "request": {
+      "method": "POST",
+      "url": "https://api.tapapis.cn/developer/app/v1/save-changes?app_id=1187769\u0026developer_id=590839",
+      "headers": {
+        "Accept-Language": [
+          "zh-CN"
+        ],
+        "Idempotency-Key": [
+          "\u003credacted\u003e"
+        ]
+      },
+      "body": {
+        "changes": [
+          {
+            "expected": "「橘星工作室」的游戏",
+            "field_id": "title",
+            "value": "烬誓"
+          },
+          {
+            "expected": "casual",
+            "field_id": "category",
+            "value": "action"
+          },
+          {
+            "expected": null,
+            "field_id": "description",
+            "value": "《烬誓》是一款横屏像素风魂类动作 H5 单机游戏。在余火将熄的残城里，探索灰烬回廊、断誓长桥与王座前厅，用弹反、闪避与四式战技迎战强敌，直到走到无冠者面前。\n\n【战斗】\n轻击三连、重击、闪避无敌帧、格挡与弹反。看准敌人前摇按下格挡即可弹反，制造破绽并强化下一次攻击；精力管理、距离判断与反击时机决定生死。\n\n【成长】\n击败精英灰铠哨兵、打出十连击、首次击败 Boss 与累计弹反，可觉醒余烬斩、影袭、归烬·天陨、终式·薪火四式战技，以及余火之心、逆火之躯、识破之眼三枚余火印记，共 9 项成就。所有技能、被动与成就都只能靠游戏内游玩解锁。\n\n【世界】\n三座余火祭坛、三处余火碑文、余火掉落与回收、淬火强化、余火殿堂，以及击败无冠者后开启的更强新周目。两阶段 Boss 无冠者拥有多套近战与范围招式，二阶段会更凶悍。\n\n【体验】\n横屏触屏与键盘均可游玩，进度与设置只保存在本机，离线可玩。首版无广告、无内购、无账号、无联网、无付费内容；游戏内容为像素风奇幻战斗，不含血腥表现。"
+          },
+          {
+            "expected": {
+              "info": {
+                "format": "png",
+                "height": 512,
+                "image_ave": {
+                  "rgb": "0xace9ed"
+                },
+                "size": 73543,
+                "width": 512
+              },
+              "url": "https://img-tc.tapimg.com/market/images/ef4719159691d7db73760cadfc67eac4.png"
+            },
+            "field_id": "icon",
+            "value": {
+              "info": {
+                "format": "png",
+                "height": 512,
+                "image_ave": {
+                  "rgb": "0x000000"
+                },
+                "size": 226188,
+                "width": 512
+              },
+              "url": "https://img-tc.tapimg.com/market/images/abdd4e75e5fc5e92f2af78c6688369cf.png"
+            }
+          },
+          {
+            "expected": null,
+            "field_id": "author_name",
+            "value": "橘星工作室"
+          },
+          {
+            "expected": null,
+            "field_id": "publisher_name",
+            "value": "橘星工作室"
+          },
+          {
+            "expected": null,
+            "field_id": "developer_message",
+            "value": "来自橘星工作室：这是我们在《消消星球》之后的一次新尝试——把“看招、弹反、再反击”的紧张感装进一块横屏像素世界。首版可以完整通关，包含精英、两阶段 Boss、四式战技与三枚被动；无广告、无内购、离线可玩，所有成长都只能靠游玩获得。欢迎在论坛告诉我们你的卡关点、通关用时与想法。"
+          },
+          {
+            "expected": null,
+            "field_id": "promotion_material_type",
+            "value": "BANNER_4"
+          },
+          {
+            "expected": null,
+            "field_id": "promotion_text",
+            "value": "横屏像素动作，弹反与四式战技讨伐无冠者"
+          }
+        ]
+      }
+    }
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

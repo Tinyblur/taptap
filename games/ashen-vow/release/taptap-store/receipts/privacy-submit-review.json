@@ -1,0 +1,50 @@
+{
+  "ok": true,
+  "data": {
+    "handoff": {
+      "stage": "mini_app_privacy_progress",
+      "userActionRequired": false,
+      "userActionSummary": "本次提交受理时，“不处理个人信息”的声明已进入审核。当时线上尚未设置隐私声明。可运行以下命令查询最新进度。\ntaptap-cli --profile default qualification get-privacy-progress --dev-id 590839 --app-id 1187769",
+      "nextActions": [
+        {
+          "id": "get-mini-app-privacy-progress",
+          "label": "查询隐私声明审核进度",
+          "requiresConfirmation": false
+        }
+      ]
+    },
+    "result": {
+      "audit_id": 39832,
+      "confirmation_guarantee": "preflight_only_no_atomic_cas",
+      "contacts_saved": false,
+      "effective_state": "not_set",
+      "no_processing": true,
+      "personal_data_count": 0,
+      "retention_saved": false,
+      "review_state": "reviewing",
+      "sdk_count": 0,
+      "snapshot": "b162b28bd5cf0ba0a321cc516125fe179f87a03aaba07037e949241c4cf6afb4",
+      "submit_blockers": [
+        "saved_editable_draft_required"
+      ],
+      "withdraw_blockers": []
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  },
+  "_notice": {
+    "package_comparison": {
+      "requested_version_id": 906782,
+      "bound_version_id": 906782,
+      "revision": 1540802,
+      "binding_source": "draft",
+      "state": "matched"
+    }
+  }
+}

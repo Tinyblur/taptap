@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "package_id": "906782",
+      "revision": 1540802,
+      "status": "updated",
+      "version_id": "1540802"
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

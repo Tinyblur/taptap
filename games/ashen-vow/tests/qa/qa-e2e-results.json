@@ -1,0 +1,2395 @@
+{
+  "startedAt": "2026-12-20T16:07:22.079Z",
+  "node": "v24.22.0",
+  "platform": "darwin arm64",
+  "sessions": [],
+  "results": [
+    {
+      "id": "E2E-A1",
+      "title": "A1 启动与无外网：__ASHEN_READY__、bootMs、无异常/console error、全部请求为本地静态资源",
+      "status": "passed",
+      "durationMs": 1,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "window.__ASHEN_READY__===true 且 AshenVow 可读",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "bootMs < 3000（实测见 detail）",
+          "ok": true,
+          "detail": "{\"bootMs\":93}"
+        },
+        {
+          "name": "无未捕获页面异常（pageErrors 为空）",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "name": "无 console error",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "name": "全部网络请求都是本机静态资源（无外网请求）",
+          "ok": true,
+          "detail": "{\"total\":20,\"bad\":[]}"
+        },
+        {
+          "name": "无任何外网 http(s) 请求 / 后端调用",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "name": "Performance 资源条目也全部为本机静态资源",
+          "ok": true,
+          "detail": "{\"count\":19,\"badRes\":[]}"
+        },
+        {
+          "name": "请求仅为 html/css/js 静态文件（无 /api 等后端调用）",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "name": "无启动失败提示（#fatal-error 隐藏）",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": [
+        {
+          "name": "bootMs(ms)",
+          "detail": "93"
+        },
+        {
+          "name": "请求数",
+          "detail": "20"
+        }
+      ]
+    },
+    {
+      "id": "E2E-A2",
+      "title": "A2 首次同意弹窗：两个等权按钮、未选择不能进入、Esc/遮罩不可绕过、拒绝后 adProvider=none",
+      "status": "passed",
+      "durationMs": 1169,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "首次进入 consentOpen=true",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "#modal-consent 可见",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "标题=隐私与广告说明",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "按钮1 含「同意并启用激励广告」",
+          "ok": true,
+          "detail": "同意并启用激励广告 仅在你主动点击时播放本地测试广告"
+        },
+        {
+          "name": "按钮2 含「仅游玩（不启用广告）」",
+          "ok": true,
+          "detail": "仅游玩（不启用广告） 完整体验游戏，死亡后正常回祭坛"
+        },
+        {
+          "name": "两个同意按钮都可见且尺寸等权",
+          "ok": true,
+          "detail": "{\"yes\":[285,56],\"no\":[285,56]}"
+        },
+        {
+          "name": "两个同意按钮都在视口内",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "同意说明包含「拒绝不影响通关」「不自动播放/不强制」",
+          "ok": true,
+          "detail": "BEFORE YOU ENTER 隐私与广告说明 在踏入余烬之前，请先了解这款单机原型如何处理你的数据与广告。 纯本地运行：没有后端、账号与联网上传；进度、设置与埋点只存于当前浏览器。 广告是可选的：只在你死亡后主动点击时播放激励视频（当前"
+        },
+        {
+          "name": "未选择前触发主按钮无法进入游戏",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "Esc 不能绕过同意弹窗",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "点击遮罩空白处不能绕过同意弹窗",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "拒绝后 consentOpen=false 且弹窗隐藏",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "拒绝后 save.consent==='declined'",
+          "ok": true,
+          "detail": "declined"
+        },
+        {
+          "name": "拒绝后 adProvider==='none' 且未初始化 adService",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "拒绝后标题可正常进入（scene=title/mode=title）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "拒绝不写入任何广告请求（ads 全 0）",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-A3",
+      "title": "A3 标题界面（无存档）：主按钮=踏入余烬、#btn-new-game 隐藏、无溢出、按钮在视口内（1280×720）",
+      "status": "passed",
+      "durationMs": 163,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "无存档主按钮文案=踏入余烬",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "#btn-new-game 隐藏",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "标题无横向溢出",
+          "ok": true,
+          "detail": "{\"scrollWidth\":1280,\"innerWidth\":1280}"
+        },
+        {
+          "name": "标题无纵向溢出",
+          "ok": true,
+          "detail": "{\"scrollHeight\":720,\"innerHeight\":720}"
+        },
+        {
+          "name": "标题所有可见按钮都在视口内",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "name": "标题含余火殿堂/设置/隐私与广告入口",
+          "ok": true,
+          "detail": "[\"btn-primary\",\"codex\",\"settings\",\"privacy\",\"privacy\"]"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B4a",
+      "title": "B4a 新游戏/教学/真实键盘移动/真实 J 轻击命中并击杀烬骸、增长余火",
+      "status": "passed",
+      "durationMs": 3451,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "新游戏首次出现 #panel-tutorial",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "教学标题=余火笔记且列出键位",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "点击教学按钮进入可操作状态",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "教学已读写入存档",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "真实键盘 D 使 x 增加（约 98px/s）",
+          "ok": true,
+          "detail": "{\"x0\":112,\"x1\":154.5}"
+        },
+        {
+          "name": "松开 D 后停止移动（input.down.right=false）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "测试布置：玩家站到烬骸旁（可被轻击命中）",
+          "ok": true,
+          "detail": "{\"uid\":\"e_husk_1\",\"type\":\"husk\",\"x\":377.13379999999944,\"hp\":46,\"maxHp\":46,\"px\":347.13379999999944,\"dead\":false}"
+        },
+        {
+          "name": "真实 J 轻击对烬骸造成 13~22 伤害",
+          "ok": true,
+          "detail": "{\"before\":46,\"after\":{\"hp\":25,\"dead\":false}}"
+        },
+        {
+          "name": "真实 J 连击击杀烬骸",
+          "ok": true,
+          "detail": "{\"dead\":true,\"hp\":0,\"px\":364.9000000000001,\"mode\":\"playing\",\"overlay\":null,\"unlock\":false,\"skills\":[\"ember_slash\"],\"kills\":1,\"souls\":18}"
+        },
+        {
+          "name": "击杀后 kills=1 且余火 +18",
+          "ok": true,
+          "detail": "{\"kills\":1,\"souls\":18,\"earned\":18,\"hudSouls\":\"18\",\"ach\":[\"first_blood\"],\"mode\":\"playing\",\"overlay\":null,\"unlock\":false}"
+        },
+        {
+          "name": "HUD #soul-count 显示 18",
+          "ok": true,
+          "detail": "18"
+        },
+        {
+          "name": "解锁成就 first_blood（无广告参与）",
+          "ok": true,
+          "detail": "[\"first_blood\"]"
+        },
+        {
+          "name": "普通击杀不弹出技能解锁面板",
+          "ok": true,
+          "detail": "{\"overlay\":null,\"mode\":\"playing\"}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B4b",
+      "title": "B4b 真实键盘：空格闪避耗精力、按住 L 格挡/弹反、K 重击、H 饮药",
+      "status": "passed",
+      "durationMs": 3134,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "空格进入闪避状态",
+          "ok": true,
+          "detail": "dodge"
+        },
+        {
+          "name": "闪避消耗精力约 18",
+          "ok": true,
+          "detail": "82"
+        },
+        {
+          "name": "闪避产生位移（朝面向方向）",
+          "ok": true,
+          "detail": "{\"before\":365,\"after\":377}"
+        },
+        {
+          "name": "闪避结束回到可操作状态",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "按住 L 进入格挡且弹反窗口内受击判定为 parried",
+          "ok": true,
+          "detail": "{\"outcome\":\"parried\",\"parries\":1,\"bossParry\":0,\"counterTimer\":1.25,\"enemyState\":\"stagger\",\"stamina\":100,\"hp\":100,\"unlock\":false,\"queue\":[],\"name\":\"余烬斩\",\"passives\":[],\"skills\":[\"ember_slash\"],\"ach\":[\"first_blood\"],\"milestones\":{\"awaken\":true},\"overlay\":null,\"mode\":\"playing\",\"waitMs\":14}"
+        },
+        {
+          "name": "弹反计数 +1 并获得反击窗口（counterTimer≈1.25）",
+          "ok": true,
+          "detail": "{\"before\":0,\"after\":1,\"counterTimer\":1.25}"
+        },
+        {
+          "name": "弹反使敌人进入硬直",
+          "ok": true,
+          "detail": "stagger"
+        },
+        {
+          "name": "弹反回复精力（不超上限 100）",
+          "ok": true,
+          "detail": "{\"sta\":100,\"hp\":100}"
+        },
+        {
+          "name": "超过弹反窗口的按住 L 为普通格挡（outcome=blocked）",
+          "ok": true,
+          "detail": "{\"outcome\":\"blocked\",\"sta\":89,\"hp\":98,\"pstate\":\"guard\"}"
+        },
+        {
+          "name": "格挡消耗精力约 11 且承受少量削血（hp=98）",
+          "ok": true,
+          "detail": "{\"outcome\":\"blocked\",\"sta\":89,\"hp\":98,\"pstate\":\"guard\"}"
+        },
+        {
+          "name": "松开 L 后脱离格挡",
+          "ok": true,
+          "detail": "{\"state\":\"idle\",\"down\":{\"right\":false,\"light\":false,\"dodge\":false,\"guard\":false}}"
+        },
+        {
+          "name": "真实 K 重击造成 ≥32 伤害",
+          "ok": true,
+          "detail": "{\"before\":900,\"after\":852}"
+        },
+        {
+          "name": "重击消耗精力 22（扣减后 76~80）",
+          "ok": true,
+          "detail": "78"
+        },
+        {
+          "name": "真实 H 饮药：0.5s 后回复 40 生命并消耗 1 瓶",
+          "ok": true,
+          "detail": "{\"hp\":80,\"flasks\":2,\"used\":1,\"state\":\"idle\"}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B5",
+      "title": "B5 祭坛（CP2）：真实 W 交互 → 关闭不重置 → 休息保存 checkpointIndex=1/满状态/周期清零",
+      "status": "passed",
+      "durationMs": 1033,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "靠近 CP2 出现交互提示（标签=断桥祭坛）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "真实 W 打开 #panel-bonfire",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "祭坛面板标题=断桥祭坛",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "面板正确显示尚未设为重生点",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "#btn-rest 文案含「休息」与「回满状态并保存」",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "不点休息关闭面板：checkpointIndex / cycleId / rests / 余火均不变",
+          "ok": true,
+          "detail": "{\"cp\":0,\"cycle\":1,\"rests\":0}"
+        },
+        {
+          "name": "关闭面板后恢复实时可操作（未暂停）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "点击 #btn-rest 后关闭面板并回到游戏",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "休息后 checkpointIndex=1",
+          "ok": true,
+          "detail": "1"
+        },
+        {
+          "name": "休息后 ads.checkpointCycleRevives=0 且 bossReviveUsed=0",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":0,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "休息后 checkpointCycleId 递增（开启新祭坛周期）",
+          "ok": true,
+          "detail": "{\"before\":1,\"after\":2}"
+        },
+        {
+          "name": "休息后玩家在 CP2 重生点满状态（x=678, hp 满, 精力 100, 药瓶 3）",
+          "ok": true,
+          "detail": "{\"x\":678,\"hp\":100,\"maxHp\":100,\"sta\":100,\"flasks\":3,\"rests\":1,\"souls\":18,\"ach\":[\"first_blood\",\"first_rest\"],\"cycle\":2}"
+        },
+        {
+          "name": "休息后 stats.rests=1 且余火 18 未丢失",
+          "ok": true,
+          "detail": "{\"rests\":1,\"souls\":18}"
+        },
+        {
+          "name": "休息解锁成就 first_rest",
+          "ok": true,
+          "detail": "[\"first_blood\",\"first_rest\"]"
+        },
+        {
+          "name": "休息后进度已写入 localStorage（ashen_vow_save_v1）",
+          "ok": true,
+          "detail": "{\"cp\":1,\"rests\":1}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-C17a",
+      "title": "C17a 拒绝同意后死亡：复活/守护按钮禁用并说明未开启广告，无广告覆盖层，可放弃回祭坛且无惩罚",
+      "status": "passed",
+      "durationMs": 1955,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：低血量玩家贴近烬骸，由真实敌人挥砍击杀",
+          "ok": true,
+          "detail": "{\"killerX\":360.3324000000001,\"px\":330.3324000000001,\"hp\":5}"
+        },
+        {
+          "name": "死亡弹窗可见且标题=余火已熄",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "#btn-revive 禁用",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "#revive-reason 说明未开启广告",
+          "ok": true,
+          "detail": "未开启广告，可正常回祭坛继续。"
+        },
+        {
+          "name": "data-reason=no_consent",
+          "ok": true,
+          "detail": "no_consent"
+        },
+        {
+          "name": "#btn-drop-protect 可见（携带 18 余火）但禁用并说明未开启广告",
+          "ok": true,
+          "detail": "{\"hidden\":false,\"disabled\":true,\"reason\":\"未开启广告，可正常回祭坛继续。\"}"
+        },
+        {
+          "name": "adProvider=none 且无 Mock 广告覆盖层、adBusy=false",
+          "ok": true,
+          "detail": "{\"provider\":\"none\",\"mockOverlay\":false}"
+        },
+        {
+          "name": "死亡弹窗出现瞬间按钮处于防误触禁用状态",
+          "ok": true,
+          "detail": "{\"disabledAtDeath\":true}"
+        },
+        {
+          "name": "死亡结算页正常（fsm=OFFER_REVIVE，携带余火 18）",
+          "ok": true,
+          "detail": "{\"fsm\":\"OFFER_REVIVE\",\"deathSouls\":\"18 余火\"}"
+        },
+        {
+          "name": "点击禁用的复活按钮不会触发广告/复活",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "拒绝广告路线未产生任何广告点击/请求埋点",
+          "ok": true,
+          "detail": "[\"session_start\",\"consent_set\",\"zone_enter\",\"game_start\",\"enemy_kill\",\"achievement_unlock\",\"zone_enter\",\"checkpoint_rest\",\"achievement_unlock\",\"player_death\",\"ad_offer_show\",\"ad_offer_show\"]"
+        },
+        {
+          "name": "点击 #btn-give-up 回到 CP2 祭坛",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"cp\":1,\"x\":678}"
+        },
+        {
+          "name": "回祭坛后满状态（hp/精力/药瓶）",
+          "ok": true,
+          "detail": "{\"hp\":100,\"sta\":100,\"flasks\":3}"
+        },
+        {
+          "name": "携带余火变为余火堆留在死亡处，progress.souls=0",
+          "ok": true,
+          "detail": "{\"corpse\":{\"x\":310.3324000000001,\"souls\":18,\"zone\":\"灰烬回廊\"},\"souls\":0}"
+        },
+        {
+          "name": "不看广告无额外资源惩罚（totalSoulsEarned 仍 18、kills 仍 1）",
+          "ok": true,
+          "detail": "{\"earned\":18,\"kills\":1}"
+        },
+        {
+          "name": "未产生任何广告请求/复活计数",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":0,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "放弃后推进到新检查点周期之外无副作用（checkpointIndex=1, cycleId 保持）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "死亡/回祭坛进度已保存到 localStorage",
+          "ok": true,
+          "detail": "{\"corpse\":{\"x\":310.3324000000001,\"souls\":18,\"zone\":\"灰烬回廊\"},\"cp\":1}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B6",
+      "title": "B6 余火殿堂 #btn-codex-hud：四 tab 切换、已解锁/未解锁展示、碑文、Esc 关闭恢复游戏、无「看广告解锁」文案",
+      "status": "passed",
+      "durationMs": 1177,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "点击 HUD 殿堂按钮打开 #panel-codex 且游戏暂停",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "四个 tab 齐全：主动技能/余火印记/成就/余火碑文",
+          "ok": true,
+          "detail": "[{\"tab\":\"skills\",\"text\":\"主动技能\"},{\"tab\":\"passives\",\"text\":\"余火印记\"},{\"tab\":\"achievements\",\"text\":\"成就\"},{\"tab\":\"lore\",\"text\":\"余火碑文\"}]"
+        },
+        {
+          "name": "主动技能 tab：4 张卡，1 已觉醒（余烬斩）+ 3 未觉醒",
+          "ok": true,
+          "detail": "[\"余烬斩:已觉醒\",\"影袭:未觉醒\",\"归烬·天陨:未觉醒\",\"终式·薪火:未觉醒\"]"
+        },
+        {
+          "name": "未觉醒技能展示解锁条件（仅游戏内来源）",
+          "ok": true,
+          "detail": "[\"解锁条件：击败精英「灰铠哨兵」\",\"解锁条件：成就「十连余火」：单次连击达到 10\",\"解锁条件：首次击败 Boss「无冠者·厄瑞波斯」后解锁（新周目/再战可用）\"]"
+        },
+        {
+          "name": "余火印记 tab：3 张未解锁被动 + 逆火试炼进度 0 / 2",
+          "ok": true,
+          "detail": "{\"cards\":[\"余火之心\",\"逆火之躯\",\"识破之眼\"],\"challenge\":\"试炼 · 逆火试炼：在单场无冠者 Boss 战中成功弹反 2 次，解锁被动「逆火之躯」。 当前进度：0 / 2\"}"
+        },
+        {
+          "name": "成就 tab：9 条成就，first_blood/first_rest 已达成",
+          "ok": true,
+          "detail": "[\"初次熄灭first_blood:1/1\",\"余火小憩first_rest:1/1\",\"于无影处perfect_dodge_1:0/1\",\"十连余火combo_10:4/10\",\"以守为攻parry_3:1/3\",\"断桥守卫elite_sentinel:0/1\",\"无冠者终焉boss_slayer:0/1\",\"拾烬者lore_3:0/3\",\"炉火纯青quench_3:0/3\"]"
+        },
+        {
+          "name": "成就进度展示数值（1/1 等）",
+          "ok": true,
+          "detail": "[\"1/1\",\"1/1\",\"0/1\",\"4/10\",\"1/3\",\"0/1\",\"0/1\",\"0/3\",\"0/3\"]"
+        },
+        {
+          "name": "余火碑文 tab：3 处碑文均未解锁并显示占位",
+          "ok": true,
+          "detail": "[{\"cls\":\"lore-row is-locked\",\"title\":\"未发现的余火碑文\"},{\"cls\":\"lore-row is-locked\",\"title\":\"未发现的余火碑文\"},{\"cls\":\"lore-row is-locked\",\"title\":\"未发现的余火碑文\"}]"
+        },
+        {
+          "name": "殿堂文案：技能/被动只来自游戏内，广告不出售永久技能或数值",
+          "ok": true,
+          "detail": "成就 余火碑文 未发现的余火碑文在残城的某个角落，还有一段没说完的誓约。未发现的余火碑文在残城的某个角落，还有一段没说完的誓约。未发现的余火碑文在残城的某个角落，还有一段没说完的誓约。 所有技能与被动只通过游戏内里程碑、成就、强敌、Boss 与挑战解锁；广告不出售永久技能或数值。"
+        },
+        {
+          "name": "殿堂无「看广告解锁技能」类文案",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "Esc 关闭殿堂并恢复游戏",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B7",
+      "title": "B7 暂停（Esc/#btn-pause/P）、设置音效/震动/ad-mode 可改并写入存档、关闭后恢复",
+      "status": "passed",
+      "durationMs": 2040,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "Esc 打开 #screen-pause 并暂停",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "暂停 → 设置：打开 #panel-settings",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "设置面板含音效/震动开关与本地广告模拟选择",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "点击音效开关：save.settings.sound 取反",
+          "ok": true,
+          "detail": "{\"before\":true,\"after\":false}"
+        },
+        {
+          "name": "音效开关同步到音频系统与按钮状态",
+          "ok": true,
+          "detail": "{\"audioEnabled\":false,\"btn\":\"静\"}"
+        },
+        {
+          "name": "点击震动开关：save.settings.haptics 取反",
+          "ok": true,
+          "detail": "{\"before\":true,\"after\":false}"
+        },
+        {
+          "name": "#setting-ad-mode 改为 fail 写入存档（declined 路线尚无广告服务，service=null 属预期）",
+          "ok": true,
+          "detail": "{\"saved\":\"fail\",\"service\":null}"
+        },
+        {
+          "name": "设置变更已写入 localStorage（sound/haptics/adSimMode）",
+          "ok": true,
+          "detail": "{\"sound\":false,\"haptics\":false,\"adSimMode\":\"fail\"}"
+        },
+        {
+          "name": "#setting-ad-mode 改回 complete 生效",
+          "ok": true,
+          "detail": "{\"saved\":\"complete\",\"service\":null}"
+        },
+        {
+          "name": "设置「完成」关闭面板后恢复游戏（overlay=null, mode=playing, 未暂停）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "#btn-pause 按钮打开暂停",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "#btn-resume 关闭暂停恢复游戏",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "P 键暂停",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "P 键再次按下恢复",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B8a",
+      "title": "B8a 本地存档：刷新页面 → 标题「继续旅程」/#btn-new-game，回到 CP2 并保留余火堆/成就/统计/设置",
+      "status": "passed",
+      "durationMs": 926,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "刷新前 localStorage 存在 ashen_vow_save_v1",
+          "ok": true,
+          "detail": "{\"cp\":1}"
+        },
+        {
+          "name": "刷新后无页面异常/console error",
+          "ok": true,
+          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
+        },
+        {
+          "name": "刷新后不弹同意窗（consent=declined 已持久化）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "有存档时主按钮=继续旅程",
+          "ok": true,
+          "detail": "继续旅程"
+        },
+        {
+          "name": "#btn-new-game 在有存档时可见",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "主按钮副标题展示检查点/周目/余火",
+          "ok": true,
+          "detail": "断桥祭坛 · 灰烬回廊 · 第 1 周目 · 余火 0"
+        },
+        {
+          "name": "save-summary 展示技能/成就进度",
+          "ok": true,
+          "detail": "本地存档已就绪：断桥祭坛 · 已觉醒 1 / 4 战技 · 成就 2 / 9"
+        },
+        {
+          "name": "点击继续旅程直接进入游戏（教学已读，不重复弹出）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "继续旅程回到对应检查点 CP2 重生点（x=678）",
+          "ok": true,
+          "detail": "{\"cp\":1,\"x\":678}"
+        },
+        {
+          "name": "保留余火堆（死亡处的 18 余火）与余火/统计",
+          "ok": true,
+          "detail": "{\"corpse\":{\"x\":310.3324000000001,\"souls\":18,\"zone\":\"灰烬回廊\"},\"stats\":{\"kills\":1,\"deaths\":1,\"rests\":1,\"parries\":1,\"perfectDodges\":0,\"maxCombo\":4,\"adRevives\":0,\"adDropProtects\":0,\"playTimeSec\":5,\"bossAttempts\":0,\"bossDefeats\":0,\"quenchCount\":0,\"totalSoulsEarned\":18,\"flasksUsed\":1,\"hitsTaken\":1}}"
+        },
+        {
+          "name": "保留成就（first_blood/first_rest）与技能（ember_slash）",
+          "ok": true,
+          "detail": "{\"ach\":[\"first_blood\",\"first_rest\"],\"skills\":[\"ember_slash\"]}"
+        },
+        {
+          "name": "保留设置（sound=true, haptics=false）",
+          "ok": true,
+          "detail": "{\"sound\":true,\"haptics\":false}"
+        },
+        {
+          "name": "刷新后无异常/console error",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": [
+        {
+          "name": "刷新到 __ASHEN_READY__ 耗时 ms",
+          "detail": "18"
+        }
+      ]
+    },
+    {
+      "id": "E2E-B8b",
+      "title": "B8b 清档：#btn-clear-save 经确认取消/确认 → 清 localStorage 并回到首次同意流程",
+      "status": "passed",
+      "durationMs": 1448,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "点击 #btn-clear-save 打开确认弹窗",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "确认文案说明会清除进度/技能/成就/广告计数/埋点并回到首次同意",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "取消确认：弹窗关闭、存档仍在",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "确认清除后回到首次同意流程（consentOpen=true 且弹窗可见）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "清档后 save.consent=null / 进度未开始",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "清档后 localStorage 存档键被删除",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "清档后标题回到「踏入余烬」且隐藏 #btn-new-game",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "重新选择同意：consent=granted 且 adProvider=mock",
+          "ok": true,
+          "detail": "{\"consent\":\"granted\",\"provider\":\"mock\"}"
+        },
+        {
+          "name": "重新同意后 mock 广告服务可用",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-C10",
+      "title": "C10 死亡弹窗文案与防误触：余火已熄/观看广告复活/放弃并回祭坛、瞬时禁用 ~450ms、焦点不在广告按钮、无自动播放",
+      "status": "passed",
+      "durationMs": 2800,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：真实 J 击杀烬骸获得 18 余火",
+          "ok": true,
+          "detail": "{\"dead\":true,\"souls\":18,\"kills\":1}"
+        },
+        {
+          "name": "测试布置：低血量玩家贴近烬骸，由真实敌人挥砍击杀",
+          "ok": true,
+          "detail": "{\"killerX\":602.8337999999987,\"px\":572.8337999999987,\"hp\":5}"
+        },
+        {
+          "name": "死亡弹窗出现瞬间 #btn-revive 处于禁用（防误触）",
+          "ok": true,
+          "detail": "{\"tDead\":4134.300000011921,\"tArmed\":0,\"armAt\":1797782861906,\"deathAt\":1797782861461,\"armedAt\":0,\"disabledAtDeath\":true,\"focusAtDeath\":\"BODY\",\"adBusyAtDeath\":false,\"overlayAtDeath\":false}"
+        },
+        {
+          "name": "死亡弹窗出现瞬间无自动广告覆盖层、adBusy=false",
+          "ok": true,
+          "detail": "{\"tDead\":4134.300000011921,\"tArmed\":0,\"armAt\":1797782861906,\"deathAt\":1797782861461,\"armedAt\":0,\"disabledAtDeath\":true,\"focusAtDeath\":\"BODY\",\"adBusyAtDeath\":false,\"overlayAtDeath\":false}"
+        },
+        {
+          "name": "死亡弹窗 instant：标题「余火已熄」",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "按钮文案：#btn-revive 含「观看广告复活」",
+          "ok": true,
+          "detail": "AD 观看广告复活 恢复 50% 生命 + 满精力，原地复活并获得 1.5 秒无敌 · 已击败的小怪不会重生"
+        },
+        {
+          "name": "按钮文案：#btn-give-up 为「放弃并回祭坛」",
+          "ok": true,
+          "detail": "放弃并回祭坛 余火会留在倒下的地方，可再次前往回收"
+        },
+        {
+          "name": "按钮文案：#btn-drop-protect 含「观看广告 · 守护余火」（携带 18 余火）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "无自动播放/强制倒计时：deathArmed=false 且 mode=dead、mock 覆盖层不存在",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "死亡瞬间默认焦点不在广告按钮上",
+          "ok": true,
+          "detail": "BODY"
+        },
+        {
+          "name": "防误触禁用时长约 450ms（实测 380~650ms）",
+          "ok": true,
+          "detail": "{\"measuredMs\":452,\"fromDeathEventMs\":7}"
+        },
+        {
+          "name": "约 450ms 后 #btn-revive 可点（enabled）",
+          "ok": true,
+          "detail": "{\"disabled\":false,\"eligibility\":{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}}"
+        },
+        {
+          "name": "死亡页展示携带余火 18 与 0 / 2 旅程复活计数",
+          "ok": true,
+          "detail": "{\"souls\":\"18 余火\",\"revives\":\"0 / 2\"}"
+        },
+        {
+          "name": "死亡时余火已落盘为余火堆且 progress.souls=0",
+          "ok": true,
+          "detail": "{\"corpse\":{\"x\":552.8337999999987,\"souls\":18,\"zone\":\"灰烬回廊\"},\"souls\":0}"
+        },
+        {
+          "name": "死亡页出现时未发起任何广告请求（lastRequestAt 保持测试前回拨值，计数全 0）",
+          "ok": true,
+          "detail": "{\"before\":1797782679284,\"ads\":{\"lastRequestAt\":1797782679284,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "放弃回祭坛：CP0 满状态，旧余火堆留在死亡处（18）",
+          "ok": true,
+          "detail": "{\"x\":112,\"corpse\":{\"x\":552.8337999999987,\"souls\":18,\"zone\":\"灰烬回廊\"},\"deathX\":552.8337999999987}"
+        }
+      ],
+      "notes": [
+        {
+          "name": "arming 实测（首次检测到 dead → deathArmed）ms",
+          "detail": "452"
+        },
+        {
+          "name": "arming 实测（onDeath 事件 + 450ms 计划值）Δ ms",
+          "detail": "7"
+        }
+      ]
+    },
+    {
+      "id": "E2E-C11",
+      "title": "C11 复活成功（完整观看）：Mock 覆盖层/倒计时/领取 → HP=50%maxHp、精力满、1.5s 无敌、原位、次数+1、余火与旧余火堆恢复",
+      "status": "passed",
+      "durationMs": 4572,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：再真实击杀一只烬骸，携带余火 18",
+          "ok": true,
+          "detail": "{\"dead\":true,\"souls\":18}"
+        },
+        {
+          "name": "测试布置：在 x=900 死亡（保留旧余火堆）",
+          "ok": true,
+          "detail": "{\"px\":900,\"hp\":0,\"outcome\":\"dead\",\"state\":\"dead\",\"enemy\":\"acolyte\",\"bossActive\":false}"
+        },
+        {
+          "name": "死亡时保存 oldCorpse 并在死亡处生成新余火堆（18）",
+          "ok": true,
+          "detail": "{\"pd\":{\"x\":900,\"carriedSouls\":18,\"oldCorpse\":{\"x\":552.8337999999987,\"souls\":18,\"zone\":\"灰烬回廊\"},\"newCorpse\":{\"x\":900,\"souls\":18,\"zone\":\"灰烬回廊\"},\"bossActive\":false},\"corpse\":{\"x\":900,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "复活按钮可用（首次请求、无冷却）",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        },
+        {
+          "name": "点击 #btn-revive 出现 [data-testid=\"mock-ad-overlay\"]",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "Mock 覆盖层含「本地测试广告 · 非真实广告」",
+          "ok": true,
+          "detail": "本地测试广告 · 非真实广告"
+        },
+        {
+          "name": "覆盖层标题=观看广告复活，倒计时文案存在",
+          "ok": true,
+          "detail": "{\"overlay\":true,\"ribbon\":\"本地测试广告 · 非真实广告\",\"title\":\"观看广告复活\",\"countdown\":\"广告还剩 3 秒\",\"rewardDisabled\":true,\"rewardText\":\"观看完成可领取\",\"closeText\":\"关闭广告（不领取奖励）\",\"mode\":\"dead\",\"adBusy\":true,\"deathHidden\":true}"
+        },
+        {
+          "name": "倒计时期间 reward 按钮禁用（不自动发奖）",
+          "ok": true,
+          "detail": "{\"rewardDisabled\":true,\"rewardText\":\"观看完成可领取\"}"
+        },
+        {
+          "name": "广告播放中：adBusy=true、死亡页隐藏、仍不是 playing",
+          "ok": true,
+          "detail": "{\"overlay\":true,\"ribbon\":\"本地测试广告 · 非真实广告\",\"title\":\"观看广告复活\",\"countdown\":\"广告还剩 3 秒\",\"rewardDisabled\":true,\"rewardText\":\"观看完成可领取\",\"closeText\":\"关闭广告（不领取奖励）\",\"mode\":\"dead\",\"adBusy\":true,\"deathHidden\":true}"
+        },
+        {
+          "name": "Mock 倒计时约 3s（2500~4500ms）",
+          "ok": true,
+          "detail": "3019"
+        },
+        {
+          "name": "点击领取前仍未复活/仍持有 pendingDeath",
+          "ok": true,
+          "detail": "{\"mode\":\"dead\",\"runRevives\":0,\"adRevives\":0}"
+        },
+        {
+          "name": "点击领取奖励后回到游戏（mode=playing, death 隐藏, fsm=ALIVE）",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"fsm\":\"ALIVE\",\"deathVisible\":false}"
+        },
+        {
+          "name": "HP = ceil(maxHp×0.5) = 50（maxHp 100）",
+          "ok": true,
+          "detail": "{\"hp\":50,\"maxHp\":100}"
+        },
+        {
+          "name": "精力回满 100",
+          "ok": true,
+          "detail": "100"
+        },
+        {
+          "name": "复活后 1.5s 无敌（reviveInvuln 在 1.2~1.5，快照 invuln=max(invuln,reviveInvuln)≈1.5）",
+          "ok": true,
+          "detail": "{\"reviveInvuln\":1.45336,\"invuln\":0,\"snapshotInvuln\":1.45}"
+        },
+        {
+          "name": "位置为死亡处 x=900（未回祭坛）",
+          "ok": true,
+          "detail": "{\"x\":900}"
+        },
+        {
+          "name": "stats.adRevives +1；ads.runRevives +1；checkpointCycleRevives +1",
+          "ok": true,
+          "detail": "{\"adRevives\":1,\"ads\":{\"lastRequestAt\":1797782863588,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "ads.lastRequestAt > 0 且不晚于当前时间",
+          "ok": true,
+          "detail": "1797782863588"
+        },
+        {
+          "name": "死亡掉落的余火全额恢复（progress.souls=18）",
+          "ok": true,
+          "detail": "18"
+        },
+        {
+          "name": "corpse 回到旧余火堆（旧堆保留，新堆不生效）",
+          "ok": true,
+          "detail": "{\"corpse\":{\"x\":552.8337999999987,\"souls\":18,\"zone\":\"灰烬回廊\"},\"old\":{\"x\":552.8337999999987,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "pendingDeath 清空",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "复活结果写入 localStorage（souls=18, corpse=旧堆, ads.runRevives=1）",
+          "ok": true,
+          "detail": "{\"souls\":18,\"corpse\":{\"x\":552.8337999999987,\"souls\":18,\"zone\":\"灰烬回廊\"},\"ads\":{\"lastRequestAt\":1797782863588,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "埋点：revive 漏斗 requests=1 / completes=1 / successes=1 / clicks=1",
+          "ok": true,
+          "detail": "{\"offers\":2,\"eligibleOffers\":2,\"clicks\":1,\"requests\":1,\"completes\":1,\"fails\":0,\"cancels\":0,\"rewards\":1,\"successes\":1,\"completeRateByRequest\":100,\"successRateByRequest\":100,\"successRateByOffer\":50,\"rewardRate\":100}"
+        },
+        {
+          "name": "1 次成功复活后「复活成功率（按请求）」=100%",
+          "ok": true,
+          "detail": "100"
+        },
+        {
+          "name": "埋点事件名齐全：ad_offer_show/ad_click/ad_request/ad_complete/ad_reward_granted/revive_success",
+          "ok": true,
+          "detail": "[\"ad_offer_show\",\"ad_offer_show\",\"revive_offer_dismissed\",\"ad_offer_show\",\"ad_offer_show\",\"ad_click\",\"ad_request\",\"ad_complete\",\"ad_reward_granted\",\"revive_success\"]"
+        }
+      ],
+      "notes": [
+        {
+          "name": "点击复活到 Mock 覆盖层出现 ms",
+          "detail": "18"
+        },
+        {
+          "name": "点击→reward 可点 实测 ms",
+          "detail": "3019"
+        },
+        {
+          "name": "复活瞬间 reviveInvuln(s)",
+          "detail": "1.453"
+        }
+      ]
+    },
+    {
+      "id": "E2E-C11b",
+      "title": "C11b 同一祭坛周期立刻再死：复活按钮禁用（冷却/周期原因）；放弃不重置周期；休息后重置周期可再复活且 runRevives=2",
+      "status": "passed",
+      "durationMs": 8469,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "同一周期再次死亡：#btn-revive 被禁用",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "禁用原因为 checkpoint_limit 或 cooldown",
+          "ok": true,
+          "detail": "{\"code\":\"checkpoint_limit\",\"reason\":\"本祭坛周期已用于复活，可在祭坛休息后重置\",\"eligibility\":{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}}"
+        },
+        {
+          "name": "eligibility.ok=false 且 remainingMs=0（命中次数限制）",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}"
+        },
+        {
+          "name": "#revive-reason 显示周期/冷却说明文案",
+          "ok": true,
+          "detail": "本祭坛周期已用于复活，可在祭坛休息后重置"
+        },
+        {
+          "name": "点击禁用的复活按钮不会打开广告/不会复活",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "放弃回祭坛不重置 checkpointCycleRevives（仍为 1），也不扣 runRevives（仍为 1）",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782863588,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "放弃回祭坛后 CP0 满状态",
+          "ok": true,
+          "detail": "{\"cp\":0,\"x\":112,\"hp\":100}"
+        },
+        {
+          "name": "回拨 180s 冷却后、未休息：禁用原因仍为 checkpoint_limit（不是 cooldown）",
+          "ok": true,
+          "detail": "{\"eligibility\":{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"},\"reason\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}"
+        },
+        {
+          "name": "祭坛休息后 checkpointCycleRevives 重置为 0，runRevives 保持 1",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782687344,\"runRevives\":1,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "休息开启新周期（cycleId 递增）且回满状态",
+          "ok": true,
+          "detail": "{\"before\":1,\"after\":2}"
+        },
+        {
+          "name": "休息后、冷却已回拨：复活按钮重新可用（仅剩 runRevives=1 < 2）",
+          "ok": true,
+          "detail": "{\"disabled\":false,\"eligibility\":{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"},\"ads\":{\"lastRequestAt\":1797782688762,\"runRevives\":1,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "第二次复活广告覆盖层正常",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "第二次复活成功：runRevives=2、checkpointCycleRevives=1、adRevives=2、HP=50",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"ads\":{\"lastRequestAt\":1797782870270,\"runRevives\":2,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0},\"adRevives\":2,\"hp\":50}"
+        },
+        {
+          "name": "第二次复活后休息：checkpointCycleRevives 再次归零、runRevives 仍为 2",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782870270,\"runRevives\":2,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "单局 2 次用尽后：#btn-revive 禁用，原因 run_limit",
+          "ok": true,
+          "detail": "{\"eligibility\":{\"ok\":false,\"reason\":\"run_limit\",\"remainingMs\":0,\"message\":\"本次旅程的广告复活次数已用完\"},\"code\":\"run_limit\",\"reason\":\"本次旅程的广告复活次数已用完\"}"
+        },
+        {
+          "name": "#revive-reason 含「本次旅程的广告复活次数已用完」",
+          "ok": true,
+          "detail": "本次旅程的广告复活次数已用完"
+        },
+        {
+          "name": "run_limit 状态下仍可放弃回祭坛，且不扣/不增复活计数（runRevives=2；此前已休息故 cpCycle=0）",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"ads\":{\"lastRequestAt\":1797782693528,\"runRevives\":2,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"cp\":0}"
+        }
+      ],
+      "notes": [
+        {
+          "name": "首次复活后立刻再死的实际禁用原因",
+          "detail": "{\"code\":\"checkpoint_limit\",\"reason\":\"本祭坛周期已用于复活，可在祭坛休息后重置\",\"eligibility\":{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}}"
+        }
+      ]
+    },
+    {
+      "id": "E2E-C14",
+      "title": "C14 180s 冷却：请求后 eligibility=cooldown 且 remainingMs∈(0,180000]，按钮禁用并显示倒计时；回拨后可请求；lastRequestAt 随存档持久化",
+      "status": "passed",
+      "durationMs": 13603,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：击杀获得 18 余火",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "首次复活广告开始",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "首次复活成功（runRevives=1, cpCycle=1）",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782878121,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "休息后 checkpointCycleRevives=0 且 lastRequestAt 保留",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782878121,\"runRevives\":1,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "冷却期内：getReviveEligibility() → reason=cooldown",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":175266,\"message\":\"广告冷却中，还剩 02:56\"}"
+        },
+        {
+          "name": "remainingMs 在 (0, 180000] 且接近 180s",
+          "ok": true,
+          "detail": "175266"
+        },
+        {
+          "name": "#btn-revive 禁用且 data-reason=cooldown",
+          "ok": true,
+          "detail": "{\"disabled\":true,\"code\":\"cooldown\"}"
+        },
+        {
+          "name": "#revive-reason 显示冷却倒计时文案（mm:ss）",
+          "ok": true,
+          "detail": "广告冷却中，还剩 02:56"
+        },
+        {
+          "name": "冷却倒计时随时间递减（前次 remainingMs - 本次 ≈ 1.5s）",
+          "ok": true,
+          "detail": "{\"r1\":175266,\"r2\":173764,\"diff\":1502,\"elapsed\":1503}"
+        },
+        {
+          "name": "冷却期内按钮仍禁用",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "冷却请求时间戳随存档写入 localStorage（请求时即落盘）",
+          "ok": true,
+          "detail": "{\"local\":1797782878121,\"expected\":1797782878121}"
+        },
+        {
+          "name": "回拨至 ≥180s 后：eligibility.ok=true 且按钮恢复可点",
+          "ok": true,
+          "detail": "{\"eligibility\":{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"},\"disabled\":false,\"reason\":\"\"}"
+        },
+        {
+          "name": "刷新后标题=继续旅程",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "继续旅程回到 CP0 并回到 playing（死亡结算不跨刷新保留）",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"cp\":0,\"x\":112}"
+        },
+        {
+          "name": "继续旅程保留广告计数（runRevives=1, checkpointCycleRevives=0）与冷却 lastRequestAt",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782878121,\"runRevives\":1,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"expectedLast\":1797782878121}"
+        },
+        {
+          "name": "继续旅程保留成就（first_blood/first_rest）与技能（ember_slash）",
+          "ok": true,
+          "detail": "{\"ach\":[\"first_blood\",\"first_rest\"],\"skills\":[\"ember_slash\"]}"
+        },
+        {
+          "name": "继续旅程保留剩余余火堆（冷却前死亡掉落 18）",
+          "ok": true,
+          "detail": "{\"x\":690,\"souls\":18,\"zone\":\"灰烬回廊\"}"
+        },
+        {
+          "name": "刷新后无页面异常/console error",
+          "ok": true,
+          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
+        },
+        {
+          "name": "测试布置：再击杀一只烬骸获得 18 余火（用于触发一次真实请求后再刷新）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "刷新前再触发一次真实广告请求（用于持久化校验）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "请求时间戳在打开广告时已写入",
+          "ok": true,
+          "detail": "{\"requestedAt\":1797782887138,\"reqNow\":1797782887138}"
+        },
+        {
+          "name": "冷却请求时间戳随存档持久化：刷新+继续旅程后 lastRequestAt 不变",
+          "ok": true,
+          "detail": "{\"expected\":1797782887138,\"actual\":1797782887138}"
+        },
+        {
+          "name": "刷新后再次死亡仍处于冷却（reason=cooldown，remainingMs∈(0,180000]）",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":178368,\"message\":\"广告冷却中，还剩 02:59\"}"
+        },
+        {
+          "name": "刷新后冷却期按钮禁用并显示倒计时",
+          "ok": true,
+          "detail": "{\"disabled\":true,\"reason\":\"广告冷却中，还剩 02:59\"}"
+        },
+        {
+          "name": "刷新后 runRevives 仍为 1（取消请求不扣次数）",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782887138,\"runRevives\":1,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"adRevives\":1}"
+        }
+      ],
+      "notes": [
+        {
+          "name": "C14 刷新到 __ASHEN_READY__ 耗时 ms",
+          "detail": "13"
+        },
+        {
+          "name": "冷却中刷新到 __ASHEN_READY__ 耗时 ms",
+          "detail": "10"
+        }
+      ]
+    },
+    {
+      "id": "E2E-C13",
+      "title": "C13 广告取消/提前关闭/失败：不扣次数与资源、仍留在死亡页、提示「广告未完成，可回祭坛继续」、可放弃、请求计冷却、回拨后可重试成功",
+      "status": "passed",
+      "durationMs": 13034,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：击杀获得 18 余火",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "死亡基准：携带 18 余火、余火堆在 x=800",
+          "ok": true,
+          "detail": "{\"pd\":{\"x\":800,\"carriedSouls\":18,\"oldCorpse\":null,\"newCorpse\":{\"x\":800,\"souls\":18,\"zone\":\"灰烬回廊\"},\"bossActive\":false},\"corpse\":{\"x\":800,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "设置面板切换到 cancel 模式生效",
+          "ok": true,
+          "detail": "{\"saved\":\"cancel\",\"service\":\"cancel\"}"
+        },
+        {
+          "name": "cancel 模式覆盖层出现且 reward 禁用、关闭按钮文案=关闭广告",
+          "ok": true,
+          "detail": "{\"overlay\":true,\"ribbon\":\"本地测试广告 · 非真实广告\",\"title\":\"观看广告复活\",\"countdown\":\"广告还剩 3 秒\",\"rewardDisabled\":true,\"rewardText\":\"观看完成可领取\",\"closeText\":\"关闭广告（不领取奖励）\",\"mode\":\"dead\",\"adBusy\":true,\"deathHidden\":true}"
+        },
+        {
+          "name": "cancel 后仍在死亡结算页（mode=dead, screen 可见, fsm=OFFER_REVIVE）",
+          "ok": true,
+          "detail": "{\"mode\":\"dead\",\"deathVisible\":true,\"fsm\":\"OFFER_REVIVE\"}"
+        },
+        {
+          "name": "提示 #death-message = 「广告未完成，可回祭坛继续。」且可见",
+          "ok": true,
+          "detail": "广告未完成，可回祭坛继续。"
+        },
+        {
+          "name": "取消不扣次数：runRevives/checkpointCycleRevives/bossReviveUsed/adRevives 不变",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782891805,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"stats\":{\"adRevives\":0,\"deaths\":1}}"
+        },
+        {
+          "name": "取消不扣资源：souls/corpse/携带余火与点击前完全一致",
+          "ok": true,
+          "detail": "{\"souls\":0,\"corpse\":{\"x\":800,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "取消埋点 +1（ad_cancel / revive_fail），请求数 +1",
+          "ok": true,
+          "detail": "{\"cancels\":2,\"requests\":5}"
+        },
+        {
+          "name": "失败/取消的请求也计入冷却（按钮禁用 reason=cooldown，记录实现行为）",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782891805,\"eligibility\":{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":179079,\"message\":\"广告冷却中，还剩 03:00\"},\"reason\":\"广告冷却中，还剩 03:00\"}"
+        },
+        {
+          "name": "冷却文案展示",
+          "ok": true,
+          "detail": "广告冷却中，还剩 03:00"
+        },
+        {
+          "name": "取消后 #btn-give-up 仍可用",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "模式切回 complete",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "complete 模式覆盖层出现（倒计时中）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "倒计时中提前关闭：仍在死亡页且提示未完成",
+          "ok": true,
+          "detail": "{\"mode\":\"dead\",\"msg\":\"广告未完成，可回祭坛继续。\",\"fsm\":\"OFFER_REVIVE\"}"
+        },
+        {
+          "name": "提前关闭不扣次数与资源（与基准一致）",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782893554,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"adRevives\":0,\"souls\":0}"
+        },
+        {
+          "name": "提前关闭埋点为 ad_cancel（cancels +1）",
+          "ok": true,
+          "detail": "{\"cancels\":3,\"requests\":6}"
+        },
+        {
+          "name": "模式切到 fail",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "fail 模式覆盖层出现：reward 禁用、含广告加载失败提示节点",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "约 600ms 后展示「广告加载失败（本地模拟）」",
+          "ok": true,
+          "detail": "{\"errVisible\":true,\"errText\":\"广告加载失败（本地模拟）\"}"
+        },
+        {
+          "name": "fail 后仍在死亡页且提示未完成",
+          "ok": true,
+          "detail": "{\"mode\":\"dead\",\"msg\":\"广告未完成，可回祭坛继续。\",\"fsm\":\"OFFER_REVIVE\"}"
+        },
+        {
+          "name": "fail 不扣次数与资源（与基准一致）",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782895037,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"adRevives\":0,\"souls\":0,\"corpse\":{\"x\":800,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "fail 埋点为 ad_fail（fails +1），请求数 +1",
+          "ok": true,
+          "detail": "{\"fails\":1,\"requests\":7}"
+        },
+        {
+          "name": "fail 后按钮因冷却禁用（记录：失败请求计入冷却）",
+          "ok": true,
+          "detail": "{\"disabled\":true,\"eligibility\":{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":178684,\"message\":\"广告冷却中，还剩 02:59\"}}"
+        },
+        {
+          "name": "fail 后点击 #btn-give-up 正常回祭坛（CP0 满状态）且余火堆留在死亡处",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"corpse\":{\"x\":800,\"souls\":18,\"zone\":\"灰烬回廊\"},\"souls\":0}"
+        },
+        {
+          "name": "fail 后放弃不扣未使用复活配额",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782895037,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "fail 后放弃回祭坛已保存（corpse 在 x=800）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "重试前：再真实击杀一只烬骸获得携带余火 18",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "fail 请求后（未回拨）新死亡处于冷却，复活按钮禁用",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":177212,\"message\":\"广告冷却中，还剩 02:58\"}"
+        },
+        {
+          "name": "重试前切回 complete 模式",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "回拨 180s 冷却后重试可请求",
+          "ok": true,
+          "detail": "{\"disabled\":false,\"eligibility\":{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}}"
+        },
+        {
+          "name": "回拨冷却后重试复活成功：runRevives=1、cpCycle=1、adRevives=1、HP=50",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"ads\":{\"lastRequestAt\":1797782898487,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0},\"adRevives\":1,\"hp\":50}"
+        },
+        {
+          "name": "重试成功恢复携带余火 18 与旧余火堆（x=800）",
+          "ok": true,
+          "detail": "{\"souls\":18,\"corpse\":{\"x\":800,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "本场景内：3 次失败/取消未计入成功（请求增量=4, 完成增量=1, 取消增量=2, 失败增量=1, 成功增量=1 → 按请求成功率 25%）",
+          "ok": true,
+          "detail": "{\"dReq\":4,\"dComp\":1,\"dSucc\":1,\"dCan\":2,\"dFail\":1}"
+        },
+        {
+          "name": "汇总口径自洽：累计 successRateByRequest = round(successes/requests*1000)/10",
+          "ok": true,
+          "detail": "{\"offers\":16,\"eligibleOffers\":6,\"clicks\":8,\"requests\":8,\"completes\":4,\"fails\":1,\"cancels\":3,\"rewards\":4,\"successes\":4,\"completeRateByRequest\":50,\"successRateByRequest\":50,\"successRateByOffer\":25,\"rewardRate\":100}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-C15",
+      "title": "C15 守护余火（drop_protect）：全额返还、不产生新余火堆、回祭坛满状态、不占复活次数、共享 180s 冷却、失败不返还也不扣次数",
+      "status": "passed",
+      "durationMs": 12908,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：击杀获得 18 余火",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "携带余火>0 时 #btn-drop-protect 可见且可用",
+          "ok": true,
+          "detail": "{\"hidden\":false,\"disabled\":false,\"elig\":{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}}"
+        },
+        {
+          "name": "守护按钮文案含「观看广告 · 守护余火」",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "死亡时无旧余火堆（oldCorpse=null），新余火堆在 x=830（18）",
+          "ok": true,
+          "detail": "{\"pd\":{\"x\":830,\"carriedSouls\":18,\"oldCorpse\":null,\"newCorpse\":{\"x\":830,\"souls\":18,\"zone\":\"灰烬回廊\"},\"bossActive\":false},\"corpse\":{\"x\":830,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "点击守护余火出现 Mock 覆盖层，标题=观看广告 · 守护余火",
+          "ok": true,
+          "detail": "{\"overlay\":true,\"ribbon\":\"本地测试广告 · 非真实广告\",\"title\":\"观看广告 · 守护余火\",\"countdown\":\"广告还剩 3 秒\",\"rewardDisabled\":true,\"rewardText\":\"观看完成可领取\",\"closeText\":\"关闭广告（不领取奖励）\",\"mode\":\"dead\",\"adBusy\":true,\"deathHidden\":true}"
+        },
+        {
+          "name": "守护余火广告倒计时约 3s",
+          "ok": true,
+          "detail": "3098"
+        },
+        {
+          "name": "守护成功回到最近祭坛（CP0 重生点 x=112）并满状态",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"x\":112,\"hp\":100,\"sta\":100,\"flasks\":3}"
+        },
+        {
+          "name": "本次携带余火 18 全额返还（progress.souls=18）",
+          "ok": true,
+          "detail": "18"
+        },
+        {
+          "name": "不产生新余火堆（原本无旧堆 → corpse=null）",
+          "ok": true,
+          "detail": "null"
+        },
+        {
+          "name": "stats.adDropProtects +1；ads.runRevives / checkpointCycleRevives / bossReviveUsed 不变",
+          "ok": true,
+          "detail": "{\"stats\":{\"kills\":1,\"deaths\":1,\"rests\":0,\"parries\":0,\"perfectDodges\":0,\"maxCombo\":1,\"adRevives\":0,\"adDropProtects\":1,\"playTimeSec\":0,\"bossAttempts\":0,\"bossDefeats\":0,\"quenchCount\":0,\"totalSoulsEarned\":18,\"flasksUsed\":0,\"hitsTaken\":1},\"ads\":{\"lastRequestAt\":1797782904921,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "ads.lastRequestAt > 0",
+          "ok": true,
+          "detail": "1797782904921"
+        },
+        {
+          "name": "成功提示包含「余火已守护」与「全额返还」",
+          "ok": true,
+          "detail": "成成就达成 · 初次熄灭 · 击败任意 1 名敌人AD余火已守护 · 本次掉落的 18 余火已全额返还，并已回到最近祭坛。"
+        },
+        {
+          "name": "守护成功写入 localStorage（souls=18, corpse=null）",
+          "ok": true,
+          "detail": "{\"souls\":18,\"corpse\":null,\"ads\":{\"lastRequestAt\":1797782904921,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"stats\":{\"kills\":1,\"deaths\":1,\"rests\":0,\"parries\":0,\"perfectDodges\":0,\"maxCombo\":1,\"adRevives\":0,\"adDropProtects\":1,\"playTimeSec\":0,\"bossAttempts\":0,\"bossDefeats\":0,\"quenchCount\":0,\"totalSoulsEarned\":18,\"flasksUsed\":0,\"hitsTaken\":1}}"
+        },
+        {
+          "name": "守护余火漏斗（本场景增量）：requests=1 / completes=1 / successes=1 / 按请求成功率=100%",
+          "ok": true,
+          "detail": "{\"req\":1,\"comp\":1,\"succ\":1}"
+        },
+        {
+          "name": "测试布置：再击杀一只烬骸（返还的 18 + 新击杀 18 = 携带 36 余火）",
+          "ok": true,
+          "detail": "{\"dead\":true,\"souls\":36}"
+        },
+        {
+          "name": "守护余火与复活共享 180s 冷却：新死亡时两者均因冷却禁用",
+          "ok": true,
+          "detail": "{\"revive\":{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":175691,\"message\":\"广告冷却中，还剩 02:56\"},\"drop\":{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":175691,\"message\":\"广告冷却中，还剩 02:56\"},\"reviveReason\":\"广告冷却中，还剩 02:56\",\"dropReason\":\"广告冷却中，还剩 02:56\"}"
+        },
+        {
+          "name": "#revive-reason / #drop-reason 均显示冷却文案（data-reason=cooldown）",
+          "ok": true,
+          "detail": "{\"revive\":\"广告冷却中，还剩 02:56\",\"drop\":\"广告冷却中，还剩 02:56\"}"
+        },
+        {
+          "name": "模式切到 fail",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "回拨冷却后守护按钮恢复可用",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        },
+        {
+          "name": "fail 模式显示广告加载失败",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "守护失败后仍在死亡页并提示未完成",
+          "ok": true,
+          "detail": "{\"mode\":\"dead\",\"msg\":\"广告未完成，可回祭坛继续。\",\"fsm\":\"OFFER_REVIVE\"}"
+        },
+        {
+          "name": "守护失败不返还余火、不扣次数/资源（souls=0，corpse 仍在死亡处且为 36，adDropProtects/复活次数不变）",
+          "ok": true,
+          "detail": "{\"souls\":0,\"corpse\":{\"x\":600,\"souls\":36,\"zone\":\"灰烬回廊\"},\"stats\":{\"dp\":1,\"ar\":0},\"ads\":{\"lastRequestAt\":1797782909888,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "守护失败请求计入冷却（记录实现行为）",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":178686,\"message\":\"广告冷却中，还剩 02:59\"}"
+        },
+        {
+          "name": "模式切回 complete",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "回拨冷却后守护余火重试成功：souls=36、corpse=null、adDropProtects=2、回到 CP0 满状态",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"souls\":36,\"corpse\":null,\"stats\":{\"dp\":2,\"ar\":0},\"ads\":{\"lastRequestAt\":1797782911871,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "守护余火漏斗（本场景增量）：requests=3（首次成功+失败+回拨重试成功）/ completes=2 / fails=1 / successes=2 / 按请求成功率=round(2/3*1000)/10=66.7%",
+          "ok": true,
+          "detail": "{\"req\":3,\"comp\":2,\"fail\":1,\"succ\":2}"
+        },
+        {
+          "name": "守护余火不占用复活漏斗（本场景 revive 增量=0）",
+          "ok": true,
+          "detail": "{\"req\":0,\"succ\":0}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-C16",
+      "title": "C16 放弃并回祭坛：余火成堆/旧堆被新堆覆盖/再次无余火死亡旧堆消散、无额外惩罚、不重置周期、不扣配额",
+      "status": "passed",
+      "durationMs": 5296,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：击杀一只烬骸（18 余火）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "(a) 放弃回 CP0 满状态",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"x\":112,\"hp\":100}"
+        },
+        {
+          "name": "(a) 携带余火变为余火堆：corpse={x:840,souls:18}，progress.souls=0",
+          "ok": true,
+          "detail": "{\"souls\":0,\"corpse\":{\"x\":840,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "(a) 无额外资源惩罚（kills=1、totalSoulsEarned=18、deaths+1）且不扣复活配额/不写广告请求",
+          "ok": true,
+          "detail": "{\"stats\":{\"kills\":1,\"earned\":18,\"deaths\":1},\"ads\":{\"lastRequestAt\":1797782735569,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"baseAds\":{\"lastRequestAt\":1797782735569,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "(a) 放弃不改变 checkpointCycleId",
+          "ok": true,
+          "detail": "{\"before\":1,\"after\":1}"
+        },
+        {
+          "name": "(a) 余火堆位置/数量已保存",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "(b) 再击杀一只烬骸（携带 18 余火）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "(b) 死亡时 oldCorpse=旧堆(x≈840)、新堆在 x=1000（18）",
+          "ok": true,
+          "detail": "{\"x\":1000,\"carriedSouls\":18,\"oldCorpse\":{\"x\":840,\"souls\":18,\"zone\":\"灰烬回廊\"},\"newCorpse\":{\"x\":1000,\"souls\":18,\"zone\":\"灰烬回廊\"},\"bossActive\":false}"
+        },
+        {
+          "name": "(b) 回祭坛后余火堆被新堆覆盖：只有 x=1000 的 18 余火（旧堆 x≈840 不再存在）",
+          "ok": true,
+          "detail": "{\"corpse\":{\"x\":1000,\"souls\":18,\"zone\":\"灰烬回廊\"},\"souls\":0}"
+        },
+        {
+          "name": "(b) 死亡次数=2，总获得余火=36，无额外惩罚/不扣复活配额",
+          "ok": true,
+          "detail": "{\"deaths\":2,\"earned\":36,\"ads\":{\"lastRequestAt\":1797782735569,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "(c) 未携带余火死亡：death-souls=0 / newCorpse=null / progress.corpse=null（旧堆 x=1000 消散）",
+          "ok": true,
+          "detail": "{\"pd\":{\"x\":700,\"carriedSouls\":0,\"oldCorpse\":{\"x\":1000,\"souls\":18,\"zone\":\"灰烬回廊\"},\"newCorpse\":null,\"bossActive\":false},\"corpse\":null}"
+        },
+        {
+          "name": "(c) 回祭坛后无余火堆（corpse=null），总获得余火仍为 36、死亡=3、复活配额未扣",
+          "ok": true,
+          "detail": "{\"corpse\":null,\"souls\":0,\"deaths\":3,\"earned\":36,\"ads\":{\"lastRequestAt\":1797782735569,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "(c) 存档中 corpse=null 已持久化",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": [
+        {
+          "name": "放弃不重置 checkpointCycleRevives：见 E2E-C11b（复活后放弃仍为 1，休息后才归零）",
+          "detail": "cross-ref"
+        }
+      ]
+    },
+    {
+      "id": "E2E-C12b",
+      "title": "C12b 普通战复活：已击败小怪保持 dead；附近存活未死亡敌人 aggro=false/state=idle/attack=null 且 alertCooldown 重置",
+      "status": "passed",
+      "durationMs": 6277,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：真实 J 击杀 1 只烬骸（dead，余火 18）",
+          "ok": true,
+          "detail": "{\"dead\":true,\"souls\":18}"
+        },
+        {
+          "name": "测试布置：击杀同帧存活烬骸进入死亡（deadHusk.dead=true，liveHusk.aggro=true）",
+          "ok": true,
+          "detail": "{\"deadUid\":\"e_husk_1\",\"liveUid\":\"e_husk_2\",\"liveX\":590,\"px\":560,\"liveAggroBefore\":true,\"deadBefore\":true,\"state\":\"dead\"}"
+        },
+        {
+          "name": "死亡时：已击败烬骸 dead=true；存活烬骸 dead=false、aggro=true；携带余火 18",
+          "ok": true,
+          "detail": "{\"deadDead\":true,\"liveDead\":false,\"liveAggro\":true,\"carried\":18,\"corpse\":{\"x\":560,\"souls\":18,\"zone\":\"灰烬回廊\"}}"
+        },
+        {
+          "name": "复活成功回到 playing：HP=50、原位复活（x 与死亡处一致）",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"hp\":50,\"x\":560,\"deathX\":560}"
+        },
+        {
+          "name": "复活前已击败的小怪保持 dead（不被祭坛重置逻辑复活）",
+          "ok": true,
+          "detail": "{\"deadDead\":true,\"deadState\":\"dead\",\"deadHp\":0}"
+        },
+        {
+          "name": "附近存活且未死亡的敌人重置警戒：aggro=false、state=idle、attack=null",
+          "ok": true,
+          "detail": "{\"liveDead\":false,\"liveAggro\":false,\"liveState\":\"idle\",\"liveAttack\":null}"
+        },
+        {
+          "name": "存活敌人 alertCooldown 重置为约 1.5s（>0.8）且 attackCooldown 重置为约 1.4s（>1.2，复活后已流逝约 0.1~0.2s）",
+          "ok": true,
+          "detail": "{\"alertCooldown\":1.453360000000001,\"attackCooldown\":1.353360000000001}"
+        },
+        {
+          "name": "普通战复活计数与资源：adRevives=1、runRevives=1、cpCycle=1、souls=18、corpse=null、kills 仍为 1",
+          "ok": true,
+          "detail": "{\"adRevives\":1,\"ads\":{\"lastRequestAt\":1797782922953,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0},\"souls\":18,\"corpse\":null,\"kills\":1}"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-C18",
+      "title": "C18 合规与本地广告数据：隐私面板 #ad-metrics 数值与埋点汇总一致、同意可切换、无广告卖数值、事件名核对",
+      "status": "passed",
+      "durationMs": 1701,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "埋点事件名齐全（展示/点击/请求/完成/取消/失败/复活成功/守护成功）",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "name": "累计 ad_complete = 复活成功 + 守护成功（全部成功发放奖励）",
+          "ok": true,
+          "detail": "{\"completes\":7,\"revive\":5,\"drop\":2}"
+        },
+        {
+          "name": "累计 revive_success / drop_protect_success 与逐条埋点事件数一致（且复活成功≥1、守护成功=2）",
+          "ok": true,
+          "detail": "{\"revive\":5,\"reviveEvents\":5,\"drop\":2,\"dropEvents\":2}"
+        },
+        {
+          "name": "累计成功率按请求 = round(successes/requests*1000)/10（若请求数>成功数则 <100%）",
+          "ok": true,
+          "detail": "{\"requests\":9,\"successes\":5,\"rate\":55.6}"
+        },
+        {
+          "name": "四个主动技能解锁来源仅为 initial/elite/achievement/boss（无广告）",
+          "ok": true,
+          "detail": "[\"initial\",\"elite\",\"achievement\",\"boss\"]"
+        },
+        {
+          "name": "被动解锁来源仅为 boss/challenge/achievement（无广告）",
+          "ok": true,
+          "detail": "[\"boss\",\"challenge\",\"achievement\"]"
+        },
+        {
+          "name": "广告位仅 revive / drop_protect（无永久技能/数值商品）",
+          "ok": true,
+          "detail": "[\"revive\",\"drop_protect\"]"
+        },
+        {
+          "name": "标题 → 隐私与广告面板打开",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "隐私状态显示已同意 + 本地测试占位 Mock",
+          "ok": true,
+          "detail": "当前状态：已同意并启用激励广告（本地测试占位 Mock）。"
+        },
+        {
+          "name": "隐私说明涵盖：无后端/无上传、只主动点击时播放、不自动播放/不强制观看、不会解锁永久技能、拒绝仍可通关",
+          "ok": true,
+          "detail": "PRIVACY & ADS 隐私与广告说明 ✕ 我们收集什么？ 当前版本是纯前端单机原型：没有后端、没有账号、没有任何网络上传。游戏进度、设置、广告同意状态和本地埋点只保存在你当前浏览器的 localStorage 中。 广告如何工作？ 只使用激励视频，且只在死亡结算等你主动点击时播放；不自动播放、不强制观看、不遮挡退出按钮。 当前环境没有接入真实 TapTap 广告 SDK，按钮播放的是本地测试"
+        },
+        {
+          "name": "本地广告数据面板 10 项展示值全部与 analytics.summary() 计算一致",
+          "ok": true,
+          "detail": "{\"rowCount\":13,\"mismatches\":[],\"shown\":{\"广告展示次数（复活）\":\"23\",\"广告点击次数\":\"9\",\"广告请求次数\":\"9\",\"完整观看次数\":\"5\",\"取消 / 失败次数\":\"3 / 1\",\"复活成功次数\":\"5\",\"复活成功率（按请求）\":\"55.6%\",\"复活成功率（按展示）\":\"21.7%\",\"守护余火成功次数\":\"2\",\"死亡次数\":\"18\",\"曾复活后再次回访会话\":\"1\",\"本地总会话数\":\"2\",\"成就解锁 / Boss 击败\":\"8 / 0\"}}"
+        },
+        {
+          "name": "面板含本地口径声明（非线上真实数据）",
+          "ok": true,
+          "detail": "数2死亡次数18曾复活后再次回访会话1本地总会话数2成就解锁 / Boss 击败8 / 0本地口径，仅存于本机；真实留存与广告收益需后续接入合规统计/后端归因。"
+        },
+        {
+          "name": "隐私面板「停用广告」：consent=declined 且状态文案更新",
+          "ok": true,
+          "detail": "{\"consent\":\"declined\",\"status\":\"当前状态：仅游玩（已停用广告）。死亡后可正常回祭坛，游戏可完整通关。\"}"
+        },
+        {
+          "name": "隐私面板「同意并启用」：consent=granted 且状态恢复",
+          "ok": true,
+          "detail": "{\"consent\":\"granted\"}"
+        },
+        {
+          "name": "关闭隐私面板回到标题",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "全程无页面异常/console error",
+          "ok": true,
+          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
+        }
+      ],
+      "notes": [
+        {
+          "name": "C11 单次请求场景当时的成功率（按请求）已断言为 100%",
+          "detail": "100%"
+        },
+        {
+          "name": "累计广告漏斗（S1 结束）",
+          "detail": "{\"revive\":{\"offers\":23,\"eligibleOffers\":11,\"clicks\":9,\"requests\":9,\"completes\":5,\"fails\":1,\"cancels\":3,\"rewards\":5,\"successes\":5,\"completeRateByRequest\":55.6,\"successRateByRequest\":55.6,\"successRateByOffer\":21.7,\"rewardRate\":100},\"dropProtect\":{\"offers\":18,\"eligibleOffers\":9,\"clicks\":3,\"requests\":3,\"completes\":2,\"fails\":1,\"cancels\":0,\"rewards\":2,\"successes\":2,\"completeRateByRequest\":66.7,\"successRateByRequest\":66.7,\"successRateByOffer\":11.1,\"rewardRate\":100}}"
+        },
+        {
+          "name": "面板展示",
+          "detail": "广告展示次数（复活）=23 | 广告点击次数=9 | 广告请求次数=9 | 完整观看次数=5 | 取消 / 失败次数=3 / 1 | 复活成功次数=5 | 复活成功率（按请求）=55.6% | 复活成功率（按展示）=21.7% | 守护余火成功次数=2 | 死亡次数=18 | 曾复活后再次回访会话=1 | 本地总会话数=2 | 成就解锁 / Boss 击败=8 / 0"
+        },
+        {
+          "name": "撤回同意后 adProvider 调试字段",
+          "detail": "{\"adProvider\":\"none\",\"adServiceExists\":false}"
+        },
+        {
+          "name": "本会话页面异常",
+          "detail": "{\"pageErrors\":0,\"consoleErrors\":0}"
+        },
+        {
+          "name": "S1 尾声音请求统计",
+          "detail": "{\"requests\":80}"
+        }
+      ]
+    },
+    {
+      "id": "E2E-B9-setup",
+      "title": "B9 准备：全新 granted 旅程（真实同意/开始/关闭教学）",
+      "status": "passed",
+      "durationMs": 961,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "启动就绪且无异常",
+          "ok": true,
+          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
+        },
+        {
+          "name": "已同意广告并进入全新旅程（CP0）",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B9a",
+      "title": "B9 parry_3 → read_eye：真实按住 L + 真实 game.enemyStrike 弹反 3 次解锁被动「识破之眼」",
+      "status": "passed",
+      "durationMs": 1467,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "初始仅有 ember_slash，无被动",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "3 次真实弹反后 stats.parries=3",
+          "ok": true,
+          "detail": "3"
+        },
+        {
+          "name": "解锁成就 parry_3",
+          "ok": true,
+          "detail": "[\"parry_3\"]"
+        },
+        {
+          "name": "解锁被动 read_eye 并弹出解锁揭示（余火印记）",
+          "ok": true,
+          "detail": "{\"passives\":[\"read_eye\"],\"name\":\"识破之眼\",\"queue\":[{\"kind\":\"passive\",\"id\":\"read_eye\"}]}"
+        },
+        {
+          "name": "点击继续后回到游戏并应用被动：弹反窗口 0.16s → 0.2s（+25%）",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": [
+        {
+          "name": "解锁揭示卡名称",
+          "detail": "[\"识破之眼\"]"
+        }
+      ]
+    },
+    {
+      "id": "E2E-B9b",
+      "title": "B9 combo_10 → skyfall：真实 J 轻击 10 连击解锁「归烬·天陨」",
+      "status": "passed",
+      "durationMs": 7347,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：第二只烬骸作为高血量沙包",
+          "ok": true,
+          "detail": "{\"uid\":\"e_husk_2\",\"type\":\"husk\",\"x\":599.4509099999982,\"hp\":5000,\"maxHp\":46,\"px\":569.4509099999982,\"dead\":false}"
+        },
+        {
+          "name": "真实 10 连击达成：combo>=10 且 stats.maxCombo>=10",
+          "ok": true,
+          "detail": "{\"combo\":10,\"maxCombo\":10}"
+        },
+        {
+          "name": "解锁成就 combo_10",
+          "ok": true,
+          "detail": "[\"parry_3\",\"combo_10\"]"
+        },
+        {
+          "name": "解锁主动技能 skyfall 并弹出解锁揭示",
+          "ok": true,
+          "detail": "{\"skills\":[\"ember_slash\",\"skyfall\"],\"name\":\"归烬·天陨\",\"queue\":[{\"kind\":\"skill\",\"id\":\"skyfall\"}]}"
+        },
+        {
+          "name": "关闭解锁揭示回到 playing",
+          "ok": true,
+          "detail": "[\"归烬·天陨\"]"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "E2E-B9c",
+      "title": "B9 elite_sentinel → shadow_raid：真实 J 击杀灰铠哨兵解锁「影袭」",
+      "status": "passed",
+      "durationMs": 1368,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "测试布置：哨兵压血到 10 且站在其攻击范围内",
+          "ok": true,
+          "detail": "{\"uid\":\"e_sentinel_1\",\"type\":\"sentinel\",\"x\":1112.4295799999938,\"hp\":10,\"maxHp\":185,\"px\":1076.4295799999938,\"dead\":false}"
+        },
+        {
+          "name": "灰铠哨兵死亡：eliteDefeated=true",
+          "ok": true,
+          "detail": "true"
+        },
+        {
+          "name": "解锁成就 elite_sentinel",
+          "ok": true,
+          "detail": "[\"parry_3\",\"combo_10\",\"first_blood\",\"elite_sentinel\"]"
+        },
+        {
+          "name": "解锁主动技能 shadow_raid 并弹出解锁揭示",
+          "ok": true,
+          "detail": "{\"skills\":[\"ember_slash\",\"skyfall\",\"shadow_raid\"],\"name\":\"影袭\",\"queue\":[{\"kind\":\"skill\",\"id\":\"shadow_raid\"}]}"
+        },
+        {
+          "name": "关闭解锁揭示回到 playing",
+          "ok": true,
+          "detail": "[\"影袭\"]"
+        }
+      ],
+      "notes": [
+        {
+          "name": "Boss 前已解锁技能",
+          "detail": "[\"ember_slash\",\"skyfall\",\"shadow_raid\"]"
+        },
+        {
+          "name": "Boss 前已解锁被动",
+          "detail": "[\"read_eye\"]"
+        }
+      ]
+    },
+    {
+      "id": "E2E-B9d",
+      "title": "B9 boss_parry_2 → counter_ember：进入 Boss 战（真实移动到雾门），在 Boss 战中弹反 2 次解锁被动「逆火之躯」",
+      "status": "passed",
+      "durationMs": 1233,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "真实按住 D 越过雾门触发线（x>=1312）进入 Boss 战",
+          "ok": true,
+          "detail": "{\"bossActive\":true,\"px\":1331.0268,\"bx\":1471.5682000000002,\"hp\":380,\"maxHp\":380,\"phase\":1,\"barVisible\":true}"
+        },
+        {
+          "name": "Boss 血条 #boss-bar 显示，Boss 满血 380 第一阶段",
+          "ok": true,
+          "detail": "{\"bossActive\":true,\"px\":1331.0268,\"bx\":1471.5682000000002,\"hp\":380,\"maxHp\":380,\"phase\":1,\"barVisible\":true}"
+        },
+        {
+          "name": "Boss 战中真实弹反 2 次：outcome=parried 且 bossParryCount=2",
+          "ok": true,
+          "detail": "{\"outcome\":\"parried\",\"parries\":5,\"bossParry\":2,\"counterTimer\":1.25,\"enemyState\":\"idle\",\"stamina\":100,\"hp\":100,\"unlock\":true,\"queue\":[{\"kind\":\"passive\",\"id\":\"counter_ember\"}],\"name\":\"逆火之躯\",\"passives\":[\"read_eye\",\"counter_ember\"],\"skills\":[\"ember_slash\",\"skyfall\",\"shadow_raid\"],\"ach\":[\"parry_3\",\"combo_10\",\"first_blood\",\"elite_sentinel\"],\"milestones\":{\"awaken\":true,\"boss_parry_2\":true},\"overlay\":\"unlock\",\"mode\":\"unlock\",\"waitMs\":5}"
+        },
+        {
+          "name": "完成挑战 boss_parry_2（milestones）并解锁被动 counter_ember",
+          "ok": true,
+          "detail": "{\"milestones\":{\"awaken\":true,\"boss_parry_2\":true},\"passives\":[\"read_eye\",\"counter_ember\"]}"
+        },
+        {
+          "name": "弹出解锁揭示「逆火之躯」",
+          "ok": true,
+          "detail": "{\"name\":\"逆火之躯\",\"queue\":[{\"kind\":\"passive\",\"id\":\"counter_ember\"}]}"
+        },
+        {
+          "name": "关闭揭示后仍在 Boss 战（bossActive=true），弹反计数=2",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"overlay\":null,\"bossParry\":2}"
+        },
+        {
+          "name": "未消耗任何广告计数（bossReviveUsed=0, runRevives=0）",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782751035,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        }
+      ],
+      "notes": [
+        {
+          "name": "解锁揭示",
+          "detail": "[\"逆火之躯\"]"
+        }
+      ]
+    },
+    {
+      "id": "E2E-C12",
+      "title": "C12 Boss 战复活规则：二阶保留当前血量/阶段不回满、Boss 战复活上限 1 次、bossReviveUsed=1、冷却回拨后仍禁用并区分原因",
+      "status": "passed",
+      "durationMs": 8704,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "Boss 进入第二阶段（phase=2）",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "HUD #boss-phase 显示第二阶段",
+          "ok": true,
+          "detail": "第二阶段 · 断冠之怒"
+        },
+        {
+          "name": "测试布置：Boss 当前 HP=137、phase=2，玩家无次数限制且广告冷却在测试前已回拨（lastRequestAt<now-100s）",
+          "ok": true,
+          "detail": "{\"bossHp\":137,\"bossPhase\":2,\"bossActive\":true,\"ads\":{\"lastRequestAt\":1797782751035,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"deaths\":0,\"elig\":{\"ok\":false,\"reason\":\"no_death\",\"remainingMs\":0,\"message\":\"当前无法复活\"}}"
+        },
+        {
+          "name": "测试布置：Boss 战中玩家被真实 enemyStrike 击杀（pendingDeath.bossActive=true）",
+          "ok": true,
+          "detail": "{\"px\":1331.0268,\"hp\":0,\"outcome\":\"dead\",\"state\":\"dead\",\"mode\":\"dead\"}"
+        },
+        {
+          "name": "Boss 战死亡弹窗：pendingDeath.bossActive=true，位置文案含 Boss 战",
+          "ok": true,
+          "detail": "{\"x\":1331.0268,\"carriedSouls\":70,\"oldCorpse\":null,\"newCorpse\":{\"x\":1331.0268,\"souls\":70,\"zone\":\"王座前厅\"},\"bossActive\":true}"
+        },
+        {
+          "name": "复活描述注明「Boss 保留当前血量」",
+          "ok": true,
+          "detail": "恢复 50% 生命 + 满精力，原地复活并获得 1.5 秒无敌 · Boss 保留当前血量"
+        },
+        {
+          "name": "首次 Boss 战复活可用",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        },
+        {
+          "name": "Boss 在死亡时未回血（仍 137 / phase 2）",
+          "ok": true,
+          "detail": "{\"hp\":137,\"phase\":2}"
+        },
+        {
+          "name": "Boss 战复活广告覆盖层出现",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "Boss 战复活成功回到游戏且 Boss 战继续（bossActive=true）",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"bossActive\":true}"
+        },
+        {
+          "name": "Boss 当前 HP 不高于且等于死亡前值（137，不回满）；未变成 380",
+          "ok": true,
+          "detail": "{\"hp\":137,\"max\":380}"
+        },
+        {
+          "name": "Boss 阶段保持 phase=2",
+          "ok": true,
+          "detail": "2"
+        },
+        {
+          "name": "ads.bossReviveUsed=1；runRevives=1；checkpointCycleRevives=1；stats.adRevives=1",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782944977,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":1},\"adRevives\":1}"
+        },
+        {
+          "name": "HP=50、精力=100、复活无敌≈1.5s、位置在死亡处（竞技场内）",
+          "ok": true,
+          "detail": "{\"hp\":50,\"sta\":100,\"invuln\":1.4533200000000008,\"x\":1331.0268}"
+        },
+        {
+          "name": "Boss 当前出招被中断、回到 idle（重置警戒）",
+          "ok": true,
+          "detail": "{\"state\":\"idle\",\"attack\":null,\"alertCooldown\":0}"
+        },
+        {
+          "name": "测试布置：同一场 Boss 战第二次死亡",
+          "ok": true,
+          "detail": "{\"px\":1331.0268,\"hp\":0,\"outcome\":\"dead\",\"state\":\"dead\",\"mode\":\"dead\"}"
+        },
+        {
+          "name": "同一场 Boss 战再次死亡：#btn-revive 被禁用",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "禁用原因属于次数/冷却限制（含 Boss 战已用/周期/单局/冷却）",
+          "ok": true,
+          "detail": "{\"code\":\"checkpoint_limit\",\"reason\":\"本祭坛周期已用于复活，可在祭坛休息后重置\",\"eligibility\":{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}}"
+        },
+        {
+          "name": "ads.bossReviveUsed 仍为 1（本场不超过 1 次）",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782944977,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":1},\"adRevives\":1}"
+        },
+        {
+          "name": "Boss 仍保持 HP=137 / phase=2 / bossActive",
+          "ok": true,
+          "detail": "{\"hp\":137,\"phase\":2,\"bossActive\":true}"
+        },
+        {
+          "name": "回拨 180s 冷却后：仍被禁用，原因仍为次数限制（非 cooldown）",
+          "ok": true,
+          "detail": "{\"code\":\"checkpoint_limit\",\"eligibility\":{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"},\"reason\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}"
+        },
+        {
+          "name": "回拨后原因明确为 checkpoint_limit（实现优先级：checkpoint_limit → boss_limit → run_limit → cooldown）",
+          "ok": true,
+          "detail": "{\"reason\":\"checkpoint_limit\",\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}"
+        },
+        {
+          "name": "尝试点击/脚本触发禁用按钮均不会发起第二次 Boss 复活",
+          "ok": true,
+          "detail": "{\"mode\":\"dead\",\"mock\":false,\"ads\":{\"lastRequestAt\":1797782768143,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":1}}"
+        },
+        {
+          "name": "放弃后回 CP0 满状态；Boss 战结束并重置（bossActive=false、HP 回满 380、phase=1）",
+          "ok": true,
+          "detail": "{\"cp\":0,\"bossActive\":false,\"hp\":100,\"maxHp\":100}"
+        },
+        {
+          "name": "回祭坛后 bossReviveUsed 重置 0，runRevives 保留 1",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782768143,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}"
+        }
+      ],
+      "notes": [
+        {
+          "name": "同一场 Boss 战第二次死亡的实际禁用原因",
+          "detail": "{\"code\":\"checkpoint_limit\",\"eligibility\":{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"},\"reason\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}"
+        },
+        {
+          "name": "boss_limit 在当前实现中被 checkpoint_limit 遮蔽（同一次复活同时 +checkpointCycleRevives 与 bossReviveUsed）；AdPolicy 的 boss_limit 逻辑另见 tests/qa/qa-ad-policy.js 单测",
+          "detail": "observed"
+        }
+      ]
+    },
+    {
+      "id": "E2E-B9e",
+      "title": "B9 boss_slayer → finale + ember_heart：真实 J 击杀 Boss → 解锁终式·薪火/余火之心/成就 → 胜利弹窗",
+      "status": "passed",
+      "durationMs": 7046,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "再次进入 Boss 战",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "测试布置生效：真实 J 命中击杀 Boss（bossDefeated=true）",
+          "ok": true,
+          "detail": "{\"dead\":true,\"bossDefeated\":true}"
+        },
+        {
+          "name": "解锁成就 boss_slayer",
+          "ok": true,
+          "detail": "[\"parry_3\",\"combo_10\",\"first_blood\",\"elite_sentinel\",\"boss_slayer\"]"
+        },
+        {
+          "name": "解锁主动技能 finale 与被动 ember_heart",
+          "ok": true,
+          "detail": "{\"skills\":[\"ember_slash\",\"skyfall\",\"shadow_raid\",\"finale\"],\"passives\":[\"read_eye\",\"counter_ember\",\"ember_heart\"]}"
+        },
+        {
+          "name": "弹出解锁揭示队列：终式·薪火 + 余火之心",
+          "ok": true,
+          "detail": "{\"queue\":[{\"kind\":\"skill\",\"id\":\"finale\"},{\"kind\":\"passive\",\"id\":\"ember_heart\"}],\"name\":\"终式·薪火\"}"
+        },
+        {
+          "name": "处理解锁揭示后显示 #panel-victory，标题「无冠者已陨落」",
+          "ok": true,
+          "detail": "{\"mode\":\"victory\",\"overlay\":\"victory\",\"visible\":true,\"title\":\"无冠者已陨落\",\"stats\":\"通关用时00:09死亡次数2最高连击11成功弹反5广告复活1 次击败无冠者1 次\",\"passives\":[\"read_eye\",\"counter_ember\",\"ember_heart\"],\"maxHp\":120}"
+        },
+        {
+          "name": "胜利统计展示且余火之心生效（maxHp=120）",
+          "ok": true,
+          "detail": "{\"stats\":\"通关用时00:09死亡次数2最高连击11成功弹反5广告复活1 次击败无冠者1 次\",\"maxHp\":120}"
+        },
+        {
+          "name": "胜利面板三个按钮可见",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "通关未使用广告（ads 计数不因 Boss 击杀变化；新周目前 runRevives=1 来自复活测试）",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "notes": [
+        {
+          "name": "解锁揭示名称",
+          "detail": "[]"
+        }
+      ]
+    },
+    {
+      "id": "E2E-B8c",
+      "title": "B8c 通关后刷新续玩：技能/被动/成就/Boss 状态持久化；暂停菜单可进入新周目；新周目保留成长并验证 ember_heart 下复活 HP=60/120",
+      "status": "passed",
+      "durationMs": 5663,
+      "skipReason": null,
+      "checks": [
+        {
+          "name": "胜利已写入存档：bossDefeated=true、技能 4 个、被动 3 个、成就含 boss_slayer",
+          "ok": true,
+          "detail": "{\"skills\":[\"ember_slash\",\"shadow_raid\",\"skyfall\",\"finale\"],\"passives\":[\"ember_heart\",\"counter_ember\",\"read_eye\"],\"ach\":[\"first_blood\",\"combo_10\",\"parry_3\",\"elite_sentinel\",\"boss_slayer\"]}"
+        },
+        {
+          "name": "刷新后标题显示继续旅程",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "副标题展示「已觉醒 4 / 4 战技」等存档摘要",
+          "ok": true,
+          "detail": "本地存档已就绪：残火营火 · 已觉醒 4 / 4 战技 · 成就 5 / 9"
+        },
+        {
+          "name": "继续旅程后：4 技能/3 被动/关键成就/精英与 Boss 状态全部保留",
+          "ok": true,
+          "detail": "{\"skills\":[\"ember_slash\",\"shadow_raid\",\"skyfall\",\"finale\"],\"passives\":[\"counter_ember\",\"ember_heart\",\"read_eye\"],\"ach\":[\"first_blood\",\"combo_10\",\"parry_3\",\"elite_sentinel\",\"boss_slayer\"]}"
+        },
+        {
+          "name": "余火之心被动在续玩后仍生效（maxHp=120）",
+          "ok": true,
+          "detail": "120"
+        },
+        {
+          "name": "继续旅程保留广告复活计数（runRevives=1；bossReviveUsed 被继续旅程重置为 0）",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782769688,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "刷新续玩后无页面异常/console error",
+          "ok": true,
+          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
+        },
+        {
+          "name": "通关后暂停菜单出现「再燃余火 · 新周目」",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "新周目开始：ngPlus=1、回 CP0、保留全部技能/被动/成就",
+          "ok": true,
+          "detail": "{\"mode\":\"playing\",\"ngPlus\":1,\"skills\":[\"ember_slash\",\"shadow_raid\",\"skyfall\",\"finale\"],\"passives\":[\"ember_heart\",\"counter_ember\",\"read_eye\"]}"
+        },
+        {
+          "name": "新周目 Boss 生命 +20%（380 → 456）",
+          "ok": true,
+          "detail": "{\"hp\":456,\"max\":456}"
+        },
+        {
+          "name": "新周目重置广告复活计数且玩家满血 120/120",
+          "ok": true,
+          "detail": "{\"ads\":{\"lastRequestAt\":1797782769688,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0},\"hp\":120,\"maxHp\":120}"
+        },
+        {
+          "name": "新周目 Boss 战玩家死亡",
+          "ok": true,
+          "detail": "{\"px\":1332.6634000000006,\"hp\":0,\"outcome\":\"dead\",\"state\":\"dead\",\"mode\":\"dead\"}"
+        },
+        {
+          "name": "新周目 Boss 战首次复活可用（冷却已回拨、计数已重置）",
+          "ok": true,
+          "detail": "{\"eligibility\":{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"},\"bossMax\":456}"
+        },
+        {
+          "name": "新周目复活广告覆盖层出现",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "有 ember_heart 时复活 HP = ceil(120×0.5) = 60（maxHp 120）",
+          "ok": true,
+          "detail": "{\"hp\":60,\"maxHp\":120}"
+        },
+        {
+          "name": "新周目 Boss 保留当前血量 200 / 456 且 bossReviveUsed=1",
+          "ok": true,
+          "detail": "{\"bossHp\":200,\"bossMax\":456,\"ads\":{\"lastRequestAt\":1797782960027,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":1}}"
+        },
+        {
+          "name": "新周目广告复活计数 runRevives=1、checkpointCycleRevives=1、adRevives 累计 +1",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":1797782960027,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":1}"
+        },
+        {
+          "name": "新周目全程无页面异常/console error",
+          "ok": true,
+          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "summary": {
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0,
+    "checksPassed": 396,
+    "checksFailed": 0
+  },
+  "cleanup": {
+    "serverPort": 8140,
+    "serverAlive": false
+  },
+  "port": 8140,
+  "durationMs": 121767,
+  "finishedAt": "2026-12-20T16:09:23.846Z"
+}

@@ -1,0 +1,142 @@
+static server: http://127.0.0.1:8140 (pid 56443, python3 -m http.server)
+
+[E2E-A1] A1 启动与无外网：__ASHEN_READY__、bootMs、无异常/console error、全部请求为本地静态资源 (#1)
+      · bootMs(ms) :: 91
+      · 请求数 :: 20
+  => PASSED (9/9) 2ms
+
+[E2E-A2] A2 首次同意弹窗：两个等权按钮、未选择不能进入、Esc/遮罩不可绕过、拒绝后 adProvider=none (#2)
+  => PASSED (16/16) 1164ms
+
+[E2E-A3] A3 标题界面（无存档）：主按钮=踏入余烬、#btn-new-game 隐藏、无溢出、按钮在视口内（1280×720） (#3)
+  => PASSED (6/6) 181ms
+
+[E2E-B4a] B4a 新游戏/教学/真实键盘移动/真实 J 轻击命中并击杀烬骸、增长余火 (#4)
+  => PASSED (13/13) 3520ms
+
+[E2E-B4b] B4b 真实键盘：空格闪避耗精力、按住 L 格挡/弹反、K 重击、H 饮药 (#5)
+  => PASSED (14/14) 3128ms
+
+[E2E-B5] B5 祭坛（CP2）：真实 W 交互 → 关闭不重置 → 休息保存 checkpointIndex=1/满状态/周期清零 (#6)
+  => PASSED (15/15) 1118ms
+
+[E2E-C17a] C17a 拒绝同意后死亡：复活/守护按钮禁用并说明未开启广告，无广告覆盖层，可放弃回祭坛且无惩罚 (#7)
+  => PASSED (18/18) 1928ms
+
+[E2E-B6] B6 余火殿堂 #btn-codex-hud：四 tab 切换、已解锁/未解锁展示、碑文、Esc 关闭恢复游戏、无「看广告解锁」文案 (#8)
+  => PASSED (11/11) 1155ms
+
+[E2E-B7] B7 暂停（Esc/#btn-pause/P）、设置音效/震动/ad-mode 可改并写入存档、关闭后恢复 (#9)
+  => PASSED (14/14) 2060ms
+
+[E2E-B8a] B8a 本地存档：刷新页面 → 标题「继续旅程」/#btn-new-game，回到 CP2 并保留余火堆/成就/统计/设置 (#10)
+      · 刷新到 __ASHEN_READY__ 耗时 ms :: 97
+  => PASSED (13/13) 1002ms
+
+[E2E-B8b] B8b 清档：#btn-clear-save 经确认取消/确认 → 清 localStorage 并回到首次同意流程 (#11)
+  => PASSED (9/9) 1449ms
+
+[E2E-C10] C10 死亡弹窗文案与防误触：余火已熄/观看广告复活/放弃并回祭坛、瞬时禁用 ~450ms、焦点不在广告按钮、无自动播放 (#12)
+      · arming 实测（首次检测到 dead → deathArmed）ms :: 455
+      · arming 实测（onDeath 事件 + 450ms 计划值）Δ ms :: 9
+  => PASSED (16/16) 2797ms
+
+[E2E-C11] C11 复活成功（完整观看）：Mock 覆盖层/倒计时/领取 → HP=50%maxHp、精力满、1.5s 无敌、原位、次数+1、余火与旧余火堆恢复 (#13)
+      · 点击复活到 Mock 覆盖层出现 ms :: 18
+      · 点击→reward 可点 实测 ms :: 3024
+      · 复活瞬间 reviveInvuln(s) :: 1.453
+  => PASSED (25/25) 4574ms
+
+[E2E-C11b] C11b 同一祭坛周期立刻再死：复活按钮禁用（冷却/周期原因）；放弃不重置周期；休息后重置周期可再复活且 runRevives=2 (#14)
+      · 首次复活后立刻再死的实际禁用原因 :: {"code":"checkpoint_limit","reason":"本祭坛周期已用于复活，可在祭坛休息后重置","eligibility":{"ok":false,"reason":"checkpoint_limit","remainingMs":0,"message":"本祭坛周期已用于复活，可在祭坛休息后重置"}}
+  => PASSED (17/17) 8454ms
+
+[E2E-C14] C14 180s 冷却：请求后 eligibility=cooldown 且 remainingMs∈(0,180000]，按钮禁用并显示倒计时；回拨后可请求；lastRequestAt 随存档持久化 (#15)
+      · C14 刷新到 __ASHEN_READY__ 耗时 ms :: 94
+      · 冷却中刷新到 __ASHEN_READY__ 耗时 ms :: 10
+  => PASSED (25/25) 13651ms
+
+[E2E-C13] C13 广告取消/提前关闭/失败：不扣次数与资源、仍留在死亡页、提示「广告未完成，可回祭坛继续」、可放弃、请求计冷却、回拨后可重试成功 (#16)
+  => PASSED (35/35) 13072ms
+
+[E2E-C15] C15 守护余火（drop_protect）：全额返还、不产生新余火堆、回祭坛满状态、不占复活次数、共享 180s 冷却、失败不返还也不扣次数 (#17)
+  => PASSED (27/27) 12868ms
+
+[E2E-C16] C16 放弃并回祭坛：余火成堆/旧堆被新堆覆盖/再次无余火死亡旧堆消散、无额外惩罚、不重置周期、不扣配额 (#18)
+      · 放弃不重置 checkpointCycleRevives：见 E2E-C11b（复活后放弃仍为 1，休息后才归零） :: "cross-ref"
+  => PASSED (13/13) 5315ms
+
+[E2E-C12b] C12b 普通战复活：已击败小怪保持 dead；附近存活未死亡敌人 aggro=false/state=idle/attack=null 且 alertCooldown 重置 (#19)
+  => PASSED (8/8) 6264ms
+
+[E2E-C18] C18 合规与本地广告数据：隐私面板 #ad-metrics 数值与埋点汇总一致、同意可切换、无广告卖数值、事件名核对 (#20)
+      · C11 单次请求场景当时的成功率（按请求）已断言为 100% :: "100%"
+      · 累计广告漏斗（S1 结束） :: {"revive":{"offers":23,"eligibleOffers":11,"clicks":9,"requests":9,"completes":5,"fails":1,"cancels":3,"rewards":5,"successes":5,"completeRateByRequest":55.6,"successRateByRequest":55.6,"successRateByOffer":21.7,"rewardRate":100},"dropProtect":{"offers":18,"eligibleOffers":9,"clicks":3,"requests":3,"completes":2,"fails":1,"cancels":0,"rewards":2,"successes":2,"completeRateByRequest":66.7,"successRateByRequest":66.7,"successRateByOffer":11.1,"rewardRate":100}}
+      · 面板展示 :: "广告展示次数（复活）=23 | 广告点击次数=9 | 广告请求次数=9 | 完整观看次数=5 | 取消 / 失败次数=3 / 1 | 复活成功次数=5 | 复活成功率（按请求）=55.6% | 复活成功率（按展示）=21.7% | 守护余火成功次数=2 | 死亡次数=18 | 曾复活后再次回访会话=1 | 本地总会话数=2 | 成就解锁 / Boss 击败=8 / 0"
+      · 撤回同意后 adProvider 调试字段 :: {"adProvider":"none","adServiceExists":false}
+      · 本会话页面异常 :: {"pageErrors":0,"consoleErrors":0}
+      · S1 尾声音请求统计 :: {"requests":80}
+  => PASSED (16/16) 1716ms
+
+[E2E-B9-setup] B9 准备：全新 granted 旅程（真实同意/开始/关闭教学） (#21)
+  => PASSED (2/2) 968ms
+
+[E2E-B9a] B9 parry_3 → read_eye：真实按住 L + 真实 game.enemyStrike 弹反 3 次解锁被动「识破之眼」 (#22)
+      · 解锁揭示卡名称 :: ["识破之眼"]
+  => PASSED (5/5) 1465ms
+
+[E2E-B9b] B9 combo_10 → skyfall：真实 J 轻击 10 连击解锁「归烬·天陨」 (#23)
+  => PASSED (5/5) 7344ms
+
+[E2E-B9c] B9 elite_sentinel → shadow_raid：真实 J 击杀灰铠哨兵解锁「影袭」 (#24)
+      · Boss 前已解锁技能 :: ["ember_slash","skyfall","shadow_raid"]
+      · Boss 前已解锁被动 :: ["read_eye"]
+  => PASSED (5/5) 1351ms
+
+[E2E-B9d] B9 boss_parry_2 → counter_ember：进入 Boss 战（真实移动到雾门），在 Boss 战中弹反 2 次解锁被动「逆火之躯」 (#25)
+      · 解锁揭示 :: ["逆火之躯"]
+  => PASSED (7/7) 1237ms
+
+[E2E-C12] C12 Boss 战复活规则：二阶保留当前血量/阶段不回满、Boss 战复活上限 1 次、bossReviveUsed=1、冷却回拨后仍禁用并区分原因 (#26)
+      · 同一场 Boss 战第二次死亡的实际禁用原因 :: {"code":"checkpoint_limit","eligibility":{"ok":false,"reason":"checkpoint_limit","remainingMs":0,"message":"本祭坛周期已用于复活，可在祭坛休息后重置"},"reason":"本祭坛周期已用于复活，可在祭坛休息后重置"}
+      · boss_limit 在当前实现中被 checkpoint_limit 遮蔽（同一次复活同时 +checkpointCycleRevives 与 bossReviveUsed）；AdPolicy 的 boss_limit 逻辑另见 tests/qa/qa-ad-policy.js 单测 :: "observed"
+  => PASSED (25/25) 8704ms
+
+[E2E-B9e] B9 boss_slayer → finale + ember_heart：真实 J 击杀 Boss → 解锁终式·薪火/余火之心/成就 → 胜利弹窗 (#27)
+      · 解锁揭示名称 :: []
+  => PASSED (9/9) 7028ms
+
+[E2E-B8c] B8c 通关后刷新续玩：技能/被动/成就/Boss 状态持久化；暂停菜单可进入新周目；新周目保留成长并验证 ember_heart 下复活 HP=60/120 (#28)
+  => PASSED (18/18) 5678ms
+
+========== E2E SUMMARY ==========
+PASS  E2E-A1  (9/9)  A1 启动与无外网：__ASHEN_READY__、bootMs、无异常/console error、全部请求为本地静态资源
+PASS  E2E-A2  (16/16)  A2 首次同意弹窗：两个等权按钮、未选择不能进入、Esc/遮罩不可绕过、拒绝后 adProvider=none
+PASS  E2E-A3  (6/6)  A3 标题界面（无存档）：主按钮=踏入余烬、#btn-new-game 隐藏、无溢出、按钮在视口内（1280×720）
+PASS  E2E-B4a  (13/13)  B4a 新游戏/教学/真实键盘移动/真实 J 轻击命中并击杀烬骸、增长余火
+PASS  E2E-B4b  (14/14)  B4b 真实键盘：空格闪避耗精力、按住 L 格挡/弹反、K 重击、H 饮药
+PASS  E2E-B5  (15/15)  B5 祭坛（CP2）：真实 W 交互 → 关闭不重置 → 休息保存 checkpointIndex=1/满状态/周期清零
+PASS  E2E-C17a  (18/18)  C17a 拒绝同意后死亡：复活/守护按钮禁用并说明未开启广告，无广告覆盖层，可放弃回祭坛且无惩罚
+PASS  E2E-B6  (11/11)  B6 余火殿堂 #btn-codex-hud：四 tab 切换、已解锁/未解锁展示、碑文、Esc 关闭恢复游戏、无「看广告解锁」文案
+PASS  E2E-B7  (14/14)  B7 暂停（Esc/#btn-pause/P）、设置音效/震动/ad-mode 可改并写入存档、关闭后恢复
+PASS  E2E-B8a  (13/13)  B8a 本地存档：刷新页面 → 标题「继续旅程」/#btn-new-game，回到 CP2 并保留余火堆/成就/统计/设置
+PASS  E2E-B8b  (9/9)  B8b 清档：#btn-clear-save 经确认取消/确认 → 清 localStorage 并回到首次同意流程
+PASS  E2E-C10  (16/16)  C10 死亡弹窗文案与防误触：余火已熄/观看广告复活/放弃并回祭坛、瞬时禁用 ~450ms、焦点不在广告按钮、无自动播放
+PASS  E2E-C11  (25/25)  C11 复活成功（完整观看）：Mock 覆盖层/倒计时/领取 → HP=50%maxHp、精力满、1.5s 无敌、原位、次数+1、余火与旧余火堆恢复
+PASS  E2E-C11b  (17/17)  C11b 同一祭坛周期立刻再死：复活按钮禁用（冷却/周期原因）；放弃不重置周期；休息后重置周期可再复活且 runRevives=2
+PASS  E2E-C14  (25/25)  C14 180s 冷却：请求后 eligibility=cooldown 且 remainingMs∈(0,180000]，按钮禁用并显示倒计时；回拨后可请求；lastRequestAt 随存档持久化
+PASS  E2E-C13  (35/35)  C13 广告取消/提前关闭/失败：不扣次数与资源、仍留在死亡页、提示「广告未完成，可回祭坛继续」、可放弃、请求计冷却、回拨后可重试成功
+PASS  E2E-C15  (27/27)  C15 守护余火（drop_protect）：全额返还、不产生新余火堆、回祭坛满状态、不占复活次数、共享 180s 冷却、失败不返还也不扣次数
+PASS  E2E-C16  (13/13)  C16 放弃并回祭坛：余火成堆/旧堆被新堆覆盖/再次无余火死亡旧堆消散、无额外惩罚、不重置周期、不扣配额
+PASS  E2E-C12b  (8/8)  C12b 普通战复活：已击败小怪保持 dead；附近存活未死亡敌人 aggro=false/state=idle/attack=null 且 alertCooldown 重置
+PASS  E2E-C18  (16/16)  C18 合规与本地广告数据：隐私面板 #ad-metrics 数值与埋点汇总一致、同意可切换、无广告卖数值、事件名核对
+PASS  E2E-B9-setup  (2/2)  B9 准备：全新 granted 旅程（真实同意/开始/关闭教学）
+PASS  E2E-B9a  (5/5)  B9 parry_3 → read_eye：真实按住 L + 真实 game.enemyStrike 弹反 3 次解锁被动「识破之眼」
+PASS  E2E-B9b  (5/5)  B9 combo_10 → skyfall：真实 J 轻击 10 连击解锁「归烬·天陨」
+PASS  E2E-B9c  (5/5)  B9 elite_sentinel → shadow_raid：真实 J 击杀灰铠哨兵解锁「影袭」
+PASS  E2E-B9d  (7/7)  B9 boss_parry_2 → counter_ember：进入 Boss 战（真实移动到雾门），在 Boss 战中弹反 2 次解锁被动「逆火之躯」
+PASS  E2E-C12  (25/25)  C12 Boss 战复活规则：二阶保留当前血量/阶段不回满、Boss 战复活上限 1 次、bossReviveUsed=1、冷却回拨后仍禁用并区分原因
+PASS  E2E-B9e  (9/9)  B9 boss_slayer → finale + ember_heart：真实 J 击杀 Boss → 解锁终式·薪火/余火之心/成就 → 胜利弹窗
+PASS  E2E-B8c  (18/18)  B8c 通关后刷新续玩：技能/被动/成就/Boss 状态持久化；暂停菜单可进入新周目；新周目保留成长并验证 ember_heart 下复活 HP=60/120
+tests: passed=28 failed=0 skipped=0 | checks: passed=396 failed=0 | 122136ms
+results -> /Users/tinyblur/orca/workspaces/taptap/合金弹头类游戏/ashen-vow/tests/qa/qa-e2e-results.json

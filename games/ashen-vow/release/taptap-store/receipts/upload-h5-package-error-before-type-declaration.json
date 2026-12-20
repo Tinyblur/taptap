@@ -1,0 +1,11 @@
+{
+  "ok": false,
+  "error": {
+    "type": "api",
+    "subtype": "failed_precondition",
+    "code": 422,
+    "message": "TapTap refused the request in the current state: 当前状态不允许本次操作（该应用类型不支持上传 H5 包体；当前可用包体：无。该应用尚未保存包体类型声明（创建时未选择类型或声明保存失败），请先补存创建时选择的包体类型并读回，再上传包体）",
+    "hint": "Confirm the intended package types and save them using qualification save-qualification-draft, then check the saved declaration.",
+    "log_id": "dd88a0c6-7ae1-4533-9d86-34903fdf454c"
+  }
+}

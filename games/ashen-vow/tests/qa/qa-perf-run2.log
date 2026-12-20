@@ -1,0 +1,106 @@
+static server: http://127.0.0.1:8141 (pid 49075)
+
+[D19-perf-desktop] D19 性能（1280×720 桌面）：bootMs + 标题/游玩/Boss 战二阶（Boss 攻击 + 玩家连续轻击）rAF 采样与 AshenVow.fps (#1)
+      · bootMs(ms) :: 94
+      · 标题 FPS :: {"avg":60,"minBucket":60,"maxFrameMs":16.8,"appFps":60}
+      · 游玩待机 FPS :: {"avg":60,"minBucket":60,"maxFrameMs":16.8,"appFps":60,"appFrameMsAvg":16.7}
+      · Boss 二阶 FPS :: {"avg":60,"minBucket":60,"maxFrameMs":16.8,"p95FrameMs":16.8,"appFps":60,"appFrameMsAvg":16.7}
+      · 环境说明 :: "Chrome headless=new + --disable-gpu（软件渲染），rAF 由虚拟合成器驱动；数值不代表真机/GPU 浏览器"
+      · CPU :: "Apple M5 Max"
+  => PASSED (5/5) 14114ms
+
+[D20-844-title] D20 移动端 844×390 布局：同意弹窗/标题（无存档）/隐私/教学 无溢出、按钮视口内可点 (#2)
+      · bootMs(ms) :: 95
+      · 同意弹窗 关键元素尺寸 :: {"#consent-title":"587x25","#btn-consent-yes":"290x56","#btn-consent-no":"290x56"}
+      · 标题（无存档） 关键元素尺寸 :: {"#btn-primary":"360x56","#screen-title [data-panel=\"codex\"]":"71x32","#screen-title [data-panel=\"settings\"]":"48x32","#screen-title [data-panel=\"privacy\"]":"83x32"}
+      · 隐私与广告面板 关键元素尺寸 :: {"#panel-privacy .close-x":"34x34","#btn-privacy-enable":"128x34","#btn-privacy-disable":"128x34","#ad-metrics":"279x333"}
+      · 教学面板 关键元素尺寸 :: {"#tutorial-title":"539x24","#btn-tutorial-close":"539x41"}
+  => PASSED (29/29) 1960ms
+
+[D20-844-hud] D20 移动端 844×390 游玩 HUD 与操作区：左移动/中技能饮药/右动作分区不重叠、全部按钮可命中、尺寸≥40px、无溢出 (#3)
+      · 游玩 HUD 与操作区 关键元素尺寸 :: {"#btn-sound":"34x34","#btn-codex-hud":"34x34","#btn-pause":"34x34","#touch-controls [data-action=\"left\"]":"45x45","#touch-controls [data-action=\"right\"]":"45x45","#touch-controls [data-skill-id=\"ember_slash\"]":"45x48","#touch-controls [data-skill-id=\"shadow_raid\"]":"45x48","#touch-controls [data-skill-id=\"skyfall\"]":"45x48","#touch-controls [data-skill-id=\"finale\"]":"45x48","#touch-controls [data-action=\"heal\"]":"45x48","#touch-controls [data-action=\"guard\"]":"45x45","#touch-controls [data-action=\"heavy\"]":"45x45","#touch-controls [data-action=\"dodge\"]":"45x45","#touch-controls [data-action=\"light\"]":"45x45","#hp-bar":"253x13","#stamina-bar":"211x7"}
+      · HUD 图标按钮尺寸（仅记录，不套用 40px 操作按钮阈值） :: {"#btn-sound":"34x34","#btn-codex-hud":"34x34","#btn-pause":"34x34"}
+      · 操作按钮尺寸 :: {"[data-action=\"left\"]":"45x45","[data-action=\"right\"]":"45x45","[data-skill-id=\"ember_slash\"]":"45x48","[data-skill-id=\"shadow_raid\"]":"45x48","[data-skill-id=\"skyfall\"]":"45x48","[data-skill-id=\"finale\"]":"45x48","[data-action=\"heal\"]":"45x48","[data-action=\"guard\"]":"45x45","[data-action=\"heavy\"]":"45x45","[data-action=\"dodge\"]":"45x45","[data-action=\"light\"]":"45x45"}
+  => PASSED (9/9) 99ms
+
+[D19-perf-mobile] D19 性能（844×390, dpr=2 mobile）：游玩待机 FPS 采样 (#4)
+      · 844×390 待机 FPS :: {"avg":60,"minBucket":60,"maxFrameMs":16.8,"appFps":60,"appFrameMsAvg":16.7}
+  => PASSED (2/2) 2551ms
+
+[D21-touch] D21 触屏基础操作（真实 Input.dispatchTouchEvent）：方向移动/轻击命中/重击/闪避/格挡弹反/技能/饮药/交互，按下抬起不粘滞 (#5)
+  => PASSED (20/20) 6332ms
+
+[D20-844-death-pause-panels] D20 移动端 844×390：死亡弹窗/暂停/余火殿堂/设置/隐私/标题（有存档）布局审查 (#6)
+      · 死亡弹窗 关键元素尺寸 :: {"#death-title":"643x30","#btn-revive":"580x46","#btn-drop-protect":"580x44","#btn-give-up":"580x38"}
+      · 暂停面板 关键元素尺寸 :: {"#btn-resume":"421x34","#btn-pause-codex":"421x34","#btn-pause-help":"421x34","#btn-pause-settings":"421x34","#btn-pause-title":"421x34"}
+      · 设置面板 关键元素尺寸 :: {"#setting-sound ~ .switch-ui":"39x22","#setting-haptics ~ .switch-ui":"39x22","#setting-ad-mode":"104x31","#btn-clear-save":"122x41","#btn-settings-close":"66x41"}
+      · 余火殿堂 关键元素尺寸 :: {"#codex-tabs [data-tab=\"skills\"]":"66x32","#codex-tabs [data-tab=\"passives\"]":"66x32","#codex-tabs [data-tab=\"achievements\"]":"43x32","#codex-tabs [data-tab=\"lore\"]":"66x32","#panel-codex .close-x":"34x34"}
+      · 殿堂 tab 按钮尺寸（仅记录；矮屏下高度 < 40px，见报告移动端按钮尺寸说明） :: {"skills":"66x32","passives":"66x32","achievements":"43x32","lore":"66x32"}
+      · 标题（有存档） 关键元素尺寸 :: {"#btn-primary":"360x56","#btn-new-game":"59x32","#screen-title [data-panel=\"codex\"]":"71x32","#screen-title [data-panel=\"settings\"]":"48x32","#screen-title [data-panel=\"privacy\"]":"83x32"}
+      · 隐私与广告（有存档） 关键元素尺寸 :: {"#btn-privacy-enable":"128x34","#btn-privacy-disable":"128x34","#ad-metrics":"279x333","#panel-privacy .close-x":"34x34"}
+  => PASSED (37/37) 4441ms
+
+[D20-844-boss-victory] D20 + D19 移动端 844×390：Boss 血条与左右 HUD 不重叠、Boss 战二阶 FPS、通关解锁与胜利弹窗布局 (#7)
+      · Boss 战 HUD 关键元素尺寸 :: {"#boss-bar":"389x51","#boss-name":"110x20","#boss-phase":"52x17","#btn-sound":"34x34","#btn-codex-hud":"34x34","#btn-pause":"34x34","#touch-controls [data-action=\"left\"]":"45x45","#touch-controls [data-action=\"right\"]":"45x45","#touch-controls [data-skill-id=\"ember_slash\"]":"45x48","#touch-controls [data-skill-id=\"shadow_raid\"]":"45x48","#touch-controls [data-skill-id=\"skyfall\"]":"45x48","#touch-controls [data-skill-id=\"finale\"]":"45x48","#touch-controls [data-action=\"heal\"]":"45x48","#touch-controls [data-action=\"guard\"]":"45x45","#touch-controls [data-action=\"heavy\"]":"45x45","#touch-controls [data-action=\"dodge\"]":"45x45","#touch-controls [data-action=\"light\"]":"45x45"}
+      · Boss 血条与左右 HUD 矩形 :: {"boss":{"l":321.2,"t":9,"r":710,"b":59.5,"w":388.8,"h":50.5,"hidden":false},"left":{"l":12,"t":8,"r":311.2,"b":58,"w":299.2,"h":50,"hidden":false},"right":{"l":720,"t":8,"r":832,"b":42,"w":112,"h":34,"hidden":false}}
+      · 844×390 Boss 二阶 FPS :: {"avg":60,"minBucket":60,"maxFrameMs":16.8,"appFps":60,"appFrameMsAvg":16.7}
+      · 技能/被动解锁揭示 关键元素尺寸 :: {"#unlock-name":"524x32","#btn-unlock-continue":"360x56"}
+      · 解锁揭示（移动端触屏关闭） :: ["终式·薪火","余火之心"]
+      · 胜利弹窗 关键元素尺寸 :: {"#victory-title":"547x29","#btn-victory-ngplus":"547x57","#btn-victory-continue":"547x42","#btn-victory-title":"547x42"}
+  => PASSED (25/25) 14601ms
+
+[D20-667-title-game] D20 移动端 667×375：标题/教学/HUD 与操作区无溢出、按钮可命中、尺寸与分区 (#8)
+      · bootMs(ms) :: 96
+      · 同意弹窗 关键元素尺寸 :: {"#btn-consent-yes":"292x56","#btn-consent-no":"292x56"}
+      · 标题（无存档） 关键元素尺寸 :: {"#btn-primary":"360x56","#screen-title [data-panel=\"codex\"]":"71x32","#screen-title [data-panel=\"settings\"]":"48x32","#screen-title [data-panel=\"privacy\"]":"83x32"}
+      · 教学面板 关键元素尺寸 :: {"#tutorial-title":"550x24","#btn-tutorial-close":"550x41"}
+      · 游玩 HUD 与操作区 关键元素尺寸 :: {"#btn-sound":"34x34","#btn-codex-hud":"34x34","#btn-pause":"34x34","#touch-controls [data-action=\"left\"]":"44x44","#touch-controls [data-action=\"right\"]":"44x44","#touch-controls [data-skill-id=\"ember_slash\"]":"44x46","#touch-controls [data-skill-id=\"shadow_raid\"]":"44x46","#touch-controls [data-skill-id=\"skyfall\"]":"44x46","#touch-controls [data-skill-id=\"finale\"]":"44x46","#touch-controls [data-action=\"heal\"]":"44x46","#touch-controls [data-action=\"guard\"]":"44x44","#touch-controls [data-action=\"heavy\"]":"44x44","#touch-controls [data-action=\"dodge\"]":"44x44","#touch-controls [data-action=\"light\"]":"44x44","#hp-bar":"200x13","#stamina-bar":"167x7"}
+      · HUD 图标按钮尺寸（仅记录） :: {"#btn-sound":"34x34","#btn-codex-hud":"34x34","#btn-pause":"34x34"}
+      · 操作按钮尺寸 :: {"[data-action=\"left\"]":"44x44","[data-action=\"right\"]":"44x44","[data-skill-id=\"ember_slash\"]":"44x46","[data-skill-id=\"shadow_raid\"]":"44x46","[data-skill-id=\"skyfall\"]":"44x46","[data-skill-id=\"finale\"]":"44x46","[data-action=\"heal\"]":"44x46","[data-action=\"guard\"]":"44x44","[data-action=\"heavy\"]":"44x44","[data-action=\"dodge\"]":"44x44","[data-action=\"light\"]":"44x44"}
+  => PASSED (24/24) 1279ms
+
+[D20-667-panels] D20 移动端 667×375：死亡/暂停/设置/余火殿堂/隐私布局审查（可滚动可达） (#9)
+      · 死亡弹窗 关键元素尺寸 :: {"#death-title":"595x30","#btn-revive":"580x46","#btn-drop-protect":"580x44","#btn-give-up":"580x38"}
+      · 暂停面板 关键元素尺寸 :: {"#btn-resume":"431x34","#btn-pause-codex":"431x34","#btn-pause-help":"431x34","#btn-pause-settings":"431x34","#btn-pause-title":"431x34"}
+      · 设置面板 关键元素尺寸 :: {"#setting-sound ~ .switch-ui":"39x22","#setting-haptics ~ .switch-ui":"39x22","#setting-ad-mode":"104x31","#btn-clear-save":"122x41","#btn-settings-close":"66x41"}
+      · 余火殿堂 关键元素尺寸 :: {"#codex-tabs [data-tab=\"skills\"]":"66x32","#codex-tabs [data-tab=\"passives\"]":"66x32","#codex-tabs [data-tab=\"achievements\"]":"43x32","#codex-tabs [data-tab=\"lore\"]":"66x32","#panel-codex .close-x":"34x34"}
+      · 殿堂 tab 按钮尺寸（仅记录） :: {"skills":"66x32","passives":"66x32","achievements":"43x32","lore":"66x32"}
+      · 标题（有存档） 关键元素尺寸 :: {"#btn-primary":"360x56","#btn-new-game":"59x32","#screen-title [data-panel=\"privacy\"]":"83x32"}
+      · 隐私与广告面板 关键元素尺寸 :: {"#btn-privacy-enable":"128x34","#btn-privacy-disable":"128x34","#ad-metrics":"559x317","#panel-privacy .close-x":"34x34"}
+  => PASSED (33/33) 4198ms
+
+[D20-667-boss-victory] D20 移动端 667×375：Boss 血条与左右 HUD 不重叠、通关解锁/胜利弹窗布局 (#10)
+      · Boss 战 HUD 关键元素尺寸 :: {"#boss-bar":"265x51","#boss-name":"110x20","#boss-phase":"52x17","#btn-sound":"34x34","#btn-codex-hud":"34x34","#btn-pause":"34x34","#touch-controls [data-action=\"left\"]":"44x44","#touch-controls [data-action=\"right\"]":"44x44","#touch-controls [data-skill-id=\"ember_slash\"]":"44x46","#touch-controls [data-skill-id=\"shadow_raid\"]":"44x46","#touch-controls [data-skill-id=\"skyfall\"]":"44x46","#touch-controls [data-skill-id=\"finale\"]":"44x46","#touch-controls [data-action=\"heal\"]":"44x46","#touch-controls [data-action=\"guard\"]":"44x44","#touch-controls [data-action=\"heavy\"]":"44x44","#touch-controls [data-action=\"dodge\"]":"44x44","#touch-controls [data-action=\"light\"]":"44x44"}
+      · Boss 血条与左右 HUD 矩形 :: {"boss":{"l":268.1,"t":9,"r":533,"b":59.5,"w":264.9,"h":50.5,"hidden":false},"left":{"l":12,"t":8,"r":258.1,"b":58,"w":246.1,"h":50,"hidden":false},"right":{"l":543,"t":8,"r":655,"b":42,"w":112,"h":34,"hidden":false}}
+      · 技能/被动解锁揭示 关键元素尺寸 :: {"#unlock-name":"524x32","#btn-unlock-continue":"360x56"}
+      · 解锁揭示 :: ["终式·薪火","余火之心"]
+      · 胜利弹窗 关键元素尺寸 :: {"#victory-title":"558x29","#btn-victory-ngplus":"558x57","#btn-victory-continue":"558x42","#btn-victory-title":"558x42"}
+  => PASSED (22/22) 7915ms
+
+[D20-portrait-rotate] D20 竖屏 390×844：#rotate-gate 显示并提示横屏；切回 844×390 后隐藏且不残留影响（标题/同意仍可操作） (#11)
+      · 旋转后横屏同意弹窗 关键元素尺寸 :: {"#btn-consent-yes":"290x56","#btn-consent-no":"290x56"}
+      · 旋转后横屏标题 关键元素尺寸 :: {"#btn-primary":"360x56","#screen-title [data-panel=\"codex\"]":"71x32","#screen-title [data-panel=\"settings\"]":"48x32","#screen-title [data-panel=\"privacy\"]":"83x32"}
+  => PASSED (18/18) 1896ms
+
+========== PERF / MOBILE SUMMARY ==========
+PASS  D19-perf-desktop  (5/5)  D19 性能（1280×720 桌面）：bootMs + 标题/游玩/Boss 战二阶（Boss 攻击 + 玩家连续轻击）rAF 采样与 AshenVow.fps
+PASS  D20-844-title  (29/29)  D20 移动端 844×390 布局：同意弹窗/标题（无存档）/隐私/教学 无溢出、按钮视口内可点
+PASS  D20-844-hud  (9/9)  D20 移动端 844×390 游玩 HUD 与操作区：左移动/中技能饮药/右动作分区不重叠、全部按钮可命中、尺寸≥40px、无溢出
+PASS  D19-perf-mobile  (2/2)  D19 性能（844×390, dpr=2 mobile）：游玩待机 FPS 采样
+PASS  D21-touch  (20/20)  D21 触屏基础操作（真实 Input.dispatchTouchEvent）：方向移动/轻击命中/重击/闪避/格挡弹反/技能/饮药/交互，按下抬起不粘滞
+PASS  D20-844-death-pause-panels  (37/37)  D20 移动端 844×390：死亡弹窗/暂停/余火殿堂/设置/隐私/标题（有存档）布局审查
+PASS  D20-844-boss-victory  (25/25)  D20 + D19 移动端 844×390：Boss 血条与左右 HUD 不重叠、Boss 战二阶 FPS、通关解锁与胜利弹窗布局
+PASS  D20-667-title-game  (24/24)  D20 移动端 667×375：标题/教学/HUD 与操作区无溢出、按钮可命中、尺寸与分区
+PASS  D20-667-panels  (33/33)  D20 移动端 667×375：死亡/暂停/设置/余火殿堂/隐私布局审查（可滚动可达）
+PASS  D20-667-boss-victory  (22/22)  D20 移动端 667×375：Boss 血条与左右 HUD 不重叠、通关解锁/胜利弹窗布局
+PASS  D20-portrait-rotate  (18/18)  D20 竖屏 390×844：#rotate-gate 显示并提示横屏；切回 844×390 后隐藏且不残留影响（标题/同意仍可操作）
+tests: passed=11 failed=0 skipped=0 | checks: passed=224 failed=0 | 64625ms
+PERF ROWS:
+  1280x720 dpr1 | 标题画面（静态渲染） | avgFps=60 minBucket=60 maxFrameMs=16.8 appFps=60 frameMsAvg=16.7 | tickAvg=0.854ms tickP95=0.9ms tickMax=1ms
+  1280x720 dpr1 | 游玩（灰烬回廊待机） | avgFps=60 minBucket=60 maxFrameMs=16.8 appFps=60 frameMsAvg=16.7 | tickAvg=1.593ms tickP95=1.9ms tickMax=2ms
+  1280x720 dpr1 | Boss 战第二阶段（Boss 攻击粒子 + 玩家连续轻击特效） | avgFps=60 minBucket=60 maxFrameMs=16.8 appFps=60 frameMsAvg=16.7 | tickAvg=1.847ms tickP95=2.4ms tickMax=3.2ms
+  844x390 dpr2 | 游玩（灰烬回廊待机） | avgFps=60 minBucket=60 maxFrameMs=16.8 appFps=60 frameMsAvg=16.7 | tickAvg=1.604ms tickP95=1.9ms tickMax=2ms
+  844x390 dpr2 | Boss 战第二阶段（Boss 攻击粒子 + 玩家连续轻击特效） | avgFps=60 minBucket=60 maxFrameMs=16.8 appFps=60 frameMsAvg=16.7 | tickAvg=2.689ms tickP95=3.3ms tickMax=4ms
+BOOT: [{"viewport":"1280x720","mobile":false,"dpr":1,"bootMs":94},{"viewport":"844x390","mobile":true,"dpr":2,"bootMs":95},{"viewport":"667x375","mobile":true,"dpr":2,"bootMs":96},{"viewport":"390x844","mobile":true,"dpr":2,"bootMs":93}]
+CLEANUP: {"serverPort":8141,"serverStopped":true,"serverAlive":false,"debugPortsFree":{"9480":true},"sessions":[{"session":"desktop-1280x720","debugPort":9480,"profileDir":"/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-ImR1Y5","profileRemoved":true},{"session":"mobile-844x390","debugPort":9480,"profileDir":"/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-XXW0zI","profileRemoved":true},{"session":"mobile-667x375","debugPort":9480,"profileDir":"/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-jdIWRQ","profileRemoved":true},{"session":"portrait-390x844","debugPort":9480,"profileDir":"/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-JnbaVa","profileRemoved":true}]}
+results -> /Users/tinyblur/orca/workspaces/taptap/合金弹头类游戏/ashen-vow/tests/qa/qa-perf-mobile-results.json

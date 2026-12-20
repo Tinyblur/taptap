@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "data": {
+    "handoff": {
+      "stage": "mini_app_privacy_scan",
+      "userActionRequired": false,
+      "userActionSummary": "本次扫描的包体编号为 906782。当前游戏包的隐私扫描已完成，报告已生成。"
+    },
+    "result": {
+      "has_limitations": false,
+      "report_key": "252081da23c91f0f85c3aa4c50b03d544f865bb7471eb441e63bf951bbbd31a6",
+      "state": "state_analyzed",
+      "version_id": 906782
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  },
+  "_notice": {
+    "package_comparison": {
+      "requested_version_id": 906782,
+      "bound_version_id": 906782,
+      "revision": 1540802,
+      "binding_source": "draft",
+      "state": "matched"
+    }
+  }
+}

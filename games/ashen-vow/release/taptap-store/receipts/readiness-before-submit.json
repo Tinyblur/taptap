@@ -1,0 +1,220 @@
+{
+  "ok": true,
+  "data": {
+    "app": {
+      "developer_id": 590839,
+      "app_id": 1187769,
+      "version": "V-20261220",
+      "version_id": "1540802",
+      "lifecycle": "draft",
+      "last_event": "draft_created",
+      "target_source": "unpublished"
+    },
+    "submission": {
+      "analysis": "checked",
+      "state": "not_confirmed",
+      "can_submit": null,
+      "unconfirmed_reason": {
+        "code": "precheck_not_run",
+        "message": "本次只做了快速检查，尚未运行完整预检。"
+      },
+      "precheck": "not_run",
+      "blockers": [],
+      "advisories": [
+        {
+          "code": "QUALIFICATION_INCOMPLETE",
+          "message": "仍有资质待完成：AI 接入声明（审核中）。继续提审可能被驳回。",
+          "category": "qualification"
+        },
+        {
+          "code": "AGE_GRADE_REQUIRED",
+          "message": "游戏适龄分级（审核中）",
+          "field_ids": [
+            "age_grade"
+          ],
+          "category": "qualification"
+        }
+      ]
+    },
+    "review": {
+      "mode": "in_review",
+      "preaudit": "not_run",
+      "privacy": {
+        "review_state": "approved",
+        "effective_state": "no_processing",
+        "no_processing": true
+      }
+    },
+    "release": {
+      "kind": "immediate",
+      "schedule_context": "form",
+      "source": "version",
+      "can_release_after_approval": null,
+      "platform_status": {
+        "state": "known",
+        "items": [
+          {
+            "field_id": "region_flag_android",
+            "platform_label": "Android 发布状态",
+            "value": 4,
+            "label": "正式上线"
+          },
+          {
+            "field_id": "region_flag_ios",
+            "platform_label": "iOS 发布状态",
+            "value": 0,
+            "label": "正式上线"
+          }
+        ]
+      }
+    },
+    "qualifications": {
+      "read_state": "complete",
+      "overall": "in_review",
+      "items": [
+        {
+          "subject": "game-license",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "icp-filing",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "mini_app",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "privacy-compliance",
+          "requirement": "required",
+          "read_state": "known",
+          "status": "approved",
+          "effective_approved": true,
+          "has_saved_material": true,
+          "domains": [
+            {
+              "domain": "mini_app",
+              "status": "approved",
+              "review_status": "approved",
+              "effective_status": "approved"
+            }
+          ]
+        },
+        {
+          "subject": "anti-addiction",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "ai-declaration",
+          "requirement": "required",
+          "read_state": "known",
+          "status": "reviewing",
+          "effective_approved": false,
+          "has_saved_material": true,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "reviewing",
+              "review_status": "reviewing",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "software-copyright",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "authorization-letters",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "security-assessment",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "age_grade",
+          "requirement": "required",
+          "read_state": "known",
+          "status": "reviewing",
+          "effective_approved": false,
+          "has_saved_material": true
+        }
+      ]
+    },
+    "next_actions": [
+      {
+        "id": "run_precheck",
+        "label": "在同一条命令后加上 --with-precheck，检查完整提交条件。"
+      }
+    ]
+  }
+}
