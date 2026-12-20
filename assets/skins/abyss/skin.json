@@ -1,0 +1,279 @@
+{
+  "id": "abyss",
+  "name": "深海",
+  "nameEn": "Abyss",
+  "version": 1,
+  "tileMotifVersion": 1,
+  "motifSet": "abyss-v1",
+  "type": "theme",
+  "basePath": "assets/skins/abyss/",
+  "style": "深海荧光/半透明/珠光（深青-宝蓝荧光牌面 + 青绿荧光边 + 珍珠/气泡/水母荧光徽记；暗牌=深渊暗青沉色）",
+  "unlock": {
+    "themeId": "abyss",
+    "condition": "每日挑战累计打卡 7 天（推荐）",
+    "conditionDetail": "ddx_daily.totalDone>=7（不要求连续，需只追加字段与旧存档回填）；备选：连续打卡 3 天（现有 a_daily3，零字段）；以产品/owner 最终为准"
+  },
+  "logicalSize": {
+    "tile": [
+      72,
+      96
+    ],
+    "boardBg": [
+      710,
+      880
+    ]
+  },
+  "patternOrder": [
+    "circle",
+    "triangle",
+    "square",
+    "star",
+    "heart",
+    "diamond",
+    "hexagon",
+    "cross"
+  ],
+  "patterns": [
+    {
+      "id": "circle",
+      "shape": "circle",
+      "motif": "jelly",
+      "motifName": "水母",
+      "motifNameEn": "Jellyfish",
+      "motifDesc": "伞盖（波浪裙边）+ 5 条波浪触须 + 伞内光点（红/珊瑚）",
+      "colors": {
+        "bright": "#FF6B7E",
+        "highlight": "#FFD6DC",
+        "stroke": "#BE3A52",
+        "dark": "#905E76"
+      },
+      "files": {
+        "bright": "pieces/tile_circle.png",
+        "dark": "pieces/tile_circle_dark.png"
+      }
+    },
+    {
+      "id": "triangle",
+      "shape": "triangle",
+      "motif": "shell",
+      "motifName": "贝壳",
+      "motifNameEn": "Shell",
+      "motifDesc": "扇贝（7 瓣波浪边）+ 放射肋纹 + 铰合珠扣（橙/珊瑚）",
+      "colors": {
+        "bright": "#FF9752",
+        "highlight": "#FFDCBE",
+        "stroke": "#C26226",
+        "dark": "#907361"
+      },
+      "files": {
+        "bright": "pieces/tile_triangle.png",
+        "dark": "pieces/tile_triangle_dark.png"
+      }
+    },
+    {
+      "id": "square",
+      "shape": "square",
+      "motif": "anchor",
+      "motifName": "船锚",
+      "motifNameEn": "Anchor",
+      "motifDesc": "顶环 + 锚杆 + 横杆 + 弧形锚臂 + 双锚爪（黄/黄铜）",
+      "colors": {
+        "bright": "#F2C44E",
+        "highlight": "#FFF0BC",
+        "stroke": "#B08016",
+        "dark": "#8A895F"
+      },
+      "files": {
+        "bright": "pieces/tile_square.png",
+        "dark": "pieces/tile_square_dark.png"
+      }
+    },
+    {
+      "id": "star",
+      "shape": "star",
+      "motif": "starfish",
+      "motifName": "海星",
+      "motifNameEn": "Starfish",
+      "motifDesc": "饱满五角海星 + 中心体盘 + 臂上光点（绿/海绿）",
+      "colors": {
+        "bright": "#45CC98",
+        "highlight": "#C8F7E4",
+        "stroke": "#1E8A64",
+        "dark": "#378D82"
+      },
+      "files": {
+        "bright": "pieces/tile_star.png",
+        "dark": "pieces/tile_star_dark.png"
+      }
+    },
+    {
+      "id": "heart",
+      "shape": "heart",
+      "motif": "pearl",
+      "motifName": "珍珠",
+      "motifNameEn": "Pearl",
+      "motifDesc": "张开的珍珠贝 + 大圆珍珠（珠光/粉晕）+ 星芒（粉/珠粉）",
+      "colors": {
+        "bright": "#FF7FAE",
+        "highlight": "#FFDCE8",
+        "stroke": "#BE4678",
+        "dark": "#90688D"
+      },
+      "files": {
+        "bright": "pieces/tile_heart.png",
+        "dark": "pieces/tile_heart_dark.png"
+      }
+    },
+    {
+      "id": "diamond",
+      "shape": "diamond",
+      "motif": "coral",
+      "motifName": "珊瑚",
+      "motifNameEn": "Coral",
+      "motifDesc": "枝状珊瑚（圆头枝干）+ 基座礁石（紫/薰衣草）",
+      "colors": {
+        "bright": "#9E7BF0",
+        "highlight": "#E6D8FF",
+        "stroke": "#6444BE",
+        "dark": "#6266AC"
+      },
+      "files": {
+        "bright": "pieces/tile_diamond.png",
+        "dark": "pieces/tile_diamond_dark.png"
+      }
+    },
+    {
+      "id": "hexagon",
+      "shape": "hexagon",
+      "motif": "bubbles",
+      "motifName": "气泡",
+      "motifNameEn": "Bubbles",
+      "motifDesc": "4 颗大小气泡（半透明填充 + 高光弧/光点）（蓝/宝蓝）",
+      "colors": {
+        "bright": "#4AA0F0",
+        "highlight": "#CFE8FF",
+        "stroke": "#2462BE",
+        "dark": "#3977AC"
+      },
+      "files": {
+        "bright": "pieces/tile_hexagon.png",
+        "dark": "pieces/tile_hexagon_dark.png"
+      }
+    },
+    {
+      "id": "cross",
+      "shape": "cross",
+      "motif": "whale",
+      "motifName": "鲸尾",
+      "motifNameEn": "Whale Tail",
+      "motifDesc": "鲸尾双叶（中央缺口、尾柄）+ 水花珠滴（青/水蓝）",
+      "colors": {
+        "bright": "#3FD2E0",
+        "highlight": "#D6FAFD",
+        "stroke": "#1A88A0",
+        "dark": "#348FA5"
+      },
+      "files": {
+        "bright": "pieces/tile_cross.png",
+        "dark": "pieces/tile_cross_dark.png"
+      }
+    }
+  ],
+  "boardBg": {
+    "file": "backgrounds/board_bg.png",
+    "logicalSize": [
+      710,
+      880
+    ],
+    "rounded": 28,
+    "opaqueOutside": false
+  },
+  "vfx": {
+    "particles": {
+      "colors": [
+        "#7FF0F5",
+        "#FFF3E0",
+        "#FFB48A",
+        "#A8E8FF",
+        "#FF9EC4"
+      ],
+      "images": [
+        "fx/particle_bubble.png",
+        "fx/particle_pearl.png",
+        "fx/particle_drop.png",
+        "fx/particle_spark.png"
+      ],
+      "perBurst": 12,
+      "perBurstCombo": 14,
+      "maxPerBurst": 16,
+      "lifeMs": 380,
+      "speed": [
+        140,
+        280
+      ],
+      "comboSpeedMul": 1.5
+    },
+    "burstRing": {
+      "colors": [
+        "#7FF0F5",
+        "#FFB48A"
+      ],
+      "durationMs": 180,
+      "maxScale": 1.4,
+      "width": 5
+    },
+    "flashTint": "#E8FBFF",
+    "glowTint": "#9FF3F7",
+    "comboText": {
+      "fill": "#8CF4FA",
+      "stroke": "#092238",
+      "strokeWidth": 6,
+      "fontSize": 48
+    },
+    "confetti": {
+      "colors": [
+        "#7FF0F5",
+        "#FFB48A",
+        "#FF9EC4",
+        "#A8E8FF"
+      ],
+      "images": [
+        "fx/confetti_1.png",
+        "fx/confetti_2.png",
+        "fx/confetti_3.png",
+        "fx/confetti_4.png"
+      ],
+      "count": 60
+    },
+    "trail": {
+      "colors": [
+        "#9FF3F7",
+        "#D6FAFD"
+      ],
+      "lifeMs": 120,
+      "maxActive": 8,
+      "perFrame": 2,
+      "landingSparks": 4
+    },
+    "ambient": {
+      "colors": [
+        "#BFF8FB",
+        "#FFF3E0",
+        "#8FD8F5"
+      ],
+      "count": 12,
+      "alphaMax": 0.35,
+      "updateHz": 24,
+      "screens": [
+        "start"
+      ],
+      "inGame": 0
+    },
+    "hint": {
+      "color": "#8CF4FA",
+      "glow": "rgba(140,244,250,0.9)"
+    },
+    "dangerRed": "#FF6B6B"
+  },
+  "notes": "文件命名与默认/星夜/晨曦一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认/星夜/晨曦资产与键不变。8 徽记：circle 红→水母 jelly / triangle 橙→贝壳 shell / square 黄→船锚 anchor / star 绿→海星 starfish / heart 粉→珍珠 pearl / diamond 紫→珊瑚 coral / hexagon 蓝→气泡 bubbles / cross 青→鲸尾 whale（图案 id 与默认色相一一映射）。"
+}

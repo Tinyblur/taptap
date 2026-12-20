@@ -38,9 +38,9 @@ python3 assets/gen/generate_assets.py
 | backgrounds/ | share_bg | 750×1000 | **v1.1** R-104 分享卡底板（对齐 ued-spec v1.4 §11.4；文字/星组研发端绘制） |
 | skins/starry/ | pieces/tile_*（16 张，**v2 主题徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.2 视觉奖励 MVP**「星夜」主题皮肤（牌面 8 徽记×明暗 + 对局背景 + 星夜 VFX 色板/小图；运行期 PNG 139.8KB；待 owner/UED/研发/QA 验收） |
 | skins/dawn/ | pieces/tile_*（16 张，**晨曦徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.3 第二套主题**「晨曦」Dawn 全套（牌面 8 徽记×明暗 + 晨曦天空背景 + 晨曦 VFX 色板/小图；运行期 PNG 105.8KB；待 owner/UED/研发/QA 验收） |
-| preview/ | preview_dawn.png、shot_dawn.jpg（晨曦验收）；preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（星夜 v2）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×2988 / 750×1334 | 对比海报与实机截图（仅内部验收，不入运行包） |
-| preview/ | preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（v2 图案验收）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×2532 / 750×1334 | **v1.2 视觉奖励 MVP** 默认 vs「星夜」对比海报与实机截图（仅内部验收，不入运行包） |
-| gen/ | capture_starry_shots.js（支持 `--theme dawn --out ...`）、generate_starry_preview.py、generate_motifs_v2_preview.py、generate_dawn_preview.py | — | 主题实机截图与海报生成脚本（配合 generate_assets.py 可复现；晨曦海报用 generate_dawn_preview.py） |
+| skins/abyss/ | pieces/tile_*（16 张，**深海鲜明徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.4 第三套主题**「深海」Abyss 全套（牌面 8 徽记×明暗 + 深海底背景 + 深海 VFX 色板/小图；运行期 PNG 141.3KB；待 owner/UED/研发/QA 验收） |
+| preview/ | preview_abyss.png、shot_abyss.jpg（深海验收）；preview_dawn.png、shot_dawn.jpg（晨曦）；preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（星夜 v2）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×3088 / 1600×2988 / 1600×2532 / 750×1334 | 对比海报与实机截图（仅内部验收，不入运行包） |
+| gen/ | capture_starry_shots.js（支持 `--theme starry|dawn|abyss --out ...`）、generate_starry_preview.py、generate_motifs_v2_preview.py、generate_dawn_preview.py、generate_abyss_preview.py | — | 主题实机截图与海报生成脚本（配合 generate_assets.py 可复现；晨曦/深海海报分别用 generate_dawn_preview.py / generate_abyss_preview.py） |
 | spec/ | colors.md | — | 配色与视觉规范（色板、卡牌/槽位/按钮规范、字体、动效参数） |
 | gen/ | generate_assets.py | — | 生成脚本（唯一事实来源） |
 
@@ -133,3 +133,15 @@ m.share_bg = 'backgrounds/share_bg.png';
 - **预算**：运行期 PNG **105.8KB ≤ 150KB 目标（上限 180KB）**（牌面 59.1 + 背景 38.6 + VFX 8.0）；SVG 母版/`skin.json`/README/预览图不入运行包。
 - **风格**：高亮暖调「纸雕 / 柔光」——奶油金日光牌面 + 暖橘金边 + 桃粉/天青晨曦天空；暗牌暮色紫褐沉色。亮/暗/背景平均亮度 225 / 88 / 172（亮暗比 2.56）。
 - **复现**：`python3 assets/gen/generate_assets.py` → `node assets/gen/capture_starry_shots.js --theme dawn --out assets/preview/shot_dawn.jpg` → `python3 assets/gen/generate_dawn_preview.py`。
+
+## v1.4 第三套主题「深海」Abyss（`assets/skins/abyss/`，待验收）
+
+> 依据 `docs/skin-reward-plan.md` §1/§1.1/§1.2 + owner 2026-12-20 批准继续；**独立分支 `Tinyblur/visual-rewards-abyss`，未合 main**；不改默认/星夜/晨曦资产、不改 `src/` 逻辑、不改活动/官方帖/商店页。
+
+- **设计说明与研发接入（先读）**：`assets/skins/abyss/README.md`（8 徽记语义/轮廓/小尺寸、色板与映射、可读性指标、VFX 色板与接入、换肤方式、预算、待验证项）。
+- **机器可读**：`assets/skins/abyss/skin.json`（`patterns` 含 `motif`/`motifName`/`motifDesc` + 色板/文件映射、`boardBg`、`vfx` 色板、解锁映射建议 `abyss`＝每日挑战累计打卡 7 天（备选连续 3 天），以产品/owner 最终为准）。
+- **对比预览**：`assets/preview/preview_abyss.png`（默认 / 星夜 v2 / 晨曦 / 深海 四主题 8 图案明暗全对照 + 深海 2× 放大 + 54×72 / 36×48 小尺寸 + 真实槽位 1:1 + 实机截图 + 牌堆近景 + 指标/预算 + 深海 VFX 示意与色板）；实机截图 `assets/preview/shot_abyss.jpg`（第 8 关同状态）。
+- **资产**：`pieces/` 16 张（8 徽记 × 明/暗：水母/贝壳/船锚/海星/珍珠/珊瑚/气泡/鲸尾；72×96 逻辑 @2x，命名与默认一致 `tile_<pattern>{,_dark}.png`）+ `backgrounds/board_bg.png`（710×880，圆角 28；深海底 + 天光光柱 + 海床/海草 + 珊瑚剪影 + 气泡/珍珠）+ `fx/` 8 张（4 粒子 32×32：水泡/珍珠/水滴/荧光火花 + 4 彩带 30×18）+ 同名 SVG 母版。
+- **预算**：运行期 PNG **141.3KB ≤ 150KB 目标（上限 180KB）**（牌面 73.4 + 背景 60.5 + VFX 7.4）；SVG 母版/`skin.json`/README/预览图不入运行包。
+- **风格**：深海荧光 / 半透明 / 珠光——深青-宝蓝荧光牌面 + 青绿荧光边 + 珍珠/气泡/水母荧光徽记；暗牌深渊暗青沉色。亮/暗/背景平均亮度 101 / 50 / 36（亮暗比 2.01）。
+- **复现**：`python3 assets/gen/generate_assets.py` → `node assets/gen/capture_starry_shots.js --theme abyss --out assets/preview/shot_abyss.jpg` → `python3 assets/gen/generate_abyss_preview.py`。

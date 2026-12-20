@@ -2635,6 +2635,653 @@ def build_dawn_theme():
     write_dawn_skin_json(root)
 
 
+# ---------------------------------------------------------------- v1.4 第三套主题「深海」Abyss（assets/skins/abyss/）
+# 依据：docs/skin-reward-plan.md §1/§1.1/§1.2（深海=深青/宝蓝/珊瑚橙/珍珠白；8 徽记方向：水母/贝壳/船锚/
+# 海星/珍珠/珊瑚/气泡/鲸尾；常驻每日挑战里程碑：建议「每日挑战累计打卡 7 天」，备选连续 3 天，以产品/owner 最终为准）
+# + owner 2026-12-20 批准继续；对齐星夜 v2 / 晨曦同质量门禁。
+# - 风格：深海荧光/半透明/珠光（深青-宝蓝渐变牌面 + 青绿荧光边 + 珍珠/气泡/水母荧光徽记），与星夜深空高对比、
+#   晨曦奶油纸雕柔光形成第三种明显差异化质感；暗牌=深渊暗青降饱和沉色。
+# - 默认/星夜/晨曦全部既有资产与输出字节不变（本段只写 assets/skins/abyss/）。
+ABYSS_ID = "abyss"
+ABYSS_TX, ABYSS_TY, ABYSS_TW, ABYSS_TH, ABYSS_TR = 1, 1, 70, 94, 9
+ABYSS_CX, ABYSS_CY = 36.0, 47.5
+
+ABYSS_PATTERNS = [
+    # (图案 ID, 默认形状, 主色 bright, 高光 light, 深色描边 deep)
+    ("circle",   "circle",   (255, 107, 126), (255, 214, 220), (190, 58, 82)),    # 红 → 水母
+    ("triangle", "triangle", (255, 151, 82),  (255, 220, 190), (194, 98, 38)),    # 橙 → 贝壳
+    ("square",   "square",   (242, 196, 78),  (255, 240, 188), (176, 128, 22)),   # 黄 → 船锚
+    ("star",     "star",     (69, 204, 152),  (200, 247, 228), (30, 138, 100)),   # 绿 → 海星
+    ("heart",    "heart",    (255, 127, 174), (255, 220, 232), (190, 70, 120)),   # 粉 → 珍珠
+    ("diamond",  "diamond",  (158, 123, 240), (230, 216, 255), (100, 68, 190)),   # 紫 → 珊瑚
+    ("hexagon",  "hexagon",  (74, 160, 240),  (207, 232, 255), (36, 98, 190)),    # 蓝 → 气泡
+    ("cross",    "cross",    (63, 210, 224),  (214, 250, 253), (26, 136, 160)),   # 青 → 鲸尾
+]
+ABYSS_MOTIFS = {
+    "circle": "jelly", "triangle": "shell", "square": "anchor", "star": "starfish",
+    "heart": "pearl", "diamond": "coral", "hexagon": "bubbles", "cross": "whale",
+}
+ABYSS_MOTIF_NAMES = {
+    "jelly": "水母", "shell": "贝壳", "anchor": "船锚", "starfish": "海星",
+    "pearl": "珍珠", "coral": "珊瑚", "bubbles": "气泡", "whale": "鲸尾",
+}
+ABYSS_MOTIF_NAMES_EN = {
+    "jelly": "Jellyfish", "shell": "Shell", "anchor": "Anchor", "starfish": "Starfish",
+    "pearl": "Pearl", "coral": "Coral", "bubbles": "Bubbles", "whale": "Whale Tail",
+}
+ABYSS_MOTIF_DESCS = {
+    "jelly": "伞盖（波浪裙边）+ 5 条波浪触须 + 伞内光点（红/珊瑚）",
+    "shell": "扇贝（7 瓣波浪边）+ 放射肋纹 + 铰合珠扣（橙/珊瑚）",
+    "anchor": "顶环 + 锚杆 + 横杆 + 弧形锚臂 + 双锚爪（黄/黄铜）",
+    "starfish": "饱满五角海星 + 中心体盘 + 臂上光点（绿/海绿）",
+    "pearl": "张开的珍珠贝 + 大圆珍珠（珠光/粉晕）+ 星芒（粉/珠粉）",
+    "coral": "枝状珊瑚（圆头枝干）+ 基座礁石（紫/薰衣草）",
+    "bubbles": "4 颗大小气泡（半透明填充 + 高光弧/光点）（蓝/宝蓝）",
+    "whale": "鲸尾双叶（中央缺口、尾柄）+ 水花珠滴（青/水蓝）",
+}
+
+# 深海 VFX 色板（assets/skins/abyss/skin.json 的 vfx 块同源）
+ABYSS_VFX = {
+    "particles": {
+        "colors": ["#7FF0F5", "#FFF3E0", "#FFB48A", "#A8E8FF", "#FF9EC4"],
+        "images": ["fx/particle_bubble.png", "fx/particle_pearl.png", "fx/particle_drop.png", "fx/particle_spark.png"],
+        "perBurst": 12, "perBurstCombo": 14, "maxPerBurst": 16, "lifeMs": 380,
+        "speed": [140, 280], "comboSpeedMul": 1.5,
+    },
+    "burstRing": {"colors": ["#7FF0F5", "#FFB48A"], "durationMs": 180, "maxScale": 1.4, "width": 5},
+    "flashTint": "#E8FBFF",
+    "glowTint": "#9FF3F7",
+    "comboText": {"fill": "#8CF4FA", "stroke": "#092238", "strokeWidth": 6, "fontSize": 48},
+    "confetti": {"colors": ["#7FF0F5", "#FFB48A", "#FF9EC4", "#A8E8FF"],
+                 "images": ["fx/confetti_1.png", "fx/confetti_2.png", "fx/confetti_3.png", "fx/confetti_4.png"],
+                 "count": 60},
+    "trail": {"colors": ["#9FF3F7", "#D6FAFD"], "lifeMs": 120, "maxActive": 8, "perFrame": 2, "landingSparks": 4},
+    "ambient": {"colors": ["#BFF8FB", "#FFF3E0", "#8FD8F5"], "count": 12, "alphaMax": 0.35, "updateHz": 24,
+                "screens": ["start"], "inGame": 0},
+    "hint": {"color": "#8CF4FA", "glow": "rgba(140,244,250,0.9)"},
+    "dangerRed": "#FF6B6B",
+}
+
+ABYSS_DIM_BASE = (42, 82, 110)           # 暗牌图案向深海暗蓝混合的基底色
+ABYSS_DUST = [
+    (11.5, 17.5, 0.95, (190, 244, 250, 120)),
+    (56.5, 22.0, 0.8, (255, 246, 232, 130)),
+    (62.5, 41.0, 0.85, (150, 232, 246, 110)),
+    (10.0, 52.0, 0.8, (255, 240, 220, 110)),
+    (61.0, 76.0, 0.95, (190, 244, 250, 110)),
+    (13.0, 71.0, 0.7, (150, 232, 246, 100)),
+    (48.0, 84.0, 0.8, (255, 246, 232, 110)),
+    (24.0, 12.0, 0.7, (214, 250, 253, 120)),
+]
+ABYSS_DUST_DIM = [
+    (11.5, 17.5, 0.85, (170, 210, 232, 58)),
+    (62.5, 41.0, 0.8, (170, 210, 232, 48)),
+    (13.0, 71.0, 0.7, (170, 210, 232, 44)),
+    (48.0, 84.0, 0.8, (170, 210, 232, 44)),
+]
+
+
+def abyss_dim_color(bright):
+    """暗牌图案主色：向深海暗蓝混合 52%（降饱和 + 降亮度），仍保留轮廓与色相可辨。"""
+    return mix_col(bright, ABYSS_DIM_BASE, 0.52)
+
+
+# ---- 深海 8 徽记（荧光/半透明/珠光风格；轮廓两两不同）
+def _abyss_jelly(cx, cy, main, light, deep, dim):
+    """水母：伞盖（波浪裙边）+ 5 条波浪触须 + 伞内光点。"""
+    ops = []
+    xs = [-10.6, -5.4, 0.0, 5.4, 10.6]
+    lens = [15.0, 18.6, 16.2, 18.6, 15.0]
+    for i, (x0, ln) in enumerate(zip(xs, lens)):
+        pts = [(cx + x0, cy - 2.2), (cx + x0 + (2.2 if i % 2 == 0 else -2.0), cy + 3.0),
+               (cx + x0 + (-2.0 if i % 2 == 0 else 2.2), cy + 8.2),
+               (cx + x0 + (1.8 if i % 2 == 0 else -1.8), cy + 12.8),
+               (cx + x0 + (0.2 if i % 2 == 0 else -0.4), cy + ln + 1.8)]
+        if dim:
+            ops.append(o_spoly(pts, deep, 3.0))
+            ops.append(o_spoly(pts, mix_col(main, light, 0.22), 1.3))
+        else:
+            ops.append(o_spoly(pts, deep, 3.4))
+            ops.append(o_spoly(pts, mix_col(main, light, 0.42), 1.8))
+    dome = arc_pts(cx, cy - 4.2, 14.4, 12.4, 180, 360, n=26)
+    skirt = []
+    for k in range(4):
+        xd = cx + 14.4 - (k * 2 + 1) * 3.6
+        xp = cx + 14.4 - (k * 2 + 2) * 3.6
+        skirt.append((xd, cy - 1.0))
+        skirt.append((xp, cy - 4.2))
+    ops.append(o_poly(dome + skirt, main, deep, 1.4 if dim else 1.9))
+    if dim:
+        ops.append(o_poly(arc_pts(cx, cy - 5.2, 9.4, 8.0, 180, 360, n=16) + [(cx + 9.4, cy - 4.8), (cx - 9.4, cy - 4.8)],
+                          col(mix_col(main, light, 0.30), 72)))
+    else:
+        ops.append(o_poly(arc_pts(cx, cy - 5.2, 9.6, 8.2, 180, 360, n=16) + [(cx + 9.6, cy - 4.6), (cx - 9.6, cy - 4.6)],
+                          col(mix_col(main, light, 0.55), 205)))
+        ops.append(o_ellipse(cx - 5.6, cy - 11.4, 3.0, 1.8, (255, 255, 255, 220)))
+        for (dx_, dy_, r_) in ((-6.2, -7.4, 1.3), (0.4, -9.4, 1.5), (6.4, -7.0, 1.2)):
+            ops.append(o_circle(cx + dx_, cy + dy_, r_, (255, 255, 255, 200)))
+        ops.append(o_circle(cx + 8.6, cy - 2.4, 1.5, col(light, 190)))
+    return ops
+
+
+def _abyss_shell(cx, cy, main, light, deep, dim):
+    """贝壳：扇贝（7 瓣波浪边）+ 放射肋纹 + 铰合珠扣。"""
+    hx, hy = cx, cy + 13.6
+    ccx, ccy = cx, cy + 9.0
+    rx = 21.0
+    n = 48
+    pts = [(hx, hy)]
+    for j in range(n + 1):
+        t = j / n
+        a = math.radians(198 + (342 - 198) * t)
+        bump = 1.0 + 0.06 * abs(math.sin(t * 7 * math.pi))
+        pts.append((ccx + rx * bump * math.cos(a), ccy + rx * bump * math.sin(a)))
+    ops = [o_poly(pts, main, deep, 1.4 if dim else 1.9)]
+    rib_col = deep if dim else col(deep, 150)
+    for adeg in (212, 236, 270, 304, 328):
+        a = math.radians(adeg)
+        ops.append(o_line(ccx + 3.0 * math.cos(a), ccy + 3.0 * math.sin(a),
+                          ccx + rx * 0.93 * math.cos(a), ccy + rx * 0.93 * math.sin(a), rib_col, 1.5 if dim else 1.7))
+    if dim:
+        hi = [(hx, hy)] + [(ccx + rx * 0.80 * math.cos(math.radians(a)), ccy + rx * 0.80 * math.sin(math.radians(a)))
+                           for a in range(208, 262, 6)]
+        ops.append(o_poly(hi, col(mix_col(main, light, 0.30), 65)))
+    else:
+        hi = [(hx, hy)]
+        for j in range(0, 13):
+            t = j / 12.0
+            a = math.radians(204 + (262 - 204) * t)
+            a2 = (a - math.radians(198)) / math.radians(144)
+            bump = 1.0 + 0.06 * abs(math.sin(a2 * 7 * math.pi))
+            hi.append((ccx + rx * bump * 0.88 * math.cos(a), ccy + rx * bump * 0.88 * math.sin(a)))
+        ops.append(o_poly(hi, col(mix_col(main, light, 0.55), 150)))
+        ops.append(o_ellipse(ccx - 7.6, ccy - 10.6, 3.2, 2.2, (255, 255, 255, 205)))
+    ops.append(o_rect(cx - 5.6, hy - 1.4, 11.2, 5.0, 2.0, mix_col(main, deep, 0.28), deep, 1.2 if dim else 1.5))
+    if not dim:
+        ops.append(o_circle(cx, hy + 1.1, 1.6, col(light, 235)))
+    return ops
+
+
+def _abyss_anchor(cx, cy, main, light, deep, dim):
+    """船锚：顶环 + 锚杆 + 横杆 + 弧形锚臂 + 双锚爪。"""
+    ops = []
+    ops.append(o_ring(cx, cy - 16.4, 3.4, deep, 4.6 if dim else 4.2))
+    ops.append(o_ring(cx, cy - 16.4, 3.4, main, 2.6 if dim else 2.2))
+    arm = arc_pts(cx, cy + 3.4, 15.6, 12.8, 12, 168, n=26)
+    ops.append(o_spoly(arm, deep, 7.4 if dim else 8.4))
+    ops.append(o_spoly(arm, main, 4.2 if dim else 4.9))
+    for sgn in (-1, 1):
+        base = (cx + sgn * 15.4, cy + 6.0)
+        tip = (cx + sgn * 21.6, cy + 0.6)
+        inner = (cx + sgn * 12.4, cy + 1.6)
+        ops.append(o_poly([base, tip, inner], main, deep, 1.3 if dim else 1.6))
+    ops.append(o_line(cx, cy - 12.4, cx, cy + 13.2, deep, 5.8 if dim else 6.6))
+    ops.append(o_line(cx, cy - 12.4, cx, cy + 13.2, main, 3.0 if dim else 3.5))
+    ops.append(o_line(cx - 9.8, cy - 6.8, cx + 9.8, cy - 6.8, deep, 5.8 if dim else 6.6))
+    ops.append(o_line(cx - 9.8, cy - 6.8, cx + 9.8, cy - 6.8, main, 3.0 if dim else 3.5))
+    if dim:
+        ops.append(o_line(cx - 1.1, cy - 10.6, cx - 1.1, cy + 8.4, col(mix_col(main, light, 0.32), 80), 1.2))
+    else:
+        ops.append(o_line(cx - 1.2, cy - 10.8, cx - 1.2, cy + 8.2, col(light, 195), 1.3))
+        ops.append(o_circle(cx - 1.4, cy - 16.8, 1.3, (255, 255, 255, 220)))
+        ops.append(o_circle(cx - 6.6, cy - 8.8, 1.5, col(light, 200)))
+    return ops
+
+
+def _abyss_starfish(cx, cy, main, light, deep, dim):
+    """海星：饱满五角海星 + 中心体盘 + 臂上光点。"""
+    R = 20.6
+    pts = []
+    for i in range(5):
+        a0 = -96 + i * 72
+        for (da, r) in ((-36, 8.4), (-20, 14.2), (0, R), (20, 14.2), (36, 8.4)):
+            a = math.radians(a0 + da)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    ops = [o_poly(pts, main, deep, 1.4 if dim else 1.9)]
+    ops.append(o_circle(cx, cy, 8.2, col(mix_col(main, light, 0.22), 70 if dim else 200)))
+    if dim:
+        ops.append(o_ellipse(cx - 2.2, cy - 2.4, 3.0, 2.1, col(light, 70)))
+        for i in range(5):
+            a = math.radians(-96 + i * 72)
+            ops.append(o_circle(cx + 14.6 * math.cos(a), cy + 14.6 * math.sin(a), 1.5, col(light, 90)))
+    else:
+        ops.append(o_ellipse(cx - 2.4, cy - 2.6, 3.4, 2.4, (255, 255, 255, 210)))
+        for i in range(5):
+            a = math.radians(-96 + i * 72)
+            ops.append(o_circle(cx + 14.8 * math.cos(a), cy + 14.8 * math.sin(a), 1.7, col(light, 225)))
+            ops.append(o_circle(cx + 9.2 * math.cos(a + 0.42), cy + 9.2 * math.sin(a + 0.42), 1.2, col(deep, 110)))
+    return ops
+
+
+def _abyss_pearl(cx, cy, main, light, deep, dim):
+    """珍珠：张开的珍珠贝 + 大圆珍珠（珠光/粉晕）+ 星芒。"""
+    ops = []
+    back = arc_pts(cx, cy + 1.6, 15.0, 11.4, 186, 354, n=24) + [(cx + 13.4, cy + 3.2), (cx - 13.4, cy + 3.2)]
+    ops.append(o_poly(back, mix_col(main, deep, 0.22) if not dim else deep, deep, 1.4 if dim else 1.8))
+    if not dim:
+        ops.append(o_spoly(arc_pts(cx - 1.0, cy + 1.0, 11.4, 8.4, 200, 300, n=12), col(mix_col(main, light, 0.5), 150), 2.2))
+        ops.append(o_spoly(arc_pts(cx, cy + 1.6, 15.0, 11.4, 196, 226, n=8), col(light, 150), 1.4))
+    py_ = cy - 1.6
+    if not dim:
+        ops.append(o_blur(cx, py_, 13.6, 13.6, col((255, 236, 244), 150), 5))
+    p_fill = mix_col(light, (255, 252, 250), 0.6) if not dim else mix_col(light, ABYSS_DIM_BASE, 0.26)
+    ops.append(o_circle(cx, py_, 10.4, p_fill, deep, 1.3 if dim else 1.8))
+    if dim:
+        ops.append(o_circle(cx - 2.6, py_ - 2.8, 5.6, col(mix_col(main, light, 0.30), 80)))
+        ops.append(o_circle(cx + 2.6, py_ + 3.4, 3.0, col(main, 90)))
+    else:
+        ops.append(o_circle(cx + 2.4, py_ + 3.0, 7.4, col(mix_col(main, light, 0.38), 130)))
+        ops.append(o_ellipse(cx - 4.0, py_ - 4.4, 3.0, 2.2, (255, 255, 255, 235)))
+        ops.append(o_circle(cx - 5.6, py_ - 6.2, 1.4, (255, 255, 255, 235)))
+        ops.append(o_spoly(arc_pts(cx, py_, 8.0, 8.0, 20, 96, n=10), col((255, 255, 255), 150), 1.6))
+    front = arc_pts(cx, cy + 2.8, 16.2, 13.2, 6, 174, n=24) + [(cx + 15.8, cy + 3.2), (cx - 15.8, cy + 3.2)]
+    ops.append(o_poly(front, main, deep, 1.4 if dim else 1.9))
+    for adeg in (32, 58, 90, 122, 148):
+        a = math.radians(adeg)
+        ops.append(o_line(cx + 5.0 * math.cos(a), cy + 2.8 + 4.0 * math.sin(a),
+                          cx + 14.0 * math.cos(a), cy + 2.8 + 11.2 * math.sin(a),
+                          deep if dim else col(deep, 150), 1.4 if dim else 1.6))
+    if not dim:
+        ops.append(o_spoly(arc_pts(cx, cy + 2.8, 12.6, 9.6, 100, 170, n=10), col(light, 170), 2.0))
+        ops.append(o_star(cx - 16.2, cy - 10.2, 2.6, col((255, 242, 248), 240), inner=0.24))
+        ops.append(o_star(cx + 16.4, cy - 7.2, 2.2, col((255, 242, 248), 220), inner=0.24))
+    return ops
+
+
+def _abyss_coral(cx, cy, main, light, deep, dim):
+    """珊瑚：枝状珊瑚（圆头枝干）+ 基座礁石。"""
+    paths = [
+        [(cx, cy + 15.0), (cx - 0.6, cy + 7.0), (cx, cy + 0.0), (cx + 1.2, cy - 6.2), (cx - 0.8, cy - 12.4)],
+        [(cx, cy + 6.6), (cx - 6.6, cy + 2.2), (cx - 10.2, cy - 4.0), (cx - 13.6, cy - 10.4)],
+        [(cx - 10.2, cy - 4.0), (cx - 15.4, cy - 6.0), (cx - 18.6, cy - 10.8)],
+        [(cx - 6.6, cy + 2.2), (cx - 8.2, cy - 4.0), (cx - 6.4, cy - 10.0)],
+        [(cx, cy + 4.6), (cx + 6.0, cy + 0.6), (cx + 10.0, cy - 4.8), (cx + 13.2, cy - 9.8)],
+        [(cx + 10.0, cy - 4.8), (cx + 15.0, cy - 5.8), (cx + 18.0, cy - 10.2)],
+        [(cx + 6.0, cy + 0.6), (cx + 7.8, cy - 5.0), (cx + 6.2, cy - 9.6)],
+    ]
+    ops = [o_ellipse(cx, cy + 16.4, 12.6, 3.5, mix_col(main, deep, 0.45) if dim else mix_col(main, deep, 0.40), deep, 1.3 if dim else 1.6)]
+    if not dim:
+        ops.append(o_ellipse(cx - 2.0, cy + 15.4, 8.0, 1.6, col(light, 130)))
+    for pts in paths:
+        ops.append(o_spoly(pts, deep, 7.6 if dim else 8.6))
+    for pts in paths:
+        ops.append(o_spoly(pts, main, 4.2 if dim else 4.9))
+    if dim:
+        for pts in paths[:2]:
+            ops.append(o_spoly(pts, col(mix_col(main, light, 0.32), 80), 1.4))
+    else:
+        for pts in paths:
+            ops.append(o_spoly([(x - 1.1, y - 0.6) for x, y in pts[:3]], col(light, 170), 1.3))
+        ops.append(o_circle(cx - 0.8, cy - 13.2, 1.6, col(light, 230)))
+        ops.append(o_circle(cx + 18.0, cy - 10.8, 1.5, col(light, 210)))
+        ops.append(o_circle(cx - 18.6, cy - 11.2, 1.5, col(light, 210)))
+    return ops
+
+
+def _abyss_bubbles(cx, cy, main, light, deep, dim):
+    """气泡：4 颗大小气泡（半透明填充 + 高光弧/光点）。"""
+    bs = [(cx - 3.4, cy + 1.6, 11.4), (cx + 11.6, cy - 9.2, 7.4), (cx + 10.4, cy + 10.8, 5.6), (cx - 12.8, cy - 12.2, 4.8)]
+    ops = []
+    for i, (bx, by, r) in enumerate(bs):
+        if not dim and i == 0:
+            ops.append(o_blur(bx, by, r * 1.25, r * 1.25, col(main, 80), 4))
+        ops.append(o_circle(bx, by, r, col(main, 40 if dim else 52)))
+        ops.append(o_circle(bx - r * 0.18, by - r * 0.20, r * 0.74, col(light, 42 if dim else 62)))
+        ops.append(o_ring(bx, by, r, deep, 3.6 if dim else 3.4))
+        ops.append(o_ring(bx, by, r, main, 2.0 if dim else 2.2))
+        hl = arc_pts(bx, by, r * 0.66, r * 0.66, 192, 262, n=10)
+        ops.append(o_spoly(hl, col((255, 255, 255), 150 if dim else 235), 1.8 if r > 6 else 1.5))
+        ops.append(o_circle(bx - r * 0.42, by - r * 0.46, max(1.1, r * 0.13), (255, 255, 255, 160 if dim else 235)))
+        if not dim:
+            ops.append(o_circle(bx + r * 0.40, by + r * 0.44, max(0.9, r * 0.09), col(light, 190)))
+    if not dim:
+        ops.append(o_star(cx + 2.0, cy - 14.2, 2.4, col((214, 250, 253), 230), inner=0.24))
+        ops.append(o_circle(cx - 17.0, cy + 8.0, 1.8, col(light, 200)))
+    return ops
+
+
+def _abyss_whale(cx, cy, main, light, deep, dim):
+    """鲸尾：尾柄 + 双叶尾鳍（中央缺口）+ 水花珠滴。"""
+    pts = [
+        (cx - 4.2, cy + 14.0), (cx - 4.0, cy + 6.5), (cx - 10.5, cy + 3.0), (cx - 17.0, cy - 4.0), (cx - 21.0, cy - 12.0),
+        (cx - 15.0, cy - 11.0), (cx - 8.5, cy - 8.0), (cx, cy - 3.2),
+        (cx + 8.5, cy - 8.0), (cx + 15.0, cy - 11.0), (cx + 21.0, cy - 12.0),
+        (cx + 17.0, cy - 4.0), (cx + 10.5, cy + 3.0), (cx + 4.0, cy + 6.5), (cx + 4.2, cy + 14.0),
+    ]
+    ops = []
+    drops = [(-12.0, 11.6, 2.2), (12.6, 9.8, 2.0), (-16.0, 14.4, 1.6), (16.6, 13.2, 1.5), (0.0, 15.6, 1.8)]
+    for (dx_, dy_, r_) in drops:
+        if dim:
+            ops.append(o_circle(cx + dx_, cy + dy_, r_, col(mix_col(main, light, 0.25), 80), deep, 0.9))
+        else:
+            ops.append(o_circle(cx + dx_, cy + dy_, r_, mix_col(main, light, 0.42), deep, 1.1))
+    ops.append(o_poly(pts, main, deep, 1.4 if dim else 1.9))
+    if dim:
+        ops.append(o_spoly([(cx - 15.6, cy - 8.6), (cx - 9.5, cy - 6.4), (cx - 5.0, cy - 2.6)], col(mix_col(main, light, 0.32), 80), 2.0))
+        ops.append(o_spoly([(cx + 15.6, cy - 8.6), (cx + 9.5, cy - 6.4), (cx + 5.0, cy - 2.6)], col(mix_col(main, light, 0.32), 70), 2.0))
+        ops.append(o_line(cx, cy - 1.6, cx, cy + 8.4, col(mix_col(main, light, 0.30), 80), 1.4))
+    else:
+        ops.append(o_spoly([(cx - 16.4, cy - 8.8), (cx - 10.0, cy - 6.4), (cx - 5.2, cy - 2.4)], col(light, 185), 2.6))
+        ops.append(o_spoly([(cx + 16.4, cy - 8.8), (cx + 10.0, cy - 6.4), (cx + 5.2, cy - 2.4)], col(light, 155), 2.4))
+        ops.append(o_line(cx, cy - 1.6, cx, cy + 9.0, col(light, 155), 1.8))
+        ops.append(o_ellipse(cx - 12.4, cy - 7.2, 2.6, 1.5, (255, 255, 255, 215)))
+        ops.append(o_circle(cx + 11.0, cy + 3.6, 1.6, col(light, 160)))
+    return ops
+
+
+_ABYSS_MOTIF_FUNCS = {
+    "jelly": _abyss_jelly, "shell": _abyss_shell, "anchor": _abyss_anchor, "starfish": _abyss_starfish,
+    "pearl": _abyss_pearl, "coral": _abyss_coral, "bubbles": _abyss_bubbles, "whale": _abyss_whale,
+}
+
+
+def abyss_motif_ops(motif, cx, cy, main, light, deep, dim=False):
+    return _ABYSS_MOTIF_FUNCS[motif](cx, cy, main, light, deep, dim)
+
+
+def abyss_tile_ops(kind, bright, light, deep, dark=False):
+    """「深海」牌面（72×96 逻辑）：深青-宝蓝荧光星卡 + 青绿荧光边 + 珍珠/气泡/荧光徽记；暗牌=深渊暗青沉色。"""
+    ops = []
+    tx, ty, tw, th, tr = ABYSS_TX, ABYSS_TY, ABYSS_TW, ABYSS_TH, ABYSS_TR
+    cx, cy = ABYSS_CX, ABYSS_CY
+    motif = ABYSS_MOTIFS[kind]
+    ops.append(o_blur(36, 91.0, 31, 4.5, (2, 10, 24, 130), 2.2))
+    if dark:
+        # 暗牌：深渊暗青渐变、低对比青蓝描边、无荧光边/无光晕/无星芒
+        ops.append(o_lgrad(tx, ty, tw, th, tr,
+                           [(0.0, (26, 52, 80)), (1.0, (10, 26, 46))],
+                           stroke=(62, 108, 138), sw=1.6))
+        ops.append(o_lgrad(3.2, 3.2, 65.6, 89.6, 7.2,
+                           [(0.0, (255, 255, 255, 14)), (0.35, (255, 255, 255, 0))]))
+        ops.append(o_rect(4.2, 4.2, 63.6, 87.6, 6.8, None, (255, 255, 255, 10), 1.0))
+        for dx, dy, r, c in ABYSS_DUST_DIM:
+            ops.append(o_circle(dx, dy, r, c))
+        d_main = abyss_dim_color(bright)
+        d_light = mix_col(light, ABYSS_DIM_BASE, 0.56)
+        d_deep = mix_col(deep, ABYSS_DIM_BASE, 0.34)
+        ops += abyss_motif_ops(motif, cx, cy, d_main, d_light, d_deep, dim=True)
+        return ops
+    # 明牌：深海宝蓝渐变（顶部受光青蓝 → 底部深海蓝）+ 青绿荧光边
+    ops.append(o_lgrad(tx, ty, tw, th, tr,
+                       [(0.0, (52, 106, 178)), (0.42, (32, 74, 142)), (1.0, (18, 48, 96))],
+                       stroke=(108, 235, 245), sw=2.0))
+    ops.append(o_ellipse(36, 15, 27, 11, (255, 255, 255, 36)))
+    ops.append(o_lgrad(3.4, 3.4, 65.2, 89.2, 7.0,
+                       [(0.0, (180, 246, 252, 52)), (0.42, (180, 246, 252, 0))]))
+    ops.append(o_rect(4.4, 4.4, 63.2, 87.2, 6.8, None, (170, 244, 250, 40), 1.1))
+    for dx, dy, r, c in ABYSS_DUST:
+        ops.append(o_circle(dx, dy, r, c))
+    ops.append(o_star(59.0, 13.0, 4.6, (188, 246, 250, 240), inner=0.24))
+    ops.append(o_star(11.5, 81.0, 2.8, (255, 242, 226, 205), inner=0.24))
+    # 徽记荧光晕（主色 + 浅色内晕）
+    ops.append(o_blur(cx, cy, 19.5, 19.5, col(bright, 112), 6))
+    ops.append(o_blur(cx, cy, 11.5, 11.5, col(light, 62), 4))
+    # 两侧小星芒
+    ops.append(o_star(cx - 22.5, cy - 11.4, 2.4, col(mix_col(light, (200, 250, 252), 0.4), 225), inner=0.22))
+    ops.append(o_star(cx + 22.0, cy + 10.0, 2.0, col(mix_col(light, (200, 250, 252), 0.4), 195), inner=0.22))
+    ops += abyss_motif_ops(motif, cx, cy, bright, light, deep, dim=False)
+    return ops
+
+
+# ---- 深海对局背景（710×880，圆角 28；深海荧光：天光光柱 + 海床 + 珊瑚剪影/海草 + 气泡/珍珠；中心干净）
+ABYSS_BOARD_STOPS = [(0.0, (11, 52, 82)), (0.35, (7, 36, 68)), (0.70, (5, 23, 50)), (1.0, (3, 14, 34))]
+
+
+def _abyss_bubble_ops(bx, by, r, a=1.0):
+    return [
+        o_circle(bx, by, r, (140, 232, 244, int(16 * a))),
+        o_ring(bx, by, r, (140, 236, 246, int(170 * a)), 1.6 * max(1.0, r / 7.0)),
+        o_spoly(arc_pts(bx, by, r * 0.66, r * 0.66, 195, 262, n=8), (255, 255, 255, int(190 * a)), max(1.2, r * 0.14)),
+        o_circle(bx - r * 0.4, by - r * 0.44, max(0.9, r * 0.16), (255, 255, 255, int(210 * a))),
+    ]
+
+
+def _abyss_coral_sil_ops(cx, base_y, s, col_main, col_hi):
+    """背景装饰用的珊瑚剪影（圆头枝干，半透明）。"""
+    paths = [
+        [(cx, base_y), (cx - 0.6 * s, base_y - 26 * s), (cx + 0.8 * s, base_y - 48 * s)],
+        [(cx - 0.4 * s, base_y - 20 * s), (cx - 14 * s, base_y - 34 * s), (cx - 20 * s, base_y - 52 * s)],
+        [(cx + 0.4 * s, base_y - 24 * s), (cx + 14 * s, base_y - 36 * s), (cx + 19 * s, base_y - 54 * s)],
+        [(cx - 13 * s, base_y - 32 * s), (cx - 24 * s, base_y - 38 * s), (cx - 29 * s, base_y - 48 * s)],
+        [(cx + 13 * s, base_y - 34 * s), (cx + 24 * s, base_y - 40 * s), (cx + 28 * s, base_y - 50 * s)],
+    ]
+    ops = []
+    for pts in paths:
+        ops.append(o_spoly(pts, (col_main[0], col_main[1], col_main[2], 225), 9.0 * s))
+    for pts in paths:
+        ops.append(o_spoly([(x - 1.5 * s, y - 1.2 * s) for x, y in pts], col_hi, 2.6 * s))
+    return ops
+
+
+def abyss_board_ops():
+    """深海背景装饰层（底渐变由 abyss_board_png/svg 单独画；整体裁剪在圆角面板内）。"""
+    ops = []
+    # 1) 水面天光 + 斜向光柱
+    ops += [
+        o_blur(120, 0, 190, 90, (110, 224, 236, 36), 40),
+        o_blur(590, 0, 200, 90, (96, 214, 232, 32), 40),
+    ]
+    for (xt, w_top, w_bot, x_bot, a) in [(24, 26, 124, -72, 13), (158, 34, 150, 102, 15), (316, 24, 112, 278, 11),
+                                         (452, 34, 146, 396, 14), (588, 26, 124, 548, 13)]:
+        ops.append(o_poly([(xt, 0), (xt + w_top, 0), (x_bot + w_bot, 640), (x_bot, 640)], (130, 232, 240, a)))
+    # 2) 海床：两层起伏砂丘带
+    hill1 = [(x, 836 + 7 * math.sin(x / 74.0 + 0.6)) for x in range(0, 711, 22)]
+    ops.append(o_poly(hill1 + [(710, 880), (0, 880)], (9, 44, 66, 235)))
+    hill2 = [(x, 856 + 6 * math.sin(x / 55.0 + 2.0)) for x in range(0, 711, 20)]
+    ops.append(o_poly(hill2 + [(710, 880), (0, 880)], (7, 34, 54, 245)))
+    # 3) 海草（左右边缘，随水流弯曲）
+    for (kx, kb, hgt, lean) in [(32, 876, 250, 14), (56, 876, 190, -10), (676, 876, 280, -16), (650, 876, 200, 10)]:
+        pts = [(kx + lean * math.sin(i / 5.0) * (i / 6.0), kb - hgt * i / 6.0) for i in range(7)]
+        ops.append(o_spoly(pts, (22, 92, 104, 225), 9.0))
+        ops.append(o_spoly([(x - 2.0, y) for x, y in pts], (72, 160, 156, 170), 2.6))
+    # 4) 珊瑚剪影（底部两角）
+    ops += _abyss_coral_sil_ops(100, 874, 1.42, (182, 92, 86), (240, 150, 120, 110))
+    ops += _abyss_coral_sil_ops(612, 874, 1.52, (156, 86, 124), (236, 150, 190, 100))
+    ops += _abyss_coral_sil_ops(64, 874, 0.78, (64, 134, 146), (150, 220, 220, 100))
+    # 5) 气泡簇（左右/顶角边缘）
+    bubbles = [(60, 300, 9), (78, 268, 5), (44, 344, 4), (656, 250, 8), (674, 286, 5), (634, 220, 4),
+               (86, 560, 6), (660, 600, 7), (128, 88, 5), (610, 104, 6), (132, 744, 4), (600, 726, 5)]
+    for (bx, by, r) in bubbles:
+        ops += _abyss_bubble_ops(bx, by, r, 0.78)
+    # 6) 珍珠光点（边角珠光）
+    for (px_, py_, pr_) in [(56, 212, 6.0), (668, 470, 5.0), (92, 672, 4.2), (640, 148, 4.6)]:
+        ops.append(o_circle(px_, py_, pr_ * 2.2, (255, 240, 236, 24)))
+        ops.append(o_circle(px_, py_, pr_, (255, 244, 238, 235)))
+        ops.append(o_circle(px_ + pr_ * 0.3, py_ + pr_ * 0.34, pr_ * 0.62, (255, 198, 214, 115)))
+        ops.append(o_circle(px_ - pr_ * 0.34, py_ - pr_ * 0.38, pr_ * 0.24, (255, 255, 255, 230)))
+    # 7) 海光星芒（青白四角）
+    sparkles = [(72, 156, 7.6, (190, 246, 250, 225)), (646, 176, 6.2, (255, 244, 232, 220)),
+                (30, 470, 5.0, (190, 246, 250, 195)), (686, 356, 6.0, (255, 244, 232, 200)),
+                (352, 32, 4.8, (190, 246, 250, 190)), (232, 56, 3.8, (255, 244, 232, 180)),
+                (560, 322, 4.2, (190, 246, 250, 185)), (632, 780, 4.8, (190, 246, 250, 185)),
+                (694, 52, 4.4, (190, 246, 250, 195))]
+    for sx, sy, sz, sc in sparkles:
+        ops.append(o_circle(sx, sy, sz * 1.5, col(sc[:3], 28)))
+        ops.append(o_poly(star_4pt_pts(sx, sy, sz, 0.22), sc))
+    # 8) 浮游微尘
+    rng = random.Random(20261220)
+    dust_cols = [((190, 246, 250), 40), ((255, 244, 232), 34), ((140, 222, 240), 22), ((255, 190, 170), 12)]
+    tw = sum(w for _, w in dust_cols)
+    placed, guard = [], 0
+    while len(placed) < 46 and guard < 800:
+        guard += 1
+        x = rng.uniform(10, 700)
+        y = rng.uniform(10, 870)
+        if any((x - qx) ** 2 + (y - qy) ** 2 < 12 ** 2 for qx, qy in placed):
+            continue
+        placed.append((x, y))
+        r = rng.uniform(0.7, 1.6) if rng.random() < 0.9 else rng.uniform(1.8, 2.3)
+        a = int(rng.uniform(30, 96))
+        pick = rng.uniform(0, tw)
+        acc, c = 0, dust_cols[0][0]
+        for cc, ww in dust_cols:
+            acc += ww
+            if pick <= acc:
+                c = cc
+                break
+        ops.append(o_circle(x, y, r, col(c, a)))
+    # 9) 面板描边：外圈青绿亮边 + 内圈细珍珠线
+    ops.append(o_rect(1.6, 1.6, 706.8, 876.8, 26.6, None, (108, 235, 245, 205), 2.6))
+    ops.append(o_rect(7.2, 7.2, 695.6, 865.6, 21.6, None, (255, 246, 236, 72), 1.2))
+    return ops
+
+
+def abyss_board_png():
+    img = new_img(BOARD_W, BOARD_H)
+    d = ImageDraw.Draw(img)
+    stops = ABYSS_BOARD_STOPS
+    for row in range(int(BOARD_H * SS)):
+        d.line([(0, row), (img.width, row)], fill=_grad_at(stops, row / (BOARD_H * SS - 1)))
+    img = Image.alpha_composite(img, render_ops(abyss_board_ops(), BOARD_W, BOARD_H))
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, img.width - 1, img.height - 1], radius=int(round(BOARD_R * SS)), fill=255)
+    img.putalpha(mask)
+    return finish(img, BOARD_W, BOARD_H)
+
+
+def abyss_board_svg():
+    body, defs = _ops_svg_parts(abyss_board_ops())
+    stops = "".join('<stop offset="%g" stop-color="%s"/>' % (t, hexs(c)) for t, c in ABYSS_BOARD_STOPS)
+    defs2 = ('<defs><linearGradient id="abg" x1="0" y1="0" x2="0" y2="1">%s</linearGradient>'
+             '<clipPath id="abclip"><rect width="%g" height="%g" rx="%g"/></clipPath></defs>'
+             % (stops, BOARD_W, BOARD_H, BOARD_R))
+    inner = ('<g clip-path="url(#abclip)"><rect width="%g" height="%g" fill="url(#abg)"/>%s</g>'
+             % (BOARD_W, BOARD_H, body))
+    return svg_doc(BOARD_W, BOARD_H, inner, defs2 + defs)
+
+
+# ---- 深海 VFX 小图（可选 8 张：4 粒子 32×32 + 4 彩带 30×18；合计 ≤8KB）
+ABYSS_CONFETTI_COLORS = [(127, 240, 245), (255, 180, 138), (255, 158, 196), (168, 232, 255)]
+
+
+def abyss_particle_ops(kind):
+    ops = []
+    cx = cy = 16.0
+    if kind == "bubble":
+        ops.append(o_blur(cx, cy, 12.5, 12.5, (110, 228, 240, 95), 4))
+        ops.append(o_circle(cx, cy, 10.6, (132, 226, 240, 46)))
+        ops.append(o_circle(cx - 1.8, cy - 2.0, 7.4, (200, 246, 250, 58)))
+        ops.append(o_ring(cx, cy, 10.6, (28, 108, 148), 2.8))
+        ops.append(o_ring(cx, cy, 10.6, (120, 234, 244), 1.8))
+        ops.append(o_spoly(arc_pts(cx, cy, 6.8, 6.8, 196, 262, n=8), (255, 255, 255, 235), 2.0))
+        ops.append(o_circle(cx - 4.4, cy - 4.8, 1.6, (255, 255, 255, 245)))
+        ops.append(o_circle(cx + 4.2, cy + 4.6, 1.1, (214, 250, 253, 190)))
+    elif kind == "pearl":
+        ops.append(o_blur(cx, cy, 12.0, 12.0, (255, 236, 232, 120), 4))
+        ops.append(o_circle(cx, cy, 8.8, (255, 246, 240, 255)))
+        ops.append(o_circle(cx + 1.8, cy + 2.2, 5.6, (255, 198, 216, 120)))
+        ops.append(o_ellipse(cx - 3.2, cy - 3.6, 2.6, 1.9, (255, 255, 255, 245)))
+        ops.append(o_circle(cx - 4.6, cy - 5.0, 1.2, (255, 255, 255, 240)))
+        ops.append(o_spoly(arc_pts(cx, cy, 6.8, 6.8, 25, 100, n=8), (255, 255, 255, 150), 1.5))
+    elif kind == "drop":
+        ops.append(o_blur(cx, cy, 11.0, 11.0, (110, 228, 240, 105), 4))
+        ops.append(o_poly([(cx, cy - 12.0), (cx + 6.8, cy + 1.6), (cx + 5.6, cy + 6.4), (cx, cy + 10.4),
+                           (cx - 5.6, cy + 6.4), (cx - 6.8, cy + 1.6)], (132, 230, 244, 245), (28, 108, 148), 1.6))
+        ops.append(o_poly([(cx, cy - 8.4), (cx + 3.2, cy + 1.6), (cx + 1.6, cy + 5.6), (cx - 0.8, cy + 6.4)],
+                          (224, 250, 253, 170)))
+        ops.append(o_circle(cx - 2.6, cy - 2.2, 1.4, (255, 255, 255, 230)))
+    elif kind == "spark":
+        ops.append(o_blur(cx, cy, 11.5, 11.5, (120, 230, 240, 110), 4))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 12.8, 0.22), (188, 246, 250, 255)))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 7.6, 0.26), (250, 254, 255, 255)))
+        ops.append(o_circle(cx, cy, 2.2, (255, 255, 255, 255)))
+    return ops
+
+
+def abyss_confetti_ops(color):
+    return [
+        o_rect(0, 0, 30, 18, 4, col(color)),
+        o_rect(2, 2, 26, 7, 3, (255, 255, 255, 80)),
+        o_circle(23, 12.5, 1.5, (255, 255, 255, 185)),
+    ]
+
+
+def write_abyss_skin_json(root):
+    pats = []
+    for name, kind, bright, light, deep in ABYSS_PATTERNS:
+        motif = ABYSS_MOTIFS[name]
+        pats.append({
+            "id": name, "shape": kind,
+            "motif": motif, "motifName": ABYSS_MOTIF_NAMES[motif], "motifNameEn": ABYSS_MOTIF_NAMES_EN[motif],
+            "motifDesc": ABYSS_MOTIF_DESCS[motif],
+            "colors": {
+                "bright": hexs(bright), "highlight": hexs(light),
+                "stroke": hexs(deep), "dark": hexs(abyss_dim_color(bright)),
+            },
+            "files": {"bright": "pieces/tile_%s.png" % name, "dark": "pieces/tile_%s_dark.png" % name},
+        })
+    data = {
+        "id": ABYSS_ID,
+        "name": "深海",
+        "nameEn": "Abyss",
+        "version": 1,
+        "tileMotifVersion": 1,
+        "motifSet": "abyss-v1",
+        "type": "theme",
+        "basePath": "assets/skins/abyss/",
+        "style": "深海荧光/半透明/珠光（深青-宝蓝荧光牌面 + 青绿荧光边 + 珍珠/气泡/水母荧光徽记；暗牌=深渊暗青沉色）",
+        "unlock": {"themeId": "abyss", "condition": "每日挑战累计打卡 7 天（推荐）",
+                   "conditionDetail": "ddx_daily.totalDone>=7（不要求连续，需只追加字段与旧存档回填）；备选：连续打卡 3 天（现有 a_daily3，零字段）；以产品/owner 最终为准"},
+        "logicalSize": {"tile": [TILE_W, TILE_H], "boardBg": [BOARD_W, BOARD_H]},
+        "patternOrder": [p[0] for p in ABYSS_PATTERNS],
+        "patterns": pats,
+        "boardBg": {"file": "backgrounds/board_bg.png", "logicalSize": [BOARD_W, BOARD_H],
+                    "rounded": BOARD_R, "opaqueOutside": False},
+        "vfx": ABYSS_VFX,
+        "notes": ("文件命名与默认/星夜/晨曦一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；"
+                  "PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认/星夜/晨曦资产与键不变。"
+                  "8 徽记：circle 红→水母 jelly / triangle 橙→贝壳 shell / square 黄→船锚 anchor / "
+                  "star 绿→海星 starfish / heart 粉→珍珠 pearl / diamond 紫→珊瑚 coral / "
+                  "hexagon 蓝→气泡 bubbles / cross 青→鲸尾 whale（图案 id 与默认色相一一映射）。"),
+    }
+    with open(os.path.join(root, "skin.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print("  skins/abyss/skin.json")
+
+
+def build_abyss_theme():
+    """生成「深海」主题皮肤到 assets/skins/abyss/（PNG@2x + SVG 母版 + skin.json）。"""
+    root = os.path.join(ASSETS_DIR, "skins", ABYSS_ID)
+    for sub in ("pieces", "backgrounds", "fx"):
+        os.makedirs(os.path.join(root, sub), exist_ok=True)
+    for name, kind, bright, light, deep in ABYSS_PATTERNS:
+        for dark in (False, True):
+            ops = abyss_tile_ops(kind, bright, light, deep, dark)
+            png = finish(render_ops(ops, TILE_W, TILE_H), TILE_W, TILE_H)
+            fn = "tile_%s%s" % (name, "_dark" if dark else "")
+            save_theme_png(png, os.path.join(root, "pieces", fn + ".png"),
+                           colors=64 if dark else 128,
+                           dither_step=8 if dark else 12)
+            with open(os.path.join(root, "pieces", fn + ".svg"), "w", encoding="utf-8") as f:
+                f.write(ops_svg(ops, TILE_W, TILE_H))
+            print("  skins/abyss/pieces/%s (.png/.svg)" % fn)
+    bpng = abyss_board_png()
+    save_theme_png(bpng, os.path.join(root, "backgrounds", "board_bg.png"),
+                   colors=72, dither_step=10, dither_cell=1)
+    with open(os.path.join(root, "backgrounds", "board_bg.svg"), "w", encoding="utf-8") as f:
+        f.write(abyss_board_svg())
+    print("  skins/abyss/backgrounds/board_bg (.png/.svg)")
+    for kind in ("bubble", "pearl", "drop", "spark"):
+        ops = abyss_particle_ops(kind)
+        png = finish(render_ops(ops, 32, 32), 32, 32)
+        save_theme_png(png, os.path.join(root, "fx", "particle_%s.png" % kind),
+                       colors=32, dither_step=6)
+        with open(os.path.join(root, "fx", "particle_%s.svg" % kind), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 32, 32))
+        print("  skins/abyss/fx/particle_%s (.png/.svg)" % kind)
+    for i, c in enumerate(ABYSS_CONFETTI_COLORS, 1):
+        ops = abyss_confetti_ops(c)
+        png = finish(render_ops(ops, 30, 18), 30, 18)
+        save_theme_png(png, os.path.join(root, "fx", "confetti_%d.png" % i),
+                       colors=32, dither_step=0)
+        with open(os.path.join(root, "fx", "confetti_%d.svg" % i), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 30, 18))
+        print("  skins/abyss/fx/confetti_%d (.png/.svg)" % i)
+    write_abyss_skin_json(root)
+
+
 # ---------------------------------------------------------------- 总览图
 def load_font(sz):
     for path in ("/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Light.ttc"):
@@ -2856,6 +3503,9 @@ def main():
 
     print("生成第二套主题「晨曦」皮肤（assets/skins/dawn/）…")
     build_dawn_theme()
+
+    print("生成第三套主题「深海」皮肤（assets/skins/abyss/）…")
+    build_abyss_theme()
 
     print("生成总览图（preview_all.png）…")
     extras = {
