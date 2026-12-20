@@ -841,6 +841,14 @@ def render_ops(ops, w, h):
         elif kind == "line":
             _, x0, y0, x1, y1, c, w_ = op
             line_cap(d, x0, y0, x1, y1, w_, _abs_col(c))
+        elif kind == "spoly":
+            _, pts, c, w_ = op
+            c = _abs_col(c)
+            pp = [(s(x), s(y)) for x, y in pts]
+            d.line(pp, fill=c, width=int(max(1, round(s(w_)))), joint="curve")
+            r_ = s(w_) / 2
+            for x, y in (pp[0], pp[-1]):
+                d.ellipse([x - r_, y - r_, x + r_, y + r_], fill=c)
         img = Image.alpha_composite(img, layer)
     return img
 
@@ -913,6 +921,11 @@ def _ops_svg_parts(ops):
             _, x0, y0, x1, y1, c, w_ = op
             els.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="%s" stroke-width="%g" '
                        'stroke-linecap="round"/>' % (x0, y0, x1, y1, _svg_col(c), w_))
+        elif kind == "spoly":
+            _, pts, c, w_ = op
+            pts_s = " ".join("%.2f,%.2f" % (x, y) for x, y in pts)
+            els.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%g" '
+                       'stroke-linecap="round" stroke-linejoin="round"/>' % (pts_s, _svg_col(c), w_))
     defs = ""
     if blurs:
         if single_blur:
@@ -1224,8 +1237,8 @@ def mix_col(a, b, t):
 
 
 def starry_dim_color(bright):
-    """暗牌图案主色：向深蓝底混合 56%（降饱和 + 降亮度），仍保留形状与色相可辨。"""
-    return mix_col(bright, STARRY_DIM_BASE, 0.56)
+    """暗牌图案主色：向深蓝底混合 52%（降饱和 + 降亮度），仍保留形状与色相可辨。"""
+    return mix_col(bright, STARRY_DIM_BASE, 0.52)
 
 
 def _shape_op(kind, cx, cy, size, fill, stroke=None, sw=0):
@@ -1263,28 +1276,317 @@ STARRY_DUST_DIM = [
 ]
 
 
-def starry_shape_ops(kind, cx, cy, size, main, light, deep, dim=False):
-    """主题化图案：主色实体 + 深色描边 + 左上内高光（同形缩小偏置）+ 镜面高光点。"""
-    ops = [_shape_op(kind, cx, cy, size, main, deep, 1.5 if dim else 1.9)]
+STARRY_MOTIFS = {
+    "circle":   "sun",            # 红   → 太阳（圆形日轮 + 8 道焰芒）
+    "triangle": "comet",          # 橙   → 彗星（圆头 + 三尾焰）
+    "square":   "satellite",      # 黄   → 卫星（双方形太阳能板 + 机身 + 信号弧）
+    "star":     "constellation",  # 绿   → 星座（风筝形星图：4 主星 + 尾星连线）
+    "heart":    "nebula",         # 粉   → 星云（心形涡状星云团 + 内核亮星）
+    "diamond":  "crystal",        # 紫   → 水晶（三棱柱晶簇）
+    "hexagon":  "planet",         # 蓝   → 行星（蓝气球体 + 倾斜星环）
+    "cross":    "moon",           # 青   → 月（冰蓝月牙 + 陨石坑 + 伴星）
+}
+STARRY_MOTIF_NAMES = {
+    "sun": "太阳", "comet": "彗星", "satellite": "卫星", "constellation": "星座",
+    "nebula": "星云", "crystal": "水晶", "planet": "行星", "moon": "月",
+}
+STARRY_MOTIF_NAMES_EN = {
+    "sun": "Sun", "comet": "Comet", "satellite": "Satellite", "constellation": "Constellation",
+    "nebula": "Nebula", "crystal": "Crystal", "planet": "Planet", "moon": "Moon",
+}
+STARRY_MOTIF_DESCS = {
+    "sun": "圆形日轮 + 8 道交替长短焰芒（红/玫红）",
+    "comet": "圆头 + 中央主尾与两侧尾焰扇开（橙/琥珀）",
+    "satellite": "两片方形太阳能板 + 机身 + 天线信号弧（黄/金）",
+    "constellation": "风筝形星图：4 主星 + 尾星由星线相连（绿/薄荷）",
+    "nebula": "心形涡状星云团 + 内核四角亮星（粉/桃）",
+    "crystal": "高棱柱主晶 + 两侧小晶体的紫晶簇（紫/薰衣草）",
+    "planet": "蓝气球体 + 倾斜星环（前/后弧分层）+ 条带（蓝/天）",
+    "moon": "冰蓝月牙 + 陨石坑 + 伴星（青/冰蓝）",
+}
+
+
+def arc_pts(cx, cy, rx, ry, a0, a1, rot=0.0, n=24):
+    """椭圆弧采样点：参数角 a0..a1（度），rot 旋转（度，绕中心）；图像坐标 y 向下。"""
+    cr, sr = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    pts = []
+    for i in range(n + 1):
+        a = math.radians(a0 + (a1 - a0) * i / n)
+        x, y = rx * math.cos(a), ry * math.sin(a)
+        pts.append((cx + x * cr - y * sr, cy + x * sr + y * cr))
+    return pts
+
+
+def o_spoly(pts, color, width):
+    """圆头圆角折线（星环/星线/天线弧/星球条带等）。"""
+    return ("spoly", list(pts), color, width)
+
+
+# ---- v2 牌面徽记：8 个主题造型（主色 main / 高光 light / 深色描边 deep；dim=True 为暗牌沉色版）
+def _motif_sun(cx, cy, main, light, deep, dim):
+    """太阳：圆形日轮 + 8 道交替长短焰芒。"""
+    ops = []
+    for i in range(8):
+        ang = math.radians(-90 + i * 45)
+        long_ray = (i % 2 == 0)
+        R_out = 21.4 if long_ray else 17.0
+        R_in = 10.2
+        half = math.radians(10.2 if long_ray else 8.2)
+        tip = (cx + R_out * math.cos(ang), cy + R_out * math.sin(ang))
+        b1 = (cx + R_in * math.cos(ang - half), cy + R_in * math.sin(ang - half))
+        b2 = (cx + R_in * math.cos(ang + half), cy + R_in * math.sin(ang + half))
+        fill = main if long_ray else mix_col(main, light, 0.34)
+        ops.append(o_poly([tip, b2, b1], fill, deep, 1.4 if dim else 1.7))
+    ops.append(o_circle(cx, cy, 10.8, main, deep, 1.5 if dim else 1.9))
     if dim:
-        # 暗牌：仅留一层极淡内高光，整体沉下去、不抢明牌
-        hl = mix_col(main, light, 0.28)
-        ops.append(_shape_op(kind, cx - size * 0.13, cy - size * 0.16, size * 0.46, col(hl, 62)))
-        return ops
-    # 明牌：宝石质感——同形小一号、偏左上的高光层 + 镜面高光点 + 右下反光点
-    hl = mix_col(main, light, 0.62)
-    ops.append(_shape_op(kind, cx - size * 0.14, cy - size * 0.17, size * 0.52, col(hl, 150)))
-    ops.append(o_ellipse(cx - size * 0.34, cy - size * 0.44, size * 0.16, size * 0.10,
-                         (255, 255, 255, 210)))
-    ops.append(o_circle(cx + size * 0.34, cy + size * 0.38, size * 0.07, col(light, 150)))
+        ops.append(o_circle(cx - 1.2, cy - 1.4, 6.0, col(mix_col(main, light, 0.30), 70)))
+    else:
+        ops.append(o_circle(cx - 0.5, cy - 0.7, 8.3, mix_col(main, light, 0.52), None, 0))
+        ops.append(o_circle(cx - 0.2, cy - 0.3, 5.4, mix_col(main, light, 0.82), None, 0))
+        ops.append(o_ellipse(cx - 3.6, cy - 4.4, 2.6, 1.8, (255, 255, 255, 215)))
+        ops.append(o_circle(cx + 6.0, cy + 6.4, 1.5, col(light, 190)))
     return ops
 
 
+def _motif_comet(cx, cy, main, light, deep, dim):
+    """彗星：圆头在左下，尾焰向右上 45° 扇开（中央主尾 + 两条侧尾）。"""
+    H = (cx - 7.4, cy + 7.0)
+    dx, dy = 0.7071, -0.7071
+    px_, py_ = -dy, dx
+
+    def LP(u, v):
+        return (H[0] + u * dx + v * px_, H[1] + u * dy + v * py_)
+
+    ops = []
+    side_fill = mix_col(main, light, 0.40)
+    ops.append(o_poly([LP(4.0, 5.0), LP(4.0, 7.8), LP(24.0, 11.2)], side_fill, deep, 1.3 if dim else 1.6))
+    ops.append(o_poly([LP(4.0, -5.0), LP(4.0, -7.8), LP(24.0, -11.2)], side_fill, deep, 1.3 if dim else 1.6))
+    ops.append(o_poly([LP(2.6, -5.4), LP(2.6, 5.4), LP(33.0, 0.0)], main, deep, 1.5 if dim else 1.9))
+    if dim:
+        ops.append(o_poly([LP(5.0, -2.4), LP(5.0, 0.8), LP(21.0, -0.6)], col(light, 55)))
+    else:
+        ops.append(o_poly([LP(5.0, -2.6), LP(5.0, 1.0), LP(23.5, -0.6)], col(light, 125)))
+        ops.append(o_circle(*LP(36.0, 1.4), 1.5, col(light, 210)))
+        ops.append(o_circle(*LP(39.5, -0.8), 1.0, col(light, 170)))
+    # 彗头
+    ops.append(o_circle(H[0], H[1], 8.2, main, deep, 1.5 if dim else 2.0))
+    if dim:
+        ops.append(o_circle(H[0] - 1.6, H[1] - 1.8, 4.4, col(mix_col(main, light, 0.30), 70)))
+    else:
+        ops.append(o_circle(H[0] - 2.2, H[1] - 2.4, 4.8, mix_col(main, light, 0.62), None, 0))
+        ops.append(o_ellipse(H[0] - 3.4, H[1] - 3.8, 2.3, 1.6, (255, 255, 255, 220)))
+        ops.append(o_circle(H[0] + 3.2, H[1] + 3.6, 1.4, col(deep, 95)))
+    return ops
+
+
+def _motif_satellite(cx, cy, main, light, deep, dim):
+    """卫星：两片方形太阳能板 + 中央机身 + 天线与信号弧。"""
+    ops = []
+    line_col = deep if dim else light
+    # 连接杆
+    ops.append(o_line(cx - 11.2, cy - 0.4, cx - 6.0, cy - 0.4, line_col, 2.0))
+    ops.append(o_line(cx + 6.0, cy - 0.4, cx + 11.2, cy - 0.4, line_col, 2.0))
+    # 两侧太阳能板
+    for sx in (-1, 1):
+        x0 = (cx - 23.6) if sx < 0 else (cx + 11.0)
+        y0 = cy - 6.6
+        w_, h_ = 12.6, 13.2
+        ops.append(o_rect(x0, y0, w_, h_, 2.2, main, deep, 1.4 if dim else 1.7))
+        # 板面电池格：竖 1 横 1 + 顶部亮条
+        ops.append(o_line(x0 + w_ / 2, y0 + 1.4, x0 + w_ / 2, y0 + h_ - 1.4, col(deep, 190 if dim else 210), 1.1))
+        ops.append(o_line(x0 + 1.4, y0 + h_ / 2, x0 + w_ - 1.4, y0 + h_ / 2, col(deep, 190 if dim else 210), 1.1))
+        ops.append(o_rect(x0 + 1.6, y0 + 1.5, w_ - 3.2, 3.0, 1.2, col(light, 60 if dim else 150)))
+    # 机身
+    ops.append(o_rect(cx - 6.2, cy - 7.4, 12.4, 14.6, 3.2, mix_col(main, light, 0.24) if not dim else main, deep, 1.5 if dim else 1.9))
+    ops.append(o_circle(cx, cy - 1.4, 2.6, deep, None, 0) if dim else o_circle(cx, cy - 1.4, 2.6, mix_col(main, deep, 0.45), None, 0))
+    if not dim:
+        ops.append(o_circle(cx - 0.8, cy - 2.2, 0.9, col(light, 220)))
+    ops.append(o_rect(cx - 3.4, cy + 2.8, 6.8, 1.7, 0.85, col(deep, 190 if dim else 210)))
+    # 尾部小推进器
+    ops.append(o_rect(cx - 2.4, cy + 7.0, 4.8, 2.6, 1.3, deep))
+    # 天线 + 信号弧
+    ops.append(o_line(cx, cy - 7.4, cx, cy - 12.2, line_col, 2.0))
+    ops.append(o_circle(cx, cy - 13.1, 2.3, main, deep, 1.2 if dim else 1.4))
+    for rr_, al in ((5.0, 200), (8.3, 150)):
+        arc = arc_pts(cx, cy - 13.4, rr_, rr_, -142, -38, n=12)
+        ops.append(o_spoly(arc, col(line_col, (al // 2) if dim else al), 1.5 if dim else 1.8))
+    return ops
+
+
+def _motif_constellation(cx, cy, main, light, deep, dim):
+    """星座：风筝形星图——4 颗主星连成菱形 + 右下尾星（星线 + 四角星芒）。"""
+    nodes = {
+        "A": (cx, cy - 16.0, 6.2),
+        "B": (cx - 12.8, cy - 2.4, 5.0),
+        "C": (cx + 12.8, cy - 2.4, 5.0),
+        "D": (cx, cy + 7.6, 5.2),
+        "E": (cx + 10.2, cy + 15.8, 3.9),
+    }
+    edges = [("A", "B"), ("A", "C"), ("B", "D"), ("C", "D"), ("D", "E")]
+    ops = []
+    line_col = mix_col(light, main, 0.22) if not dim else mix_col(light, deep, 0.35)
+    for a, b in edges:
+        pa, pb = nodes[a], nodes[b]
+        if not dim:
+            ops.append(o_spoly([(pa[0], pa[1]), (pb[0], pb[1])], col(main, 70), 5.2))
+        ops.append(o_spoly([(pa[0], pa[1]), (pb[0], pb[1])], line_col, 2.0 if dim else 2.4))
+    fills = {
+        "A": mix_col(main, light, 0.30) if not dim else light,
+        "B": mix_col(main, light, 0.55),
+        "C": mix_col(main, light, 0.55),
+        "D": mix_col(main, light, 0.42),
+        "E": main,
+    }
+    if dim:
+        fills = {"A": light, "B": mix_col(light, main, 0.25), "C": mix_col(light, main, 0.25),
+                 "D": mix_col(light, main, 0.35), "E": main}
+    for k in ("B", "C", "D", "E", "A"):
+        nx, ny, sz = nodes[k]
+        if not dim and k in ("A", "D"):
+            ops.append(o_blur(nx, ny, sz * 1.5, sz * 1.5, col(light, 100), 4))
+        ops.append(o_star(nx, ny, sz, fills[k], deep, 0.9 if dim else 1.2, inner=0.24))
+    if not dim:
+        ops.append(o_circle(cx - 7.5, cy - 11.5, 1.3, col(light, 215)))
+        ops.append(o_circle(cx + 16.0, cy + 8.5, 1.2, col(light, 190)))
+        ops.append(o_star(cx - 16.0, cy + 10.5, 2.2, col(light, 200), inner=0.24))
+    return ops
+
+
+def _motif_nebula(cx, cy, main, light, deep, dim):
+    """星云：心形涡状星云团（4 团云朵叠加 + 旋臂弧 + 内核亮星 + 星尘）。"""
+    blobs = [(cx - 3.6, cy + 3.8, 10.2), (cx + 7.0, cy - 4.8, 8.4),
+             (cx + 11.6, cy + 5.2, 5.6), (cx - 12.4, cy - 4.6, 4.7)]
+    ops = []
+    for bx, by, br in blobs:
+        ops.append(o_circle(bx, by, br + 1.5, deep))
+    for bx, by, br in blobs:
+        ops.append(o_circle(bx, by, br, main))
+    # 受光内层（偏左上）
+    for bx, by, br in blobs:
+        ops.append(o_circle(bx - 1.8, by - 2.2, br * 0.56, col(mix_col(main, light, 0.58), 70 if dim else 215)))
+    # 旋臂弧
+    swirl = arc_pts(cx + 1.2, cy - 0.6, 10.6, 8.4, 188, 332, rot=-24, n=18)
+    ops.append(o_spoly(swirl, col(light, 110 if dim else 225), 1.7 if dim else 2.2))
+    # 内核亮星
+    kx, ky = cx + 1.6, cy - 1.0
+    if dim:
+        ops.append(o_star(kx, ky, 5.2, mix_col(light, (255, 255, 255), 0.20), inner=0.24))
+    else:
+        ops.append(o_blur(kx, ky, 8.0, 8.0, col(light, 120), 4))
+        ops.append(o_star(kx, ky, 6.8, (255, 255, 255), inner=0.24))
+        ops.append(o_star(kx, ky, 3.6, col(light, 255), inner=0.30))
+    if not dim:
+        ops.append(o_star(cx - 14.2, cy + 11.2, 2.5, col(light, 215), inner=0.24))
+        ops.append(o_star(cx + 15.8, cy - 11.6, 2.6, col(light, 205), inner=0.24))
+        ops.append(o_circle(cx - 9.0, cy - 12.0, 1.2, col(light, 190)))
+    return ops
+
+
+def _motif_crystal(cx, cy, main, light, deep, dim):
+    """水晶：中央高棱柱主晶（带切面高光）+ 两侧小晶簇 + 顶端星芒。"""
+    ops = []
+    left = [(cx - 14.6, cy - 4.2), (cx - 9.4, cy - 10.2), (cx - 7.0, cy + 9.2), (cx - 11.8, cy + 12.8)]
+    right = [(cx + 8.4, cy + 0.4), (cx + 14.4, cy - 5.0), (cx + 17.0, cy + 12.2), (cx + 11.6, cy + 16.0)]
+    center = [(cx, cy - 20.2), (cx + 9.8, cy - 10.6), (cx + 6.8, cy + 19.6), (cx - 6.8, cy + 19.6), (cx - 9.8, cy - 10.6)]
+    # 侧晶
+    for poly, hi in ((left, [(cx - 13.0, cy - 4.0), (cx - 9.8, cy - 8.6), (cx - 8.2, cy + 7.6), (cx - 10.8, cy + 9.8)]),
+                     (right, [(cx + 10.2, cy + 0.4), (cx + 13.6, cy - 3.6), (cx + 15.4, cy + 10.4), (cx + 12.2, cy + 13.4)])):
+        ops.append(o_poly(poly, mix_col(main, light, 0.10) if not dim else main, deep, 1.3 if dim else 1.6))
+        ops.append(o_poly(hi, col(light, 80 if dim else 160)))
+    # 主晶
+    ops.append(o_poly(center, main, deep, 1.5 if dim else 1.9))
+    ops.append(o_poly([(cx, cy - 18.2), (cx - 8.2, cy - 9.8), (cx - 5.8, cy + 18.0), (cx - 0.7, cy + 18.0), (cx - 0.9, cy - 9.9)],
+                      col(mix_col(main, light, 0.58), 70 if dim else 210)))
+    ops.append(o_poly([(cx, cy - 18.2), (cx + 8.2, cy - 9.8), (cx + 5.9, cy + 18.0), (cx + 0.9, cy + 18.0), (cx + 0.7, cy - 9.9)],
+                      col(mix_col(main, deep, 0.30), 40 if dim else 150)))
+    ops.append(o_line(cx, cy - 17.6, cx - 0.2, cy + 18.2, col(light, 110 if dim else 225), 1.3))
+    # 顶端星芒
+    if dim:
+        ops.append(o_star(cx, cy - 21.2, 3.4, light, inner=0.24))
+    else:
+        ops.append(o_blur(cx, cy - 20.6, 6.5, 6.5, col(light, 110), 4))
+        ops.append(o_star(cx, cy - 21.0, 4.4, (255, 255, 255), inner=0.24))
+        ops.append(o_star(cx - 16.6, cy - 13.6, 2.3, col(light, 210), inner=0.24))
+        ops.append(o_star(cx + 17.4, cy - 11.6, 2.5, col(light, 205), inner=0.24))
+    return ops
+
+
+def _motif_planet(cx, cy, main, light, deep, dim):
+    """行星：蓝气球体 + 倾斜星环（后弧在球后、前弧压球前）+ 条带 + 陨坑。"""
+    ops = []
+    ring_edge = mix_col(main, light, 0.55)
+    back_arc = arc_pts(cx, cy, 21.0, 6.4, 186, 354, rot=-22, n=26)
+    front_arc = arc_pts(cx, cy, 21.0, 6.4, 6, 174, rot=-22, n=26)
+    ops.append(o_spoly(back_arc, deep, 5.6))
+    ops.append(o_spoly(back_arc, ring_edge, 3.4))
+    if not dim:
+        ops.append(o_spoly(back_arc, col((255, 255, 255), 110), 1.2))
+    ops.append(o_circle(cx, cy, 13.0, main, deep, 1.5 if dim else 1.9))
+    ops.append(o_spoly(arc_pts(cx, cy - 2.8, 12.0, 3.6, 18, 162, n=18), mix_col(main, deep, 0.38), 1.7 if dim else 2.1))
+    ops.append(o_spoly(arc_pts(cx, cy + 3.2, 11.4, 3.1, 18, 162, n=18),
+                       light if not dim else mix_col(light, deep, 0.30), 1.3 if dim else 1.7))
+    if dim:
+        ops.append(o_ellipse(cx - 4.2, cy - 4.6, 4.0, 3.0, col(mix_col(main, light, 0.30), 75)))
+    else:
+        ops.append(o_ellipse(cx - 4.4, cy - 4.8, 4.4, 3.2, col(light, 150)))
+        ops.append(o_ellipse(cx - 5.6, cy - 6.0, 2.2, 1.6, (255, 255, 255, 215)))
+        ops.append(o_circle(cx + 4.4, cy + 5.6, 1.7, col(deep, 120)))
+        ops.append(o_circle(cx - 1.4, cy + 7.4, 1.2, col(deep, 100)))
+    ops.append(o_spoly(front_arc, deep, 5.4))
+    ops.append(o_spoly(front_arc, ring_edge, 3.2))
+    if not dim:
+        ops.append(o_spoly(front_arc, col((255, 255, 255), 150), 1.1))
+        ops.append(o_star(cx + 17.6, cy - 15.4, 3.1, col(light, 230), inner=0.24))
+        ops.append(o_circle(cx - 18.6, cy + 12.6, 1.4, col(light, 200)))
+    return ops
+
+
+def _motif_moon(cx, cy, main, light, deep, dim):
+    """月：冰蓝月牙（缺口朝右）+ 陨石坑 + 右上伴星。"""
+    mc = (cx - 1.4, cy)
+    ops = [o_poly(crescent_pts(mc[0], mc[1], 19.2, 8.9, 16.4, n=34), main, deep, 1.6 if dim else 2.0)]
+    if dim:
+        ops.append(o_circle(mc[0] - 7.9, mc[1] - 7.2, 2.7, col(mix_col(main, light, 0.35), 80)))
+        ops.append(o_circle(mc[0] - 6.4, mc[1] + 7.2, 2.3, col(deep, 90)))
+    else:
+        ops.append(o_circle(mc[0] - 8.2, mc[1] - 7.4, 2.7, col(light, 180)))
+        ops.append(o_ellipse(mc[0] - 9.4, mc[1] - 8.5, 1.9, 1.3, (255, 255, 255, 225)))
+        ops.append(o_circle(mc[0] - 6.2, mc[1] + 7.3, 2.4, col(deep, 115)))
+        ops.append(o_circle(mc[0] - 8.2, mc[1] + 1.6, 1.5, col(deep, 95)))
+    sx, sy = cx + 17.4, cy - 13.6
+    if not dim:
+        ops.append(o_blur(sx, sy, 6.6, 6.6, col(light, 95), 4))
+        ops.append(o_star(sx, sy, 5.0, mix_col(light, (255, 255, 255), 0.55), inner=0.24))
+        ops.append(o_circle(cx + 16.8, cy + 11.4, 2.0, col(light, 220)))
+        ops.append(o_circle(cx + 19.8, cy + 14.8, 1.2, col(light, 170)))
+    else:
+        ops.append(o_star(sx, sy, 4.2, light, inner=0.24))
+        ops.append(o_circle(cx + 16.8, cy + 11.4, 1.8, col(light, 190)))
+    return ops
+
+
+_STARRY_MOTIF_FUNCS = {
+    "sun": _motif_sun, "comet": _motif_comet, "satellite": _motif_satellite,
+    "constellation": _motif_constellation, "nebula": _motif_nebula,
+    "crystal": _motif_crystal, "planet": _motif_planet, "moon": _motif_moon,
+}
+
+
+def starry_motif_ops(motif, cx, cy, main, light, deep, dim=False):
+    """v2 牌面徽记入口（按 motif id 分派；尺寸/位置与 v1 图案一致居中于牌面）。"""
+    return _STARRY_MOTIF_FUNCS[motif](cx, cy, main, light, deep, dim)
+
+
 def starry_tile_ops(kind, bright, light, deep, dark=False):
-    """「星夜」牌面（72×96 逻辑）：深空渐变卡面 + 星尘/星芒 + 图案宝石。"""
+    """「星夜」牌面 v2（72×96 逻辑）：深空渐变星卡 + 星尘/星芒 + v2 主题徽记。
+
+    保留 v1 的星夜质感：金色星边、玻璃倒角内描边、顶部内高光、星尘、四角星芒、图案柔光晕；
+    图案主体改用 v2 徽记（STARRY_MOTIFS），明/暗层级规则不变（暗牌去金边/光晕/星芒、降饱和沉色）。
+    """
     ops = []
     tx, ty, tw, th, tr = STARRY_TX, STARRY_TY, STARRY_TW, STARRY_TH, STARRY_TR
     cx, cy = STARRY_CX, STARRY_CY
+    motif = STARRY_MOTIFS[kind]
     # 投影（深蓝黑柔影）
     ops.append(o_blur(36, 91.0, 31, 4.5, (4, 6, 26, 120), 2.2))
     if dark:
@@ -1297,11 +1599,10 @@ def starry_tile_ops(kind, bright, light, deep, dark=False):
         ops.append(o_rect(4.2, 4.2, 63.6, 87.6, 6.8, None, (255, 255, 255, 12), 1.0))
         for dx, dy, r, c in STARRY_DUST_DIM:
             ops.append(o_circle(dx, dy, r, c))
-        # 暗化图案（混合深蓝底，降饱和降亮度）
         d_main = starry_dim_color(bright)
-        d_light = mix_col(light, STARRY_DIM_BASE, 0.70)
-        d_deep = mix_col(deep, (20, 24, 60), 0.52)
-        ops += starry_shape_ops(kind, cx, cy, STARRY_SHAPE_SIZE, d_main, d_light, d_deep, dim=True)
+        d_light = mix_col(light, STARRY_DIM_BASE, 0.56)
+        d_deep = mix_col(deep, (20, 24, 60), 0.50)
+        ops += starry_motif_ops(motif, cx, cy, d_main, d_light, d_deep, dim=True)
         return ops
     # 明牌：深空靛蓝渐变（顶部受光较亮 → 底部深蓝）+ 金色星卡描边
     ops.append(o_lgrad(tx, ty, tw, th, tr,
@@ -1317,14 +1618,14 @@ def starry_tile_ops(kind, bright, light, deep, dark=False):
         ops.append(o_circle(dx, dy, r, c))
     ops.append(o_star(59.0, 13.0, 4.8, (255, 228, 152, 240), inner=0.24))
     ops.append(o_star(11.5, 81.0, 2.9, (255, 228, 152, 175), inner=0.24))
-    # 图案光晕（主色柔光 + 浅色内晕）
-    ops.append(o_blur(cx, cy, 18.5, 18.5, col(bright, 120), 6))
-    ops.append(o_blur(cx, cy, 11.0, 11.0, col(light, 70), 4))
-    # 星座点缀：形状两侧各 1 颗同色系小星芒
-    ops.append(o_star(cx - 22.0, cy - 10.5, 2.7, col(light, 215), inner=0.22))
-    ops.append(o_star(cx + 21.5, cy + 9.5, 2.3, col(light, 185), inner=0.22))
-    # 图案主体
-    ops += starry_shape_ops(kind, cx, cy, STARRY_SHAPE_SIZE, bright, light, deep, dim=False)
+    # 徽记柔光晕（主色 + 浅色内晕）
+    ops.append(o_blur(cx, cy, 19.5, 19.5, col(bright, 108), 6))
+    ops.append(o_blur(cx, cy, 11.5, 11.5, col(light, 58), 4))
+    # 星座点缀：牌面两侧小星芒
+    ops.append(o_star(cx - 22.5, cy - 11.4, 2.4, col(light, 215), inner=0.22))
+    ops.append(o_star(cx + 22.0, cy + 10.0, 2.0, col(light, 185), inner=0.22))
+    # 徽记主体
+    ops += starry_motif_ops(motif, cx, cy, bright, light, deep, dim=False)
     return ops
 
 
@@ -1556,8 +1857,11 @@ def starry_confetti_ops(color):
 def write_starry_skin_json(root):
     pats = []
     for name, kind, bright, light, deep in STARRY_PATTERNS:
+        motif = STARRY_MOTIFS[name]
         pats.append({
             "id": name, "shape": kind,
+            "motif": motif, "motifName": STARRY_MOTIF_NAMES[motif], "motifNameEn": STARRY_MOTIF_NAMES_EN[motif],
+            "motifDesc": STARRY_MOTIF_DESCS[motif],
             "colors": {
                 "bright": hexs(bright), "highlight": hexs(light),
                 "stroke": hexs(deep), "dark": hexs(starry_dim_color(bright)),
@@ -1569,6 +1873,8 @@ def write_starry_skin_json(root):
         "name": "星夜",
         "nameEn": "Starry Night",
         "version": 1,
+        "tileMotifVersion": 2,
+        "motifSet": "starry-v2",
         "type": "theme",
         "basePath": "assets/skins/starry/",
         "unlock": {"rewardId": "tile_starry", "condition": "通关第 10 关"},
@@ -1579,7 +1885,9 @@ def write_starry_skin_json(root):
                     "rounded": BOARD_R, "opaqueOutside": False},
         "vfx": STARRY_VFX,
         "notes": ("文件命名与默认资产一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；"
-                  "PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认资产与键不变。"),
+                  "PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认资产与键不变。"
+                  "牌面图案为 v2 徽记套装（太阳/彗星/卫星/星座/星云/水晶/行星/月）：图案 id 与默认 8 图案、"
+                  "色相语义一一映射（patterns[].motif / motifName / motifDesc），研发按 id 取图即可，无需改键。"),
     }
     with open(os.path.join(root, "skin.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)

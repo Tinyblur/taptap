@@ -11,6 +11,8 @@
  * 运行：node assets/gen/capture_starry_shots.js
  * 前置：本机 Chrome + python3；先运行 python3 assets/gen/generate_assets.py 生成星夜资产。
  * 输出：assets/preview/shot_default.jpg、assets/preview/shot_starry.jpg
+ * 仅截星夜一张（如牌面图案 v2 验收截图，不改动已有 shot_default/shot_starry）：
+ *   node assets/gen/capture_starry_shots.js --starry-out assets/preview/shot_starry_motifs_v2.jpg
  * 环境变量：DDX_PORT（默认 8899）、DDX_DEBUG_PORT（默认 9444）、DDX_LEVEL（默认 8）。
  */
 const { spawn } = require('child_process');
@@ -23,6 +25,11 @@ const DEBUG_PORT = Number(process.env.DDX_DEBUG_PORT) || 9444;
 const OUT = path.join(ROOT, 'assets', 'preview');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const LEVEL = Number(process.env.DDX_LEVEL) || 8;
+// --starry-out <路径>：仅截星夜主题一张到指定文件（路径相对仓库根；屏幕默认主题截图跳过）
+const ARGV = process.argv.slice(2);
+const OUT_IDX = ARGV.indexOf('--starry-out');
+const STARRY_OUT_ARG = OUT_IDX >= 0 ? ARGV[OUT_IDX + 1] : (process.env.DDX_STARRY_OUT || null);
+const STARRY_OUT = STARRY_OUT_ARG ? (path.isAbsolute(STARRY_OUT_ARG) ? STARRY_OUT_ARG : path.join(ROOT, STARRY_OUT_ARG)) : null;
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 async function fetchJson(url, method) {
@@ -137,7 +144,7 @@ class Cdp {
     await sleep(700);
     const state = JSON.parse(await cdp.eval(`JSON.stringify({status: window.__ddx.game.status, level: window.__ddx.game.levelId, slot: window.__ddx.game.slot.tiles.map(t=>t.type), temp: window.__ddx.game.temp.length, covered: window.__ddx.game.covered.size, pile: window.__ddx.game.pileTiles().length})`));
     console.log('state:', JSON.stringify(state));
-    await cdp.shot(path.join(OUT, 'shot_default.jpg'));
+    if (!STARRY_OUT) await cdp.shot(path.join(OUT, 'shot_default.jpg'));
     // 切换资产到星夜主题（等价于研发 applySkin 的渲染结果）
     const swapped = await cdp.eval(`(async () => {
       const base = new URL('../assets/skins/starry/', document.baseURI).href;
@@ -155,7 +162,8 @@ class Cdp {
     await sleep(500);
     const state2 = JSON.parse(await cdp.eval(`JSON.stringify({status: window.__ddx.game.status, slot: window.__ddx.game.slot.tiles.map(t=>t.type)})`));
     console.log('state after swap:', JSON.stringify(state2));
-    await cdp.shot(path.join(OUT, 'shot_starry.jpg'));
+    await cdp.shot(STARRY_OUT || path.join(OUT, 'shot_starry.jpg'));
+    console.log('shots written:', STARRY_OUT ? STARRY_OUT : path.join(OUT, 'shot_starry.jpg'));
     console.log('page errors:', cdp.errors.length ? cdp.errors : 'none');
     ws.close();
   } finally {

@@ -36,9 +36,9 @@ python3 assets/gen/generate_assets.py
 | icons/ | icon_trophy | 96×96 | **v1.1** R-102 成就入口胶囊按钮图标（32×32 显示） |
 | achievements/ | badge_a_first_win / a_level10 / a_pure3 / a_all_star / a_rescue / a_combo5 / a_daily3（+ `_locked`） | 96×96 | **v1.1** R-102 7 枚成就徽章（解锁态 + 锁定态灰度 60%） |
 | backgrounds/ | share_bg | 750×1000 | **v1.1** R-104 分享卡底板（对齐 ued-spec v1.4 §11.4；文字/星组研发端绘制） |
-| skins/starry/ | pieces/tile_*（16 张）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.2 视觉奖励 MVP**「星夜」主题皮肤（牌面 8 图案×明暗 + 对局背景 + 星夜 VFX 色板/小图；运行期 PNG 129.0KB；待 owner/UED/研发验收） |
-| preview/ | preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg | 1600×1832 / 750×1334 | **v1.2 视觉奖励 MVP** 默认 vs「星夜」对比海报与实机截图（仅内部验收，不入运行包） |
-| gen/ | capture_starry_shots.js、generate_starry_preview.py | — | 星夜主题实机截图与海报生成脚本（配合 generate_assets.py 可复现） |
+| skins/starry/ | pieces/tile_*（16 张，**v2 主题徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.2 视觉奖励 MVP**「星夜」主题皮肤（牌面 8 徽记×明暗 + 对局背景 + 星夜 VFX 色板/小图；运行期 PNG 139.8KB；待 owner/UED/研发/QA 验收） |
+| preview/ | preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（v2 图案验收）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×2532 / 750×1334 | **v1.2 视觉奖励 MVP** 默认 vs「星夜」对比海报与实机截图（仅内部验收，不入运行包） |
+| gen/ | capture_starry_shots.js、generate_starry_preview.py、generate_motifs_v2_preview.py | — | 星夜主题实机截图与海报生成脚本（配合 generate_assets.py 可复现；v2 图案海报用 generate_motifs_v2_preview.py） |
 | spec/ | colors.md | — | 配色与视觉规范（色板、卡牌/槽位/按钮规范、字体、动效参数） |
 | gen/ | generate_assets.py | — | 生成脚本（唯一事实来源） |
 
@@ -114,8 +114,8 @@ m.share_bg = 'backgrounds/share_bg.png';
 
 - **设计说明与研发接入（先读）**：`assets/skins/starry/README.md`（配色、8 图案区分、可读性指标、VFX 色板与 `fx.js` 对接点、换肤方式、预算、待办）。
 - **机器可读**：`assets/skins/starry/skin.json`（`patterns` 色板/文件映射、`boardBg`、`vfx` 色板与参数、解锁映射建议 `tile_starry`＝通关第 10 关）。
-- **对比预览**：`assets/preview/preview_visual_rewards.png`（默认 vs 星夜同屏实机对比 + 8 图案明暗全对照 + VFX 对比 + 色板/预算）；实机同状态截图 `assets/preview/shot_default.jpg` / `shot_starry.jpg`。
-- **资产**：`pieces/` 16 张（8 图案 × 明/暗，72×96 逻辑 @2x，命名与默认一致 `tile_<pattern>{,_dark}.png`）+ `backgrounds/board_bg.png`（710×880，圆角 28，与默认同尺寸）+ `fx/` 8 张（4 粒子 32×32 + 4 彩带 30×18，可选）+ 同名 SVG 母版。
-- **预算**：运行期 PNG **129.0KB ≤ 150KB**（牌面 63.0 + 背景 58.0 + VFX 8.0）；SVG 母版/`skin.json`/README/预览图不入运行包。
-- **范围**：只换牌面 + 对局背景 + 星夜 VFX；`start_bg` / `share_bg` / 槽位栏 / 按钮 / 图标 / 游戏逻辑均不改（默认 v1/v1.1 资产字节不变）。
-- **复现**：`python3 assets/gen/generate_assets.py` →（可选）`node assets/gen/capture_starry_shots.js` → `python3 assets/gen/generate_starry_preview.py`。
+- **对比预览**：v2 图案验收主图 `assets/preview/preview_tile_motifs_v2.png`（默认几何 vs 星夜 v2 徽记全对照明/暗、2× 单牌放大、54×72 / 36×48 小尺寸、真实槽位栏 1:1、实机截图、指标/预算）+ 实机截图 `assets/preview/shot_starry_motifs_v2.jpg`；v1 基线海报 `preview_visual_rewards.png` + `shot_default.jpg` / `shot_starry.jpg` 保留。
+- **资产**：`pieces/` 16 张（8 图案 × 明/暗，72×96 逻辑 @2x，命名与默认一致 `tile_<pattern>{,_dark}.png`；图案造型为 v2 主题徽记：太阳/彗星/卫星/星座/星云/水晶/行星/月，图案 id 与色相一一映射，键名不变）+ `backgrounds/board_bg.png`（710×880，圆角 28，与默认同尺寸）+ `fx/` 8 张（4 粒子 32×32 + 4 彩带 30×18，可选）+ 同名 SVG 母版。
+- **预算**：运行期 PNG **139.8KB ≤ 180KB**（v2 徽记牌面 73.9 + 背景 58.0 + VFX 8.0）；SVG 母版/`skin.json`/README/预览图不入运行包。
+- **范围**：只换牌面 + 对局背景 + 星夜 VFX（v2 仅换图案造型）；`start_bg` / `share_bg` / 槽位栏 / 按钮 / 图标 / 游戏逻辑均不改（默认 v1/v1.1 资产字节不变；`board_bg`、`fx/`、`vfx` 色板未改）。
+- **复现**：`python3 assets/gen/generate_assets.py` →（可选实机截图）`node assets/gen/capture_starry_shots.js --starry-out assets/preview/shot_starry_motifs_v2.jpg` → `python3 assets/gen/generate_motifs_v2_preview.py`（v2 海报）；`generate_starry_preview.py` 为 v1 海报脚本（重跑会渲染当前 v2 牌面）。
