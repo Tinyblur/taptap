@@ -10,3 +10,4 @@ node_modules/
 dist/
 games/*/tests/e2e/shots/
 work/
+tests/e2e/shots/
