@@ -1,7 +1,7 @@
 # 《消消星球》v1.1 快赢版发布归档
 
 > 归档日期：2026-12-19 · 对应 main 提交：`1193747`（v1.1 最终代码）
-> 状态：**已提交 TapTap 审核（reviewing）**，线上仍为 v1（`V-20261219`）；审核通过并发布后更新本文件状态。
+> 状态：**已上线**（TapTap 审核通过并发布：2026-12-20 00:29:37 +08:00，版本 `V-20261219-1`，`version_id 1532509`）。v1.1 更新公告已发布：https://www.taptap.cn/moment/883625917572714320 （2026-12-20 08:13:55）。
 
 ## 本版内容（v1.1 快赢版，离线、无广告、无内购）
 
@@ -39,7 +39,9 @@
 3. 绑定主包位：`select-package` `main` → package `893651`（revision `1532509`）
 4. 审核快照 + 预检：`prepare-review-snapshot` → ready；`precheck-review` → `preaudit_status: passed`，blockers/warnings 空
 5. 提交审核：`submit-review` `release_schedule.kind=immediate` → **status `reviewing`，audit_id `1532509`**（2026-12-19）
-6. 等待 TapTap 审核通过 → 上线后更新本文件与 `docs/ops/README.md`，并发布 v1.1 更新公告（草稿见 `docs/ops/2026-12-21-v1.1-update-announcement.md`）
+6. TapTap 审核通过并发布：`V-20261219-1` 于 **2026-12-20 00:29:37** 上线（`review_approved` / `published`，`revision 1532509`）
+7. 更新公告：以官方身份发布于 2026-12-20 08:13:55，moment_id `883625917572714320`，链接 https://www.taptap.cn/moment/883625917572714320 （综合 / official）
+8. 归档与 `docs/ops/README.md` 已同步上线/公告回执
 
 ## 说明
 
