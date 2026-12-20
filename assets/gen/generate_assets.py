@@ -22,6 +22,7 @@
 - 修改参数后重跑本脚本即可重新生成全部资产（随机种子固定，可复现）。
 """
 
+import json
 import math
 import os
 import random
@@ -706,7 +707,8 @@ def radial_svg(size, max_alpha):
 #   ("star", cx, cy, size, fill, stroke, sw, inner)
 #   ("ring", cx, cy, r, color, w)
 #   ("line", x0, y0, x1, y1, color, w)
-#   ("blur", cx, cy, rx, ry, color, blur)   # 高斯模糊椭圆（柔和投影）
+#   ("blur", cx, cy, rx, ry, color, blur)   # 高斯模糊椭圆（柔和投影/光晕/星云）
+#   ("lgrad", x, y, w, h, rad, stops, stroke, sw)  # 圆角矩形垂直线性渐变（stops: [(offset, color), ...]）
 # fill/stroke/color 为 None 或 (r,g,b) / (r,g,b,a)。
 
 def col(rgb, a=255):
@@ -745,6 +747,11 @@ def o_blur(cx, cy, rx, ry, color, blur=2.5):
     return ("blur", cx, cy, rx, ry, color, blur)
 
 
+def o_lgrad(x, y, w, h, rad, stops, stroke=None, sw=0):
+    """圆角矩形垂直线性渐变；stops 为 [(offset 0..1, color), ...]（offset 递增）。"""
+    return ("lgrad", x, y, w, h, rad, list(stops), stroke, sw)
+
+
 def star_pts(cx, cy, size, inner=0.5):
     return [(cx + x * size, cy + y * size) for x, y in star5(inner)]
 
@@ -759,6 +766,20 @@ def _abs_col(c):
     return tuple(c[:3]) + ((c[3],) if len(c) > 3 else (255,))
 
 
+def _grad_at(stops, t):
+    """在渐变 stop 列表上按 t∈[0,1] 取色（RGBA）。"""
+    if t <= stops[0][0]:
+        return _abs_col(stops[0][1])
+    for i in range(len(stops) - 1):
+        t0, c0 = stops[i]
+        t1, c1 = stops[i + 1]
+        if t <= t1:
+            p = (t - t0) / max(1e-9, (t1 - t0))
+            a, b = _abs_col(c0), _abs_col(c1)
+            return tuple(int(round(a[k] + (b[k] - a[k]) * p)) for k in range(4))
+    return _abs_col(stops[-1][1])
+
+
 def render_ops(ops, w, h):
     """把操作列表渲染为 SS 倍分辨率的 PIL RGBA 图（每个操作独立图层合成，半透明混合正确）。"""
     img = new_img(w, h)
@@ -766,7 +787,20 @@ def render_ops(ops, w, h):
         kind = op[0]
         layer = new_img(w, h)
         d = ImageDraw.Draw(layer)
-        if kind == "blur":
+        if kind == "lgrad":
+            _, x, y, w_, h_, rad, stops, stroke, sw = op
+            gw, gh = max(1, int(round(w_ * SS))), max(1, int(round(h_ * SS)))
+            g = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
+            gd = ImageDraw.Draw(g)
+            for row in range(gh):
+                gd.line([(0, row), (gw, row)], fill=_grad_at(stops, row / max(1, gh - 1)))
+            mask = Image.new("L", (gw, gh), 0)
+            ImageDraw.Draw(mask).rounded_rectangle(
+                [0, 0, gw - 1, gh - 1], radius=int(round(rad * SS)), fill=255)
+            layer.paste(g, (int(round(x * SS)), int(round(y * SS))), mask)
+            if stroke:
+                rr(d, x, y, w_, h_, rad, fill=None, outline=_abs_col(stroke), width=sw or 1)
+        elif kind == "blur":
             _, cx, cy, rx, ry, c, bl = op
             d.ellipse([s(cx - rx), s(cy - ry), s(cx + rx), s(cy + ry)], fill=_abs_col(c))
             layer = layer.filter(ImageFilter.GaussianBlur(bl * SS))
@@ -821,14 +855,30 @@ def _svg_col(c):
 def _ops_svg_parts(ops):
     """返回 (elements, defs) 两个字符串。"""
     els = []
-    need_blur = False
+    blurs = sorted(set(op[6] for op in ops if op[0] == "blur"))
+    single_blur = blurs == [2.5]
+    blur_ids = {bl: ("opblur" if single_blur else "opblur%d" % i) for i, bl in enumerate(blurs)}
+    grads = []
+    grad_n = 0
     for op in ops:
         kind = op[0]
-        if kind == "blur":
+        if kind == "lgrad":
+            _, x, y, w_, h_, rad, stops, stroke, sw = op
+            gid = "lg%d" % grad_n
+            grad_n += 1
+            st = "".join(
+                '<stop offset="%g" stop-color="%s"%s/>'
+                % (t, hexs(_abs_col(c)[:3]),
+                   '' if _abs_col(c)[3] == 255 else ' stop-opacity="%.3f"' % (_abs_col(c)[3] / 255.0))
+                for t, c in stops)
+            grads.append('<linearGradient id="%s" x1="0" y1="0" x2="0" y2="1">%s</linearGradient>' % (gid, st))
+            extra = (' stroke="%s" stroke-width="%g"' % (_svg_col(stroke), sw)) if stroke else ""
+            els.append('<rect x="%g" y="%g" width="%g" height="%g" rx="%g" fill="url(#%s)"%s/>'
+                       % (x, y, w_, h_, rad, gid, extra))
+        elif kind == "blur":
             _, cx, cy, rx, ry, c, bl = op
-            need_blur = True
-            els.append('<ellipse cx="%g" cy="%g" rx="%g" ry="%g" fill="%s" filter="url(#opblur)"/>'
-                       % (cx, cy, rx, ry, _svg_col(c)))
+            els.append('<ellipse cx="%g" cy="%g" rx="%g" ry="%g" fill="%s" filter="url(#%s)"/>'
+                       % (cx, cy, rx, ry, _svg_col(c), blur_ids[bl]))
         elif kind == "circle":
             _, cx, cy, r, fill, stroke, sw = op
             extra = (' stroke="%s" stroke-width="%g"' % (_svg_col(stroke), sw)) if stroke else ""
@@ -864,9 +914,16 @@ def _ops_svg_parts(ops):
             els.append('<line x1="%g" y1="%g" x2="%g" y2="%g" stroke="%s" stroke-width="%g" '
                        'stroke-linecap="round"/>' % (x0, y0, x1, y1, _svg_col(c), w_))
     defs = ""
-    if need_blur:
-        defs = ('<defs><filter id="opblur" x="-60%" y="-60%" width="220%" height="220%">'
-                '<feGaussianBlur stdDeviation="2.5"/></filter></defs>')
+    if blurs:
+        if single_blur:
+            defs = ('<defs><filter id="opblur" x="-60%" y="-60%" width="220%" height="220%">'
+                    '<feGaussianBlur stdDeviation="2.5"/></filter></defs>')
+        else:
+            defs = '<defs>' + "".join(
+                '<filter id="%s" x="-80%%" y="-80%%" width="260%%" height="260%%">'
+                '<feGaussianBlur stdDeviation="%g"/></filter>' % (blur_ids[bl], bl) for bl in blurs) + '</defs>'
+    if grads:
+        defs += '<defs>' + "".join(grads) + '</defs>'
     return "".join(els), defs
 
 
@@ -1110,6 +1167,467 @@ def share_bg_svg():
     return svg_doc(SHARE_W, SHARE_H, grad + body, defs)
 
 
+# ---------------------------------------------------------------- v1.2 视觉奖励 MVP：「星夜」主题皮肤（assets/skins/starry/）
+# 依据 docs/visual-rewards-validation.md §2.2/§2.4/§4.2/§10（owner 2026-12-20 批准）：
+# - 牌面 16 张（8 图案 × 明/暗）+ 对局背景 board_bg：与原资产同逻辑尺寸（72×96 / 710×880），
+#   渲染口径不变（render.js 直接 drawImage 到逻辑尺寸；PNG @2x，SVG 母版）。
+# - 全部程序化自绘、无文字内嵌；旧 v1/v1.1 资产与既有函数输出字节不变（本段只写 assets/skins/starry/）。
+# - 主题设计：深空靛蓝渐变「星卡」+ 金色星边 + 星尘/四角星芒 + 宝石高光图案；暗牌沉入夜色
+#   （无金边/无光晕/无星芒，图案降饱和变暗），明/暗层级一眼可分；8 图案形状沿用默认语义。
+STARRY_ID = "starry"
+STARRY_TX, STARRY_TY, STARRY_TW, STARRY_TH, STARRY_TR = 1, 1, 70, 94, 9
+STARRY_SHAPE_SIZE = 20.5
+STARRY_CX, STARRY_CY = 36.0, 47.5
+
+STARRY_PATTERNS = [
+    # (图案名, 形状, 主色 bright, 高光 light, 深色描边 deep)
+    ("circle",   "circle",   (255, 107, 142), (255, 208, 219), (184, 52, 90)),
+    ("triangle", "triangle", (255, 179, 71),  (255, 228, 181), (190, 120, 20)),
+    ("square",   "square",   (255, 224, 102), (255, 247, 196), (194, 154, 18)),
+    ("star",     "star",     (123, 240, 166), (220, 255, 232), (44, 154, 90)),
+    ("heart",    "heart",    (255, 143, 216), (255, 217, 243), (194, 64, 143)),
+    ("diamond",  "diamond",  (181, 146, 255), (232, 220, 255), (110, 68, 212)),
+    ("hexagon",  "hexagon",  (109, 174, 255), (214, 233, 255), (49, 104, 204)),
+    ("cross",    "cross",    (91, 231, 255),  (214, 251, 255), (21, 151, 188)),
+]
+
+# 星夜 VFX 色板（assets/skins/starry/skin.json 的 vfx 块同源；接入说明见 assets/skins/starry/README.md）
+STARRY_VFX = {
+    "particles": {
+        "colors": ["#FFE08A", "#9AE8FF", "#FFF6D8", "#FFA8DD"],
+        "images": ["fx/particle_star.png", "fx/particle_spark.png", "fx/particle_dot.png", "fx/particle_moon.png"],
+        "perBurst": 12, "perBurstCombo": 14, "maxPerBurst": 16, "lifeMs": 380,
+        "speed": [140, 280], "comboSpeedMul": 1.5,
+    },
+    "burstRing": {"colors": ["#FFE08A", "#8FE3FF"], "durationMs": 180, "maxScale": 1.4, "width": 5},
+    "flashTint": "#FFF1C9",
+    "glowTint": "#FFE9A8",
+    "comboText": {"fill": "#FFE066", "stroke": "#1E2258", "strokeWidth": 6, "fontSize": 48},
+    "confetti": {"colors": ["#FFE08A", "#8FE3FF", "#C9A8FF", "#FF9EDB"],
+                 "images": ["fx/confetti_1.png", "fx/confetti_2.png", "fx/confetti_3.png", "fx/confetti_4.png"],
+                 "count": 60},
+    "trail": {"colors": ["#FFF2B8", "#9AD8FF"], "lifeMs": 120, "maxActive": 8, "perFrame": 2, "landingSparks": 4},
+    "ambient": {"colors": ["#FFFFFF", "#FFE9A8", "#9AD8FF"], "count": 12, "alphaMax": 0.35, "updateHz": 24,
+                "screens": ["start"], "inGame": 0},
+    "hint": {"color": "#FFE066", "glow": "rgba(255,224,102,0.9)"},
+    "dangerRed": "#FF6B6B",
+}
+
+STARRY_BOARD_STOPS = [(0.0, (12, 15, 48)), (0.55, (22, 26, 78)), (1.0, (44, 28, 86))]
+STARRY_CONFETTI_COLORS = [(255, 224, 138), (143, 227, 255), (201, 168, 255), (255, 158, 219)]
+STARRY_DIM_BASE = (36, 42, 96)
+
+
+def mix_col(a, b, t):
+    """颜色线性混合：a*(1-t) + b*t（返回 RGB 三元组）。"""
+    return tuple(int(round(a[i] * (1 - t) + b[i] * t)) for i in range(3))
+
+
+def starry_dim_color(bright):
+    """暗牌图案主色：向深蓝底混合 56%（降饱和 + 降亮度），仍保留形状与色相可辨。"""
+    return mix_col(bright, STARRY_DIM_BASE, 0.56)
+
+
+def _shape_op(kind, cx, cy, size, fill, stroke=None, sw=0):
+    if kind == "circle":
+        return o_circle(cx, cy, size, fill, stroke, sw)
+    return o_poly(shape_pts_abs(kind, cx, cy, size), fill, stroke, sw)
+
+
+def star_4pt_pts(cx, cy, size, inner=0.24):
+    """四角星芒（4 尖星，尖角朝上下左右；inner 为腰部收缩比）。"""
+    pts = []
+    for i in range(8):
+        r = size if i % 2 == 0 else size * inner
+        a = math.radians(-90 + i * 45)
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+# 牌面星尘（固定坐标，避免随机噪点增大 PNG 体积）：(x, y, r, color)
+STARRY_DUST = [
+    (11.5, 17.5, 1.0, (255, 255, 255, 140)),
+    (56.5, 22.0, 0.8, (255, 233, 168, 150)),
+    (62.5, 41.0, 0.9, (255, 255, 255, 115)),
+    (10.0, 52.0, 0.8, (191, 228, 255, 130)),
+    (61.0, 76.0, 1.0, (255, 233, 168, 120)),
+    (13.0, 71.0, 0.7, (255, 255, 255, 105)),
+    (48.0, 84.0, 0.8, (191, 228, 255, 120)),
+    (24.0, 12.0, 0.7, (255, 255, 255, 100)),
+]
+STARRY_DUST_DIM = [
+    (11.5, 17.5, 0.9, (210, 220, 255, 60)),
+    (62.5, 41.0, 0.8, (210, 220, 255, 50)),
+    (13.0, 71.0, 0.7, (210, 220, 255, 46)),
+    (48.0, 84.0, 0.8, (210, 220, 255, 46)),
+]
+
+
+def starry_shape_ops(kind, cx, cy, size, main, light, deep, dim=False):
+    """主题化图案：主色实体 + 深色描边 + 左上内高光（同形缩小偏置）+ 镜面高光点。"""
+    ops = [_shape_op(kind, cx, cy, size, main, deep, 1.5 if dim else 1.9)]
+    if dim:
+        # 暗牌：仅留一层极淡内高光，整体沉下去、不抢明牌
+        hl = mix_col(main, light, 0.28)
+        ops.append(_shape_op(kind, cx - size * 0.13, cy - size * 0.16, size * 0.46, col(hl, 62)))
+        return ops
+    # 明牌：宝石质感——同形小一号、偏左上的高光层 + 镜面高光点 + 右下反光点
+    hl = mix_col(main, light, 0.62)
+    ops.append(_shape_op(kind, cx - size * 0.14, cy - size * 0.17, size * 0.52, col(hl, 150)))
+    ops.append(o_ellipse(cx - size * 0.34, cy - size * 0.44, size * 0.16, size * 0.10,
+                         (255, 255, 255, 210)))
+    ops.append(o_circle(cx + size * 0.34, cy + size * 0.38, size * 0.07, col(light, 150)))
+    return ops
+
+
+def starry_tile_ops(kind, bright, light, deep, dark=False):
+    """「星夜」牌面（72×96 逻辑）：深空渐变卡面 + 星尘/星芒 + 图案宝石。"""
+    ops = []
+    tx, ty, tw, th, tr = STARRY_TX, STARRY_TY, STARRY_TW, STARRY_TH, STARRY_TR
+    cx, cy = STARRY_CX, STARRY_CY
+    # 投影（深蓝黑柔影）
+    ops.append(o_blur(36, 91.0, 31, 4.5, (4, 6, 26, 120), 2.2))
+    if dark:
+        # 暗牌：石板蓝渐变、低对比蓝紫描边、无金边/无光晕/无星芒
+        ops.append(o_lgrad(tx, ty, tw, th, tr,
+                           [(0.0, (46, 52, 112)), (1.0, (20, 24, 64))],
+                           stroke=(88, 98, 176), sw=1.6))
+        ops.append(o_lgrad(3.2, 3.2, 65.6, 89.6, 7.2,
+                           [(0.0, (255, 255, 255, 16)), (0.35, (255, 255, 255, 0))]))
+        ops.append(o_rect(4.2, 4.2, 63.6, 87.6, 6.8, None, (255, 255, 255, 12), 1.0))
+        for dx, dy, r, c in STARRY_DUST_DIM:
+            ops.append(o_circle(dx, dy, r, c))
+        # 暗化图案（混合深蓝底，降饱和降亮度）
+        d_main = starry_dim_color(bright)
+        d_light = mix_col(light, STARRY_DIM_BASE, 0.70)
+        d_deep = mix_col(deep, (20, 24, 60), 0.52)
+        ops += starry_shape_ops(kind, cx, cy, STARRY_SHAPE_SIZE, d_main, d_light, d_deep, dim=True)
+        return ops
+    # 明牌：深空靛蓝渐变（顶部受光较亮 → 底部深蓝）+ 金色星卡描边
+    ops.append(o_lgrad(tx, ty, tw, th, tr,
+                       [(0.0, (68, 84, 204)), (0.42, (42, 50, 140)), (1.0, (22, 27, 86))],
+                       stroke=(255, 217, 122), sw=2.0))
+    # 顶部内高光 + 玻璃倒角内描边
+    ops.append(o_ellipse(36, 15, 27, 11, (255, 255, 255, 28)))
+    ops.append(o_lgrad(3.4, 3.4, 65.2, 89.2, 7.0,
+                       [(0.0, (255, 255, 255, 36)), (0.4, (255, 255, 255, 0))]))
+    ops.append(o_rect(4.4, 4.4, 63.2, 87.2, 6.8, None, (255, 255, 255, 32), 1.1))
+    # 星尘 + 四角星芒（右上 / 左下）
+    for dx, dy, r, c in STARRY_DUST:
+        ops.append(o_circle(dx, dy, r, c))
+    ops.append(o_star(59.0, 13.0, 4.8, (255, 228, 152, 240), inner=0.24))
+    ops.append(o_star(11.5, 81.0, 2.9, (255, 228, 152, 175), inner=0.24))
+    # 图案光晕（主色柔光 + 浅色内晕）
+    ops.append(o_blur(cx, cy, 18.5, 18.5, col(bright, 120), 6))
+    ops.append(o_blur(cx, cy, 11.0, 11.0, col(light, 70), 4))
+    # 星座点缀：形状两侧各 1 颗同色系小星芒
+    ops.append(o_star(cx - 22.0, cy - 10.5, 2.7, col(light, 215), inner=0.22))
+    ops.append(o_star(cx + 21.5, cy + 9.5, 2.3, col(light, 185), inner=0.22))
+    # 图案主体
+    ops += starry_shape_ops(kind, cx, cy, STARRY_SHAPE_SIZE, bright, light, deep, dim=False)
+    return ops
+
+
+# ---- 星夜对局背景（710×880，圆角 28；与默认 board_bg 同尺寸/同圆角，面板外透明）
+# 设计：深空渐变 + 银河星尘带（点云，低透明度细点）+ 散星 + 月牙（右上）+ 流星（左上）+
+# 星座（左下）+ 金色四角星芒；无大面积模糊色团，牌面区域保持干净、可读性优先。
+STARRY_BOARD_STOPS = [(0.0, (15, 18, 54)), (0.55, (22, 24, 72)), (1.0, (34, 22, 78))]
+
+
+def crescent_pts(cx, cy, radius, offset, inner_r, n=36):
+    """月牙多边形：外圆(cx,cy,R) 减去内切圆(cx+offset,cy,inner_r)（缺口朝右）。"""
+    x = (offset * offset + radius * radius - inner_r * inner_r) / (2.0 * offset)
+    y = math.sqrt(max(0.0, radius * radius - x * x))
+    th = math.atan2(y, x)                 # 外圆下交点角
+    sweep_out = 2 * math.pi - 2 * th
+    phi_top = math.atan2(-y, x - offset)  # 内圆上交点角
+    sweep_in = 2 * math.pi - 2 * math.atan2(y, x - offset)
+    pts = []
+    for i in range(n + 1):
+        a = th + sweep_out * i / n
+        pts.append((cx + radius * math.cos(a), cy + radius * math.sin(a)))
+    for j in range(1, n + 1):
+        a = phi_top - sweep_in * j / n
+        pts.append((cx + offset + inner_r * math.cos(a), cy + inner_r * math.sin(a)))
+    return pts
+
+
+# 月亮/星座/流星的固定落位（同时作为星点避让区）
+STARRY_MOON = (604.0, 74.0)
+STARRY_CONST = [(56, 832), (86, 800), (122, 812), (150, 843), (112, 860)]
+STARRY_SHOOT_HEAD = (152.0, 63.0)
+
+
+def starry_board_ops():
+    """星夜背景装饰层（底渐变由 starry_board_png/svg 单独画；整体裁剪在圆角面板内）。"""
+    ops = []
+    rng = random.Random(20261220)
+
+    # 1) 银河星尘带：左下 → 右上斜带上的细密点云（高斯密度 × 多色）
+    x0, y0, x1, y1 = 20, 790, 700, 70
+    dx, dy = x1 - x0, y1 - y0
+    L = math.hypot(dx, dy)
+    nx, ny = -dy / L, dx / L
+    band_cols = [((214, 196, 255), 34), ((160, 206, 255), 30), ((255, 176, 232), 16), ((255, 255, 255), 20)]
+    tw = sum(w for _, w in band_cols)
+    avoid = [STARRY_MOON, STARRY_SHOOT_HEAD] + [(float(px), float(py)) for px, py in STARRY_CONST]
+    n_band, guard = 0, 0
+    while n_band < 820 and guard < 12000:
+        guard += 1
+        t = rng.uniform(0.0, 1.0)
+        off = rng.gauss(0, 100) if rng.random() < 0.6 else rng.gauss(0, 48)
+        bx = x0 + dx * t + nx * off
+        by = y0 + dy * t + ny * off
+        if not (8 < bx < 702 and 8 < by < 872):
+            continue
+        if any((bx - ax) ** 2 + (by - ay) ** 2 < 38 ** 2 for ax, ay in avoid):
+            continue
+        r = rng.uniform(0.6, 1.4) if rng.random() < 0.85 else rng.uniform(1.5, 2.4)
+        a = int(max(20, min(160, rng.uniform(36, 140))))
+        pick = rng.uniform(0, tw)
+        acc, c = 0, band_cols[0][0]
+        for cc, ww in band_cols:
+            acc += ww
+            if pick <= acc:
+                c = cc
+                break
+        ops.append(o_circle(bx, by, r, col(c, a)))
+        n_band += 1
+
+    # 2) 均匀散星（白/暖金/冷蓝/淡紫）
+    star_cols = [((255, 255, 255), 50), ((255, 233, 168), 26), ((191, 228, 255), 16), ((230, 214, 255), 8)]
+    tw2 = sum(w for _, w in star_cols)
+    placed, guard = [], 0
+    while len(placed) < 96 and guard < 4000:
+        guard += 1
+        x = rng.uniform(10, 700)
+        y = rng.uniform(10, 870)
+        if any((x - ax) ** 2 + (y - ay) ** 2 < 44 ** 2 for ax, ay in avoid):
+            continue
+        if any((x - qx) ** 2 + (y - qy) ** 2 < 14 ** 2 for qx, qy in placed):
+            continue
+        placed.append((x, y))
+        r = rng.uniform(0.75, 1.8) if rng.random() < 0.9 else rng.uniform(2.1, 2.7)
+        a = int(rng.uniform(110, 235))
+        pick = rng.uniform(0, tw2)
+        acc, c = 0, star_cols[0][0]
+        for cc, ww in star_cols:
+            acc += ww
+            if pick <= acc:
+                c = cc
+                break
+        ops.append(o_circle(x, y, r, col(c, a)))
+
+    # 3) 月亮（右上）：两圈阶梯光晕 + 月牙 + 亮面 + 伴星
+    mx, my = STARRY_MOON
+    ops += [
+        o_circle(mx, my, 46, (255, 226, 156, 11)),
+        o_circle(mx, my, 38, (255, 226, 156, 16)),
+        o_circle(mx, my, 31, (255, 226, 156, 22)),
+        o_poly(crescent_pts(mx, my, 27, 13, 23), (255, 233, 168, 255)),
+        o_poly(crescent_pts(mx + 2, my - 2, 14, 7, 12), (255, 249, 222, 130)),
+        o_star(mx + 20, my - 6, 5.6, (255, 244, 206, 240), inner=0.24),
+    ]
+
+    # 4) 流星（左上）：渐隐尾迹 + 头部星芒
+    ops += [
+        o_line(84, 100, 106, 88, (190, 216, 255, 34), 1.4),
+        o_line(102, 90, 126, 77, (205, 226, 255, 72), 1.8),
+        o_line(122, 79, 148, 65, (226, 238, 255, 132), 2.2),
+        o_star(STARRY_SHOOT_HEAD[0], STARRY_SHOOT_HEAD[1], 6.2, (255, 246, 214, 240), inner=0.22),
+    ]
+
+    # 5) 星座（左下）：细线连线 + 亮星 + 小光晕
+    cpts = STARRY_CONST
+    for i in range(len(cpts) - 1):
+        ops.append(o_line(cpts[i][0], cpts[i][1], cpts[i + 1][0], cpts[i + 1][1], (170, 200, 255, 64), 1.3))
+    for i, (px, py) in enumerate(cpts):
+        ops.append(o_circle(px, py, 6.5, (190, 220, 255, 22)))
+        ops.append(o_circle(px, py, 2.7 if i in (1, 3) else 2.1, (236, 244, 255, 235)))
+
+    # 6) 边角金色四角星芒（+ 小光晕）
+    sparkles = [(64, 56, 8.5, (255, 240, 196, 235)), (654, 46, 6.5, (255, 240, 196, 220)),
+                (680, 792, 7.5, (214, 234, 255, 220)), (47, 818, 5.8, (255, 240, 196, 210)),
+                (352, 30, 5.2, (255, 240, 196, 200)), (118, 862, 4.6, (214, 234, 255, 200)),
+                (598, 852, 4.2, (255, 240, 196, 190)), (96, 148, 4.6, (214, 234, 255, 200)),
+                (646, 190, 4.2, (255, 240, 196, 200)), (36, 300, 3.8, (214, 234, 255, 170)),
+                (676, 396, 3.8, (255, 240, 196, 170)), (352, 866, 4.0, (255, 240, 196, 180))]
+    for sx, sy, ss, sc in sparkles:
+        ops.append(o_circle(sx, sy, ss * 1.5, col(sc[:3], 22)))
+        ops.append(o_poly(star_4pt_pts(sx, sy, ss, 0.22), sc))
+
+    # 7) 面板描边：外圈蓝紫亮边 + 内圈细金线
+    ops.append(o_rect(1.6, 1.6, 706.8, 876.8, 26.6, None, (124, 138, 240, 200), 2.4))
+    ops.append(o_rect(7.2, 7.2, 695.6, 865.6, 21.6, None, (255, 217, 122, 78), 1.3))
+    return ops
+
+
+def starry_board_png():
+    img = new_img(BOARD_W, BOARD_H)
+    d = ImageDraw.Draw(img)
+    stops = STARRY_BOARD_STOPS
+    for row in range(int(BOARD_H * SS)):
+        d.line([(0, row), (img.width, row)], fill=_grad_at(stops, row / (BOARD_H * SS - 1)))
+    img = Image.alpha_composite(img, render_ops(starry_board_ops(), BOARD_W, BOARD_H))
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, img.width - 1, img.height - 1], radius=int(round(BOARD_R * SS)), fill=255)
+    img.putalpha(mask)
+    return finish(img, BOARD_W, BOARD_H)
+
+
+def starry_board_svg():
+    body, defs = _ops_svg_parts(starry_board_ops())
+    stops = "".join('<stop offset="%g" stop-color="%s"/>' % (t, hexs(c)) for t, c in STARRY_BOARD_STOPS)
+    defs2 = ('<defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1">%s</linearGradient>'
+             '<clipPath id="sbclip"><rect width="%g" height="%g" rx="%g"/></clipPath></defs>'
+             % (stops, BOARD_W, BOARD_H, BOARD_R))
+    inner = ('<g clip-path="url(#sbclip)"><rect width="%g" height="%g" fill="url(#sbg)"/>%s</g>'
+             % (BOARD_W, BOARD_H, body))
+    return svg_doc(BOARD_W, BOARD_H, inner, defs2 + defs)
+
+
+# ---- 主题 PNG 压缩：4×4 Bayer 有序抖动 + 256 色内调色板量化（保留 alpha，PNG-8）
+# 说明：主题含大面积渐变，直存真彩 RGBA 体积过大（单张牌 ~19KB、背景 ~190-380KB）；
+# 先做极轻量有序抖动避免暗部色带，再做 FASTOCTREE 调色板量化（PNG-8 + tRNS alpha），
+# 单张牌 ~5KB、背景 ~45KB，满足「新增运行期 PNG ≤150KB」；解码后逐像素 drawImage 不受影响。
+_STARRY_BAYER4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
+def dither_rgba(img, step, cell=1):
+    """4×4 Bayer 有序抖动（纯 PIL，无第三方依赖）；cell 为抖动单元边长（@2x 像素）。"""
+    from PIL import ImageChops
+    W, H = img.size
+    w, h = (W + cell - 1) // cell, (H + cell - 1) // cell
+    rows = []
+    for y in range(4):
+        row4 = bytes([int(round((_STARRY_BAYER4[y][x] + 0.5) / 16.0 * step)) for x in range(4)])
+        rows.append((row4 * (w // 4 + 1))[:w])
+    data = b"".join(rows[y % 4] for y in range(h))
+    off = Image.frombytes("L", (w, h), data)
+    if cell > 1:
+        off = off.resize((W, H), Image.NEAREST)
+    off_rgb = Image.merge("RGB", (off, off, off))
+    rgb = ImageChops.add(img.convert("RGB"), off_rgb, scale=1, offset=-step // 2)
+    rgb.putalpha(img.getchannel("A"))
+    return rgb
+
+
+def save_theme_png(img, path, colors=128, dither_step=12, dither_cell=1):
+    """主题 PNG 保存：可选有序抖动 → 调色板量化（P + tRNS）→ 优化 PNG。"""
+    if dither_step:
+        img = dither_rgba(img, dither_step, dither_cell)
+    q = img.quantize(colors=colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+    q.save(path, optimize=True)
+
+
+# ---- 主题 VFX 小图（可选，8 张；与默认 fx 同名同尺寸，便于研发按包覆盖）----
+def starry_particle_ops(kind):
+    ops = []
+    cx = cy = 16.0
+    if kind == "star":
+        ops.append(o_blur(cx, cy, 12.5, 12.5, (255, 224, 138, 120), 4))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 13.0, 0.24), (255, 234, 160, 255)))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 8.0, 0.28), (255, 251, 232, 255)))
+        ops.append(o_circle(cx, cy, 2.4, (255, 255, 255, 255)))
+    elif kind == "spark":
+        ops.append(o_blur(cx, cy, 11.0, 11.0, (120, 222, 255, 110), 4))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 12.5, 0.14), (196, 244, 255, 255)))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 6.5, 0.18), (246, 254, 255, 255)))
+    elif kind == "dot":
+        ops.append(o_blur(cx, cy, 11.5, 11.5, (196, 186, 255, 150), 5))
+        ops.append(o_circle(cx, cy, 5.6, (250, 244, 255, 230)))
+        ops.append(o_circle(cx, cy, 2.6, (255, 255, 255, 255)))
+    elif kind == "moon":
+        ops.append(o_blur(cx, cy, 11.5, 11.5, (255, 224, 138, 95), 4))
+        ops.append(o_poly(crescent_pts(cx - 0.5, cy, 10.6, 5.2, 9.0), (255, 232, 160, 255)))
+        ops.append(o_poly(crescent_pts(cx - 0.2, cy - 0.4, 6.0, 3.0, 5.1), (255, 250, 230, 150)))
+    return ops
+
+
+def starry_confetti_ops(color):
+    return [
+        o_rect(0, 0, 30, 18, 4, col(color)),
+        o_rect(2, 2, 26, 7, 3, (255, 255, 255, 70)),
+        o_circle(23, 12.5, 1.4, (255, 255, 255, 170)),
+    ]
+
+
+def write_starry_skin_json(root):
+    pats = []
+    for name, kind, bright, light, deep in STARRY_PATTERNS:
+        pats.append({
+            "id": name, "shape": kind,
+            "colors": {
+                "bright": hexs(bright), "highlight": hexs(light),
+                "stroke": hexs(deep), "dark": hexs(starry_dim_color(bright)),
+            },
+            "files": {"bright": "pieces/tile_%s.png" % name, "dark": "pieces/tile_%s_dark.png" % name},
+        })
+    data = {
+        "id": STARRY_ID,
+        "name": "星夜",
+        "nameEn": "Starry Night",
+        "version": 1,
+        "type": "theme",
+        "basePath": "assets/skins/starry/",
+        "unlock": {"rewardId": "tile_starry", "condition": "通关第 10 关"},
+        "logicalSize": {"tile": [TILE_W, TILE_H], "boardBg": [BOARD_W, BOARD_H]},
+        "patternOrder": [p[0] for p in STARRY_PATTERNS],
+        "patterns": pats,
+        "boardBg": {"file": "backgrounds/board_bg.png", "logicalSize": [BOARD_W, BOARD_H],
+                    "rounded": BOARD_R, "opaqueOutside": False},
+        "vfx": STARRY_VFX,
+        "notes": ("文件命名与默认资产一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；"
+                  "PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认资产与键不变。"),
+    }
+    with open(os.path.join(root, "skin.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print("  skins/starry/skin.json")
+
+
+def build_starry_theme():
+    """生成「星夜」主题皮肤到 assets/skins/starry/（PNG@2x + SVG 母版 + skin.json）。"""
+    root = os.path.join(ASSETS_DIR, "skins", STARRY_ID)
+    for sub in ("pieces", "backgrounds", "fx"):
+        os.makedirs(os.path.join(root, sub), exist_ok=True)
+    for name, kind, bright, light, deep in STARRY_PATTERNS:
+        for dark in (False, True):
+            ops = starry_tile_ops(kind, bright, light, deep, dark)
+            png = finish(render_ops(ops, TILE_W, TILE_H), TILE_W, TILE_H)
+            fn = "tile_%s%s" % (name, "_dark" if dark else "")
+            save_theme_png(png, os.path.join(root, "pieces", fn + ".png"),
+                           colors=64 if dark else 128,
+                           dither_step=8 if dark else 12)
+            with open(os.path.join(root, "pieces", fn + ".svg"), "w", encoding="utf-8") as f:
+                f.write(ops_svg(ops, TILE_W, TILE_H))
+            print("  skins/starry/pieces/%s (.png/.svg)" % fn)
+    bpng = starry_board_png()
+    save_theme_png(bpng, os.path.join(root, "backgrounds", "board_bg.png"),
+                   colors=96, dither_step=12, dither_cell=1)
+    with open(os.path.join(root, "backgrounds", "board_bg.svg"), "w", encoding="utf-8") as f:
+        f.write(starry_board_svg())
+    print("  skins/starry/backgrounds/board_bg (.png/.svg)")
+    for kind in ("star", "spark", "dot", "moon"):
+        ops = starry_particle_ops(kind)
+        png = finish(render_ops(ops, 32, 32), 32, 32)
+        save_theme_png(png, os.path.join(root, "fx", "particle_%s.png" % kind),
+                       colors=32, dither_step=6)
+        with open(os.path.join(root, "fx", "particle_%s.svg" % kind), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 32, 32))
+        print("  skins/starry/fx/particle_%s (.png/.svg)" % kind)
+    for i, c in enumerate(STARRY_CONFETTI_COLORS, 1):
+        ops = starry_confetti_ops(c)
+        png = finish(render_ops(ops, 30, 18), 30, 18)
+        save_theme_png(png, os.path.join(root, "fx", "confetti_%d.png" % i),
+                       colors=32, dither_step=0)
+        with open(os.path.join(root, "fx", "confetti_%d.svg" % i), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 30, 18))
+        print("  skins/starry/fx/confetti_%d (.png/.svg)" % i)
+    write_starry_skin_json(root)
+
+
 # ---------------------------------------------------------------- 总览图
 def load_font(sz):
     for path in ("/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Light.ttc"):
@@ -1325,6 +1843,9 @@ def main():
     sub_dir = "backgrounds"
     share_bg = share_bg_png()
     save("share_bg", share_bg, share_bg_svg())
+
+    print("生成「星夜」主题皮肤（视觉奖励 MVP，assets/skins/starry/）…")
+    build_starry_theme()
 
     print("生成总览图（preview_all.png）…")
     extras = {

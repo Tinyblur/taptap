@@ -1,0 +1,242 @@
+{
+  "id": "starry",
+  "name": "星夜",
+  "nameEn": "Starry Night",
+  "version": 1,
+  "type": "theme",
+  "basePath": "assets/skins/starry/",
+  "unlock": {
+    "rewardId": "tile_starry",
+    "condition": "通关第 10 关"
+  },
+  "logicalSize": {
+    "tile": [
+      72,
+      96
+    ],
+    "boardBg": [
+      710,
+      880
+    ]
+  },
+  "patternOrder": [
+    "circle",
+    "triangle",
+    "square",
+    "star",
+    "heart",
+    "diamond",
+    "hexagon",
+    "cross"
+  ],
+  "patterns": [
+    {
+      "id": "circle",
+      "shape": "circle",
+      "colors": {
+        "bright": "#FF6B8E",
+        "highlight": "#FFD0DB",
+        "stroke": "#B8345A",
+        "dark": "#844774"
+      },
+      "files": {
+        "bright": "pieces/tile_circle.png",
+        "dark": "pieces/tile_circle_dark.png"
+      }
+    },
+    {
+      "id": "triangle",
+      "shape": "triangle",
+      "colors": {
+        "bright": "#FFB347",
+        "highlight": "#FFE4B5",
+        "stroke": "#BE7814",
+        "dark": "#846655"
+      },
+      "files": {
+        "bright": "pieces/tile_triangle.png",
+        "dark": "pieces/tile_triangle_dark.png"
+      }
+    },
+    {
+      "id": "square",
+      "shape": "square",
+      "colors": {
+        "bright": "#FFE066",
+        "highlight": "#FFF7C4",
+        "stroke": "#C29A12",
+        "dark": "#847A63"
+      },
+      "files": {
+        "bright": "pieces/tile_square.png",
+        "dark": "pieces/tile_square_dark.png"
+      }
+    },
+    {
+      "id": "star",
+      "shape": "star",
+      "colors": {
+        "bright": "#7BF0A6",
+        "highlight": "#DCFFE8",
+        "stroke": "#2C9A5A",
+        "dark": "#4A817F"
+      },
+      "files": {
+        "bright": "pieces/tile_star.png",
+        "dark": "pieces/tile_star_dark.png"
+      }
+    },
+    {
+      "id": "heart",
+      "shape": "heart",
+      "colors": {
+        "bright": "#FF8FD8",
+        "highlight": "#FFD9F3",
+        "stroke": "#C2408F",
+        "dark": "#845695"
+      },
+      "files": {
+        "bright": "pieces/tile_heart.png",
+        "dark": "pieces/tile_heart_dark.png"
+      }
+    },
+    {
+      "id": "diamond",
+      "shape": "diamond",
+      "colors": {
+        "bright": "#B592FF",
+        "highlight": "#E8DCFF",
+        "stroke": "#6E44D4",
+        "dark": "#6458A6"
+      },
+      "files": {
+        "bright": "pieces/tile_diamond.png",
+        "dark": "pieces/tile_diamond_dark.png"
+      }
+    },
+    {
+      "id": "hexagon",
+      "shape": "hexagon",
+      "colors": {
+        "bright": "#6DAEFF",
+        "highlight": "#D6E9FF",
+        "stroke": "#3168CC",
+        "dark": "#4464A6"
+      },
+      "files": {
+        "bright": "pieces/tile_hexagon.png",
+        "dark": "pieces/tile_hexagon_dark.png"
+      }
+    },
+    {
+      "id": "cross",
+      "shape": "cross",
+      "colors": {
+        "bright": "#5BE7FF",
+        "highlight": "#D6FBFF",
+        "stroke": "#1597BC",
+        "dark": "#3C7DA6"
+      },
+      "files": {
+        "bright": "pieces/tile_cross.png",
+        "dark": "pieces/tile_cross_dark.png"
+      }
+    }
+  ],
+  "boardBg": {
+    "file": "backgrounds/board_bg.png",
+    "logicalSize": [
+      710,
+      880
+    ],
+    "rounded": 28,
+    "opaqueOutside": false
+  },
+  "vfx": {
+    "particles": {
+      "colors": [
+        "#FFE08A",
+        "#9AE8FF",
+        "#FFF6D8",
+        "#FFA8DD"
+      ],
+      "images": [
+        "fx/particle_star.png",
+        "fx/particle_spark.png",
+        "fx/particle_dot.png",
+        "fx/particle_moon.png"
+      ],
+      "perBurst": 12,
+      "perBurstCombo": 14,
+      "maxPerBurst": 16,
+      "lifeMs": 380,
+      "speed": [
+        140,
+        280
+      ],
+      "comboSpeedMul": 1.5
+    },
+    "burstRing": {
+      "colors": [
+        "#FFE08A",
+        "#8FE3FF"
+      ],
+      "durationMs": 180,
+      "maxScale": 1.4,
+      "width": 5
+    },
+    "flashTint": "#FFF1C9",
+    "glowTint": "#FFE9A8",
+    "comboText": {
+      "fill": "#FFE066",
+      "stroke": "#1E2258",
+      "strokeWidth": 6,
+      "fontSize": 48
+    },
+    "confetti": {
+      "colors": [
+        "#FFE08A",
+        "#8FE3FF",
+        "#C9A8FF",
+        "#FF9EDB"
+      ],
+      "images": [
+        "fx/confetti_1.png",
+        "fx/confetti_2.png",
+        "fx/confetti_3.png",
+        "fx/confetti_4.png"
+      ],
+      "count": 60
+    },
+    "trail": {
+      "colors": [
+        "#FFF2B8",
+        "#9AD8FF"
+      ],
+      "lifeMs": 120,
+      "maxActive": 8,
+      "perFrame": 2,
+      "landingSparks": 4
+    },
+    "ambient": {
+      "colors": [
+        "#FFFFFF",
+        "#FFE9A8",
+        "#9AD8FF"
+      ],
+      "count": 12,
+      "alphaMax": 0.35,
+      "updateHz": 24,
+      "screens": [
+        "start"
+      ],
+      "inGame": 0
+    },
+    "hint": {
+      "color": "#FFE066",
+      "glow": "rgba(255,224,102,0.9)"
+    },
+    "dangerRed": "#FF6B6B"
+  },
+  "notes": "文件命名与默认资产一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认资产与键不变。"
+}
