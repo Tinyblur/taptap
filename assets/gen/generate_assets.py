@@ -1936,6 +1936,705 @@ def build_starry_theme():
     write_starry_skin_json(root)
 
 
+# ---------------------------------------------------------------- v1.3 第二套主题「晨曦」Dawn（assets/skins/dawn/）
+# 依据：docs/skin-reward-plan.md §1/§1.1/§1.2（晨曦=暖橘/桃粉/奶油金/天青；8 徽记方向：日出/热气球/风筝/
+# 彩虹/气球/灯塔/飞鸟/云朵；常驻早期里程碑：通关第 5 关，以产品/owner 最终为准）+ owner 2026-12-20 批准。
+# - 与星夜 v2 同质量门禁：8 徽记轮廓两两不同、色相语义逐色延续（红=circle…青=cross）、明/暗层级清晰、
+#   54×72 / 36×48 / 72×96 可辨；整套 = 16 牌面 + board_bg + VFX 色板/小图；全程序化自绘、无文字内嵌。
+# - 风格差异：星夜=深空高对比；晨曦=高亮暖调「纸雕/柔光」风（奶油金日光牌面 + 桃粉/暖橘/天青晨曦天空），
+#   暗牌 = 暮色紫褐（降饱和沉入暮色），亮/暗/背景三层分明。
+# - 既有默认/星夜资产与输出字节不变（本段只写 assets/skins/dawn/）。
+DAWN_ID = "dawn"
+DAWN_TX, DAWN_TY, DAWN_TW, DAWN_TH, DAWN_TR = 1, 1, 70, 94, 9
+DAWN_CX, DAWN_CY = 36.0, 47.5
+
+DAWN_PATTERNS = [
+    # (图案 ID, 默认形状, 主色 bright, 高光 light, 深色描边 deep)
+    ("circle",   "circle",   (250, 101, 88),  (255, 212, 199), (186, 56, 42)),    # 红 → 日出
+    ("triangle", "triangle", (247, 138, 44),  (255, 222, 180), (186, 96, 16)),    # 橙 → 热气球
+    ("square",   "square",   (232, 170, 40),  (255, 236, 164), (160, 112, 10)),   # 黄 → 风筝
+    ("star",     "star",     (63, 191, 136),  (214, 247, 228), (36, 130, 88)),    # 绿 → 彩虹
+    ("heart",    "heart",    (247, 107, 158), (255, 214, 228), (186, 68, 112)),   # 粉 → 气球
+    ("diamond",  "diamond",  (154, 107, 232), (232, 216, 255), (100, 62, 176)),   # 紫 → 灯塔
+    ("hexagon",  "hexagon",  (60, 152, 232),  (207, 232, 255), (36, 98, 172)),    # 蓝 → 飞鸟
+    ("cross",    "cross",    (63, 186, 208),  (216, 247, 251), (32, 128, 150)),   # 青 → 云朵
+]
+DAWN_MOTIFS = {
+    "circle": "sunrise", "triangle": "hotair", "square": "kite", "star": "rainbow",
+    "heart": "balloon", "diamond": "lighthouse", "hexagon": "bird", "cross": "cloud",
+}
+DAWN_MOTIF_NAMES = {
+    "sunrise": "日出", "hotair": "热气球", "kite": "风筝", "rainbow": "彩虹",
+    "balloon": "气球", "lighthouse": "灯塔", "bird": "飞鸟", "cloud": "云朵",
+}
+DAWN_MOTIF_NAMES_EN = {
+    "sunrise": "Sunrise", "hotair": "Hot-air Balloon", "kite": "Kite", "rainbow": "Rainbow",
+    "balloon": "Balloon", "lighthouse": "Lighthouse", "bird": "Bird", "cloud": "Cloud",
+}
+DAWN_MOTIF_DESCS = {
+    "sunrise": "半圆日轮从地平线升起 + 7 道扇开晨光（红/珊瑚）",
+    "hotair": "条纹气囊 + 吊篮 + 细绳（橙/暖橘）",
+    "kite": "菱形纸鸢（十字骨/双色切面）+ 飘带尾巴（黄/金）",
+    "rainbow": "五色彩虹拱（外弧主绿）+ 两端云朵（绿/薄荷）",
+    "balloon": "心形气球 + 结扣 + 飘动细线（粉/桃）",
+    "lighthouse": "条纹灯塔 + 暖金灯室 + 两侧光束 + 礁石（紫/薰衣草）",
+    "bird": "飞鸟：V 形双翼 + 圆头/尖喙 + 分叉尾羽（蓝/天）",
+    "cloud": "团团青云（多层云朵）+ 顶部探出的暖金小太阳（青/天青）",
+}
+
+# 晨曦 VFX 色板（assets/skins/dawn/skin.json 的 vfx 块同源）
+DAWN_VFX = {
+    "particles": {
+        "colors": ["#FFE08A", "#FFB37A", "#FF9EB5", "#8FE3E8", "#FFF6DC"],
+        "images": ["fx/particle_sun.png", "fx/particle_petal.png", "fx/particle_puff.png", "fx/particle_spark.png"],
+        "perBurst": 12, "perBurstCombo": 14, "maxPerBurst": 16, "lifeMs": 380,
+        "speed": [140, 280], "comboSpeedMul": 1.5,
+    },
+    "burstRing": {"colors": ["#FFD27A", "#FF9EB5"], "durationMs": 180, "maxScale": 1.4, "width": 5},
+    "flashTint": "#FFF3D6",
+    "glowTint": "#FFE6B0",
+    "comboText": {"fill": "#FF5E4A", "stroke": "#FFF6E6", "strokeWidth": 6, "fontSize": 48},
+    "confetti": {"colors": ["#FFB36B", "#FF8FB3", "#FFD96B", "#7FDCE3"],
+                 "images": ["fx/confetti_1.png", "fx/confetti_2.png", "fx/confetti_3.png", "fx/confetti_4.png"],
+                 "count": 60},
+    "trail": {"colors": ["#FFE6A8", "#FFC2A0"], "lifeMs": 120, "maxActive": 8, "perFrame": 2, "landingSparks": 4},
+    "ambient": {"colors": ["#FFF6DF", "#FFC9A6", "#B9ECF2"], "count": 12, "alphaMax": 0.35, "updateHz": 24,
+                "screens": ["start"], "inGame": 0},
+    "hint": {"color": "#FF7A3D", "glow": "rgba(255,122,61,0.9)"},
+    "dangerRed": "#FF6B6B",
+}
+
+DAWN_DIM_BASE = (130, 114, 128)          # 暗牌图案向暮色紫灰混合的基底色
+DAWN_DUST = [
+    (11.5, 17.5, 0.95, (255, 176, 120, 130)),
+    (56.5, 22.0, 0.8, (255, 206, 130, 140)),
+    (62.5, 41.0, 0.85, (255, 150, 130, 110)),
+    (10.0, 52.0, 0.8, (255, 196, 140, 115)),
+    (61.0, 76.0, 0.95, (255, 180, 120, 110)),
+    (13.0, 71.0, 0.7, (255, 160, 140, 100)),
+    (48.0, 84.0, 0.8, (255, 204, 140, 105)),
+    (24.0, 12.0, 0.7, (255, 232, 190, 130)),
+]
+DAWN_DUST_DIM = [
+    (11.5, 17.5, 0.85, (214, 196, 206, 60)),
+    (62.5, 41.0, 0.8, (214, 196, 206, 50)),
+    (13.0, 71.0, 0.7, (214, 196, 206, 46)),
+    (48.0, 84.0, 0.8, (214, 196, 206, 46)),
+]
+
+
+def dawn_dim_color(bright):
+    """暗牌图案主色：向暮色紫灰混合 50%（降饱和 + 降亮度），仍保留轮廓与色相可辨。"""
+    return mix_col(bright, DAWN_DIM_BASE, 0.50)
+
+
+# ---- 晨曦 8 徽记（纸雕/柔光风格；轮廓两两不同）
+def _dawn_sunrise(cx, cy, main, light, deep, dim):
+    """日出：半圆日轮从地平线升起 + 7 道扇开晨光 + 地平线/倒影。"""
+    sx, sy, R = cx, cy + 5.6, 12.6     # 日轮中心（地平线 y = cy + 12.5）
+    hz = cy + 12.5
+    ops = []
+    # 晨光：7 道扇形光芒（在地平线以上）
+    specs = [(-162, 17.6), (-138, 21.2), (-114, 18.0), (-90, 22.2), (-66, 18.0), (-42, 21.2), (-18, 17.6)]
+    for ang_deg, r_tip in specs:
+        a = math.radians(ang_deg)
+        half = math.radians(8.6)
+        r_in = 13.0
+        tip = (sx + r_tip * math.cos(a), sy + r_tip * math.sin(a))
+        b1 = (sx + r_in * math.cos(a - half), sy + r_in * math.sin(a - half))
+        b2 = (sx + r_in * math.cos(a + half), sy + r_in * math.sin(a + half))
+        fill = main if ang_deg in (-138, -90, -42) else mix_col(main, light, 0.36)
+        ops.append(o_poly([tip, b2, b1], fill, deep, 1.3 if dim else 1.6))
+    # 半圆日轮（地平线以上）
+    semi = [(sx + R * math.cos(math.radians(a)), sy + R * math.sin(math.radians(a))) for a in range(180, 361, 12)]
+    ops.append(o_poly(semi, main, deep, 1.4 if dim else 1.9))
+    if dim:
+        ops.append(o_poly([(sx + 7.6 * math.cos(math.radians(a)), sy + 7.6 * math.sin(math.radians(a))) for a in range(180, 361, 15)],
+                          col(mix_col(main, light, 0.30), 75)))
+    else:
+        ops.append(o_poly([(sx + 7.8 * math.cos(math.radians(a)), sy + 7.8 * math.sin(math.radians(a))) for a in range(180, 361, 15)],
+                          mix_col(main, light, 0.58)))
+        ops.append(o_ellipse(sx - 4.4, sy - 5.0, 2.6, 1.7, (255, 255, 255, 220)))
+        ops.append(o_circle(sx + 5.2, sy - 4.0, 1.5, col(light, 190)))
+    # 地平线（纸雕地面带 + 波浪线 + 倒影短划）
+    wave = [(cx - 22.4, hz + 0.6), (cx - 13.6, hz - 0.9), (cx - 5.2, hz + 0.7), (cx + 3.0, hz - 0.8),
+            (cx + 11.6, hz + 0.6), (cx + 17.4, hz - 0.4), (cx + 22.4, hz + 0.4)]
+    ground = wave + [(cx + 22.4, hz + 4.8), (cx - 22.4, hz + 4.8)]
+    ops.append(o_poly(ground, col(mix_col(deep, main, 0.42), 120 if dim else 150)))
+    ops.append(o_spoly(wave, deep, 2.4 if dim else 2.7))
+    if not dim:
+        for dx_, w_ in ((-10.5, 6.5), (-1.5, 5.0), (8.0, 5.5)):
+            ops.append(o_line(cx + dx_, hz + 2.6, cx + dx_ + w_, hz + 2.6, col(light, 210), 1.5))
+    else:
+        for dx_, w_ in ((-10.5, 6.0), (2.0, 5.0)):
+            ops.append(o_line(cx + dx_, hz + 2.8, cx + dx_ + w_, hz + 2.8, col(light, 150), 1.4))
+    return ops
+
+
+def _dawn_hotair(cx, cy, main, light, deep, dim):
+    """热气球：条纹气囊 + 吊篮 + 细绳。"""
+    ecy = cy - 7.6
+    ops = []
+    # 气囊：上半圆 + 向颈部收窄
+    pts = []
+    n = 40
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        s = math.sin(t)
+        taper = 1.0 - 0.64 * (max(0.0, s) ** 1.7)
+        pts.append((cx + 14.8 * math.cos(t) * taper, ecy + 15.2 * s))
+    ops.append(o_poly(pts, main, deep, 1.4 if dim else 1.9))
+    if not dim:
+        # 内层亮面（纸雕分层）+ 条纹弧线 + 高光
+        inner = []
+        for i in range(n):
+            t = 2 * math.pi * i / n
+            s = math.sin(t)
+            taper = 1.0 - 0.64 * (max(0.0, s) ** 1.7)
+            inner.append((cx - 1.4 + 10.4 * math.cos(t) * taper, ecy - 1.0 + 10.6 * s))
+        ops.append(o_poly(inner, col(mix_col(main, light, 0.48), 200)))
+        for sx_ in (-7.2, 7.2):
+            seam = [(cx + sx_ * (1.0 - 0.30 * max(0.0, math.sin(t))), ecy + 14.0 * math.sin(t))
+                    for t in [math.pi * (-0.5 + k / 12.0) for k in range(13)]]
+            ops.append(o_spoly(seam, col(deep, 110), 1.5))
+        ops.append(o_ellipse(cx - 6.6, ecy - 11.4, 3.0, 5.6, col(light, 150)))
+        ops.append(o_ellipse(cx - 7.6, ecy - 13.8, 1.9, 1.4, (255, 255, 255, 225)))
+    else:
+        hl = mix_col(main, light, 0.30)
+        ops.append(o_ellipse(cx - 3.4, ecy - 3.6, 6.2, 7.6, col(hl, 70)))
+    # 颈环
+    ops.append(o_rect(cx - 4.4, cy + 4.6, 8.8, 3.2, 1.5, mix_col(main, deep, 0.22), deep, 1.2 if dim else 1.5))
+    # 细绳
+    rope = deep if dim else mix_col(main, deep, 0.45)
+    ops.append(o_line(cx - 3.6, cy + 7.6, cx - 5.4, cy + 12.4, rope, 1.5 if dim else 1.7))
+    ops.append(o_line(cx + 3.6, cy + 7.6, cx + 5.4, cy + 12.4, rope, 1.5 if dim else 1.7))
+    # 吊篮（藤篮：浅色 + 编织纹）
+    basket_fill = mix_col(light, main, 0.12) if not dim else mix_col(main, light, 0.35)
+    ops.append(o_rect(cx - 6.4, cy + 12.2, 12.8, 6.6, 1.9, basket_fill, deep, 1.3 if dim else 1.7))
+    if not dim:
+        ops.append(o_line(cx - 5.0, cy + 14.9, cx + 5.0, cy + 14.9, col(deep, 120), 1.1))
+        ops.append(o_line(cx - 5.0, cy + 16.9, cx + 5.0, cy + 16.9, col(deep, 120), 1.1))
+        ops.append(o_line(cx - 2.2, cy + 13.2, cx - 2.2, cy + 18.0, col(deep, 90), 1.0))
+        ops.append(o_line(cx + 2.2, cy + 13.2, cx + 2.2, cy + 18.0, col(deep, 90), 1.0))
+    else:
+        ops.append(o_line(cx - 4.8, cy + 15.4, cx + 4.8, cy + 15.4, col(deep, 130), 1.1))
+    return ops
+
+
+def _dawn_kite(cx, cy, main, light, deep, dim):
+    """风筝：菱形纸鸢（十字骨/双色切面）+ 飘带尾巴与蝴蝶结。"""
+    top = (cx, cy - 19.6)
+    right = (cx + 14.6, cy - 5.8)
+    bottom = (cx, cy + 8.8)
+    left = (cx - 14.6, cy - 5.8)
+    ctr = (cx, cy - 5.8)
+    ops = []
+    # 尾巴（先画，主体压在上面）
+    tail = [(cx, cy + 8.6), (cx + 3.6, cy + 12.2), (cx + 1.2, cy + 16.0), (cx + 5.4, cy + 19.2), (cx + 3.2, cy + 22.4)]
+    ops.append(o_spoly(tail, deep, 3.2 if dim else 3.6))
+    ops.append(o_spoly(tail, mix_col(main, light, 0.25) if not dim else main, 1.7 if dim else 2.0))
+    for (bx, by, ang) in ((cx + 3.3, cy + 12.0, 16), (cx + 4.6, cy + 18.0, -18)):
+        for sgn in (-1, 1):
+            a = math.radians(ang + (90 if sgn > 0 else -90))
+            tipx = bx + 4.6 * math.cos(a + (0.55 if sgn > 0 else -0.55))
+            tipy = by + 4.6 * math.sin(a + (0.55 if sgn > 0 else -0.55))
+            ops.append(o_poly([(bx, by), (tipx, tipy - 2.6), (tipx + (1.0 if sgn > 0 else -1.0), tipy + 0.2), (tipx, tipy + 2.6)],
+                              mix_col(main, light, 0.35) if not dim else mix_col(main, light, 0.25), deep, 1.1 if dim else 1.3))
+    # 风筝主体（双色纸面）
+    ops.append(o_poly([top, right, bottom, left], main, deep, 1.4 if dim else 1.9))
+    if not dim:
+        ops.append(o_poly([top, ctr, left], col(mix_col(main, light, 0.58), 220)))
+        ops.append(o_poly([bottom, right, ctr], col(mix_col(main, light, 0.34), 170)))
+        ops.append(o_poly([top, ctr, right], col(mix_col(main, light, 0.22), 140)))
+    else:
+        ops.append(o_poly([top, ctr, left], col(mix_col(main, light, 0.28), 70)))
+        ops.append(o_poly([bottom, right, ctr], col(mix_col(main, light, 0.16), 55)))
+    # 骨架：十字骨 + 斜拉线
+    bone = deep if dim else mix_col(deep, main, 0.18)
+    ops.append(o_line(top[0], top[1], bottom[0], bottom[1], bone, 1.6 if dim else 1.9))
+    ops.append(o_line(left[0], left[1], right[0], right[1], bone, 1.4 if dim else 1.7))
+    if not dim:
+        ops.append(o_ellipse(cx - 5.2, cy - 11.8, 2.4, 1.5, (255, 255, 255, 220)))
+        ops.append(o_circle(cx + 6.0, cy - 8.6, 1.5, col(light, 200)))
+    return ops
+
+
+def _dawn_rainbow(cx, cy, main, light, deep, dim):
+    """彩虹：五色拱形（外弧主绿）+ 两端云朵。"""
+    base_y = cy + 8.5
+    if dim:
+        bands = [(23.5, 3.8, main), (19.9, 3.4, mix_col(main, light, 0.32)), (16.3, 3.4, main),
+                 (12.7, 3.4, mix_col(main, light, 0.32)), (9.1, 3.4, main)]
+    else:
+        bands = [(23.5, 3.8, main), (19.9, 3.4, (243, 184, 58)), (16.3, 3.4, (245, 130, 92)),
+                 (12.7, 3.4, (242, 106, 158)), (9.1, 3.4, (63, 168, 224))]
+    ops = []
+    if not dim:
+        ops.append(o_spoly(arc_pts(cx, base_y, 25.8, 25.8, 180, 360, n=36), (255, 250, 240, 240), 1.6))
+    for r_, w_, c_ in bands:
+        arc = arc_pts(cx, base_y, r_, r_, 180, 360, n=36)
+        if dim:
+            ops.append(o_spoly(arc, deep, w_ + 1.8))
+            ops.append(o_spoly(arc, c_, w_))
+        else:
+            ops.append(o_spoly(arc, c_, w_))
+    if not dim:
+        ops.append(o_spoly(arc_pts(cx, base_y, 6.0, 6.0, 180, 360, n=30), (255, 250, 240, 235), 1.4))
+    # 两端云朵（覆盖彩虹脚）
+    cloud_fill = mix_col(light, DAWN_DIM_BASE, 0.42) if dim else (255, 250, 240, 255)
+    edge = deep if dim else (238, 166, 128, 255)
+    puffs = [(7.8, 1.2, 4.8), (13.2, -1.8, 6.0), (18.6, 1.0, 4.8)]
+    for sgn in (-1, 1):
+        for dx_, dy_, r_ in puffs:
+            ops.append(o_circle(cx + sgn * dx_, base_y + dy_, r_ + 1.4, edge))
+        xa, xb = sorted((cx + sgn * 6.4, cx + sgn * 24.2))
+        ops.append(o_rect(xa, base_y + 0.2, xb - xa, 9.2, 4.4, edge))
+        for dx_, dy_, r_ in puffs:
+            ops.append(o_circle(cx + sgn * dx_, base_y + dy_, r_, cloud_fill))
+        ops.append(o_rect(xa + 1.2, base_y + 1.2, (xb - xa) - 2.4, 7.0, 3.4, cloud_fill))
+        if not dim:
+            ops.append(o_ellipse(cx + sgn * 13.4, base_y - 4.4, 3.0, 1.8, (255, 255, 255, 215)))
+            ops.append(o_ellipse(cx + sgn * 19.0, base_y - 0.8, 1.9, 1.3, (255, 255, 255, 195)))
+    if not dim:
+        ops.append(o_star(cx - 14.6, cy - 10.4, 2.4, col((255, 224, 138), 235), inner=0.24))
+        ops.append(o_star(cx + 15.4, cy - 8.4, 2.1, col((255, 160, 140), 220), inner=0.24))
+    return ops
+
+
+def _dawn_balloon(cx, cy, main, light, deep, dim):
+    """气球：心形气球 + 结扣 + 飘动细线。"""
+    hcx, hcy, hs = cx, cy - 4.6, 17.2
+    heart = [(hcx + x * hs, hcy + y * hs) for x, y in SHAPES["heart"]]
+    ops = []
+    # 细线（先画）
+    string = [(cx, cy + 12.2), (cx + 3.6, cy + 16.2), (cx - 1.6, cy + 19.8), (cx + 2.6, cy + 23.4)]
+    ops.append(o_spoly(string, deep, 1.5 if dim else 1.8))
+    # 结扣
+    ops.append(o_poly([(cx - 2.8, cy + 9.6), (cx + 2.8, cy + 9.6), (cx, cy + 13.4)], main, deep, 1.2 if dim else 1.5))
+    # 心形气球
+    ops.append(o_poly(heart, main, deep, 1.4 if dim else 1.9))
+    if dim:
+        ops.append(o_poly([(hcx + x * hs * 0.5 - 1.8, hcy + y * hs * 0.5 - 2.2) for x, y in SHAPES["heart"]],
+                          col(mix_col(main, light, 0.30), 70)))
+    else:
+        ops.append(o_poly([(hcx + x * hs * 0.52 - 2.0, hcy + y * hs * 0.52 - 2.4) for x, y in SHAPES["heart"]],
+                          col(mix_col(main, light, 0.58), 170)))
+        ops.append(o_ellipse(hcx - 6.6, hcy - 8.2, 3.2, 2.2, (255, 255, 255, 225)))
+        ops.append(o_circle(hcx + 7.6, hcy + 2.6, 1.9, col(light, 180)))
+    return ops
+
+
+def _dawn_lighthouse(cx, cy, main, light, deep, dim):
+    """灯塔：条纹塔身 + 暖金灯室 + 两侧光束 + 礁石基座。"""
+    ops = []
+    # 光束（在塔后）
+    if dim:
+        beam_col = col(mix_col(main, light, 0.42), 90)
+    else:
+        beam_col = col((252, 196, 84), 185)
+    ops.append(o_poly([(cx - 5.2, cy - 13.2), (cx - 22.8, cy - 18.8), (cx - 22.8, cy - 6.8)], beam_col))
+    ops.append(o_poly([(cx + 5.2, cy - 13.2), (cx + 22.8, cy - 18.8), (cx + 22.8, cy - 6.8)], beam_col))
+    if not dim:
+        ops.append(o_poly([(cx - 5.4, cy - 13.0), (cx - 17.0, cy - 16.0), (cx - 17.0, cy - 10.6)], col((255, 224, 140), 235)))
+        ops.append(o_poly([(cx + 5.4, cy - 13.0), (cx + 17.0, cy - 16.0), (cx + 17.0, cy - 10.6)], col((255, 224, 140), 235)))
+    # 礁石基座
+    ops.append(o_ellipse(cx, cy + 19.4, 12.4, 3.6, mix_col(deep, main, 0.35) if dim else mix_col(deep, main, 0.45)))
+    if not dim:
+        ops.append(o_ellipse(cx - 1.5, cy + 18.6, 8.0, 1.6, col(light, 130)))
+    # 塔身（上窄下宽梯形：y cy-8.6 .. cy+18.2）
+    top_y, bot_y = cy - 8.6, cy + 18.2
+    def half_w(y):
+        t = (y - top_y) / (bot_y - top_y)
+        return 4.6 + (7.6 - 4.6) * t
+    tower = [(cx - half_w(top_y), top_y), (cx + half_w(top_y), top_y), (cx + half_w(bot_y), bot_y), (cx - half_w(bot_y), bot_y)]
+    ops.append(o_poly(tower, main, deep, 1.4 if dim else 1.9))
+    # 塔身条纹（2 条浅色带，按梯形宽度裁剪）
+    for (y0, y1) in ((cy - 0.6, cy + 3.6), (cy + 8.2, cy + 12.4)):
+        w0, w1 = half_w(y0) - 0.2, half_w(y1) - 0.2
+        stripe = [(cx - w0, y0), (cx + w0, y0), (cx + w1, y1), (cx - w1, y1)]
+        ops.append(o_poly(stripe, (mix_col(light, DAWN_DIM_BASE, 0.45) if dim else mix_col(light, (255, 250, 240), 0.35)),
+                          None if dim else col(deep, 70), 0 if dim else 1.0))
+    if not dim:
+        ops.append(o_ellipse(cx - 4.6, cy - 4.6, 2.2, 3.8, col(light, 130)))
+    # 灯室平台 + 灯室 + 穹顶
+    ops.append(o_rect(cx - 6.4, cy - 10.6, 12.8, 3.0, 1.4, mix_col(main, deep, 0.35), deep, 1.2 if dim else 1.5))
+    if not dim:
+        ops.append(o_blur(cx, cy - 13.2, 10.5, 10.5, (255, 226, 150, 120), 4))
+    ops.append(o_rect(cx - 4.2, cy - 15.8, 8.4, 5.4, 1.0,
+                      mix_col(light, (255, 240, 190), 0.6) if not dim else mix_col(main, light, 0.35), deep, 1.3 if dim else 1.6))
+    ops.append(o_line(cx, cy - 15.4, cx, cy - 10.8, col(deep, 170), 1.2))
+    ops.append(o_poly([(cx - 6.2, cy - 15.8), (cx + 6.2, cy - 15.8), (cx, cy - 21.4)], main, deep, 1.4 if dim else 1.8))
+    ops.append(o_circle(cx, cy - 22.0, 1.7, main, deep, 1.1))
+    if not dim:
+        ops.append(o_circle(cx, cy - 13.2, 1.9, (255, 248, 210, 240)))
+    return ops
+
+
+def _dawn_bird(cx, cy, main, light, deep, dim):
+    """飞鸟：饱满 V 形双翼（带羽缘缺口）+ 圆头/尖喙 + 分叉尾羽。"""
+    dy = -1.0
+    ops = []
+    lw = [(cx - 1.0, cy + dy + 1.2), (cx - 6.8, cy + dy - 1.4), (cx - 22.0, cy + dy - 10.6),
+          (cx - 20.4, cy + dy - 5.8), (cx - 15.8, cy + dy - 5.2), (cx - 17.6, cy + dy - 0.2),
+          (cx - 12.6, cy + dy - 0.4), (cx - 10.6, cy + dy + 3.2), (cx - 4.0, cy + dy + 3.6), (cx - 1.0, cy + dy + 7.0)]
+    rw = [(2 * cx - x, y) for x, y in lw]
+    for wing, hi_alpha in ((lw, 168), (rw, 145)):
+        ops.append(o_poly(wing, main, deep, 1.4 if dim else 1.8))
+        if dim:
+            inner = [(cx + (x - cx) * 0.55, cy + dy + (y - cy - dy) * 0.55 - 1.2) for x, y in wing]
+            ops.append(o_poly(inner, col(mix_col(main, light, 0.28), 65)))
+        else:
+            inner = [(cx + (x - cx) * 0.58 - 0.6 * (1 if x < cx else -1), cy + (y - cy) * 0.58 - 2.2) for x, y in wing]
+            ops.append(o_poly(inner, col(mix_col(main, light, 0.58), hi_alpha)))
+    if not dim:
+        ops.append(o_star(cx - 15.6, cy + dy - 7.4, 1.9, col(light, 220), inner=0.26))
+    # 身体 + 分叉尾羽
+    body = [(cx - 3.8, cy + dy + 1.8), (cx + 3.8, cy + dy + 1.8), (cx + 2.6, cy + dy + 9.4),
+            (cx + 5.2, cy + dy + 15.2), (cx, cy + dy + 12.2), (cx - 5.2, cy + dy + 15.2), (cx - 2.6, cy + dy + 9.4)]
+    ops.append(o_poly(body, main, deep, 1.4 if dim else 1.8))
+    # 头 + 喙
+    ops.append(o_circle(cx, cy + dy + 1.2, 4.0, main, deep, 1.4 if dim else 1.8))
+    ops.append(o_poly([(cx + 3.5, cy + dy + 0.2), (cx + 7.0, cy + dy + 1.5), (cx + 3.6, cy + dy + 3.0)],
+                      mix_col(light, (255, 214, 120), 0.6) if not dim else light, deep, 1.0 if dim else 1.3))
+    if not dim:
+        ops.append(o_circle(cx + 1.3, cy + dy + 0.4, 1.0, deep))
+        ops.append(o_ellipse(cx - 0.2, cy + dy + 5.8, 1.8, 2.7, col(light, 165)))
+        ops.append(o_ellipse(cx - 1.6, cy + dy - 0.8, 1.7, 1.0, (255, 255, 255, 215)))
+    else:
+        ops.append(o_ellipse(cx - 0.2, cy + dy + 6.0, 1.6, 2.4, col(light, 70)))
+    return ops
+
+
+def _dawn_cloud(cx, cy, main, light, deep, dim):
+    """云朵：团团青云（多层云朵）+ 顶部探出的暖金小太阳。"""
+    ops = []
+    # 小太阳（探出云顶右上，先画）
+    sunx, suny = cx + 13.4, cy - 8.6
+    if not dim:
+        ops.append(o_blur(sunx, suny, 8.0, 8.0, col((255, 226, 150), 120), 4))
+    ops.append(o_circle(sunx, suny, 4.8, (250, 204, 88) if not dim else mix_col((250, 204, 88), DAWN_DIM_BASE, 0.50),
+                        (176, 108, 40) if not dim else deep, 1.2 if dim else 1.5))
+    # 云朵外轮廓（deep 层）+ 主层
+    puffs_out = [(cx - 9.8, cy + 4.2, 6.9), (cx - 1.8, cy - 2.2, 9.0), (cx + 7.6, cy + 0.2, 7.8),
+                 (cx + 14.6, cy + 5.0, 5.4)]
+    puffs_in = [(cx - 9.8, cy + 3.0, 7.4), (cx - 1.8, cy - 3.4, 9.4), (cx + 7.6, cy - 1.0, 8.2),
+                (cx + 14.6, cy + 4.0, 5.8)]
+    for (px_, py_, r_) in [(a, b + 1.2, c + 1.4) for a, b, c in puffs_out]:
+        ops.append(o_circle(px_, py_, r_, deep))
+    ops.append(o_rect(cx - 19.2, cy + 3.6, 37.2, 11.6, 5.8, deep))
+    for (px_, py_, r_) in puffs_in:
+        ops.append(o_circle(px_, py_, r_, main))
+    ops.append(o_rect(cx - 17.6, cy + 2.8, 34.2, 10.6, 5.2, main))
+    if dim:
+        ops.append(o_circle(cx - 1.6, cy - 4.0, 4.6, col(mix_col(main, light, 0.30), 75)))
+        ops.append(o_ellipse(cx - 6.4, cy - 6.4, 2.2, 1.4, col(mix_col(main, light, 0.30), 70)))
+    else:
+        for (px_, py_, r_) in ((cx - 2.4, cy - 5.4, 5.6), (cx + 6.6, cy - 3.2, 4.8), (cx - 10.0, cy + 1.6, 3.8)):
+            ops.append(o_circle(px_, py_, r_, col(mix_col(main, light, 0.58), 200)))
+        ops.append(o_ellipse(cx - 3.6, cy - 8.8, 2.6, 1.5, (255, 255, 255, 225)))
+        ops.append(o_ellipse(cx + 5.6, cy - 6.4, 1.7, 1.0, (255, 255, 255, 200)))
+        ops.append(o_ellipse(cx - 11.6, cy + 5.6, 2.8, 1.4, col(light, 150)))
+        # 小太阳光芒短线
+        for ang in (-150, -120, -90, -60, -30):
+            a = math.radians(ang)
+            ops.append(o_line(sunx + 6.4 * math.cos(a), suny + 6.4 * math.sin(a),
+                              sunx + 8.8 * math.cos(a), suny + 8.8 * math.sin(a), col((236, 170, 56), 230), 1.6))
+    return ops
+
+
+_DAWN_MOTIF_FUNCS = {
+    "sunrise": _dawn_sunrise, "hotair": _dawn_hotair, "kite": _dawn_kite, "rainbow": _dawn_rainbow,
+    "balloon": _dawn_balloon, "lighthouse": _dawn_lighthouse, "bird": _dawn_bird, "cloud": _dawn_cloud,
+}
+
+
+def dawn_motif_ops(motif, cx, cy, main, light, deep, dim=False):
+    return _DAWN_MOTIF_FUNCS[motif](cx, cy, main, light, deep, dim)
+
+
+def dawn_tile_ops(kind, bright, light, deep, dark=False):
+    """「晨曦」牌面（72×96 逻辑）：奶油金日光牌面 + 暖橘金边 + 纸雕柔光徽记；暗牌=暮色紫褐沉色。"""
+    ops = []
+    tx, ty, tw, th, tr = DAWN_TX, DAWN_TY, DAWN_TW, DAWN_TH, DAWN_TR
+    cx, cy = DAWN_CX, DAWN_CY
+    motif = DAWN_MOTIFS[kind]
+    # 投影（暖棕柔影）
+    ops.append(o_blur(36, 91.0, 31, 4.5, (150, 86, 60, 85), 2.2))
+    if dark:
+        # 暗牌：暮色紫褐渐变、低对比暖灰紫描边、无金边/无光晕/无星芒
+        ops.append(o_lgrad(tx, ty, tw, th, tr,
+                           [(0.0, (98, 84, 100)), (1.0, (66, 56, 74))],
+                           stroke=(152, 132, 150), sw=1.6))
+        ops.append(o_lgrad(3.2, 3.2, 65.6, 89.6, 7.2,
+                           [(0.0, (255, 255, 255, 14)), (0.35, (255, 255, 255, 0))]))
+        ops.append(o_rect(4.2, 4.2, 63.6, 87.6, 6.8, None, (255, 255, 255, 10), 1.0))
+        for dx, dy, r, c in DAWN_DUST_DIM:
+            ops.append(o_circle(dx, dy, r, c))
+        d_main = dawn_dim_color(bright)
+        d_light = mix_col(light, DAWN_DIM_BASE, 0.50)
+        d_deep = mix_col(deep, DAWN_DIM_BASE, 0.34)   # 暗牌描边：比暗牌主色略深、但明显亮于暮色卡面（可见）
+        ops += dawn_motif_ops(motif, cx, cy, d_main, d_light, d_deep, dim=True)
+        return ops
+    # 明牌：奶油金渐变（顶亮 → 底暖）+ 暖橘金边
+    ops.append(o_lgrad(tx, ty, tw, th, tr,
+                       [(0.0, (255, 252, 243)), (0.5, (255, 244, 228)), (1.0, (255, 234, 210))],
+                       stroke=(255, 172, 88), sw=2.0))
+    ops.append(o_ellipse(36, 15, 27, 11, (255, 255, 255, 120)))
+    ops.append(o_lgrad(3.4, 3.4, 65.2, 89.2, 7.0,
+                       [(0.0, (255, 255, 255, 90)), (0.42, (255, 255, 255, 0))]))
+    ops.append(o_rect(4.4, 4.4, 63.2, 87.2, 6.8, None, (255, 214, 172, 170), 1.1))
+    for dx, dy, r, c in DAWN_DUST:
+        ops.append(o_circle(dx, dy, r, c))
+    # 角落小星芒（暖金 / 珊瑚）
+    ops.append(o_star(59.0, 13.0, 4.6, (255, 188, 98, 235), inner=0.24))
+    ops.append(o_star(11.5, 81.0, 2.8, (255, 150, 128, 200), inner=0.24))
+    # 徽记柔光晕 + 纸雕投影
+    ops.append(o_blur(cx, cy, 15.5, 15.5, col(mix_col(bright, (255, 214, 150), 0.55), 58), 5))
+    ops.append(o_blur(cx + 0.4, cy + 1.6, 14.0, 14.0, (168, 108, 82, 58), 3.4))
+    # 两侧小星芒
+    ops.append(o_star(cx - 22.5, cy - 11.4, 2.4, col(mix_col(bright, (255, 196, 110), 0.35), 220), inner=0.22))
+    ops.append(o_star(cx + 22.0, cy + 10.0, 2.0, col(mix_col(bright, (255, 196, 110), 0.35), 190), inner=0.22))
+    ops += dawn_motif_ops(motif, cx, cy, bright, light, deep, dim=False)
+    return ops
+
+
+# ---- 晨曦对局背景（710×880，圆角 28；晨曦天空 + 朝阳光晕 + 云层 + 飞鸟；牌堆区干净不抢戏）
+DAWN_BOARD_STOPS = [(0.0, (44, 132, 182)), (0.36, (218, 130, 126)), (0.68, (252, 174, 118)), (1.0, (230, 132, 94))]
+
+
+def _dawn_cloud_puffs(cx, cy, W, seed=0):
+    """纸雕云朵操作列表：外轮廓(暖橙粉) + 奶油白主体 + 高光。W = 半宽（逻辑像素）。"""
+    puffs = [(-0.60, 0.10, 0.32), (-0.18, -0.16, 0.46), (0.30, -0.02, 0.40), (0.72, 0.12, 0.26)]
+    ops = []
+    for (ux, uy, ur) in puffs:
+        ops.append(o_circle(cx + ux * W, cy + uy * W + 1.4, ur * W + 1.5, (238, 168, 130, 240)))
+    ops.append(o_rect(cx - 0.98 * W, cy + 0.02 * W + 1.4, 1.96 * W, 0.56 * W, 0.22 * W, (238, 168, 130, 240)))
+    for (ux, uy, ur) in puffs:
+        ops.append(o_circle(cx + ux * W, cy + uy * W, ur * W, (255, 250, 240, 255)))
+    ops.append(o_rect(cx - 0.95 * W, cy + 0.02 * W, 1.90 * W, 0.52 * W, 0.20 * W, (255, 250, 240, 255)))
+    # 底部桃粉衬影 + 顶部亮面
+    ops.append(o_rect(cx - 0.86 * W, cy + 0.30 * W, 1.72 * W, 0.22 * W, 0.11 * W, (255, 222, 198, 170)))
+    ops.append(o_ellipse(cx - 0.10 * W, cy - 0.44 * W, 0.24 * W, 0.12 * W, (255, 255, 255, 200)))
+    return ops
+
+
+def dawn_board_ops():
+    """晨曦背景装饰层（底渐变由 dawn_board_png/svg 单独画；整体裁剪在圆角面板内）。"""
+    ops = []
+    # 1) 朝阳（右下角半露）+ 柔光 + 短光芒
+    sunx, suny = 588, 884
+    ops += [
+        o_circle(sunx, suny, 176, (255, 228, 160, 36)),
+        o_circle(sunx, suny, 138, (255, 232, 170, 52)),
+        o_circle(sunx, suny, 104, (255, 235, 176, 255)),
+        o_circle(sunx - 2, suny - 2, 76, (255, 243, 204, 255)),
+    ]
+    for ang in (-168, -146, -124, -102, -80, -58, -36, -14):
+        a = math.radians(ang)
+        ops.append(o_line(sunx + 122 * math.cos(a), suny + 122 * math.sin(a),
+                          sunx + 166 * math.cos(a), suny + 166 * math.sin(a), (255, 232, 172, 78), 5.0))
+    # 2) 底部暖色丘陵带（两层）
+    hill1 = [(x, 846 + 8 * math.sin(x / 78.0 + 0.8)) for x in range(0, 711, 24)]
+    ops.append(o_poly(hill1 + [(710, 880), (0, 880)], (255, 182, 136, 120)))
+    hill2 = [(x, 864 + 6 * math.sin(x / 58.0 + 2.2)) for x in range(0, 711, 22)]
+    ops.append(o_poly(hill2 + [(710, 880), (0, 880)], (244, 152, 116, 140)))
+    # 3) 云层（纸雕云朵，落在边角/留白；不压牌堆中心）
+    for cx_, cy_, w_ in [(104, 58, 84), (582, 52, 96), (48, 318, 36), (666, 402, 32), (122, 796, 76), (488, 796, 84), (690, 236, 30)]:
+        ops += _dawn_cloud_puffs(cx_, cy_, w_)
+    # 4) 飞鸟（小 V 形，青灰色，顶部天空 2 群）
+    for bx, by, sc in [(300, 132, 1.0), (326, 118, 0.82), (349, 137, 0.72), (398, 86, 0.8), (420, 74, 0.62)]:
+        w_ = 7.0 * sc
+        ops.append(o_spoly([(bx - w_, by), (bx - w_ * 0.42, by - w_ * 0.42), (bx, by - w_ * 0.08),
+                            (bx + w_ * 0.42, by - w_ * 0.42), (bx + w_, by)], (72, 126, 150, 150), 1.8 * sc))
+    # 5) 暖金星芒（边角/留白）
+    sparkles = [(64, 168, 8.0, (255, 248, 224, 235)), (654, 140, 6.5, (255, 236, 180, 230)),
+                (34, 520, 5.4, (255, 248, 224, 210)), (684, 560, 6.8, (255, 236, 180, 215)),
+                (352, 34, 5.2, (255, 248, 224, 200)), (250, 64, 4.2, (255, 236, 180, 190)),
+                (588, 250, 4.6, (255, 248, 224, 205)), (120, 640, 4.4, (255, 236, 180, 190)),
+                (656, 700, 5.2, (255, 248, 224, 200)), (40, 380, 4.0, (255, 236, 180, 180)),
+                (330, 866, 4.4, (255, 248, 224, 200)), (690, 58, 4.8, (255, 248, 224, 210))]
+    for sx, sy, sz, sc in sparkles:
+        ops.append(o_circle(sx, sy, sz * 1.6, col(sc[:3], 36)))
+        ops.append(o_poly(star_4pt_pts(sx, sy, sz, 0.22), sc))
+    # 6) 晨光微尘（细点，低透明度；避开云与太阳中心）
+    rng = random.Random(20261220)
+    dust_cols = [((255, 250, 230), 46), ((255, 226, 170), 28), ((255, 198, 170), 18), ((214, 244, 248), 12)]
+    tw = sum(w for _, w in dust_cols)
+    placed, guard = [], 0
+    while len(placed) < 64 and guard < 800:
+        guard += 1
+        x = rng.uniform(10, 700)
+        y = rng.uniform(10, 870)
+        if any((x - qx) ** 2 + (y - qy) ** 2 < 12 ** 2 for qx, qy in placed):
+            continue
+        placed.append((x, y))
+        r = rng.uniform(0.7, 1.6) if rng.random() < 0.9 else rng.uniform(1.8, 2.3)
+        a = int(rng.uniform(46, 130))
+        pick = rng.uniform(0, tw)
+        acc, c = 0, dust_cols[0][0]
+        for cc, ww in dust_cols:
+            acc += ww
+            if pick <= acc:
+                c = cc
+                break
+        ops.append(o_circle(x, y, r, col(c, a)))
+    # 7) 面板描边：外圈奶油白亮边 + 内圈细暖橘线
+    ops.append(o_rect(1.6, 1.6, 706.8, 876.8, 26.6, None, (255, 247, 232, 235), 2.8))
+    ops.append(o_rect(7.2, 7.2, 695.6, 865.6, 21.6, None, (255, 158, 108, 92), 1.3))
+    return ops
+
+
+def dawn_board_png():
+    img = new_img(BOARD_W, BOARD_H)
+    d = ImageDraw.Draw(img)
+    stops = DAWN_BOARD_STOPS
+    for row in range(int(BOARD_H * SS)):
+        d.line([(0, row), (img.width, row)], fill=_grad_at(stops, row / (BOARD_H * SS - 1)))
+    img = Image.alpha_composite(img, render_ops(dawn_board_ops(), BOARD_W, BOARD_H))
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, img.width - 1, img.height - 1], radius=int(round(BOARD_R * SS)), fill=255)
+    img.putalpha(mask)
+    return finish(img, BOARD_W, BOARD_H)
+
+
+def dawn_board_svg():
+    body, defs = _ops_svg_parts(dawn_board_ops())
+    stops = "".join('<stop offset="%g" stop-color="%s"/>' % (t, hexs(c)) for t, c in DAWN_BOARD_STOPS)
+    defs2 = ('<defs><linearGradient id="dbg" x1="0" y1="0" x2="0" y2="1">%s</linearGradient>'
+             '<clipPath id="dclip"><rect width="%g" height="%g" rx="%g"/></clipPath></defs>'
+             % (stops, BOARD_W, BOARD_H, BOARD_R))
+    inner = ('<g clip-path="url(#dclip)"><rect width="%g" height="%g" fill="url(#dbg)"/>%s</g>'
+             % (BOARD_W, BOARD_H, body))
+    return svg_doc(BOARD_W, BOARD_H, inner, defs2 + defs)
+
+
+# ---- 晨曦 VFX 小图（可选 8 张：4 粒子 32×32 + 4 彩带 30×18；合计 ≤8KB）
+DAWN_CONFETTI_COLORS = [(255, 179, 107), (255, 143, 179), (255, 217, 107), (127, 220, 227)]
+
+
+def dawn_particle_ops(kind):
+    ops = []
+    cx = cy = 16.0
+    if kind == "sun":
+        ops.append(o_blur(cx, cy, 12.5, 12.5, (255, 224, 138, 120), 4))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 13.0, 0.24), (255, 232, 160, 255)))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 8.0, 0.28), (255, 251, 234, 255)))
+        ops.append(o_circle(cx, cy, 2.4, (255, 255, 255, 255)))
+    elif kind == "petal":
+        ops.append(o_blur(cx, cy, 11.0, 11.0, (255, 150, 180, 105), 4))
+        ops.append(o_poly([(cx, cy - 12.0), (cx + 7.4, cy - 1.0), (cx + 3.6, cy + 9.6), (cx, cy + 12.4),
+                           (cx - 3.6, cy + 9.6), (cx - 7.4, cy - 1.0)], (255, 160, 190, 255)))
+        ops.append(o_poly([(cx - 0.6, cy - 8.6), (cx + 3.6, cy - 0.6), (cx + 1.4, cy + 6.0), (cx - 0.8, cy + 7.0)],
+                          (255, 218, 228, 235)))
+        ops.append(o_line(cx, cy - 8.6, cx - 0.2, cy + 10.4, (255, 232, 236, 190), 1.1))
+    elif kind == "puff":
+        ops.append(o_blur(cx, cy, 12.0, 10.5, (255, 232, 200, 120), 4))
+        ops.append(o_circle(cx - 4.6, cy + 1.6, 5.6, (255, 248, 236, 235)))
+        ops.append(o_circle(cx + 0.8, cy - 1.6, 6.8, (255, 250, 240, 245)))
+        ops.append(o_circle(cx + 5.6, cy + 1.8, 4.8, (255, 244, 228, 230)))
+        ops.append(o_rect(cx - 8.6, cy + 2.2, 17.2, 4.6, 2.3, (255, 246, 232, 235)))
+        ops.append(o_ellipse(cx - 0.6, cy - 5.2, 2.6, 1.4, (255, 255, 255, 230)))
+    elif kind == "spark":
+        ops.append(o_blur(cx, cy, 11.0, 11.0, (140, 224, 236, 110), 4))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 12.5, 0.16), (194, 244, 248, 255)))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 6.5, 0.2), (248, 255, 255, 255)))
+    return ops
+
+
+def dawn_confetti_ops(color):
+    return [
+        o_rect(0, 0, 30, 18, 4, col(color)),
+        o_rect(2, 2, 26, 7, 3, (255, 255, 255, 85)),
+        o_circle(23, 12.5, 1.5, (255, 255, 255, 185)),
+    ]
+
+
+def write_dawn_skin_json(root):
+    pats = []
+    for name, kind, bright, light, deep in DAWN_PATTERNS:
+        motif = DAWN_MOTIFS[name]
+        pats.append({
+            "id": name, "shape": kind,
+            "motif": motif, "motifName": DAWN_MOTIF_NAMES[motif], "motifNameEn": DAWN_MOTIF_NAMES_EN[motif],
+            "motifDesc": DAWN_MOTIF_DESCS[motif],
+            "colors": {
+                "bright": hexs(bright), "highlight": hexs(light),
+                "stroke": hexs(deep), "dark": hexs(dawn_dim_color(bright)),
+            },
+            "files": {"bright": "pieces/tile_%s.png" % name, "dark": "pieces/tile_%s_dark.png" % name},
+        })
+    data = {
+        "id": DAWN_ID,
+        "name": "晨曦",
+        "nameEn": "Dawn",
+        "version": 1,
+        "tileMotifVersion": 1,
+        "motifSet": "dawn-v1",
+        "type": "theme",
+        "basePath": "assets/skins/dawn/",
+        "style": "高亮暖调纸雕/柔光（奶油金日光牌面 + 桃粉/暖橘/天青晨曦天空；暗牌为暮色紫褐沉色）",
+        "unlock": {"themeId": "dawn", "condition": "通关第 5 关",
+                   "conditionDetail": "ddx_progress>=6 或 ddx_stars['5']>=1（产品/owner 最终口径为准）"},
+        "logicalSize": {"tile": [TILE_W, TILE_H], "boardBg": [BOARD_W, BOARD_H]},
+        "patternOrder": [p[0] for p in DAWN_PATTERNS],
+        "patterns": pats,
+        "boardBg": {"file": "backgrounds/board_bg.png", "logicalSize": [BOARD_W, BOARD_H],
+                    "rounded": BOARD_R, "opaqueOutside": False},
+        "vfx": DAWN_VFX,
+        "notes": ("文件命名与默认/星夜一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；"
+                  "PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认与星夜资产/键不变。"
+                  "8 徽记：circle 红→日出 sunrise / triangle 橙→热气球 hotair / square 黄→风筝 kite / "
+                  "star 绿→彩虹 rainbow / heart 粉→气球 balloon / diamond 紫→灯塔 lighthouse / "
+                  "hexagon 蓝→飞鸟 bird / cross 青→云朵 cloud（图案 id 与默认色相一一映射）。"),
+    }
+    with open(os.path.join(root, "skin.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print("  skins/dawn/skin.json")
+
+
+def build_dawn_theme():
+    """生成「晨曦」主题皮肤到 assets/skins/dawn/（PNG@2x + SVG 母版 + skin.json）。"""
+    root = os.path.join(ASSETS_DIR, "skins", DAWN_ID)
+    for sub in ("pieces", "backgrounds", "fx"):
+        os.makedirs(os.path.join(root, sub), exist_ok=True)
+    for name, kind, bright, light, deep in DAWN_PATTERNS:
+        for dark in (False, True):
+            ops = dawn_tile_ops(kind, bright, light, deep, dark)
+            png = finish(render_ops(ops, TILE_W, TILE_H), TILE_W, TILE_H)
+            fn = "tile_%s%s" % (name, "_dark" if dark else "")
+            save_theme_png(png, os.path.join(root, "pieces", fn + ".png"),
+                           colors=64 if dark else 128,
+                           dither_step=8 if dark else 12)
+            with open(os.path.join(root, "pieces", fn + ".svg"), "w", encoding="utf-8") as f:
+                f.write(ops_svg(ops, TILE_W, TILE_H))
+            print("  skins/dawn/pieces/%s (.png/.svg)" % fn)
+    bpng = dawn_board_png()
+    save_theme_png(bpng, os.path.join(root, "backgrounds", "board_bg.png"),
+                   colors=96, dither_step=12, dither_cell=1)
+    with open(os.path.join(root, "backgrounds", "board_bg.svg"), "w", encoding="utf-8") as f:
+        f.write(dawn_board_svg())
+    print("  skins/dawn/backgrounds/board_bg (.png/.svg)")
+    for kind in ("sun", "petal", "puff", "spark"):
+        ops = dawn_particle_ops(kind)
+        png = finish(render_ops(ops, 32, 32), 32, 32)
+        save_theme_png(png, os.path.join(root, "fx", "particle_%s.png" % kind),
+                       colors=32, dither_step=6)
+        with open(os.path.join(root, "fx", "particle_%s.svg" % kind), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 32, 32))
+        print("  skins/dawn/fx/particle_%s (.png/.svg)" % kind)
+    for i, c in enumerate(DAWN_CONFETTI_COLORS, 1):
+        ops = dawn_confetti_ops(c)
+        png = finish(render_ops(ops, 30, 18), 30, 18)
+        save_theme_png(png, os.path.join(root, "fx", "confetti_%d.png" % i),
+                       colors=32, dither_step=0)
+        with open(os.path.join(root, "fx", "confetti_%d.svg" % i), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 30, 18))
+        print("  skins/dawn/fx/confetti_%d (.png/.svg)" % i)
+    write_dawn_skin_json(root)
+
+
 # ---------------------------------------------------------------- 总览图
 def load_font(sz):
     for path in ("/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Light.ttc"):
@@ -2154,6 +2853,9 @@ def main():
 
     print("生成「星夜」主题皮肤（视觉奖励 MVP，assets/skins/starry/）…")
     build_starry_theme()
+
+    print("生成第二套主题「晨曦」皮肤（assets/skins/dawn/）…")
+    build_dawn_theme()
 
     print("生成总览图（preview_all.png）…")
     extras = {
