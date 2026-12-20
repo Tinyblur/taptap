@@ -1,0 +1,287 @@
+SOURCE: https://www.taptap.cn/privacy-third-sdk/
+FETCHED: 2026-12-20 (local)
+
+TapTap 第三方信息共享清单 
+ 1、TapTap 第三方 SDK 说明 
+ SDK 名称 
+ 第三方名称 
+ 客户端 
+ 功能用途 
+ 获取信息类型 
+ 获取方式 
+ 隐私政策/官网地址 
+ 阿里云号码认证 SDK 
+ 阿里巴巴云计算（北京）有限公司 
+ Android 端 
+ 本机号码一键登录和认证 
+ 网络类型、设备信息（IP 地址、设备制造商、设备型号、手机操作系统、SIM 卡信息 SIM State） 
+ SDK 自动获取 
+ https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud202112211045_86198.html?spm=a2c4g.11186623.0.0.61892a3cZ4EBMn 
+ iOS 端 
+ 微信 SDK 
+ 深圳市腾讯计算机系统有限公司 
+ Android 端 
+ 第三方登录、支付、分享 
+ 网络状态、设备信息（系统版本、设备型号）、应用安装列表、 IP 地址 
+ API 接口获取 
+ https://support.weixin.qq.com/cgi-bin/mmsupportacctnodeweb-bin/pages/RYiYJkLOrQwu0nb8#__section1 
+ iOS 端 
+ 第三方登录、分享 
+ 网络状态、设备信息（系统版本、设备型号）、剪贴板 
+ API 接口获取 
+ QQ SDK 
+ 深圳市腾讯计算机系统有限公司 
+ Android 端 
+ 第三方登录、分享 
+ 网络状态、设备信息（系统版本、设备型号、应用安装列表） 
+ API 接口获取 
+ https://wiki.connect.qq.com/qq%e4%ba%92%e8%81%94sdk%e9%9a%90%e7%a7%81%e4%bf%9d%e6%8a%a4%e5%a3%b0%e6%98%8e 
+ iOS 端 
+ 网络状态、设备信息（系统版本、设备型号）、剪贴板 
+ API 接口获取 
+ 微博分享 SDK 
+ 北京微梦创科网络技术有限公司 
+ Android 端 
+ 分享 
+ 网络状态、读写存储空间、 设备信息（设备型号、AndroidID、IDFA、OAID、MAC 地址、运营商信息） 
+ SDK 自动获取 
+ https://open.weibo.com/wiki/Sdk/privacy 
+ iOS 端 
+ SDK 自动获取 
+ 阿里云日志 SDK 
+ 阿里云计算有限公司 
+ Android 端 
+ 数据分析 
+ 网络状态、设备信息（设备型号、系统版本、OAID、运行中的进程）、设备应用安装列表 
+ API 接口获取 
+ http://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud201902141711_54837.html?spm=5176.19720258.J_9220772140.83.464c2c4aMe1qCp 
+ iOS 端 
+ API 接口获取 
+ 数美设备指纹 SDK 
+ 北京数美时代科技有限公司 
+ Android 端 
+ 应用安全及安全环境检测 
+ 网络状态、设备信息（AndroidID、OAID、 硬件序列号、 设备应用安装列表、 MAC 地址 ） 、网络信息（SSID、BSSID）、基站信息、 读写存储空间、 传感器信息、IP 地址 
+ API 接口获取 
+ https://www.ishumei.com/legal/cn/privacy.html 
+ iOS 端 
+ API 接口获取 
+ 七牛云 SDK 
+ 上海七牛信息技术有限公司 
+ Android 端 
+ 图片上传、视频上传 
+ 网络状态 
+ SDK 自动获取 
+ https://www.qiniu.com/privacy-right 
+ iOS 端 
+ SDK 自动获取 
+ 支付宝 SDK 
+ 支付宝（中国）网络技术有限公司 
+ Android 端 
+ 支付 
+ 网络状态、设备信息（MAC 地址） 
+ API 接口获取 
+ https://opendocs.alipay.com/open/54/01g6qm 
+ 个推消息推送 SDK 
+ 每日互动股份有限公司 
+ Android 端 
+ 推送及推送链路调节 
+ 设备平台、设备厂商、设备品牌、设备型号及系统版本、OAID、AndroidID、Wi-Fi 连接信息、运营商信息、DHCP、SSID、BSSID、MAC、Serial Number、IP 地址、基站信息、应用列表信息 
+ SDK 自动获取 
+ https://docs.getui.com/privacy 
+ 阿里云推送 SDK 
+ 阿里云计算有限公司 
+ Android 端 
+ 推送 
+ 网络状态、设备信息（ AndroidID、运行中的进程 ）、读写存储空间（设备应用安装列表）
+ API 接口获取 
+ http://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud201902141711_54837.html?spm=5176.19720258.J_9220772140.83.464c2c4aMe1qCp 
+ OAID SDK（移动智能终端补充设备标识体系统一调用 SDK） 
+ 中国信息通信研究院泰尔终端实验室、移动安全工作委员会 
+ Android 端 
+ 数据分析 
+ 设备信息（设备制造商、设备型号、设备品牌）、网络信息（设备网络运营商名称）、应用软件信息（App
+ 包名及签名信息，或在对应应用商店的 APPID）、设备标识符（OAID、VAID、AAID）
+ SDK 自动获取 
+ https://www.msa-alliance.cn/col.jsp?id=122 
+ Zxing 二维码扫描 
+ ZXing 
+ Android 端 
+ 扫描二维码 
+ 相机 
+ SDK 自动获取 
+ https://github.com/zxing/zxing 
+ 先锋云游戏 SDK 
+ 深圳市腾讯计算机系统有限公司 
+ Android 端 
+ 云游戏 
+ 手机型号、读写存储空间 
+ SDK 自动获取 
+ https://gamer.qq.com/v2/agreement/default 
+ 海马云 SDK 
+ 海马云（天津）信息技术有限公司 
+ Android 端 
+ 云游戏 
+ 网络状态、 设备信息（MAC 地址、AndroidID）、 读写存储空间 
+ API 接口获取 
+ https://www.haimacloud.com/GameSaasSDK 
+ 云天畅想 SDK
+ 深圳云天畅想信息科技有限公司
+ Android 端
+ 云游戏
+ 网络状态、网络信息状态、Wi-Fi 状态、粗略的位置信息（用于判断最佳接入节点）
+ SDK 自动获取
+ https://viu-sdk-cdn.vrviu.com/website2/privacy.pdf
+ Web 端
+ 蔚领时代 SDK 
+ 上海蒿蔚科技有限公司 
+ Android 端 
+ 云游戏 
+ 设备信息、网络状态、秒级时间戳、粗略的位置信息（用于判断最佳接入节点） 
+ API 接口获取 
+ https://www.wl-times.com/sdk-privacy-policy.html
+ iOS 端 
+ Web 端 
+ MobPush SDK 
+ 上海掌之淘信息技术有限公司 
+ Android 端 
+ 提升消息达到率 
+ 设备信息（OAID、系统名称、系统版本、设备型号、 硬件序列号 ）、网络状态、Wi-Fi 状态、基站信息、应用安装列表、 IP 地址 
+ API 接口获取 
+ https://www.mob.com/wiki/detailed?wiki=637&id=136 
+ 小米推送 SDK
+ 小米通讯技术有限公司 
+ Android 端 
+ 为小米手机用户推送消息 
+ 设备信息（OAID、AndroidID、 设备厂商、设备型号、系统版本 ）、网络状态、读写存储空间
+ API 接口获取 
+ https://dev.mi.com/console/doc/detail?pId=1822 
+ VIVO 推送 SDK 
+ 广东天宸网络科技有限公司 
+ Android 端 
+ 为 vivo 手机用户推送消息 
+ 读写存储空间、网络状态、设备信息（OAID、系统版本） 
+ API 接口获取 
+ https://dev.vivo.com.cn/documentCenter/doc/366 
+ Flyme 推送 SDK 
+ 珠海市魅族通讯设备有限公司 
+ Android 端 
+ 为魅族手机用户推送消息 
+ 网络状态、设备信息、存储信息、位置信息 
+ API 接口获取 
+ https://www.meizu.com/legal.html 
+ OPPO PUSH SDK 
+ 广东欢太科技有限公司 
+ Android 端 
+ 为 OPPO 手机用户推送消息 
+ 网络状态、设备信息 
+ API 接口获取 
+ https://open.oppomobile.com/wiki/doc#id=10288 
+ 华为 PUSH SDK 
+ 华为软件技术有限公司 
+ Android 端 
+ 为华为手机用户推送消息 
+ 设备信息（OAID、系统类型、系统版本、设备类型、设备版本） 
+ API 接口获取 
+ https://developer.huawei.com/consumer/cn/doc/development/HMSCore-Guides/sdk-data-security-0000001050042177 
+ 荣耀推送 SDK 
+ 深圳荣耀软件技术有限公司 
+ Android 端 
+ 为荣耀手机用户推送消息 
+ 设备标识符（AAID、PushToken） 
+ API 接口获取 
+ https://developer.honor.com/cn/docs/11002/guides/sdk-data-security 
+ Facebook Share SDK 
+ Facebook, Inc. 
+ Android 端 
+ 分享 
+ 读写存储空间、设备信息 
+ API 接口获取 
+ https://www.facebook.com/about/privacy 
+ 华为统一扫码 SDK 
+ 华为软件技术有限公司 
+ Android 端 
+ 扫码 
+ 用户主动提交的数据（图片）、传感器信息（加速度传感器、光照传感器）、网络信息、应用信息、设备信息、运营商信息（运营商的名称）、系统信息（系统设置、系统属性、设备型号、操作系统）、Wi-Fi
+ 信息（Wi-Fi 状态）、读存储权限、相机权限、网络权限
+ SDK 自动获取 
+ https://developer.huawei.com/consumer/cn/doc/HMSCore-Guides/sdk-data-security-0000001050043971 
+ 腾讯浏览服务 X5 网页引擎 SDK 
+ 深圳市腾讯计算机系统有限公司 
+ Android 端 
+ 为用户提供更好的 Webview 内核，提供更好的网页浏览服务 
+ 设备信息（设备型号、操作系统、CPU 类型）、IP 地址 
+ SDK 自动获取 
+ https://rule.tencent.com/rule/1c4e2b4b-d0f6-4a75-a5c6-1cfce00a390d 
+ TapADN SDK 
+ 上海艾得蒽数字科技有限公司 
+ Android 端 
+ 向玩家投放广告及监测归因、反作弊、统计分析、减少 App 崩溃、提供可靠稳定的服务
+ 设备信息（设备品牌、型号、软件系统版本、屏幕密度、屏幕分辨率、设备语言、设备时区、CPU
+ 信息、可用存储空间大小、OAID、AndroidID、AAID、VAID）、网络信息（Wi-Fi 状态、网络信号强度、IP
+ 地址）、应用信息（应用包名、运行中的进程信息、版本号、应用前后台状态、应用安装列表）、传感器信息（线性加速度传感器、磁场传感器、旋转矢量传感器、加速度传感器、陀螺仪传感器）、交互数据（对广告的展示、点击及转化数据）、粗略位置信息（Wi-Fi
+ 列表、WLAN
+ 接入点（SSID、BSSID）、基站）、性能数据（崩溃数据、性能数据）、读写存储空间、应用内安装其他应用权限
+ SDK 自动获取 
+ https://ssp-dirichlet.xdrnd.cn/docs/agreement/ 
+ ShortcutBadger 
+ 开源 SDK 
+ Android 端 
+ 辅助开发 
+ 应用安装列表 
+ SDK 自动获取 
+ https://github.com/leolin310148/ShortcutBadger 
+ Sentry 
+ 开源 SDK 
+ Android 端 
+ 数据分析、崩溃分析 
+ 传感器信息 
+ SDK 自动获取 
+ https://github.com/getsentry/sentry-java 
+ iOS 端 
+ 视频直播 SDK（App 端） 
+ 北京火山引擎科技有限公司 
+ Android 端 
+ 提供音视频开播和观看直播服务 
+ Wi-Fi 状态、CPU 信息（频率、型号、架构）、IP 地址、设备品牌、设备型号、操作系统、系统时区（系统）、应用程序包名、图片、视频信息、语音信息
+ SDK 自动获取 
+ https://www.volcengine.com/docs/6469/110671 
+ OneID SDK 
+ 每日互动股份有限公司 
+ Android 端 
+ 提供有效识别用户设备的能力，在用户运营、风控服务、数智营销等场景应用中提升用户体验
+ 设备平台、设备厂商、设备品牌、设备型号及系统版本、OAID、Android ID、Wi-Fi
+ 连接信息、运营商信息、DHCP、SSID、BSSID、MAC、Serial Number、IP 地址、基站信息、应用列表信息
+ SDK 自动获取 
+ https://docs.getui.com/privacy 
+ 卓信ID SDK 
+ 中互智安（北京）科技有限公司 
+ Android 端 
+ 提供设备标识与安全风控服务 
+ 设备弱特征（不具备唯一性和稳定性的特征）、设备信息（设备制造商、设备型号、设备系统信息、OAID）、设备网络信息（设备联网方式、状态信息）、设备环境信息（屏幕亮度、电池状态及所在国家）、设备应用信息（设备常见应用的版本等安装信息）
+ SDK 自动获取 
+ https://zxid.mobileservice.cn/privacy 
+ 2、TapTap 合作方共享说明 
+ 合作方：广告投放、分析与优化服务商 
+ 使用目的：广告数据分析、优化广告投放和提升营销效果 
+ 使用场景：广告投放过程中 
+ 共享信息类型：无法直接识别用户身份信息的数据，如经加密处理的 OAID 等设备标识符、统计信息等广告相关数据 
+ 共享方式：API 接口获取 
+ TapTap 接入了专业的广告聚合服务商 TapADN 来提供广告技术支持。这意味着 TapTap 中的部分广告服务是由 TapADN
+ 通过智能调度其合作的下游广告平台来完成展示的。在此过程中，TapADN
+ 需要与这些下游广告平台共享投放广告所必需的信息。我们本着公开透明的原则，在此向您清晰地展示此服务链条中 TapADN
+ 下游广告平台的信息共享情况：
+ （1）SDK 名称：穿山甲广告 SDK 
+ 涉及个人信息：设备品牌、型号、软件系统版本、屏幕密度、屏幕分辨率、设备语言、设备时区、SIM 卡信息（MCC/MNC）、CPU 信息、可用存储空间大小、OAID、AndroidID、运营商信息、Wi-Fi 状态、网络信号强度、IP 地址、应用包名、运行中的进程信息、版本号、应用前后台状态、软件列表信息、线性加速度传感器、磁场传感器、旋转矢量传感器、加速度传感器、陀螺仪传感器、对广告的展示、点击及转化等交互数据、粗略位置信息（Wi-Fi 列表、WLAN 接入点，如 SSID、BSSID、基站）、崩溃数据、性能数据。
+ SDK 提供方名称：北京巨量引擎网络技术有限公司 
+ 使用目的：广告投放及监测归因、反作弊、统计分析、减少 App 崩溃、提供可靠稳定的服务 
+ 使用场景：向最终用户投放广告时使用 
+ 收集方式：SDK 自行采集 
+ 隐私政策链接： https://www.csjplatform.com/privacy/partner 
+ （2）SDK 名称：优量汇 SDK 
+ 涉及个人信息：设备制造商、品牌、设备型号、操作系统版本、屏幕分辨率、屏幕方向、屏幕 DPI、IP 地址、网络类型、运营商、系统启动时间、时区、系统语言、磁盘空间、电量、充电状态、屏幕亮度、OAID、AndroidID、宿主应用信息（包名、版本号、进程名称、运行状态）、应用列表、应用安装信息、产品交互数据、广告数据（如展示、点击、转化广告数据）、崩溃数据、性能数据、传感器信息（磁力、加速度、重力、陀螺仪传感器）。
+ SDK 提供方名称：深圳市腾讯计算机系统有限公司 
+ 使用目的：广告投放、广告归因、广告监测和广告效果优化 
+ 使用场景：向最终用户投放广告时使用 
+ 收集方式：SDK 自行采集 
+ 隐私政策链接： https://ylh.qq.com/help_detail.html?cid=2005&pid=5983
