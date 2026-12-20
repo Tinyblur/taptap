@@ -146,7 +146,7 @@
 |---|---|---|---|---|
 | `skin_default` | 默认牌面 + 默认背景 | 初始拥有 | 内置 | 现有 |
 | `bg_first`（或与主题绑定） | 「初航」对局背景 | 首次通关任意关卡（a_first_win） | `ddx_progress>=2` 或 `ddx_achv.a_first_win` | 可选/MVP 候选 |
-| `tile_starry` | 「星夜」牌面皮肤（P1 配背景） | 通关第 10 关（v1.2 15 关后仍建议「通关第 10 关」；与 R-204 一致） | `ddx_progress>=10` 或 `ddx_stars['10']>=1` | **MVP** |
+| `tile_starry` | 「星夜」牌面皮肤（P1 配背景） | 通关第 10 关（v1.2 15 关后仍建议「通关第 10 关」；与 R-204 一致） | `ddx_stars['10']>=1`（禁止 `ddx_progress>=10`） | **MVP** |
 | `theme_warm` | 「暖橘」牌面/背景主题 | 第 1–10 关全部 3 星（a_all_star） | `ddx_stars` 全 10 关=3（`achievements.allThreeStars`） | P1（MVP 可作第 2 套） |
 | `fx_combo` | 「霓虹」特效主题（VFX 色板 + 消除/连消特效；见 §2.4） | 单局达成 5 连消（a_combo5） | `ddx_achv.a_combo5` | P1 / 可作为 VFX-MVP 独立奖励（零/≤8KB 资产） |
 | `bg_daily` | 每日挑战限定背景「晨星」 | 每日挑战连续打卡 3 天（a_daily3） | `ddx_daily.streak>=3` / `ddx_achv.a_daily3` | P1 |
