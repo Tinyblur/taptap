@@ -1,0 +1,143 @@
+SOURCE: https://developer.taptap.cn/minigameapidoc/dev/tutorial/open-capabilities/ad/ad/
+FETCHED: 2026-12-20 (local)
+
+广告变现 | 小游戏开发者文档 
+ 小游戏 · 帮助文档 搜索文档 
+ 文档首页
+ 游戏商店
+ 游戏服务
+ 快速入门
+ 开发文档
+ 站内运营
+ 开发文档 生态与开放能力 商业化 广告变现 # 广告变现 支持平台 
+ Android：支持
+ iOS：支持
+ PC Windows：激励视频
+ PC macOS：激励视频
+ 支持引擎 
+ UrhoX（TapTap 制造）
+ H5
+ Unity
+ Cocos
+ Laya
+ Egret
+ | 适用地区 
+ 中国大陆
+ UrhoX（TapTap 制造）、H5 与 PC 端当前仅支持激励视频广告（PC H5 非激励视频返回 errno=100）；Unity / Cocos / Laya / Egret 移动端支持全部广告样式。
+ TapTap 小游戏提供激励视频、Banner、插屏、原生模板等多种广告样式，支持平台零分成变现。本文介绍各引擎的广告接入方式、平台支持范围、错误码说明与最佳实践。 收益结算（每月 28 日更新 / 100 元起提 / 7 个工作日到账）、Dirichlet 流量扶持及运营红线请查阅： IAA 广告变现指南 与 小游戏广告审核规范 。 # 1. 广告样式与跨端支持边界 广告类型 说明与适用场景 UrhoX（TapTap 制造）/ H5 引擎 移动端（Unity / Cocos / Laya / Egret） PC 端 详细子文档 激励视频广告 玩家主动观看完整视频领奖（复活、双倍、抽奖）；收益最高，推荐优先接入 支持 支持 支持 激励视频广告 Banner 广告 固定在屏幕边缘的横幅广告（主界面、结算页底部） 暂不支持 支持 暂不支持（返 errno=100 ） Banner 广告 插屏广告 游戏自然间隙弹出的全屏/半屏广告（关卡切换、暂停恢复） 暂不支持 支持 暂不支持（返 errno=100 ） 插屏广告 原生模板广告 灵活融入游戏界面的模板化广告 暂不支持 支持 暂不支持（返 errno=100 ） 原生模板广告 # 2. 接入前准备 开通广告能力（Unity / Cocos / Laya / Egret 需获取 adUnitId ） ：
+ UrhoX（TapTap 制造）与 H5：在「开发者中心 → 你的游戏 → 商店 → 小游戏广告」完善财务主体信息并申请开通；激励视频 无需在代码中传 adUnitId 。也可通过 taptap-cli game-service ad-config get 查询广告开通状态（详见 小游戏生态服务与联调 ）。 Unity / Cocos / Laya / Egret：在 Dirichlet 广告平台 (opens new window) 参照 帮助文档 (opens new window) 创建媒体与广告位，获取 adUnitId 。 测试阶段使用测试广告位 ：验证加载、展示、关闭发奖及失败兜底逻辑，切勿刷正式广告位。 正式广告位提审 ：提交审核通过后即可正式变现。 # 3. 调用示例 切换引擎 
+ UrhoX（TapTap 制造 / Lua）
+ JS / TS（H5 · Cocos · Laya · Egret）
+ Unity（C#）
+ -- 先显式加载，成功后展示；只有 onClose 的 isEnded == true 才能发奖 
+sdk . RewardedVideoAd : onClose ( function ( result ) 
+ if result . isEnded then 
+ print ( "奖励可发放" ) 
+ end 
+ end ) 
+sdk . RewardedVideoAd : onError ( function ( err ) 
+ print ( "ad error:" , err . code , err . message ) 
+ end ) 
+sdk . RewardedVideoAd : load ( function ( result ) 
+ if result . success then 
+ sdk . RewardedVideoAd : show ( ) 
+ else 
+ print ( "ad load failed:" , result . code , result . message ) 
+ end 
+ end ) 
+ // 创建激励视频广告实例（推荐全局单例复用） 
+ // 支持传入 orientation: 'landscape' | 'portrait' 匹配对应方向广告位 
+ // H5 小游戏可省略 adUnitId；Cocos / Laya / Egret 仍需传入 
+ const rewardedAd = tap . createRewardedVideoAd ( { 
+ adUnitId : 'YOUR_REWARDED_VIDEO_AD_UNIT_ID' , // H5 可省略 
+ orientation : 'portrait' 
+ } ) ; 
+rewardedAd . onLoad ( ( ) => { 
+ console . log ( '激励视频广告加载成功' ) ; 
+ } ) ; 
+rewardedAd . onError ( ( err ) => { 
+ // 重要：Android/PC 回 { errno: -1, errCode: number, errMsg }； 
+ // iOS 回 { errCode: string, errMsg }（无 errno 字段），建议统一转为数字读取 
+ const adCode = Number ( err . errCode !== undefined ? err . errCode : err . errno ) ; 
+ console . warn ( '激励视频加载/展示失败:' , adCode , err . errMsg ) ; 
+ } ) ; 
+rewardedAd . onClose ( ( res ) => { 
+ if ( res && res . isEnded ) { 
+ console . log ( '玩家已完整观看视频，发放奖励' ) ; 
+ giveRewardToPlayer ( ) ; 
+ } else { 
+ console . log ( '玩家提前退出，不发放奖励' ) ; 
+ } 
+ } ) ; 
+ // 用户点击「看视频领奖励」按钮时调用 
+ function showRewardedAd ( ) { 
+ rewardedAd . show ( ) . catch ( ( ) => { 
+ // 展示失败时先主动 load 再 show 
+ rewardedAd
+ . load ( ) 
+ . then ( ( ) => rewardedAd . show ( ) ) 
+ . catch ( ( err ) => { 
+ // 注意：iOS 端 load/show 失败回调中的 errno 同样为字符串（如 "2004"），请避免用 === 与数字直接比较 
+ const failCode = Number ( err . errCode !== undefined ? err . errCode : err . errno ) ; 
+ console . warn ( '激励视频重试失败，平滑跳过:' , failCode , err . errMsg ) ; 
+ } ) ; 
+ } ) ; 
+ } 
+ using TapTapMiniGame ; 
+ using UnityEngine ; 
+ public class TapAdManagerExample : MonoBehaviour 
+ { 
+ private TapRewardedVideoAd rewardedVideoAd ; 
+ private TapBannerAd bannerAd ; 
+ // 1. 激励视频广告（Android / iOS / PC 全端支持） 
+ public void InitRewardedVideoAd ( string adUnitId ) 
+ { 
+ if ( rewardedVideoAd != null ) return ; 
+ rewardedVideoAd = Tap . CreateRewardedVideoAd ( new TapCreateRewardedVideoAdParam 
+ { 
+ adUnitId = adUnitId
+ } ) ; 
+ rewardedVideoAd . OnLoad ( ( res ) => Debug . Log ( "激励视频加载成功" ) ) ; 
+ rewardedVideoAd . OnError ( ( err ) => Debug . LogWarning ( $"激励视频失败: code= { err . errCode } , msg= { err . errMsg } " ) ) ; 
+ rewardedVideoAd . OnClose ( ( res ) => 
+ { 
+ if ( res . isEnded ) 
+ { 
+ Debug . Log ( "完整观看视频，发放奖励" ) ; 
+ } 
+ else 
+ { 
+ Debug . Log ( "提前关闭，不发奖" ) ; 
+ } 
+ } ) ; 
+ rewardedVideoAd . Load ( ) ; 
+ } 
+ public void ShowRewardedVideo ( ) 
+ { 
+ if ( rewardedVideoAd != null ) 
+ { 
+ rewardedVideoAd . Show ( ) ; 
+ } 
+ } 
+ // 2. 固定底部居中 Banner 广告（仅 Android / iOS 移动端支持） 
+ public void InitFixedBottomBanner ( string adUnitId ) 
+ { 
+ if ( bannerAd != null ) return ; 
+ bannerAd = Tap . CreateFixedBottomMiddleBannerAd ( adUnitId , 30 , 50 ) ; 
+ bannerAd . OnLoad ( ( res ) => Debug . Log ( "Banner 广告加载成功并自动展示" ) ) ; 
+ bannerAd . OnError ( ( err ) => Debug . LogWarning ( $"Banner 广告失败: { err . errMsg } " ) ) ; 
+ } 
+ private void OnDestroy ( ) 
+ { 
+ rewardedVideoAd ?. Destroy ( ) ; 
+ bannerAd ?. Destroy ( ) ; 
+ } 
+ } 
+ # 4. 广告错误码与三端字段差异 # 4.1 回调字段说明（避免严格类型 === 比较） onError 监听回调 ：
+ Android / PC H5 ：返回 { errno: -1, errCode: <number>, errMsg: string } （ errno 固定为 -1 ，真实广告错误码位于 errCode ）； iOS ：返回 { errCode: "<string>", errMsg: string } （ errCode 为字符串类型且无 errno ）。 load() / show() 失败回调 ：
+ Android / PC H5 ：同时返回数值类型的 errno 与 errCode ； iOS ：由于底层 ADLoadError.code 为字符串类型， 不仅 onError 的 errCode 是字符串， load() / show() 失败回调中的 errno 同样是字符串 （例如 { errno: "2004", errMsg: string } ）。 重要提醒 ：请勿在业务代码中对广告错误码做严格类型等值判断（例如 err.errno === 2004 或 err.errCode === 1004 在 iOS 上会返回 false ）。建议统一转为数字或字符串后再判断，例如： const code = Number(err.errCode ?? err.errno); 。 # 4.2 常见广告错误码（ errCode ） 码值 含义 处理建议 1000 后端接口调用失败 稍后重试或静默跳过 1001 参数错误 检查传入参数（H5 / TapTap 制造无需 adUnitId ）；Cocos / Laya / Egret / Unity 检查 adUnitId 格式 1002 广告位无效 核对广告位 ID 与应用匹配关系（Cocos / Laya / Egret / Unity） 1003 广告内部错误 静默降级，不阻塞游戏 1004 无合适广告填充 常见正常现象，给出友好提示或稍后重试 1005 / 1006 / 1007 广告组件审核中 / 被驳回 / 已封禁 登录广告后台检查审核状态 1008 / 1009 广告位已关闭 / 广告配置已封禁 检查广告位开关状态 2001 ~ 2003 模板渲染/空数据/解析失败 静默跳过 2004 / 2005 触发频控或重复调用 拉长广告触发间隔，避免短时间重复请求 # 5. 最佳实践与审核红线 激励视频 ：必须由玩家主动点击观看，且仅在 onClose 的 isEnded === true 时发放奖励。 插屏广告 ：建议间隔 ≥ 2 分钟 ，仅在关卡切换或结算等自然停顿点展示。 加载失败兜底 ：任何广告加载/展示失败都不得卡住游戏主流程。 及时销毁实例 ：切换场景或不再展示时调用 destroy() 释放内存（激励视频可复用单例）。 上一页 
+ «
+ 桌面快捷方式
+ 下一页 
+ 激励视频广告
+ »

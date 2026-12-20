@@ -1,0 +1,18 @@
+SOURCE: https://developer.taptap.cn/minigameapidoc/tap-operation/operation/monetization-operation/IAA/ads-guides/
+FETCHED: 2026-12-20 (local)
+
+广告接入流程 | 小游戏开发者文档 
+ 小游戏 · 帮助文档 搜索文档 
+ 文档首页
+ 游戏商店
+ 游戏服务
+ 快速入门
+ 开发文档
+ 站内运营
+ 站内运营 小游戏站内运营 商业化运营 广告变现 广告接入流程 # 广告接入流程 本文概述 TapTap 小游戏广告变现从 账号准备 → 广告位创建 → 研发联调 → 提审上线 → 收益结算 的完整运营与协作流程。 # 1. 接入前准备 完成开发者主体认证 ：在 TapTap 开发者中心 (opens new window) 完成个人或企业主体认证。 完善财务收款信息 ：在开发者中心补充收款账户、开户行等财务信息，用于后续广告收益结算与提现。 确认引擎支持的广告形态 ：
+ UrhoX（TapTap 制造）/ H5 / PC 端 ：当前支持 激励视频广告 ； Unity / Cocos / Laya / Egret（Android / iOS） ：支持激励视频、Banner、插屏、原生模板等全样式。 # 2. 四步完成广告上线 # 第一步：开通广告能力（Unity 等引擎需获取广告位 ID） 开发者中心直连路径（UrhoX / TapTap 制造与 H5 小游戏适用） ：进入 开发者中心 → 你的游戏 → 商店 → 小游戏广告 申请开通激励视频广告能力；H5 / TapTap 制造 代码中无需传 adUnitId 。 Dirichlet 广告联盟路径（Unity / Cocos / Laya / Egret 适用） ：登录 Dirichlet 广告平台 (opens new window) ，参照 小程序/小游戏帮助文档 (opens new window) 创建媒体与广告位，获取 adUnitId 。 # 第二步：交付研发接入与测试验证 Unity / Cocos / Laya / Egret 将各场景对应的 adUnitId 交付研发按 广告接入开发指南 完成调用；H5 / TapTap 制造 代码中无需传 adUnitId 。 在开发/测试阶段务必使用测试广告位或测试工具验证加载、展示、关闭发奖及失败兜底逻辑，切勿对正式广告位频繁自刷点击。 # 第三步：广告位与游戏版本提审 核对游戏内广告触发点符合 小游戏广告审核规范 （例如：激励视频须玩家主动点击、插屏间隔 ≥ 2 分钟、无诱导误触）。 在广告平台提交正式广告位审核，并在 TapTap 开发者中心提交游戏版本审核。 # 第四步：上线观测与收益提现 上线后在广告平台与 数据看板 持续关注曝光、填充率、eCPM 与次留变化。 结算规则与流量扶持详情请查阅 IAA 广告变现指南 与 Dirichlet 广告联盟介绍 。 相关文档 ： IAA 广告变现指南（收益、扶持与提现规则） 开发文档：广告接入指南（多引擎代码） 小游戏广告审核规范 上一页 
+ «
+ Dirichlet 广告联盟介绍
+ 下一页 
+ TapTap REP 流量置换平台
+ »

@@ -1,0 +1,279 @@
+{
+  "id": "dawn",
+  "name": "晨曦",
+  "nameEn": "Dawn",
+  "version": 1,
+  "tileMotifVersion": 1,
+  "motifSet": "dawn-v1",
+  "type": "theme",
+  "basePath": "assets/skins/dawn/",
+  "style": "高亮暖调纸雕/柔光（奶油金日光牌面 + 桃粉/暖橘/天青晨曦天空；暗牌为暮色紫褐沉色）",
+  "unlock": {
+    "themeId": "dawn",
+    "condition": "通关第 5 关",
+    "conditionDetail": "ddx_progress>=6 或 ddx_stars['5']>=1（产品/owner 最终口径为准）"
+  },
+  "logicalSize": {
+    "tile": [
+      72,
+      96
+    ],
+    "boardBg": [
+      710,
+      880
+    ]
+  },
+  "patternOrder": [
+    "circle",
+    "triangle",
+    "square",
+    "star",
+    "heart",
+    "diamond",
+    "hexagon",
+    "cross"
+  ],
+  "patterns": [
+    {
+      "id": "circle",
+      "shape": "circle",
+      "motif": "sunrise",
+      "motifName": "日出",
+      "motifNameEn": "Sunrise",
+      "motifDesc": "半圆日轮从地平线升起 + 7 道扇开晨光（红/珊瑚）",
+      "colors": {
+        "bright": "#FA6558",
+        "highlight": "#FFD4C7",
+        "stroke": "#BA382A",
+        "dark": "#BE6C6C"
+      },
+      "files": {
+        "bright": "pieces/tile_circle.png",
+        "dark": "pieces/tile_circle_dark.png"
+      }
+    },
+    {
+      "id": "triangle",
+      "shape": "triangle",
+      "motif": "hotair",
+      "motifName": "热气球",
+      "motifNameEn": "Hot-air Balloon",
+      "motifDesc": "条纹气囊 + 吊篮 + 细绳（橙/暖橘）",
+      "colors": {
+        "bright": "#F78A2C",
+        "highlight": "#FFDEB4",
+        "stroke": "#BA6010",
+        "dark": "#BC7E56"
+      },
+      "files": {
+        "bright": "pieces/tile_triangle.png",
+        "dark": "pieces/tile_triangle_dark.png"
+      }
+    },
+    {
+      "id": "square",
+      "shape": "square",
+      "motif": "kite",
+      "motifName": "风筝",
+      "motifNameEn": "Kite",
+      "motifDesc": "菱形纸鸢（十字骨/双色切面）+ 飘带尾巴（黄/金）",
+      "colors": {
+        "bright": "#E8AA28",
+        "highlight": "#FFECA4",
+        "stroke": "#A0700A",
+        "dark": "#B58E54"
+      },
+      "files": {
+        "bright": "pieces/tile_square.png",
+        "dark": "pieces/tile_square_dark.png"
+      }
+    },
+    {
+      "id": "star",
+      "shape": "star",
+      "motif": "rainbow",
+      "motifName": "彩虹",
+      "motifNameEn": "Rainbow",
+      "motifDesc": "五色彩虹拱（外弧主绿）+ 两端云朵（绿/薄荷）",
+      "colors": {
+        "bright": "#3FBF88",
+        "highlight": "#D6F7E4",
+        "stroke": "#248258",
+        "dark": "#609884"
+      },
+      "files": {
+        "bright": "pieces/tile_star.png",
+        "dark": "pieces/tile_star_dark.png"
+      }
+    },
+    {
+      "id": "heart",
+      "shape": "heart",
+      "motif": "balloon",
+      "motifName": "气球",
+      "motifNameEn": "Balloon",
+      "motifDesc": "心形气球 + 结扣 + 飘动细线（粉/桃）",
+      "colors": {
+        "bright": "#F76B9E",
+        "highlight": "#FFD6E4",
+        "stroke": "#BA4470",
+        "dark": "#BC6E8F"
+      },
+      "files": {
+        "bright": "pieces/tile_heart.png",
+        "dark": "pieces/tile_heart_dark.png"
+      }
+    },
+    {
+      "id": "diamond",
+      "shape": "diamond",
+      "motif": "lighthouse",
+      "motifName": "灯塔",
+      "motifNameEn": "Lighthouse",
+      "motifDesc": "条纹灯塔 + 暖金灯室 + 两侧光束 + 礁石（紫/薰衣草）",
+      "colors": {
+        "bright": "#9A6BE8",
+        "highlight": "#E8D8FF",
+        "stroke": "#643EB0",
+        "dark": "#8E6EB4"
+      },
+      "files": {
+        "bright": "pieces/tile_diamond.png",
+        "dark": "pieces/tile_diamond_dark.png"
+      }
+    },
+    {
+      "id": "hexagon",
+      "shape": "hexagon",
+      "motif": "bird",
+      "motifName": "飞鸟",
+      "motifNameEn": "Bird",
+      "motifDesc": "飞鸟：V 形双翼 + 圆头/尖喙 + 分叉尾羽（蓝/天）",
+      "colors": {
+        "bright": "#3C98E8",
+        "highlight": "#CFE8FF",
+        "stroke": "#2462AC",
+        "dark": "#5F85B4"
+      },
+      "files": {
+        "bright": "pieces/tile_hexagon.png",
+        "dark": "pieces/tile_hexagon_dark.png"
+      }
+    },
+    {
+      "id": "cross",
+      "shape": "cross",
+      "motif": "cloud",
+      "motifName": "云朵",
+      "motifNameEn": "Cloud",
+      "motifDesc": "团团青云（多层云朵）+ 顶部探出的暖金小太阳（青/天青）",
+      "colors": {
+        "bright": "#3FBAD0",
+        "highlight": "#D8F7FB",
+        "stroke": "#208096",
+        "dark": "#6096A8"
+      },
+      "files": {
+        "bright": "pieces/tile_cross.png",
+        "dark": "pieces/tile_cross_dark.png"
+      }
+    }
+  ],
+  "boardBg": {
+    "file": "backgrounds/board_bg.png",
+    "logicalSize": [
+      710,
+      880
+    ],
+    "rounded": 28,
+    "opaqueOutside": false
+  },
+  "vfx": {
+    "particles": {
+      "colors": [
+        "#FFE08A",
+        "#FFB37A",
+        "#FF9EB5",
+        "#8FE3E8",
+        "#FFF6DC"
+      ],
+      "images": [
+        "fx/particle_sun.png",
+        "fx/particle_petal.png",
+        "fx/particle_puff.png",
+        "fx/particle_spark.png"
+      ],
+      "perBurst": 12,
+      "perBurstCombo": 14,
+      "maxPerBurst": 16,
+      "lifeMs": 380,
+      "speed": [
+        140,
+        280
+      ],
+      "comboSpeedMul": 1.5
+    },
+    "burstRing": {
+      "colors": [
+        "#FFD27A",
+        "#FF9EB5"
+      ],
+      "durationMs": 180,
+      "maxScale": 1.4,
+      "width": 5
+    },
+    "flashTint": "#FFF3D6",
+    "glowTint": "#FFE6B0",
+    "comboText": {
+      "fill": "#FF5E4A",
+      "stroke": "#FFF6E6",
+      "strokeWidth": 6,
+      "fontSize": 48
+    },
+    "confetti": {
+      "colors": [
+        "#FFB36B",
+        "#FF8FB3",
+        "#FFD96B",
+        "#7FDCE3"
+      ],
+      "images": [
+        "fx/confetti_1.png",
+        "fx/confetti_2.png",
+        "fx/confetti_3.png",
+        "fx/confetti_4.png"
+      ],
+      "count": 60
+    },
+    "trail": {
+      "colors": [
+        "#FFE6A8",
+        "#FFC2A0"
+      ],
+      "lifeMs": 120,
+      "maxActive": 8,
+      "perFrame": 2,
+      "landingSparks": 4
+    },
+    "ambient": {
+      "colors": [
+        "#FFF6DF",
+        "#FFC9A6",
+        "#B9ECF2"
+      ],
+      "count": 12,
+      "alphaMax": 0.35,
+      "updateHz": 24,
+      "screens": [
+        "start"
+      ],
+      "inGame": 0
+    },
+    "hint": {
+      "color": "#FF7A3D",
+      "glow": "rgba(255,122,61,0.9)"
+    },
+    "dangerRed": "#FF6B6B"
+  },
+  "notes": "文件命名与默认/星夜一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认与星夜资产/键不变。8 徽记：circle 红→日出 sunrise / triangle 橙→热气球 hotair / square 黄→风筝 kite / star 绿→彩虹 rainbow / heart 粉→气球 balloon / diamond 紫→灯塔 lighthouse / hexagon 蓝→飞鸟 bird / cross 青→云朵 cloud（图案 id 与默认色相一一映射）。"
+}

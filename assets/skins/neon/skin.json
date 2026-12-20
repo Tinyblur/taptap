@@ -1,0 +1,279 @@
+{
+  "id": "neon",
+  "name": "霓虹",
+  "nameEn": "Neon",
+  "version": 1,
+  "tileMotifVersion": 1,
+  "motifSet": "neon-v1",
+  "type": "theme",
+  "basePath": "assets/skins/neon/",
+  "style": "霓虹高饱和发光/赛博（暗夜紫蓝牌面 + 品红/青双霓虹边 + 全息/像素/电路霓虹徽记；暗牌=暗夜紫沉色）",
+  "unlock": {
+    "themeId": "neon",
+    "condition": "单局达成五连消（a_combo5，常驻保底）",
+    "conditionDetail": "现有成就 a_combo5（单局五连消）确定性解锁；后续活动/限时变体储备须 owner 审核 + 法务复核 + 平台规则核查；以产品/owner 最终为准"
+  },
+  "logicalSize": {
+    "tile": [
+      72,
+      96
+    ],
+    "boardBg": [
+      710,
+      880
+    ]
+  },
+  "patternOrder": [
+    "circle",
+    "triangle",
+    "square",
+    "star",
+    "heart",
+    "diamond",
+    "hexagon",
+    "cross"
+  ],
+  "patterns": [
+    {
+      "id": "circle",
+      "shape": "circle",
+      "motif": "holo",
+      "motifName": "全息行星",
+      "motifNameEn": "Holo Planet",
+      "motifDesc": "球体 + 全息经纬网格 + 扫描亮线 + 倾斜轨道环（红/霓虹莓红）",
+      "colors": {
+        "bright": "#FF3D6B",
+        "highlight": "#FFC4D4",
+        "stroke": "#A81A48",
+        "dark": "#95345E"
+      },
+      "files": {
+        "bright": "pieces/tile_circle.png",
+        "dark": "pieces/tile_circle_dark.png"
+      }
+    },
+    {
+      "id": "triangle",
+      "shape": "triangle",
+      "motif": "bolt",
+      "motifName": "闪电",
+      "motifNameEn": "Lightning",
+      "motifDesc": "折线闪电主体 + 内亮面 + 两侧电弧火花（橙/霓虹橙）",
+      "colors": {
+        "bright": "#FF9E2C",
+        "highlight": "#FFE2B8",
+        "stroke": "#A8520A",
+        "dark": "#956340"
+      },
+      "files": {
+        "bright": "pieces/tile_triangle.png",
+        "dark": "pieces/tile_triangle_dark.png"
+      }
+    },
+    {
+      "id": "square",
+      "shape": "square",
+      "motif": "chip",
+      "motifName": "芯片",
+      "motifNameEn": "Chip",
+      "motifDesc": "切角芯片主体 + 四边 12 引脚 + 内框/核心 + 角部焊点（黄/霓虹黄）",
+      "colors": {
+        "bright": "#FFE83B",
+        "highlight": "#FFF8B0",
+        "stroke": "#A0800A",
+        "dark": "#958647"
+      },
+      "files": {
+        "bright": "pieces/tile_square.png",
+        "dark": "pieces/tile_square_dark.png"
+      }
+    },
+    {
+      "id": "star",
+      "shape": "star",
+      "motif": "pixelstar",
+      "motifName": "像素星",
+      "motifNameEn": "Pixel Star",
+      "motifDesc": "7×7 像素块拼出的五角星 + 中心亮块 + 漂浮像素点（绿/霓虹绿）",
+      "colors": {
+        "bright": "#4DFF8E",
+        "highlight": "#CCFFE4",
+        "stroke": "#128C4E",
+        "dark": "#40916F"
+      },
+      "files": {
+        "bright": "pieces/tile_star.png",
+        "dark": "pieces/tile_star_dark.png"
+      }
+    },
+    {
+      "id": "heart",
+      "shape": "heart",
+      "motif": "robot",
+      "motifName": "机器人",
+      "motifNameEn": "Robot",
+      "motifDesc": "方头机器人 + 天线球 + 双耳 + 发光眼 + 肩甲（粉/霓虹品红）",
+      "colors": {
+        "bright": "#FF4FD8",
+        "highlight": "#FFCAF6",
+        "stroke": "#961A84",
+        "dark": "#953D92"
+      },
+      "files": {
+        "bright": "pieces/tile_heart.png",
+        "dark": "pieces/tile_heart_dark.png"
+      }
+    },
+    {
+      "id": "diamond",
+      "shape": "diamond",
+      "motif": "crystal",
+      "motifName": "能量水晶",
+      "motifNameEn": "Energy Crystal",
+      "motifDesc": "六边棱柱主晶（亮暗切面）+ 能量折线 + 侧晶片（紫/霓虹紫）",
+      "colors": {
+        "bright": "#A56BFF",
+        "highlight": "#E4D4FF",
+        "stroke": "#562CB4",
+        "dark": "#6A4AA5"
+      },
+      "files": {
+        "bright": "pieces/tile_diamond.png",
+        "dark": "pieces/tile_diamond_dark.png"
+      }
+    },
+    {
+      "id": "hexagon",
+      "shape": "hexagon",
+      "motif": "tower",
+      "motifName": "信号塔",
+      "motifNameEn": "Signal Tower",
+      "motifDesc": "A 字桁架塔身 + 平台/天线 + 顶灯 + 左右三层信号弧（蓝/霓虹蓝）",
+      "colors": {
+        "bright": "#3D9BFF",
+        "highlight": "#C4ECFF",
+        "stroke": "#1650B4",
+        "dark": "#3861A5"
+      },
+      "files": {
+        "bright": "pieces/tile_hexagon.png",
+        "dark": "pieces/tile_hexagon_dark.png"
+      }
+    },
+    {
+      "id": "cross",
+      "shape": "cross",
+      "motif": "moon",
+      "motifName": "霓虹月",
+      "motifNameEn": "Neon Moon",
+      "motifDesc": "月牙（缺口朝右）+ 扫过的霓虹弧 + 小星/像素点（青/霓虹青）",
+      "colors": {
+        "bright": "#3DF5FF",
+        "highlight": "#D0FCFF",
+        "stroke": "#0A8498",
+        "dark": "#388CA5"
+      },
+      "files": {
+        "bright": "pieces/tile_cross.png",
+        "dark": "pieces/tile_cross_dark.png"
+      }
+    }
+  ],
+  "boardBg": {
+    "file": "backgrounds/board_bg.png",
+    "logicalSize": [
+      710,
+      880
+    ],
+    "rounded": 28,
+    "opaqueOutside": false
+  },
+  "vfx": {
+    "particles": {
+      "colors": [
+        "#3DF5FF",
+        "#FF4FD8",
+        "#FFE83B",
+        "#A56BFF",
+        "#F4F0FF"
+      ],
+      "images": [
+        "fx/particle_bolt.png",
+        "fx/particle_pixel.png",
+        "fx/particle_ring.png",
+        "fx/particle_spark.png"
+      ],
+      "perBurst": 12,
+      "perBurstCombo": 14,
+      "maxPerBurst": 16,
+      "lifeMs": 380,
+      "speed": [
+        140,
+        280
+      ],
+      "comboSpeedMul": 1.5
+    },
+    "burstRing": {
+      "colors": [
+        "#3DF5FF",
+        "#FF4FD8"
+      ],
+      "durationMs": 180,
+      "maxScale": 1.4,
+      "width": 5
+    },
+    "flashTint": "#EDE4FF",
+    "glowTint": "#9FF6FF",
+    "comboText": {
+      "fill": "#FFE83B",
+      "stroke": "#3A0A6E",
+      "strokeWidth": 6,
+      "fontSize": 48
+    },
+    "confetti": {
+      "colors": [
+        "#3DF5FF",
+        "#FF4FD8",
+        "#FFE83B",
+        "#A56BFF"
+      ],
+      "images": [
+        "fx/confetti_1.png",
+        "fx/confetti_2.png",
+        "fx/confetti_3.png",
+        "fx/confetti_4.png"
+      ],
+      "count": 60
+    },
+    "trail": {
+      "colors": [
+        "#3DF5FF",
+        "#FF4FD8"
+      ],
+      "lifeMs": 120,
+      "maxActive": 8,
+      "perFrame": 2,
+      "landingSparks": 4
+    },
+    "ambient": {
+      "colors": [
+        "#3DF5FF",
+        "#FF4FD8",
+        "#FFE83B"
+      ],
+      "count": 12,
+      "alphaMax": 0.35,
+      "updateHz": 24,
+      "screens": [
+        "start"
+      ],
+      "inGame": 0
+    },
+    "hint": {
+      "color": "#3DF5FF",
+      "glow": "rgba(61,245,255,0.9)"
+    },
+    "dangerRed": "#FF6B6B"
+  },
+  "notes": "文件命名与默认/星夜/晨曦/深海一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认/星夜/晨曦/深海资产与键不变。8 徽记：circle 红→全息行星 holo / triangle 橙→闪电 bolt / square 黄→芯片 chip / star 绿→像素星 pixelstar / heart 粉→机器人 robot / diamond 紫→能量水晶 crystal / hexagon 蓝→信号塔 tower / cross 青→霓虹月 moon（图案 id 与默认色相一一映射）。"
+}
