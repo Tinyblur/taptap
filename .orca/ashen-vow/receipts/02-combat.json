@@ -1,0 +1,2 @@
+dispatchId=ctx_ed1adf59f8a0 taskId=task_a730a1bc5f77 runId=run_f936565e8f0c state=ready agent=dsh model=bitto/deepseek-v4.1-flash mode=structured terminal=structworker_c9a7abf0-4058-4dc7-a2ad-d448b86459df workspace=312a21c1-7a43-40b1-8fc2-1960f11ee31e::/Users/tinyblur/orca/workspaces/taptap/合金弹头类游戏
+Next: Orca wakes you when workers report; end your turn when you're done.

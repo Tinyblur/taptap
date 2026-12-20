@@ -1,0 +1,254 @@
+{
+  "startedAt": "2026-12-20T15:09:07.717Z",
+  "node": "v24.22.0",
+  "results": [
+    {
+      "id": "POL-1",
+      "title": "配置与默认限额：180000ms、每祭坛 1 / 每 Boss 1 / 每局 2",
+      "checks": [
+        {
+          "name": "cooldownMs=180000",
+          "ok": true,
+          "detail": "180000"
+        },
+        {
+          "name": "limits={1,1,2}",
+          "ok": true,
+          "detail": "{\"perCheckpoint\":1,\"perBoss\":1,\"perRun\":2}"
+        },
+        {
+          "name": "CONFIG.ads 与任务一致",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "countdownText(179999)=03:00 / (180000)=03:00 / (60000)=01:00 / (59999)=01:00",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "status": "passed",
+      "error": null
+    },
+    {
+      "id": "POL-2",
+      "title": "180s 冷却边界：now=+1ms → cooldown 且 remainingMs∈(0,180000]；+179999 仍冷却；+180000 放行",
+      "checks": [
+        {
+          "name": "beginRequest 成功并写 lastRequestAt=t0",
+          "ok": true,
+          "detail": "{\"req\":{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\",\"requestAt\":1000000},\"st\":{\"lastRequestAt\":1000000,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "+1ms：reason=cooldown 且 remainingMs=179999",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":179999,\"message\":\"广告冷却中，还剩 03:00\"}"
+        },
+        {
+          "name": "remainingMs ∈ (0,180000] 且 message 含 03:00",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":179999,\"message\":\"广告冷却中，还剩 03:00\"}"
+        },
+        {
+          "name": "+179999ms：仍 cooldown，remainingMs=1",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":1,\"message\":\"广告冷却中，还剩 00:01\"}"
+        },
+        {
+          "name": "+180000ms：放行 ok=true",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        },
+        {
+          "name": "+180001ms：放行",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        }
+      ],
+      "status": "passed",
+      "error": null
+    },
+    {
+      "id": "POL-3",
+      "title": "次数限制：checkpoint_limit / boss_limit / run_limit 与优先级",
+      "checks": [
+        {
+          "name": "checkpointCycleRevives=1 → checkpoint_limit, remainingMs=0, 消息含祭坛周期",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}"
+        },
+        {
+          "name": "bossActive 且 bossReviveUsed=1（其他 0）→ boss_limit",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"boss_limit\",\"remainingMs\":0,\"message\":\"本场 Boss 战已使用过广告复活\"}"
+        },
+        {
+          "name": "非 Boss 战（bossActive=false）时 bossReviveUsed=1 不拦截",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        },
+        {
+          "name": "runRevives=2 → run_limit",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"run_limit\",\"remainingMs\":0,\"message\":\"本次旅程的广告复活次数已用完\"}"
+        },
+        {
+          "name": "全部命中时优先 checkpoint_limit（当前实现顺序，Boss 战复活同时 +checkpointCycleRevives 会导致 boss_limit 被遮蔽）",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"}"
+        },
+        {
+          "name": "checkpoint=0/boss=1/run=2 → 优先 boss_limit",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "run=2 且冷却中 → 优先 run_limit",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "status": "passed",
+      "error": null
+    },
+    {
+      "id": "POL-4",
+      "title": "beginRequest 原子性：次数不足时不写 lastRequestAt；失败/取消只计冷却不扣次数",
+      "checks": [
+        {
+          "name": "不满足条件时 beginRequest.ok=false 且 lastRequestAt 保持 0",
+          "ok": true,
+          "detail": "{\"bad\":{\"ok\":false,\"reason\":\"checkpoint_limit\",\"remainingMs\":0,\"message\":\"本祭坛周期已用于复活，可在祭坛休息后重置\"},\"st\":{\"lastRequestAt\":0,\"runRevives\":0,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "满足条件时 beginRequest.ok=true 并写 lastRequestAt",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "请求后失败/取消：仅冷却生效（cooldown），不扣 run/checkpoint/boss 次数",
+          "ok": true,
+          "detail": "{\"afterFail\":{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":179500,\"message\":\"广告冷却中，还剩 03:00\"},\"st2\":{\"lastRequestAt\":7000000,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}}"
+        },
+        {
+          "name": "冷却已过且从未成功：仍可再次请求（失败不占次数）",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        }
+      ],
+      "status": "passed",
+      "error": null
+    },
+    {
+      "id": "POL-5",
+      "title": "applyReviveSuccess：run+1、checkpointCycle+1、仅 Boss 战 bossReviveUsed+1",
+      "checks": [
+        {
+          "name": "普通战：run=1 cp=1 boss=0",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":0,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "Boss 战：run=2 cp=2 boss=1",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":0,\"runRevives\":2,\"checkpointCycleRevives\":2,\"bossReviveUsed\":1}"
+        },
+        {
+          "name": "Boss 战首次：bossReviveUsed=1；随后 canRequest → checkpoint_limit（因 cp=1）",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":0,\"runRevives\":1,\"checkpointCycleRevives\":1,\"bossReviveUsed\":1}"
+        }
+      ],
+      "status": "passed",
+      "error": null
+    },
+    {
+      "id": "POL-6",
+      "title": "守护余火（drop_protect）：需携带余火、不占复活配额、与复活共享 180s 冷却、applyDropProtectSuccess 不改计数",
+      "checks": [
+        {
+          "name": "携带余火 0 → no_souls",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"no_souls\",\"remainingMs\":0,\"message\":\"当前没有可守护的余火\"}"
+        },
+        {
+          "name": "携带 18 余火 → 可请求，lastRequestAt=now",
+          "ok": true,
+          "detail": null
+        },
+        {
+          "name": "applyDropProtectSuccess 不改变 run/checkpoint/boss 计数",
+          "ok": true,
+          "detail": "{\"lastRequestAt\":9000000,\"runRevives\":0,\"checkpointCycleRevives\":0,\"bossReviveUsed\":0}"
+        },
+        {
+          "name": "守护余火请求后：复活同样受共享 180s 冷却（cooldown）",
+          "ok": true,
+          "detail": "{\"ok\":false,\"reason\":\"cooldown\",\"remainingMs\":179000,\"message\":\"广告冷却中，还剩 02:59\"}"
+        },
+        {
+          "name": "复活配额用尽时仍可守护余火（不与复活配额共享次数）",
+          "ok": true,
+          "detail": "{\"ok\":true,\"reason\":null,\"remainingMs\":0,\"message\":\"\"}"
+        },
+        {
+          "name": "未知广告位 → unknown_placement",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "status": "passed",
+      "error": null
+    },
+    {
+      "id": "MOCK-1",
+      "title": "MockAdService（无 DOM 路径）：complete→onSuccess；fail→onFail；cancel→onCancel；unavailable→onFail(UNAVAILABLE)",
+      "checks": [
+        {
+          "name": "complete 结算 onSuccess 且 status=completed/simulated",
+          "ok": true,
+          "detail": "{\"kind\":\"success\",\"result\":{\"status\":\"completed\",\"placement\":\"revive\",\"provider\":\"mock\",\"simulated\":true}}"
+        },
+        {
+          "name": "结算后 active=false",
+          "ok": true,
+          "detail": "{\"provider\":\"mock\",\"mode\":\"complete\",\"active\":false}"
+        },
+        {
+          "name": "fail 结算 onFail 且 error.code=SIMULATED_FAIL",
+          "ok": true,
+          "detail": "{\"kind\":\"fail\",\"result\":{\"status\":\"failed\",\"placement\":\"revive\",\"provider\":\"mock\",\"error\":{\"code\":\"SIMULATED_FAIL\",\"message\":\"广告加载失败（本地模拟）\"}}}"
+        },
+        {
+          "name": "cancel 结算 onCancel 且 status=cancelled",
+          "ok": true,
+          "detail": "{\"kind\":\"cancel\",\"result\":{\"status\":\"cancelled\",\"placement\":\"drop_protect\",\"provider\":\"mock\",\"error\":{\"code\":\"SIMULATED_CANCEL\",\"message\":\"用户中途关闭了广告（本地模拟）\"}}}"
+        },
+        {
+          "name": "unavailable 结算 onFail 且 error.code=UNAVAILABLE",
+          "ok": true,
+          "detail": "{\"kind\":\"fail\",\"result\":{\"status\":\"failed\",\"placement\":\"revive\",\"provider\":\"mock\",\"error\":{\"code\":\"UNAVAILABLE\",\"message\":\"广告当前不可用\"}}}"
+        },
+        {
+          "name": "未知广告位结算 onFail UNKNOWN_PLACEMENT",
+          "ok": true,
+          "detail": "{\"kind\":\"fail\",\"result\":{\"status\":\"failed\",\"placement\":\"not_a_placement\",\"provider\":\"mock\",\"error\":{\"code\":\"UNKNOWN_PLACEMENT\",\"message\":\"不支持的广告位\"}}}"
+        },
+        {
+          "name": "isAvailable：complete/revive=true，not_a_placement=false",
+          "ok": true,
+          "detail": null
+        }
+      ],
+      "status": "passed",
+      "error": null
+    }
+  ],
+  "summary": {
+    "passed": 7,
+    "failed": 0,
+    "checksPassed": 37,
+    "checksFailed": 0
+  },
+  "finishedAt": "2026-12-20T15:09:07.758Z"
+}
