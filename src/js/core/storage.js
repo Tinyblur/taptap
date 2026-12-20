@@ -16,8 +16,10 @@
  *   ddx_ads      — 广告频控/计数（v1.2 R-405，只追加不迁移）：
  *                  {"v":1,"day":"YYYY-MM-DD","dayCount":0,"lastAt":0,"firstLaunchAt":0,"runCount":{"a":0,"b":0}}
  *                  仅计数/日期/时间戳，不存广告内容、不含个人信息、不上传；解析/容错由 core/ads.js 负责。
- *   ddx_privacy_consent — 隐私政策 v2 同意状态（v1.2 R-405 R2）："agreed"|"refused"|"withdrawn"；
- *                  缺失/非法=未决定；仅 "agreed" 才允许创建/请求/展示广告。
+ *   ddx_privacy_consent — 隐私政策 v2 同意记录（v1.2 R-405 R2）：
+ *                  {"version":"v2","choice":"agree"|"decline","at":<时间戳>}；
+ *                  仅 v2 正本 JSON 有效；旧原型字符串/缺失/非法/版本不符=未决定（不支持旧字符串兼容）；
+ *                  仅 choice==="agree" 才允许创建/请求/展示广告。
  * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily/ddx_achv/ddx_motion/ddx_ads/ddx_privacy_consent
  * 损坏/不可用同样静默降级。
  * 通过注入 storage 实现（浏览器默认 localStorage），便于在 Node 中单测。
@@ -39,7 +41,7 @@
   const KEY_ACHV = 'ddx_achv'; // v1.1 R-102 成就墙（只追加，不迁移/不覆盖旧 key）
   const KEY_MOTION = 'ddx_motion'; // v1.1 R-105 减少动效（"1" 默认完整动效 / "0" 减少动效）
   const KEY_ADS = 'ddx_ads'; // v1.2 R-405 广告频控/计数（仅计数/日期/时间戳）
-  const KEY_CONSENT = 'ddx_privacy_consent'; // v1.2 R-405 R2 隐私同意（agreed/refused/withdrawn）
+  const KEY_CONSENT = 'ddx_privacy_consent'; // v1.2 R-405 R2 隐私同意记录（v2 正本 JSON）
   const MAX_LEVEL = 10;
 
   function defaults() {
@@ -248,20 +250,19 @@
     }
 
     /**
-     * 读取隐私同意原始记录（UED v1.5 / 隐私政策 v2.0：{version:'v2',choice:'agree'|'decline',at}；
-     * 兼容旧值 'agreed'/'refused'/'withdrawn'）。缺失/损坏/不可用 → null（未决定）。
+     * 读取隐私同意记录（UED v1.5 / 隐私政策 v2.0 正本：恰好 {version:'v2',choice:'agree'|'decline',at}）。
+     * 旧原型字符串 'agreed'/'agree'/'refused'/'withdrawn'、缺失/损坏/版本不符/不可用 → null（未决定）。
      */
     function loadPrivacyConsent() {
       try {
         const raw = impl.getItem(KEY_CONSENT);
         if (!raw) return null;
-        if (raw === 'agreed') return { version: 'v2', choice: 'agree', at: 0 };
-        if (raw === 'refused' || raw === 'withdrawn') return { version: 'v2', choice: 'decline', at: 0 };
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return null;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        if (parsed.version !== 'v2') return null;
         if (parsed.choice !== 'agree' && parsed.choice !== 'decline') return null;
         return {
-          version: typeof parsed.version === 'string' ? parsed.version : 'v2',
+          version: 'v2',
           choice: parsed.choice,
           at: Number.isFinite(Number(parsed.at)) ? Math.floor(Number(parsed.at)) : 0,
         };
@@ -270,10 +271,10 @@
       }
     }
 
-    /** 写入隐私同意 JSON 记录（仅 v2 正本结构）；非法/未决定清除 key；返回写入记录或 null。 */
+    /** 写入隐私同意记录（仅 v2 正本结构；只接受 'agree'/'decline' 命令）；非法/未决定清除 key；返回写入记录或 null。 */
     function savePrivacyConsent(choice, at) {
       try {
-        const c = choice === 'agree' || choice === 'agreed' ? 'agree' : choice === 'decline' || choice === 'refused' || choice === 'withdrawn' ? 'decline' : null;
+        const c = choice === 'agree' ? 'agree' : choice === 'decline' ? 'decline' : null;
         if (!c) {
           if (impl.removeItem) impl.removeItem(KEY_CONSENT);
           else impl.setItem(KEY_CONSENT, '');

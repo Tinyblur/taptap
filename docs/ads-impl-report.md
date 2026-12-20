@@ -1,6 +1,6 @@
 # R-405 TapTap 激励视频广告（方案 A）实现交付材料（§四 / 法务复核与 QA 验收用）
 
-- 版本：实现交付 v1.0（2026-12-20）
+- 版本：实现交付 v1.0（2026-12-20）；收尾修订 v1.1（2026-12-20，QA P2 测试质量 + 法务非阻塞观察 2，见 §十一）
 - 负责人：H5 游戏研发
 - 同步基线：已合并 main（含 QA test-plan §12.7 AD-55~AD-62 与 `docs/ads-mock-acceptance.md`）
 - 分支：`Tinyblur/v11-ads`（独立分支开发，未合并 main、未发版/提审、未动活动/官方帖/内购）
@@ -60,7 +60,7 @@
 
 1. **无 tap / create 不可用**：实时 feature detect（`typeof window.tap?.createRewardedVideoAd === 'function'`，不缓存旧值、不缓存能力）；入口永久隐藏、无提示、0 create/load/show、v1/v1.1 行为完全一致。
 2. **离线（`navigator.onLine===false`）**：入口隐藏无提示；恢复在线且其余条件满足后自动恢复显示（每帧/每次查询实时判定），无异常提示。
-3. **未同意/拒绝/撤回隐私 v2**：不创建、不 load/show；全部广告入口隐藏；核心玩法完整可玩；撤回/拒绝即时生效（若已有实例则 dispose 并停止后续创建，重新同意后可再创建）；读取失败/隐私模式/存档损坏视为未决定。
+3. **未同意/拒绝/撤回隐私 v2**：不创建、不 load/show；全部广告入口隐藏；核心玩法完整可玩；撤回/拒绝即时生效（若已有实例则 dispose 并停止后续创建，重新同意后可再创建）；读取失败/隐私模式/存档损坏视为未决定。同意记录严格仅接受 `{version:'v2',choice:'agree'|'decline',at}` 正本 JSON；旧原型字符串 `'agreed'`/`'agree'`/`'refused'`/`'withdrawn'`、旧字段 `choice:'agreed'`、缺 version/版本不符均视为未决定（不支持旧字符串兼容）；线上 v1/v1.1 从未写入 `ddx_privacy_consent`，无存量影响；E2E/单测断言旧字符串被拒绝且 0 create/load/show。
 4. **tap 已注入但平台未开通/无广告位**：允许入口按条件显示；玩家主动点击并确认后 create/load/show 失败 → 3s 内失败降级 Toast「广告暂时不可用，请稍后再试」，不发奖、不扣次数/道具、不卡流程、不自动弹平台错误框；连续失败 2 次入口置灰冷却；不重试风暴（无自动重试）。
 5. **旧存档/损坏/隐私模式**：`ddx_ads` 缺失/非法/损坏/读取异常 → 默认值；旧存档只追加新 key，不覆盖 `ddx_progress/ddx_stars/ddx_sound/ddx_daily/ddx_achv/ddx_motion`；写入失败静默降级为内存态。
 6. **性能/启动**：广告单例仅在玩家主动点击且通过全部门禁后才首次创建（首启 60s/第 1 关/未同意前 0 创建）；渲染层仅在每帧对已用尽道具/失败面板做轻量状态判定，不引入资源/循环动画/网络请求；包体新增约 30KB 纯 JS。
@@ -72,7 +72,7 @@
 - **H5 游戏本体新增 fetch/XHR/WebSocket/beacon = 0**：广告请求、素材下载、曝光/点击/关闭上报均由 TapTap 宿主注入的 `window.tap` 广告组件（平台/Dirichlet 聚合）发起；游戏代码只调用 `window.tap.createRewardedVideoAd({})`、`load()`、`show()` 并监听 `onLoad/onError/onClose`，不引入外部 SDK/外链脚本/广告域名/adUnitId。
 - **H5 主流程请求**：仅本地静态资源（`/src/` 页面/脚本/本地关卡 JSON/`../assets/` 图片），无任何外网域名；`docs/privacy-policy-v2.md` 全文内嵌于本地 JS，不远程拉取。
 - **E2E 审计**：`window.fetch/XMLHttpRequest.open/WebSocket/sendBeacon` 包装计数全程 = 0；CDP `Network.requestWillBeSent` 无外网/非本地请求；E2E 另有既有请求审计断言；E2E 隐私政策逐字比对源已改为 `docs/privacy-policy-v2.md` 第一部分（AD-39/AD-61）。
-- **权限**：游戏代码不调用任何系统权限/设备信息 API（相机/麦克风/定位/通讯录/通知等）；宿主广告链路权限行为按平台文档与真机联调确认（R5，本环境无真机，标「未覆盖」）。
+- **权限**：游戏代码不调用任何系统权限/设备信息 API（相机/麦克风/定位/通讯录/通知等）；E2E（R-405 收尾修复 QA R-03）经 CDP `Page.addScriptToEvaluateOnNewDocument` 在页面脚本前真实包装 `navigator.geolocation.getCurrentPosition`、`navigator.mediaDevices.getUserMedia`、`navigator.mediaDevices.enumerateDevices`（如存在）、`Notification.requestPermission`：调用时置 `__ddxCalled=true` 并计数；断言完整广告流程 + 多次重载全程调用计数 = 0、`__ddxCalled` 均为 false，且断言至少包装了一个存在的 API、包装自检可置位（临时替换 `__ddxOriginal` 验证包装函数确会置位/计数后恢复，不触发真实权限 API）；宿主广告链路权限行为按平台文档与真机联调确认（R5，本环境无真机，标「未覆盖」）。
 - **加载/展示接口**：`tap.createRewardedVideoAd({})`（单例）→ `onLoad/onError/onClose` → `load()` → `show()`；不做 `adUnitId`/广告位选择/主动关闭（平台控制）。
 
 ---
@@ -82,7 +82,7 @@
 | key | 结构 | 用途 | 清理/降级 |
 |---|---|---|---|
 | `ddx_ads` | `{v:1, day:'YYYY-MM-DD', dayCount:0, lastAt:0, firstLaunchAt:0, runCount:{a:0,b:0}}` | 仅频控/计数：北京时间自然日、当日成功发奖次数、上次广告尝试终止时间、首次启动时间（首次写入不随刷新重置；旧玩家升级后首次启动视为首次记录；时钟回拨视为未满 60s）、本局 A/B 已用计数；不存广告内容、不存个人信息、不上传 | 清除浏览器数据/卸载即删除；损坏/缺失/隐私模式静默降级默认值；只追加不迁移旧 key；每次落盘仅 6 个规范字段 |
-| `ddx_privacy_consent` | `{version:'v2', choice:'agree'\|'decline', at:<时间戳>}` | 隐私政策 v2.0 同意状态（`choice==='agree' && version==='v2'` 才允许 create/load/show）；未设置/损坏/旧版本=未决定（下次启动再弹，0 广告）；拒绝/未决定/撤回均隐藏入口 | 仅本地保存；`saveConsent('undecided')`/清除即未决定；兼容旧原型字符串 `agreed/refused/withdrawn` 读取（写入统一为 v2 JSON） |
+| `ddx_privacy_consent` | `{version:'v2', choice:'agree'\|'decline', at:<时间戳>}` | 隐私政策 v2.0 同意记录（仅 `choice==='agree' && version==='v2'` 才允许 create/load/show）；未设置/损坏/旧版本/旧原型字符串=未决定（下次启动再弹，0 广告）；拒绝/未决定/撤回均隐藏入口 | 仅本地保存；`saveConsent('undecided')`/清除即未决定；**仅接受 v2 正本 JSON**（`normalizeConsent` 与 `Storage.loadPrivacyConsent` 同口径）；旧原型字符串 `'agreed'/'agree'/'refused'/'withdrawn'`、旧 `choice:'agreed'`、缺 `version` 均视为未决定（不再兼容）；线上 v1/v1.1 从未写入该键，无存量影响 |
 
 > 隐私政策 v2.0 第一部分已列出 `ddx_ads` 字段（day/dayCount/lastAt/firstLaunchAt/runCount）与 `ddx_privacy_consent` 本地键，与实际实现一致。
 
@@ -116,8 +116,8 @@
 
 ## 八、QA 测试与报告（本分支自测结果；QA 正式报告/真机证据待补）
 
-- 单测：`node tests/run.js` → **123 / 123 通过**（原 110 + R-405 核心 ads 13 项：dateKey、ddx_ads 容错/跨日、首启 60s 边界、每日≤4 仅成功+1、60s 间隔、每局 A/B 及重置、同意三态/撤回、隐藏条件、错误码归一、失败计数/冷却、文案逐字、storage 容错）。
-- E2E：`DDX_E2E_PORT=8135 DDX_E2E_DEBUG_PORT=9482 node tests/e2e/run-e2e.js` → **227 / 227 通过**（原 163 项 + 预置同意态回归检查 1 项 + R-405 专项 63 项；已对齐 QA test-plan §12.7 AD-55~AD-62 与 docs/ads-mock-acceptance.md；覆盖同意弹层三态/撤回/重新同意/未决定重弹、0 广告调用、首启 60s、第 1 关/未通关/每日/主界面隐藏、A/B 全分支、3s 真实超时、连续失败置灰/2004 冷却、每日/跨日/间隔、iOS 字符串与 Android 数字错误码、幂等/连点、加载遮罩/暂停计时/静音恢复、三视口、请求/权限审计、无页面 JS 错误）。
+- 单测：`node tests/run.js` → **123 / 123 通过**（原 110 + R-405 核心 ads 13 项：dateKey、ddx_ads 容错/跨日、首启 60s 边界、每日≤4 仅成功+1、60s 间隔、每局 A/B 及重置、同意三态/撤回、隐藏条件、错误码归一、失败计数/冷却、文案逐字、storage 容错；收尾修订扩展断言：仅 v2 JSON 同意、旧原型字符串一律拒绝、UTC+8 23:59:59→00:00:00 精确边界、仅 `{errno}`/未知码 9999）。
+- E2E：`DDX_E2E_PORT=8140 DDX_E2E_DEBUG_PORT=9486 node tests/e2e/run-e2e.js` → **251 / 251 通过**（原 163 项 + 预置同意态回归 1 项 + R-405 原专项 63 项 + 收尾补测/断言修复 24 项；`tests/e2e/ads-e2e.js` 由 `run-e2e.js` 主流程末尾调用，独立入口 `node tests/e2e/ads-e2e.js` 仅导出模块并正常退出；已对齐 QA test-plan §12.7 AD-55~AD-62 与 docs/ads-mock-acceptance.md；覆盖同意弹层三态/撤回/重新同意/未决定重弹、0 广告调用、首启 60s、第 1 关/未通关/每日/主界面隐藏、A/B 全分支、3s 真实超时（load + show 挂起）、连续失败置灰/2004/2005/仅 errno/未知码 9999 冷却、每日/跨日/UTC+8 精确跨日/间隔、iOS 字符串与 Android 数字错误码、幂等/连点、加载遮罩/暂停计时/静音恢复、三视口 + 21:9 + 桌面 letterbox、无 tap/离线真实 UI、旧存档/ddx_ads 损坏/隐私模式降级、真实通关 a_pure3/a_rescue、减少动效静态分支、请求/权限真实包装审计、无页面 JS 错误）。
 - 性能：`node tests/e2e/render-perf.js` → 渲染检查通过，第 10 关 168 牌持续交互平均 **57.6 FPS**（≥30 达标；基线 ~58fps 无显著回退）。
 - 真机/PC TapTap 宿主联调：**未覆盖**（平台未开通/无测试广告位/无真机），待 owner/运营开通后补测并留证（AD-42/43/51）。
 - 已知本地时间频控风险（R9）：每日上限按设备本地日期（北京时间计算）可被改设备时间绕过，作为无服务端本地频控可接受，不加技术；不崩溃/不破坏存档；上线后监控异常高频。
@@ -181,3 +181,34 @@ window.tap = {
 - 游戏内隐私弹层 v2 / 首启同意弹层全文均来自 `src/js/core/privacy-text.js` 的 `PRIVACY_V2_PARAGRAPHS`（32 行，与 `docs/privacy-policy-v2.md` 第一部分逐字一致；E2E 实时比对源为 `docs/privacy-policy-v2.md` 第一部分，并校验无「草案」）。
 - 标题两行：「隐私政策」+「v2.0（2026-12-20 生效）」；正文含广告服务条款、信息种类、共享/委托、个性化广告关闭指引（TapTap 客户端设置/客服）、撤回同意、未成年人条款、联系方式；底部隐私入口 v2 可滚动，按钮按 `ddx_privacy_consent.choice` 切换「撤回广告同意/关闭广告」↔「同意并开启广告」并即时生效。
 - 仅含广告版本启用 v2.0 文本/同意弹层；如后续产出无广告构建，需保留 v1 文本/v1 版式与不弹同意弹层（本分支为含广告版本）。
+
+
+---
+
+## 十一、R-405 收尾修订记录（QA P2 测试质量 + 法务非阻塞观察）
+
+- 触发依据：QA 独立验收报告（`qa-r405-ads`）R-03/R-04 与 §7 建议；法务复核非阻塞观察 2（收紧隐私同意校验，提审前处理）。
+- 改动范围：仅测试与核心同意解析/文档修订，不改奖励规则/UI 尺寸/冻结文案/关卡配置/资产，不合并 main、不发布/提审。
+- 1）修复权限断言恒真（QA R-03）：
+  - 旧断言检查从未设置的 `navigator.geolocation.getCurrentPosition.__ddxCalled` / `navigator.mediaDevices.__ddxCalled` / `Notification.requestPermission.__ddxCalled`，恒真无效。
+  - 现由 `tests/e2e/ads-e2e.js` 在完整广告流程开始/首次重载前经 CDP `Page.addScriptToEvaluateOnNewDocument` 注入包装（`__adPerm`）：真实包装 `getCurrentPosition` / `getUserMedia` / `enumerateDevices`（如存在）/ `Notification.requestPermission`，调用时置 `__ddxCalled=true` 并计数；后续所有页面重载自动生效。断言至少包装了一个存在的 API、无包装失败、完整广告流程 + 重载段全程调用计数=0 且 `__ddxCalled` 均 false；并执行包装自检（临时替换 `__ddxOriginal` 验证包装函数确会置位/计数后恢复计数，不触发真实浏览器权限 API），确认断言非恒真。
+  - 注释/文档同步：`docs/ads-impl-report.md` §四「权限」、§八。
+- 2）收紧隐私同意校验（法务复核非阻塞观察 2）：
+  - `src/js/core/ads.js` `normalizeConsent` 仅接受恰好 `{version:'v2', choice:'agree'|'decline'}`（或同内容 JSON 字符串）：`agree → agreed`、`decline → refused`；旧原型裸字符串 `'agreed'/'agree'/'refused'/'withdrawn'`、旧字段 `choice:'agreed'`、缺 `version`/版本不符（如 v3）、损坏/缺失一律 `undecided`（未决定/未同意）。
+  - `Storage.loadPrivacyConsent` / `savePrivacyConsent` 同步收紧（仅 v2 正本 JSON；写入命令仅 `'agree'/'decline'`，旧字符串清除 key）；`saveConsent` 写入命令保持 `'agree'/'decline'`（场景层调用）并拒绝旧字符串；`entryState` 的 `consent` 入参为 `loadConsent` 归一后的 canonical 状态，仅 `'agreed'` 放行。
+  - 线上 v1/v1.1 从未写入 `ddx_privacy_consent`，无存量迁移/兼容影响；单测与 E2E 中断言旧字符串兼容的用例已改为断言其被拒绝（`undecided`/需重新弹层）且 0 create/load/show；`docs/ads-impl-report.md` §三/§五同步说明。
+- 3）按 QA R-04 补测（回迁可 mock 的关键缺口）：
+  - 无 tap / 离线（`navigator.onLine=false`）真实 UI 流程：进入失败面板 620×840（无广告按钮/无广告文案、分享/回主页位置不变）、点击用尽道具回退普通提示、全程 0 create/load/show；离线恢复在线后入口实时恢复。
+  - `show()` 挂起 3s 真实墙钟超时（与既有 `load()` 挂起超时互补）：<3s 仍加载、~3.4s 失败降级 Toast/恢复音效与输入/不发奖/失败计数+1。
+  - 错误码：2005（iOS 字符串）、仅 `{errno:2005}`、仅 `{errno:1004}`（无填充首次不置灰）、未知错误码 9999（同局连续 2 次失败置灰冷却 30s）。
+  - 旧存档（仅 v1/v1.1 key）/ `ddx_ads` 损坏（`{{{broken-json`）+ 合法 v2 同意 / 完全禁止 localStorage 的隐私模式降级：启动不崩、旧 key 保留、仅追加 `ddx_ads` 6 字段、静默回落内存态、核心玩法可玩、0 广告调用。
+  - UTC+8 精确跨日：Date 平移至北京时间 2027-02-01 23:59:59 不重置，00:00:00 立即 day=2027-02-02/dayCount=0 并落盘。
+  - 真实通关路径：第 2 关零道具全触摸通关 → 3 星、`a_pure3` 写入 `ddx_achv`；A 广告挽救（移出）回对局后从当前槽/临时区状态继续全触摸通关 → `a_rescue` 写入 `ddx_achv`（真实引擎结算，非直接改 `status`）。
+  - 减少动效（`ddx_motion="0"`，重载）：`isMotionReduced=true`，广告确认弹窗与失败面板渲染 `ctx.scale` 恒 `(1,1)` 无缩放（静态分支）。
+  - 21:9 高屏（420×980）与桌面 letterbox（1440×900）：布局 portrait/letterbox 正确，失败面板 620×980 广告按钮/分享/回主页、同意/隐私弹层均在逻辑画布内，广告命中点落在视口内。
+  - 测试结果：单测 123/123、E2E 251/251、render-perf 通过（57.6 FPS），无页面 JS 错误。
+- 仍未覆盖/未在本轮处理（不得宣称通过）：
+  - 真机/PC TapTap 宿主联调、平台 `status=active`、正式广告位提审、真实权限/广告画面/关闭热区/真实错误码/无填充/未成年人能力/聚合名单/协议与数据出境等外部与真机证据（平台仍 `NOT_ENABLED`，见 §六/QA §4）。
+  - QA F-01（AD-01 `createRewardedVideoAd` 函数体抛错时入口可见且 create=1）属产品/QA 口径待确认项，本轮未改奖励/能力探测逻辑。
+  - QA R-01（关闭瞬间离线仍本地发奖）/R-02（在途断网依赖 3s 超时或平台错误）属产品口径确认项，本轮未改行为。
+  - 本轮未新增：B 入口四态像素级颜色/徽标几何、隐私弹层滚动到底、同意拒绝提示约 2.85s 时长的逐段时间断言、`create` 抛错降级 E2E（均由 QA 独立脚本覆盖；如需纳入仓库可后续补充）。

@@ -898,6 +898,7 @@ __register('ads dateKey：UTC+8 北京时间自然日，与 daily.js 一致（�
   ];
   for (const t of samples) assert.strictEqual(Ads.dateKey(t), Daily.dateKey(t));
   assert.strictEqual(Ads.dateKey(Date.parse('2026-12-20T15:59:59Z')), '2026-12-20');
+  assert.strictEqual(Ads.dateKey(Date.parse('2026-12-20T15:59:59.999Z')), '2026-12-20');
   assert.strictEqual(Ads.dateKey(Date.parse('2026-12-20T16:00:00Z')), '2026-12-21');
 });
 
@@ -934,7 +935,11 @@ __register('ads 跨日重置（北京时间）：day 变化 → dayCount=0；las
   const data = { v: 1, day: '2026-12-20', dayCount: 4, lastAt: 123, firstLaunchAt: 100, runCount: { a: 1, b: 1 } };
   const same = Ads.rolloverDay(data, t);
   assert.strictEqual(same.dayCount, 4);
-  const next = Ads.rolloverDay(data, Date.parse('2026-12-20T16:00:00Z')); // 北京 12-21 00:00
+  // 北京时间 23:59:59（UTC 15:59:59）不跨日，dayCount 保持
+  const sameEnd = Ads.rolloverDay(data, Date.parse('2026-12-20T15:59:59Z'));
+  assert.strictEqual(sameEnd.day, '2026-12-20');
+  assert.strictEqual(sameEnd.dayCount, 4);
+  const next = Ads.rolloverDay(data, Date.parse('2026-12-20T16:00:00Z')); // 北京 12-21 00:00:00 精确跨日
   assert.strictEqual(next.day, '2026-12-21');
   assert.strictEqual(next.dayCount, 0);
   assert.strictEqual(next.lastAt, 123);
@@ -1042,12 +1047,41 @@ __register('ads 隐私同意三态 + 撤回：未决定/拒绝/撤回隐藏；�
   assert.deepStrictEqual(JSON.parse(st.getItem('ddx_privacy_consent')), { version: 'v2', choice: 'decline', at: now + 1 });
   assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'hidden');
   assert.strictEqual(Ads.needsConsentPrompt(st), false);
-  // 旧字符串兼容
-  st.setItem('ddx_privacy_consent', 'agreed');
+  // v2 正本 JSON 读取（含已 JSON.stringify 字符串）：agree→agreed / decline→refused
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: 7 }));
   assert.strictEqual(Ads.loadConsent(st), 'agreed');
-  st.setItem('ddx_privacy_consent', 'withdrawn');
+  assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'active');
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 8 }));
   assert.strictEqual(Ads.loadConsent(st), 'refused');
   assert.strictEqual(Ads.needsConsentPrompt(st), false);
+  assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'hidden');
+  // 收紧校验：旧原型字符串/旧 choice/缺 version/非对象一律视为未决定（不再兼容）
+  for (const legacy of ['agreed', 'agree', 'refused', 'decline', 'declined', 'withdrawn']) {
+    st.setItem('ddx_privacy_consent', legacy);
+    assert.strictEqual(Ads.normalizeConsent(legacy), 'undecided', '旧原型字符串应拒绝: ' + legacy);
+    assert.strictEqual(Ads.loadConsent(st), 'undecided', '旧原型字符串应未决定: ' + legacy);
+    assert.strictEqual(Ads.needsConsentPrompt(st), true);
+    assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).reason, Ads.REASONS.NO_CONSENT);
+  }
+  for (const bad of [
+    { choice: 'agree', at: 1 },
+    { version: 'v1', choice: 'agree', at: 1 },
+    { version: 'v2', choice: 'agreed', at: 1 },
+    { version: 'v2', choice: 'refused', at: 1 },
+    { version: 'v2', choice: 'withdrawn', at: 1 },
+  ]) {
+    st.setItem('ddx_privacy_consent', JSON.stringify(bad));
+    assert.strictEqual(Ads.loadConsent(st), 'undecided', '非 v2/{agree,decline} 应未决定: ' + JSON.stringify(bad));
+    assert.strictEqual(Ads.needsConsentPrompt(st), true);
+  }
+  // 写入命令仅接受 'agree'/'decline'（或 v2 对象）；旧字符串 'agreed' 作为写入值同样拒绝并清除 key
+  Ads.saveConsent(st, 'agreed');
+  assert.strictEqual(st.getItem('ddx_privacy_consent'), null);
+  assert.strictEqual(Ads.loadConsent(st), 'undecided');
+  Ads.saveConsent(st, { version: 'v2', choice: 'agree', at: 99 }, now);
+  assert.strictEqual(Ads.loadConsent(st), 'agreed');
+  Ads.saveConsent(st, { version: 'v3', choice: 'agree', at: 99 }, now);
+  assert.strictEqual(st.getItem('ddx_privacy_consent'), null);
   // 版本升级/损坏 → 未决定需重新弹窗
   st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v3', choice: 'agree', at: 1 }));
   assert.strictEqual(Ads.loadConsent(st), 'undecided');
@@ -1093,6 +1127,9 @@ __register('ads 错误码归一：iOS 字符串 / Android {errno:-1,errCode} / 2
   assert.strictEqual(Ads.normalizeErrorCode({ errCode: 2005 }), 2005);
   assert.strictEqual(Ads.normalizeErrorCode({ errno: -1, errCode: 2004 }), 2004);
   assert.strictEqual(Ads.normalizeErrorCode({ errno: -1 }), -1);
+  assert.strictEqual(Ads.normalizeErrorCode({ errno: 2005 }), 2005, '仅 errno（无 errCode）');
+  assert.strictEqual(Ads.normalizeErrorCode({ errno: 1004 }), 1004, '仅 errno（无 errCode）');
+  assert.strictEqual(Ads.normalizeErrorCode({ errCode: 9999 }), 9999, '未知错误码');
   assert.strictEqual(Ads.normalizeErrorCode('1004'), 1004);
   assert.ok(Number.isNaN(Ads.normalizeErrorCode(null)));
   assert.ok(Number.isNaN(Ads.normalizeErrorCode({})));
@@ -1100,9 +1137,13 @@ __register('ads 错误码归一：iOS 字符串 / Android {errno:-1,errCode} / 2
   assert.strictEqual(Ads.isNoFillCode('1004'), true);
   assert.strictEqual(Ads.isFrequencyErrorCode(2004), true);
   assert.strictEqual(Ads.isFrequencyErrorCode(2005), true);
+  assert.strictEqual(Ads.isFrequencyErrorCode(9999), false);
   assert.strictEqual(Ads.isFrequencyErrorCode(1004), false);
   assert.deepStrictEqual(Ads.classifyError({ errCode: '2004' }), { code: 2004, noFill: false, frequency: true, other: false });
+  assert.deepStrictEqual(Ads.classifyError({ errno: 2005 }), { code: 2005, noFill: false, frequency: true, other: false });
+  assert.deepStrictEqual(Ads.classifyError({ errno: 1004 }), { code: 1004, noFill: true, frequency: false, other: false });
   assert.deepStrictEqual(Ads.classifyError({ errno: -1, errCode: 1004 }), { code: 1004, noFill: true, frequency: false, other: false });
+  assert.deepStrictEqual(Ads.classifyError({ errCode: 9999 }), { code: 9999, noFill: false, frequency: false, other: true });
 });
 
 __register('ads 失败计数/冷却：连续 2 次失败置灰冷却 30s（与 60s 间隔取大）；2004/2005 首次即冷却；成功/新局重置', () => {
@@ -1149,6 +1190,27 @@ __register('ads 失败计数/冷却：连续 2 次失败置灰冷却 30s（与 6
     Ads.entryState(r2.data, 'agreed', Object.assign({}, AD_CTX, { slot: 'b', now: t0 + 1000, runtime: r2.runtime })).state,
     'grey'
   );
+  // 仅 {errno:2005}（无 errCode）同样识别为平台频控，首次即置灰
+  const r2b = Ads.applyResult(readyAds(t0), Ads.defaultRuntime(), { slot: 'b', outcome: 'failed', now: t0, error: { errno: 2005 } });
+  assert.strictEqual(r2b.runtime.failure.b, 1);
+  assert.strictEqual(r2b.runtime.lastErrorCode, 2005);
+  assert.strictEqual(r2b.runtime.cooldownUntil.b, t0 + Ads.COOLDOWN_MS);
+  // 未知错误码 9999：首次不置灰（按 60s 间隔隐藏），同局连续 2 次失败后置灰冷却 30s
+  const u1 = Ads.applyResult(readyAds(t0), Ads.defaultRuntime(), { slot: 'b', outcome: 'failed', now: t0, error: { errCode: 9999 } });
+  assert.strictEqual(u1.runtime.failure.b, 1);
+  assert.strictEqual(u1.runtime.lastErrorCode, 9999);
+  assert.strictEqual(u1.runtime.cooldownUntil.b, 0);
+  assert.strictEqual(
+    Ads.entryState(u1.data, 'agreed', Object.assign({}, AD_CTX, { slot: 'b', now: t0 + 1000, runtime: u1.runtime })).reason,
+    Ads.REASONS.INTERVAL
+  );
+  const u2 = Ads.applyResult(u1.data, u1.runtime, { slot: 'b', outcome: 'failed', now: t0 + 60000, error: { errCode: 9999 } });
+  assert.strictEqual(u2.runtime.failure.b, 2);
+  assert.strictEqual(u2.runtime.cooldownUntil.b, t0 + 90000);
+  assert.strictEqual(
+    Ads.entryState(u2.data, 'agreed', Object.assign({}, AD_CTX, { slot: 'b', now: t0 + 60001, runtime: u2.runtime })).state,
+    'grey'
+  );
   // 中途关闭不增加失败计数（也不重置已有失败计数）
   const c = Ads.applyResult(r.data, r.runtime, { slot: 'a', outcome: 'cancelled', now: t1 + 70000 });
   assert.strictEqual(c.runtime.failure.a, 0);
@@ -1191,8 +1253,20 @@ __register('storage 新增 key：ddx_ads / ddx_privacy_consent 容错读写、�
   const rec = S.savePrivacyConsent('agree', 12345);
   assert.deepStrictEqual(rec, { version: 'v2', choice: 'agree', at: 12345 });
   assert.deepStrictEqual(S.loadPrivacyConsent(), { version: 'v2', choice: 'agree', at: 12345 });
-  st.setItem('ddx_privacy_consent', 'agreed'); // 兼容旧值
-  assert.strictEqual(S.loadPrivacyConsent().choice, 'agree');
+  // 收紧：旧原型字符串不再兼容（视为未决定）；仅 v2 正本 JSON 有效
+  st.setItem('ddx_privacy_consent', 'agreed');
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  st.setItem('ddx_privacy_consent', 'withdrawn');
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v3', choice: 'agree', at: 1 }));
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agreed', at: 1 }));
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  // 写入仅接受 'agree'/'decline'；旧字符串 'agreed' 清除 key 并返回 null
+  assert.strictEqual(S.savePrivacyConsent('agreed', 1), null);
+  assert.strictEqual(S.loadPrivacyConsent(), null);
+  const rec2 = S.savePrivacyConsent('agree', 12346);
+  assert.deepStrictEqual(rec2, { version: 'v2', choice: 'agree', at: 12346 });
   S.savePrivacyConsent('decline');
   assert.strictEqual(S.loadPrivacyConsent().choice, 'decline');
   S.savePrivacyConsent(null);

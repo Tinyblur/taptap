@@ -4,7 +4,8 @@
  * 本模块只做纯计算与本地计数，不触碰 DOM、不发起任何网络请求、不调用宿主 tap：
  *   - dateKey(now)：北京时间（UTC+8）自然日 YYYY-MM-DD，与 core/daily.js 同口径；
  *   - ddx_ads 默认/解析/容错/跨日重置；
- *   - 隐私同意状态解析（ddx_privacy_consent：'agreed'|'refused'|'withdrawn'；缺失/非法=未决定）；
+ *   - 隐私同意状态解析（ddx_privacy_consent 仅接受 v2 正本 JSON：{version:'v2',choice:'agree'|'decline',at}；
+ *     旧原型字符串/缺失/非法/版本不符一律视为未决定）；
  *   - 频控与显隐判定：首启 60s、第 1 关/未通关第 1 关、仅普通关、每日 ≤4（仅成功发奖 +1）、
  *     每次尝试终止更新 lastAt → 间隔 ≥60s、每局 A≤1/B≤1、连续失败 2 次/平台频控 2004/2005
  *     置灰冷却 30s；
@@ -182,9 +183,13 @@
   }
 
   /**
-   * 隐私同意状态归一（兼容 UED v1.5/隐私政策 v2.0 JSON 结构与旧字符串）：
-   *   合法正本：{version:'v2', choice:'agree'|'decline', at:ts}（也接受已 JSON.stringify 的字符串）
-   *   兼容旧测试/原型：'agreed' → agreed；'refused'/'withdrawn' → refused；缺失/非法/版本不符 → undecided。
+   * 隐私同意状态归一（仅 UED v1.5/隐私政策 v2.0 正本 JSON 结构）：
+   *   合法正本：恰好 {version:'v2', choice:'agree'|'decline', at:ts}（也接受已 JSON.stringify 的字符串）
+   *   - version==='v2' && choice==='agree' → agreed；
+   *   - version==='v2' && choice==='decline' → refused；
+   *   - 旧原型字符串 'agreed'/'agree'/'refused'/'withdrawn'、choice:'agreed' 等旧字段、
+   *     version 缺省/不符（如 v3）、损坏/缺失 → 一律 undecided（未决定/未同意）。
+   *   线上 v1/v1.1 从未写入 ddx_privacy_consent，无存量兼容影响。
    * 返回 canonical：'agreed' | 'refused' | 'undecided'。
    */
   function normalizeConsent(v) {
@@ -192,10 +197,7 @@
     let rec = v;
     if (typeof v === 'string') {
       const str = v.trim();
-      if (str === 'agreed' || str === 'agree') return CONSENT_AGREED;
-      if (str === 'refused' || str === 'decline' || str === 'declined' || str === 'withdrawn') {
-        return CONSENT_REFUSED;
-      }
+      // 仅接受 v2 JSON 正本；旧原型裸字符串（'agreed'/'agree'/'refused'/'withdrawn'）不再兼容。
       if (str.charAt(0) !== '{') return CONSENT_UNDECIDED;
       try {
         rec = JSON.parse(str);
@@ -203,16 +205,10 @@
         return CONSENT_UNDECIDED;
       }
     }
-    if (!rec || typeof rec !== 'object') return CONSENT_UNDECIDED;
-    const choice = rec.choice;
-    if (choice === 'agree' || choice === 'agreed') {
-      // 隐私政策 v2 正本要求 version==='v2' 才视为当前版本同意；缺省 version 视为非法/未决定，
-      // 版本升级（如 v3）后旧同意不再有效 → 重新弹窗。
-      return rec.version === 'v2' ? CONSENT_AGREED : CONSENT_UNDECIDED;
-    }
-    if (choice === 'decline' || choice === 'declined' || choice === 'refused' || choice === 'withdrawn') {
-      return rec.version === 'v2' ? CONSENT_REFUSED : CONSENT_UNDECIDED;
-    }
+    if (!rec || typeof rec !== 'object' || Array.isArray(rec)) return CONSENT_UNDECIDED;
+    if (rec.version !== 'v2') return CONSENT_UNDECIDED;
+    if (rec.choice === 'agree') return CONSENT_AGREED;
+    if (rec.choice === 'decline') return CONSENT_REFUSED;
     return CONSENT_UNDECIDED;
   }
 
@@ -261,11 +257,14 @@
   /**
    * 写入隐私同意状态（UED v1.5/隐私政策 v2.0 正本 JSON 结构）：
    *   {version:'v2', choice:'agree'|'decline', at:<时间戳>}
-   * 接受 'agree'/'agreed'/'refused'/'decline'/'withdrawn'；undecided/非法清除 key。
+   * 写入命令接受 'agree'/'decline'（及 v2 正本对象/JSON）；'undecided'/旧原型字符串/非法清除 key。
    * 返回 canonical 'agreed'|'refused'|'undecided'。
    */
   function saveConsent(storage, v, now) {
-    const c = normalizeConsent(v === 'agree' ? CONSENT_AGREED : v === 'decline' ? CONSENT_REFUSED : v);
+    let c = CONSENT_UNDECIDED;
+    if (v === 'agree') c = CONSENT_AGREED;
+    else if (v === 'decline') c = CONSENT_REFUSED;
+    else if (v !== 'undecided') c = normalizeConsent(v);
     try {
       if (!storage) return c;
       if (c === CONSENT_UNDECIDED) {
@@ -402,7 +401,7 @@
    *     30s 冷却与 60s 间隔的较大值）优先显示置灰态。
    *
    * @param {object} prevData ddx_ads 原始/已解析对象
-   * @param {string} consent 'agreed'|'refused'|'withdrawn'|其他=未决定
+   * @param {string} consent canonical 状态（loadConsent 结果）：仅 'agreed' 允许广告；其余=未同意
    * @param {object} opts { slot:'a'|'b', now, capability:boolean, online:boolean, mode:'level'|'daily'|'endless',
    *                        levelId, clearedFirst:boolean, runtime }
    */
@@ -426,7 +425,9 @@
 
     if (opts.capability !== true) return hide(REASONS.NO_CAPABILITY);
     if (opts.online === false) return hide(REASONS.OFFLINE);
-    if (normalizeConsent(consent) !== CONSENT_AGREED) return hide(REASONS.NO_CONSENT);
+    // consent 为 loadConsent 归一后的 canonical 状态（'agreed'|'refused'|'undecided'）；
+    // 旧原型字符串已由 normalizeConsent 拒绝，不会到达此处的 agreed。
+    if (consent !== CONSENT_AGREED) return hide(REASONS.NO_CONSENT);
     if (!firstLaunchReady(data, now)) return hide(REASONS.FIRST_LAUNCH);
     if (opts.mode !== undefined && opts.mode !== null && opts.mode !== 'level') {
       return hide(REASONS.NOT_NORMAL_LEVEL);

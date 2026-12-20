@@ -94,6 +94,205 @@ const NET_AUDIT_INSTALL = `(() => {
   return true;
 })()`;
 
+// R-405 收尾（QA R-03）：权限/设备信息 API 真实包装（经 Page.addScriptToEvaluateOnNewDocument 在页面脚本前注入）。
+// 包装 navigator.geolocation.getCurrentPosition / navigator.mediaDevices.getUserMedia /
+// navigator.mediaDevices.enumerateDevices（如存在）/ Notification.requestPermission；
+// 调用时置 __ddxCalled=true 并计数；audit.runSelfTest() 用临时替换 __ddxOriginal 的方式自检包装会置位
+// （不触发真实浏览器权限 API），自检后恢复计数与标志。
+const PERM_AUDIT_INIT = `(() => {
+  const audit = {
+    counts: { geo: 0, gum: 0, enumDevices: 0, notify: 0 },
+    wrapped: [],
+    failed: [],
+    targets: {},
+  };
+  function wrap(obj, prop, name) {
+    try {
+      if (!obj || typeof obj[prop] !== 'function') return;
+      const orig = obj[prop];
+      if (orig.__ddxPermWrapped) {
+        audit.wrapped.push(name);
+        audit.targets[name] = { obj: obj, prop: prop, fn: orig };
+        return;
+      }
+      const wrapped = function () {
+        wrapped.__ddxCalled = true;
+        audit.counts[name] = (audit.counts[name] || 0) + 1;
+        return wrapped.__ddxOriginal.apply(this, arguments);
+      };
+      wrapped.__ddxCalled = false;
+      wrapped.__ddxPermWrapped = true;
+      wrapped.__ddxOriginal = orig;
+      let installed = false;
+      try {
+        obj[prop] = wrapped;
+        installed = obj[prop] === wrapped;
+      } catch (e) {}
+      if (!installed) {
+        try {
+          Object.defineProperty(obj, prop, { value: wrapped, configurable: true, writable: true });
+          installed = obj[prop] === wrapped;
+        } catch (e) {}
+      }
+      if (installed) {
+        audit.wrapped.push(name);
+        audit.targets[name] = { obj: obj, prop: prop, fn: wrapped };
+      } else {
+        audit.failed.push(name);
+      }
+    } catch (e) {
+      audit.failed.push(name);
+    }
+  }
+  wrap(navigator.geolocation, 'getCurrentPosition', 'geo');
+  if (navigator.mediaDevices) {
+    wrap(navigator.mediaDevices, 'getUserMedia', 'gum');
+    wrap(navigator.mediaDevices, 'enumerateDevices', 'enumDevices');
+  }
+  if (window.Notification) wrap(Notification, 'requestPermission', 'notify');
+  audit.runSelfTest = function () {
+    const names = audit.wrapped.slice();
+    if (!names.length) return { ok: false, names: [] };
+    const saved = {};
+    for (const n of names) saved[n] = audit.counts[n] || 0;
+    let ok = true;
+    for (const n of names) {
+      const t = audit.targets[n];
+      const fn = t.fn;
+      const orig = fn.__ddxOriginal;
+      fn.__ddxOriginal = function () {
+        return 'probe';
+      };
+      let ret;
+      try {
+        ret = fn.call(t.obj, 'probe');
+      } catch (e) {
+        ret = 'threw';
+      }
+      fn.__ddxOriginal = orig;
+      if (ret !== 'probe' || fn.__ddxCalled !== true || audit.counts[n] !== saved[n] + 1) ok = false;
+    }
+    for (const n of names) {
+      audit.counts[n] = saved[n];
+      audit.targets[n].fn.__ddxCalled = false;
+    }
+    return { ok: ok, names: names };
+  };
+  window.__adPerm = audit;
+  return true;
+})()`;
+
+// R-405 收尾（QA R-04）：从当前局真实状态（含卡槽/临时区/已消除/遮挡）贪心求解可通关动作序列。
+// 返回 { won, seed, moves:[{id, kind:'pile'|'temp'}] }；配合真实触摸回放验证 a_pure3 / a_rescue。
+const WIN_FROM_STATE = `(maxSeeds) => {
+  const D = window.DDX;
+  const g = window.__ddx.game;
+  const Occ = D.Occlusion;
+  const pile = g.tiles.filter((t) => t.state === 'pile');
+  const tempInit = g.temp.slice();
+  const slotTypesInit = g.slot.tiles.map((t) => t.type);
+  function sim(seed) {
+    const rng = D.Rng.makeRng(seed);
+    const n = pile.length;
+    const covers = new Array(n);
+    for (let i = 0; i < n; i++) covers[i] = [];
+    const coveredCount = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        if (pile[i].layer > pile[j].layer && Occ.rectsIntersect(pile[i], pile[j])) {
+          covers[i].push(j);
+          coveredCount[j]++;
+        }
+      }
+    }
+    const inPlay = new Uint8Array(n).fill(1);
+    const clickableCount = Object.create(null);
+    for (let i = 0; i < n; i++) {
+      if (coveredCount[i] === 0) {
+        const t = pile[i].type;
+        clickableCount[t] = (clickableCount[t] || 0) + 1;
+      }
+    }
+    const slotCount = Object.create(null);
+    let slotTotal = 0;
+    for (const t of slotTypesInit) {
+      slotCount[t] = (slotCount[t] || 0) + 1;
+      slotTotal++;
+    }
+    const tempLeft = tempInit.map((t) => ({ id: t.id, type: t.type }));
+    const moves = [];
+    let remaining = n + tempLeft.length;
+    while (remaining > 0) {
+      let bestScore = -1;
+      let best = [];
+      for (let i = 0; i < n; i++) {
+        if (!inPlay[i] || coveredCount[i] !== 0) continue;
+        const type = pile[i].type;
+        const sc = slotCount[type] || 0;
+        let score = clickableCount[type] || 0;
+        if (sc >= 2) score += 1000;
+        else if (sc === 1) score += 100;
+        if (score > bestScore) {
+          bestScore = score;
+          best = [{ id: pile[i].id, kind: 'pile' }];
+        } else if (score === bestScore) best.push({ id: pile[i].id, kind: 'pile' });
+      }
+      for (let k = 0; k < tempLeft.length; k++) {
+        const type = tempLeft[k].type;
+        const sc = slotCount[type] || 0;
+        let score = 1;
+        if (sc >= 2) score += 1000;
+        else if (sc === 1) score += 100;
+        if (score > bestScore) {
+          bestScore = score;
+          best = [{ id: tempLeft[k].id, kind: 'temp' }];
+        } else if (score === bestScore) best.push({ id: tempLeft[k].id, kind: 'temp' });
+      }
+      if (!best.length) return null;
+      const pick = best.length === 1 ? best[0] : best[Math.floor(rng.next() * best.length)];
+      let type;
+      if (pick.kind === 'pile') {
+        let idx = -1;
+        for (let i = 0; i < n; i++) if (pile[i].id === pick.id) { idx = i; break; }
+        if (idx < 0) return null;
+        inPlay[idx] = 0;
+        type = pile[idx].type;
+        clickableCount[type] = (clickableCount[type] || 1) - 1;
+        for (const j of covers[idx]) {
+          coveredCount[j]--;
+          if (coveredCount[j] === 0) {
+            const tj = pile[j].type;
+            clickableCount[tj] = (clickableCount[tj] || 0) + 1;
+          }
+        }
+      } else {
+        let idx = -1;
+        for (let k = 0; k < tempLeft.length; k++) if (tempLeft[k].id === pick.id) { idx = k; break; }
+        if (idx < 0) return null;
+        type = tempLeft[idx].type;
+        tempLeft.splice(idx, 1);
+      }
+      moves.push(pick);
+      remaining--;
+      slotCount[type] = (slotCount[type] || 0) + 1;
+      slotTotal++;
+      if (slotCount[type] >= 3) {
+        slotCount[type] = 0;
+        slotTotal -= 3;
+      }
+      if (slotTotal >= 7) return null;
+    }
+    return slotTotal === 0 ? moves : null;
+  }
+  const max = maxSeeds || 24;
+  for (let s = 1; s <= max; s++) {
+    const moves = sim(s * 7919 + 17);
+    if (moves) return { won: true, seed: s, moves: moves };
+  }
+  return { won: false };
+}`;
+
 const LABELS = {
   out: '看视频广告 · 用移出挽救（本局剩 1 次）',
   undo: '看视频广告 · 用撤销挽救（本局剩 1 次）',
@@ -186,6 +385,48 @@ async function runAdsSuite(ctx) {
   const clearTexts = async () => cdp.eval('window.__fillTexts = window.__fillTexts || []').then(() => cdp.eval('window.__fillTexts.length = 0'));
   const hasText = async (s) => (await texts()).includes(s);
 
+  // R-405 收尾（QA R-03）：权限包装审计辅助——读取当前文档注入的 __adPerm 包装计数/标志/自检结果。
+  const permSnapshot = async () =>
+    cdp.eval(`(() => {
+      const A = window.__adPerm || null;
+      const existing = {};
+      const chk = (name, obj, prop) => {
+        if (obj && typeof obj[prop] === 'function') {
+          existing[name] = { wrapped: !!obj[prop].__ddxPermWrapped, called: !!obj[prop].__ddxCalled };
+        }
+      };
+      chk('geo', navigator.geolocation, 'getCurrentPosition');
+      if (navigator.mediaDevices) {
+        chk('gum', navigator.mediaDevices, 'getUserMedia');
+        chk('enumDevices', navigator.mediaDevices, 'enumerateDevices');
+      }
+      chk('notify', window.Notification, 'requestPermission');
+      return {
+        available: !!A,
+        counts: A ? A.counts : null,
+        wrapped: A ? A.wrapped.slice() : [],
+        failed: A ? A.failed.slice() : [],
+        existing: existing,
+      };
+    })()`);
+  const checkPermAudit = async (label) => {
+    const snap = await permSnapshot();
+    const countsZero = !!snap.counts && Object.keys(snap.counts).every((k) => snap.counts[k] === 0);
+    const existingOk = Object.keys(snap.existing).every((k) => snap.existing[k].wrapped && !snap.existing[k].called);
+    const selfTest = await cdp.eval('window.__adPerm && window.__adPerm.runSelfTest ? window.__adPerm.runSelfTest() : null');
+    const after = await permSnapshot();
+    const afterZero =
+      !!after.counts && Object.keys(after.counts).every((k) => after.counts[k] === 0) &&
+      Object.keys(after.existing).every((k) => !after.existing[k].called);
+    check(
+      label,
+      snap.available && countsZero && snap.wrapped.length > 0 && snap.failed.length === 0 &&
+        Object.keys(snap.existing).length > 0 && existingOk && !!selfTest && selfTest.ok === true &&
+        selfTest.names.length === snap.wrapped.length && afterZero,
+      JSON.stringify({ snap, selfTest, after: { counts: after.counts, existing: after.existing } })
+    );
+  };
+
   // 日期平移（当前页面会话内绝对偏移，相对 __adBase）
   let baseMs = 0;
   let adOffset = 0;
@@ -211,6 +452,10 @@ async function runAdsSuite(ctx) {
     await sleep(80);
     return adOffset;
   };
+
+  // R-405 收尾（QA R-03）：在页面脚本执行前注入权限/设备信息 API 包装（后续所有重载自动生效）。
+  const permScriptRes = await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: PERM_AUDIT_INIT });
+  const permScriptId = permScriptRes && permScriptRes.identifier;
 
   // ============================================================ 1. 全新启动：隐私政策 v2.0 首启同意弹层
   await cdp.eval(`(() => {
@@ -553,18 +798,29 @@ async function runAdsSuite(ctx) {
     JSON.stringify(dyn)
   );
   const consentDynamic = await cdp.eval(`(() => {
+    const A = window.__ddx.ads;
+    const M = window.__tapMock;
+    if (M) { M.creates = 0; M.loads = 0; M.shows = 0; }
     localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 1 }));
-    const declined = window.__ddx.ads.entryState('a');
-    localStorage.setItem('ddx_privacy_consent', 'agreed'); // 旧字符串兼容
-    const legacy = window.__ddx.ads.entryState('a');
-    window.__ddx.ads.setConsent('agree');
-    const agreed = window.__ddx.ads.entryState('a');
-    return { declined: declined.reason, legacy: legacy.state, agreed: agreed.state, raw: localStorage.getItem('ddx_privacy_consent') };
+    const declined = A.entryState('a');
+    localStorage.setItem('ddx_privacy_consent', 'agreed'); // 旧原型字符串不再视为同意
+    const legacyAgreed = A.entryState('a');
+    const legacyConsent = A.getConsent();
+    const legacyPrompt = A.needsConsentPrompt();
+    localStorage.setItem('ddx_privacy_consent', 'agree');
+    const legacyAgree = A.entryState('a');
+    const legacyMc = M ? { creates: M.creates, loads: M.loads, shows: M.shows } : { creates: 0, loads: 0, shows: 0 };
+    A.setConsent('agree');
+    const agreed = A.entryState('a');
+    return { declined: declined.reason, legacyAgreed: legacyAgreed.state, legacyReason: legacyAgreed.reason, legacyConsent, legacyPrompt, legacyAgree: legacyAgree.state, legacyAgreeReason: legacyAgree.reason, legacyMc, agreed: agreed.state, raw: localStorage.getItem('ddx_privacy_consent') };
   })()`);
   check(
-    'R-405·AD-49 同意状态即时生效：decline 隐藏；legacy agreed 兼容；恢复 agree 后可显示；落盘 v2 JSON',
-    consentDynamic.declined === 'noConsent' && consentDynamic.legacy === 'active' && consentDynamic.agreed === 'active' &&
-      JSON.parse(consentDynamic.raw).choice === 'agree',
+    'R-405·AD-49 同意状态即时生效：decline 隐藏；旧原型字符串 agreed/agree 不再视为同意（未决定/隐藏、0 广告调用）；恢复 agree 后可显示；落盘 v2 JSON',
+    consentDynamic.declined === 'noConsent' && consentDynamic.legacyAgreed === 'hidden' && consentDynamic.legacyReason === 'noConsent' &&
+      consentDynamic.legacyConsent === 'undecided' && consentDynamic.legacyPrompt === true &&
+      consentDynamic.legacyAgree === 'hidden' && consentDynamic.legacyAgreeReason === 'noConsent' &&
+      consentDynamic.legacyMc.creates === 0 && consentDynamic.legacyMc.loads === 0 && consentDynamic.legacyMc.shows === 0 &&
+      consentDynamic.agreed === 'active' && JSON.parse(consentDynamic.raw).choice === 'agree',
     JSON.stringify(consentDynamic)
   );
 
@@ -1333,16 +1589,601 @@ async function runAdsSuite(ctx) {
         raw.consent.version === 'v2' && (raw.consent.choice === 'agree' || raw.consent.choice === 'decline');
     })()
   );
-  check(
-    'R-405·AD-41 无新增系统权限/设备信息采集 API（权限/媒体/定位/通知）',
-    await cdp.eval(`(() => {
-      const bad = [];
-      if (navigator.geolocation && navigator.geolocation.getCurrentPosition && navigator.geolocation.getCurrentPosition.__ddxCalled) bad.push('geo');
-      if (navigator.mediaDevices && navigator.mediaDevices.__ddxCalled) bad.push('media');
-      if (window.Notification && Notification.requestPermission && Notification.requestPermission.__ddxCalled) bad.push('notify');
-      return bad.length === 0;
-    })()`)
+  await checkPermAudit(
+    'R-405·AD-41 无新增系统权限/设备信息采集 API（预注入真实包装 getCurrentPosition/getUserMedia/enumerateDevices/requestPermission：完整流程调用计数=0、__ddxCalled 均为 false；包装自检可置位）'
   );
+
+  // ============================================================ 9. QA 报告 P2/R-04 补测（非重载段）
+  await cdp.eval('window.__ddx.scenes.goMenu(false)');
+  await sleep(120);
+  await cdp.eval('window.__ddx.ads.setConsent("agree")');
+  await jumpDay(); // 重置每日计数余量
+
+  // 9.1 无 tap 真实 UI 流程与 0 调用（失败面板 + 用尽道具）
+  await mockPatch({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await cdp.eval('window.__savedTapForUi = window.tap; delete window.tap;');
+  await startLevel2();
+  await tapOneTile();
+  await advancePastLastAt(60000);
+  await mockReset();
+  await clearTexts();
+  await cdp.eval(TEXT_RECORDER);
+  await sleep(80);
+  await forceLose();
+  await sleep(160);
+  const noTapA = await cdp.eval(`(() => {
+    const I = window.__ddx.scenes._internals;
+    const L = I.getLayout();
+    const regs = I.getRegions();
+    const find = (id) => regs.find((r) => r.id === id) || null;
+    const py = (L.logicalH - 840) / 2;
+    return {
+      status: window.__ddx.game.status,
+      entryA: I.getAdsEntryState('a'), adsA: window.__ddx.ads.entryState('a'),
+      ad: find('resultAdRescue'), share: find('resultShare'), menu: find('resultMenu'), py,
+      texts: window.__fillTexts.slice(-80),
+      mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+    };
+  })()`);
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await advancePastLastAt(60000);
+  await mockReset();
+  await clearTexts();
+  await cdp.eval(TEXT_RECORDER);
+  await sleep(120);
+  await clickItem('hint');
+  const noTapB = await cdp.eval(`(() => { const I = window.__ddx.scenes._internals; return { dialog: window.__ddx.scenes.dialog, toast: I.getToast(), entryB: I.getAdsEntryState('b'), mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } }; })()`);
+  check(
+    'R-405·QA-R-04/AD-01/AD-03 无 tap 真实 UI：失败面板回 620×840 无广告按钮/无广告文案（分享/回主页位置不变）、用尽道具回退普通提示、全程 0 广告调用',
+    noTapA.status === 'lost' && noTapA.entryA && noTapA.entryA.state === 'hidden' && noTapA.entryA.reason === 'noCapability' &&
+      noTapA.adsA.state === 'hidden' && noTapA.adsA.reason === 'noCapability' &&
+      noTapA.ad == null && noTapA.share && noTapA.menu &&
+      Math.abs(noTapA.share.y - (noTapA.py + 616)) <= 1 && Math.abs(noTapA.menu.y - (noTapA.py + 708)) <= 1 &&
+      !noTapA.texts.some((t) => t.indexOf('看视频广告') >= 0) &&
+      noTapA.mock.creates === 0 && noTapA.mock.loads === 0 && noTapA.mock.shows === 0 &&
+      noTapB.dialog === null && noTapB.toast && noTapB.toast.text === '提示次数已用完' &&
+      noTapB.entryB && noTapB.entryB.state === 'hidden' && noTapB.entryB.reason === 'noCapability' &&
+      noTapB.mock.creates === 0 && noTapB.mock.loads === 0 && noTapB.mock.shows === 0,
+    JSON.stringify({ noTapA: { status: noTapA.status, entryA: noTapA.entryA, adsA: noTapA.adsA, ad: noTapA.ad, share: noTapA.share, menu: noTapA.menu, py: noTapA.py, mock: noTapA.mock }, noTapB })
+  );
+  await cdp.eval('window.tap = window.__savedTapForUi; delete window.__savedTapForUi;');
+
+  // 9.2 离线（navigator.onLine=false）真实 UI 流程与 0 调用
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })`);
+  await startLevel2();
+  await tapOneTile();
+  await advancePastLastAt(60000);
+  await mockReset();
+  await clearTexts();
+  await cdp.eval(TEXT_RECORDER);
+  await sleep(80);
+  await forceLose();
+  await sleep(160);
+  const offlineA = await cdp.eval(`(() => {
+    const I = window.__ddx.scenes._internals;
+    const L = I.getLayout();
+    const regs = I.getRegions();
+    const find = (id) => regs.find((r) => r.id === id) || null;
+    const py = (L.logicalH - 840) / 2;
+    return {
+      status: window.__ddx.game.status,
+      entryA: I.getAdsEntryState('a'), adsA: window.__ddx.ads.entryState('a'),
+      ad: find('resultAdRescue'), share: find('resultShare'), menu: find('resultMenu'), py,
+      texts: window.__fillTexts.slice(-80),
+      mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+    };
+  })()`);
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await advancePastLastAt(60000);
+  await mockReset();
+  await clearTexts();
+  await cdp.eval(TEXT_RECORDER);
+  await sleep(120);
+  await clickItem('hint');
+  const offlineB = await cdp.eval(`(() => { const I = window.__ddx.scenes._internals; return { dialog: window.__ddx.scenes.dialog, toast: I.getToast(), entryB: I.getAdsEntryState('b'), mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } }; })()`);
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
+  const offlineRestored = await cdp.eval(`window.__ddx.ads.entryState('b')`);
+  check(
+    'R-405·QA-R-04/AD-03/AD-35 离线（navigator.onLine=false）真实 UI：失败面板 620×840 无广告按钮/无广告文案、用尽道具回退普通提示、全程 0 广告调用；恢复在线后入口实时恢复',
+    offlineA.status === 'lost' && offlineA.entryA && offlineA.entryA.state === 'hidden' && offlineA.entryA.reason === 'offline' &&
+      offlineA.adsA.state === 'hidden' && offlineA.adsA.reason === 'offline' &&
+      offlineA.ad == null && offlineA.share && offlineA.menu &&
+      Math.abs(offlineA.share.y - (offlineA.py + 616)) <= 1 && Math.abs(offlineA.menu.y - (offlineA.py + 708)) <= 1 &&
+      !offlineA.texts.some((t) => t.indexOf('看视频广告') >= 0) &&
+      offlineA.mock.creates === 0 && offlineA.mock.loads === 0 && offlineA.mock.shows === 0 &&
+      offlineB.dialog === null && offlineB.toast && offlineB.toast.text === '提示次数已用完' &&
+      offlineB.entryB && offlineB.entryB.state === 'hidden' && offlineB.entryB.reason === 'offline' &&
+      offlineB.mock.creates === 0 && offlineB.mock.loads === 0 && offlineB.mock.shows === 0 &&
+      offlineRestored.online === true && offlineRestored.state === 'active',
+    JSON.stringify({ offlineA: { status: offlineA.status, entryA: offlineA.entryA, adsA: offlineA.adsA, ad: offlineA.ad, share: offlineA.share, menu: offlineA.menu, py: offlineA.py, mock: offlineA.mock }, offlineB, offlineRestored })
+  );
+
+  // 9.3 show() 挂起 3s 真实墙钟超时
+  await startLevel2();
+  await advancePastLastAt(60000);
+  await mockPatch({ loadImpl: 'resolve', showImpl: 'hang', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await forceLose();
+  await sleep(140);
+  await clearTexts();
+  await cdp.eval(TEXT_RECORDER);
+  const showHangStart = Date.now();
+  await cdp.touchAt('result', 'adRescue');
+  await sleep(1400);
+  const sh1 = await cdp.eval(`(() => ({ req: window.__ddx.ads.currentRequest, loading: window.__ddx.ads.isLoading(), suppressed: window.__ddx.audio.isSuppressed(), toast: window.__ddx.scenes._internals.getToast(), status: window.__ddx.game.status, mock: { loads: window.__tapMock.loads, shows: window.__tapMock.shows } }))()`);
+  await sleep(1000);
+  const sh25 = await cdp.eval(`({ req: !!window.__ddx.ads.currentRequest, loading: window.__ddx.ads.isLoading(), toast: window.__ddx.scenes._internals.getToast() })`);
+  await sleep(1000);
+  const sh35 = await cdp.eval(`(() => { const A = window.__ddx.ads; const I = window.__ddx.scenes._internals; const g = window.__ddx.game; const regs = I.getRegions(); return { req: A.currentRequest, loading: A.isLoading(), suppressed: window.__ddx.audio.isSuppressed(), paused: g.paused, toast: I.getToast(), failure: A.failureCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt, itemsUsed: g.itemsUsed, out: g.items.out, status: g.status, entry: I.getAdsEntryState('a'), ad: !!regs.find((r) => r.id === 'resultAdRescue'), mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } }; })()`);
+  const showHangWall = Date.now() - showHangStart;
+  check(
+    'R-405·QA-R-04/AD-11 show() 挂起 3s 真实墙钟超时：1.4s/2.4s 仍加载、~3.4s 失败降级 Toast/恢复音效与输入/不发奖/失败计数+1',
+    sh1.req && sh1.loading === true && sh1.suppressed === true && sh1.status === 'lost' &&
+      sh1.mock.loads === 1 && sh1.mock.shows === 1 && (!sh1.toast || sh1.toast.text !== LABELS.toastFail) &&
+      sh25.req === true && sh25.loading === true && (!sh25.toast || sh25.toast.text !== LABELS.toastFail) &&
+      sh35.req === null && sh35.loading === false && sh35.suppressed === false && sh35.paused === false &&
+      sh35.toast && sh35.toast.text === LABELS.toastFail && sh35.failure === 1 && sh35.lastOutcome === 'failed' &&
+      sh35.lastAt > 0 && sh35.itemsUsed === 0 && sh35.out === 0 && sh35.status === 'lost' &&
+      sh35.entry.state === 'hidden' && sh35.ad === false && showHangWall >= 2900 && showHangWall < 6000,
+    JSON.stringify({ sh1, sh25, sh35, wall: showHangWall })
+  );
+
+  // 9.4 错误码：2005（字符串/仅 errno）、仅 errno 1004、未知 9999（连续 2 次置灰）
+  const runBFail = async (errOnShow) => {
+    await mockPatch({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: errOnShow, closeOnShow: null });
+    await startLevel2();
+    await tapOneTile();
+    await cdp.eval('window.__ddx.game.items.hint = 0');
+    await advancePastLastAt(60000);
+    await mockReset();
+    await clearTexts();
+    await cdp.eval(TEXT_RECORDER);
+    await sleep(110);
+    await clickItem('hint');
+    await clickDialog('adConfirmWatch');
+    await sleep(260);
+    return cdp.eval(`(() => { const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; return { charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount, failure: A.failureCount, lastErrorCode: A.lastErrorCode, lastOutcome: A.lastOutcome, lastAt: A.lastAt, state: I.getAdsEntryState('b'), slots: A.slots, cooldownUntil: A.cooldownUntil, toast: I.getToast(), req: A.currentRequest, mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } }; })()`);
+  };
+  const e2005str = await runBFail({ errCode: '2005' });
+  check(
+    'R-405·QA-R-04/AD-11/AD-36 平台频控 2005（iOS 字符串）：首次失败即置灰冷却 30s，不发奖/不扣道具，lastErrorCode=2005',
+    e2005str.charges === 0 && e2005str.itemsUsed === 0 && e2005str.dayCount === 0 && e2005str.failure === 1 &&
+      e2005str.lastErrorCode === 2005 && e2005str.lastOutcome === 'failed' &&
+      e2005str.state.state === 'grey' && e2005str.state.visible === true &&
+      e2005str.slots.b.cooldownUntil === e2005str.lastAt + 30000 &&
+      e2005str.slots.b.greyUntil === e2005str.lastAt + 30000 && e2005str.cooldownUntil === e2005str.lastAt + 30000 &&
+      e2005str.toast && e2005str.toast.text === LABELS.toastFail && e2005str.req === null &&
+      e2005str.mock.loads === 1 && e2005str.mock.shows === 1,
+    JSON.stringify(e2005str)
+  );
+  const e2005errno = await runBFail({ errno: 2005 });
+  check(
+    'R-405·QA-R-04/AD-11/AD-36 仅 {errno:2005}（无 errCode）：错误码归一 2005 → 首次失败即置灰冷却 30s，不发奖',
+    e2005errno.charges === 0 && e2005errno.itemsUsed === 0 && e2005errno.dayCount === 0 && e2005errno.failure === 1 &&
+      e2005errno.lastErrorCode === 2005 && e2005errno.lastOutcome === 'failed' &&
+      e2005errno.state.state === 'grey' && e2005errno.slots.b.cooldownUntil === e2005errno.lastAt + 30000 &&
+      e2005errno.toast && e2005errno.toast.text === LABELS.toastFail && e2005errno.req === null,
+    JSON.stringify(e2005errno)
+  );
+  const e1004errno = await runBFail({ errno: 1004 });
+  check(
+    'R-405·QA-R-04/AD-11/AD-36 仅 {errno:1004}（无填充）：lastErrorCode=1004，首次失败不置灰（按 60s 间隔隐藏），不发奖/不扣道具',
+    e1004errno.charges === 0 && e1004errno.itemsUsed === 0 && e1004errno.dayCount === 0 && e1004errno.failure === 1 &&
+      e1004errno.lastErrorCode === 1004 && e1004errno.lastOutcome === 'failed' &&
+      e1004errno.state.state === 'hidden' && e1004errno.state.reason === 'interval' &&
+      e1004errno.slots.b.cooldownUntil === 0 && e1004errno.slots.b.greyUntil === 0 &&
+      e1004errno.toast && e1004errno.toast.text === LABELS.toastFail && e1004errno.req === null,
+    JSON.stringify(e1004errno)
+  );
+  // 未知错误码 9999：同局连续两次失败后置灰
+  const unknown1 = await runBFail({ errno: 9999 });
+  await advancePastLastAt(60000);
+  await sleep(120);
+  await clickItem('hint');
+  await clickDialog('adConfirmWatch');
+  await sleep(260);
+  const unknown2 = await cdp.eval(`(() => { const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; return { charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount, failure: A.failureCount, lastErrorCode: A.lastErrorCode, lastOutcome: A.lastOutcome, lastAt: A.lastAt, state: I.getAdsEntryState('b'), slots: A.slots, cooldownUntil: A.cooldownUntil, toast: I.getToast(), req: A.currentRequest }; })()`);
+  check(
+    'R-405·QA-R-04/AD-11 未知错误码 9999：首次失败不置灰（隐藏/间隔），同局第二次失败（failure=2）后置灰冷却 30s，不发奖',
+    unknown1.charges === 0 && unknown1.itemsUsed === 0 && unknown1.dayCount === 0 && unknown1.failure === 1 &&
+      unknown1.lastErrorCode === 9999 && unknown1.state.state === 'hidden' && unknown1.state.reason === 'interval' &&
+      unknown1.slots.b.cooldownUntil === 0 &&
+      unknown2.charges === 0 && unknown2.itemsUsed === 0 && unknown2.dayCount === 0 && unknown2.failure === 2 &&
+      unknown2.lastErrorCode === 9999 && unknown2.lastOutcome === 'failed' &&
+      unknown2.state.state === 'grey' && unknown2.slots.b.cooldownUntil === unknown2.lastAt + 30000 &&
+      unknown2.slots.b.greyUntil === unknown2.lastAt + 30000 && unknown2.cooldownUntil === unknown2.lastAt + 30000 &&
+      unknown2.toast && unknown2.toast.text === LABELS.toastFail && unknown2.req === null,
+    JSON.stringify({ unknown1, unknown2 })
+  );
+
+  // 9.5 UTC+8 精确跨日：23:59:59 → 00:00:00（Date 平移）
+  const t2300 = Date.parse('2027-02-01T15:00:00Z');
+  const t235959 = Date.parse('2027-02-01T15:59:59Z');
+  const t000000 = Date.parse('2027-02-01T16:00:00Z');
+  await setDateOffset(t2300 - baseMs);
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await advancePastLastAt(60000);
+  await mockPatch({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: { isEnded: true } });
+  await mockReset();
+  await clickItem('hint');
+  await clickDialog('adConfirmWatch');
+  await sleep(260);
+  await mockPatch({ closeOnShow: null });
+  const utcBefore = await cdp.eval(`({ day: window.__ddx.ads.day, dayCount: window.__ddx.ads.dayCount, raw: JSON.parse(localStorage.getItem('ddx_ads') || 'null'), key: window.DDX.AdsCore.dateKey() })`);
+  await setDateOffset(t235959 - baseMs);
+  await sleep(120);
+  const utc235959 = await cdp.eval(`({ day: window.__ddx.ads.day, dayCount: window.__ddx.ads.dayCount, raw: JSON.parse(localStorage.getItem('ddx_ads') || 'null'), key: window.DDX.AdsCore.dateKey() })`);
+  await setDateOffset(t000000 - baseMs);
+  await sleep(120);
+  const utc000000 = await cdp.eval(`({ day: window.__ddx.ads.day, dayCount: window.__ddx.ads.dayCount, raw: JSON.parse(localStorage.getItem('ddx_ads') || 'null'), key: window.DDX.AdsCore.dateKey() })`);
+  check(
+    'R-405·QA-R-04/AD-23 UTC+8 精确跨日：北京 2027-02-01 23:59:59 不重置（dayCount 保持 1），00:00:00 立即 day=2027-02-02/dayCount=0 并落盘',
+    utcBefore.day === '2027-02-01' && utcBefore.dayCount === 1 && utcBefore.raw.dayCount === 1 &&
+      utc235959.key === '2027-02-01' && utc235959.day === '2027-02-01' && utc235959.dayCount === 1 && utc235959.raw.dayCount === 1 &&
+      utc000000.key === '2027-02-02' && utc000000.day === '2027-02-02' && utc000000.dayCount === 0 &&
+      utc000000.raw.dayCount === 0 && utc000000.raw.day === '2027-02-02',
+    JSON.stringify({ utcBefore, utc235959, utc000000 })
+  );
+
+  // 9.6 21:9 高屏 + 桌面 letterbox 视口不越界（含广告面板/弹窗/命中点）
+  const extraViewports = [
+    { key: '21:9-420x980', w: 420, h: 980, dsf: 2, mobile: true, portrait: true },
+    { key: 'desktop-letterbox-1440x900', w: 1440, h: 900, dsf: 1, mobile: false, portrait: false },
+  ];
+  let extraVpOk = true;
+  const extraVpDetail = [];
+  await mockPatch({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  for (const sz of extraViewports) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: sz.w, height: sz.h, deviceScaleFactor: sz.dsf, mobile: sz.mobile });
+    await sleep(380);
+    await cdp.eval('window.__ddx.ads.setConsent("agree")');
+    await startLevel2();
+    await advancePastLastAt(60000);
+    await forceLose();
+    const geom = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      const L = I.getLayout();
+      const regs = I.getRegions();
+      const find = (id) => regs.find((r) => r.id === id) || null;
+      const ad = find('resultAdRescue'), rescue = find('resultRescue'), share = find('resultShare'), menu = find('resultMenu');
+      const rect = document.getElementById('game').getBoundingClientRect();
+      const adPos = window.__ddx.scenes.clientPos('result', 'adRescue');
+      const adPosInViewport = !!adPos && adPos.x >= rect.left && adPos.x <= rect.right && adPos.y >= rect.top && adPos.y <= rect.bottom;
+      const cl = I.getConsentLayout();
+      const pl = I.getPrivacyLayout();
+      return {
+        L: { W: L.W, h: L.logicalH, portrait: L.portrait, offX: L.offX, offY: L.offY, scale: L.scale },
+        ad, rescue, share, menu, adPos, adPosInViewport,
+        consent: { x: cl.x, top: cl.top, w: cl.panelW, h: cl.h },
+        privacy: { w: pl.panelW, h: pl.h, maxScroll: pl.maxScroll },
+      };
+    })()`);
+    const insideLogical = (r) => r && r.x >= 0 && r.y >= 0 && r.x + r.w <= 750 && r.y + r.h <= geom.L.h;
+    const lg = geom.L;
+    const vpOk =
+      lg.W === 750 && lg.portrait === sz.portrait &&
+      (sz.portrait ? lg.h > 1334 && Math.abs(lg.h - (sz.h / sz.w) * 750) < 1 : lg.h === 1334 && lg.offX > 0) &&
+      geom.ad && geom.ad.w === 540 && geom.ad.h === 108 && insideLogical(geom.ad) &&
+      insideLogical(geom.rescue) && insideLogical(geom.share) && insideLogical(geom.menu) &&
+      geom.share.y - (geom.ad.y + geom.ad.h) >= 24 &&
+      geom.ad.y - (geom.rescue.y + geom.rescue.h) >= 24 &&
+      geom.adPosInViewport &&
+      geom.consent.top >= 0 && geom.consent.top + geom.consent.h <= lg.h &&
+      geom.consent.x >= 0 && geom.consent.x + geom.consent.w <= 750 &&
+      geom.privacy.w === 640 && geom.privacy.h <= lg.h && geom.privacy.h >= 460 && geom.privacy.maxScroll > 0;
+    if (!vpOk) {
+      extraVpOk = false;
+      extraVpDetail.push({ key: sz.key, geom });
+    }
+  }
+  check(
+    'R-405·QA-R-04/AD-58/AD-62 21:9 高屏（420×980）与桌面 letterbox（1440×900）：布局 portrait/letterbox 正确、失败面板 620×980 广告按钮/分享/回主页与同意/隐私弹层均在逻辑画布内、命中点落在视口内',
+    extraVpOk,
+    JSON.stringify(extraVpDetail)
+  );
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await sleep(300);
+  await cdp.eval('window.__ddx.scenes.goMenu(false)');
+  await sleep(120);
+
+  const netNew = await cdp.eval('window.__adNet');
+  const nonLocalNew = cdp.requests.filter((u) => !u.startsWith('http://127.0.0.1:' + PORT + '/') && !u.startsWith('data:'));
+  check(
+    'R-405·QA-R-04 补测段（无 tap/离线/show 挂起/错误码/UTC+8/21:9/桌面）新增 fetch/XHR/WebSocket/beacon = 0，无外网请求',
+    netNew && netNew.fetch === 0 && netNew.xhr === 0 && netNew.ws === 0 && netNew.beacon === 0 && nonLocalNew.length === 0,
+    JSON.stringify({ netNew, nonLocalNew: nonLocalNew.slice(0, 5), total: cdp.requests.length })
+  );
+
+  // ============================================================ 10. 重载段：真实通关 a_pure3 / a_rescue
+  // 注意：上一文档 Date.now 已被时间平移钩子覆盖；重载后恢复真实系统时间，故此处用 Node 侧真实时间预置存档。
+  const realNow10 = Date.now();
+  const realDay10 = new Date(realNow10 + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  await cdp.eval(`(() => {
+    localStorage.clear();
+    localStorage.setItem('ddx_progress', '2');
+    localStorage.setItem('ddx_stars', JSON.stringify({ '1': 3 }));
+    localStorage.setItem('ddx_motion', '1');
+    localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: ${realNow10 - 1000} }));
+    localStorage.setItem('ddx_ads', JSON.stringify({ v: 1, day: ${JSON.stringify(realDay10)}, dayCount: 0, lastAt: 0, firstLaunchAt: ${realNow10 - 120000}, runCount: { a: 0, b: 0 } }));
+    return true;
+  })()`);
+  await reloadReady();
+  await sleep(280);
+  await installMock({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await cdp.eval(`window.__winMovesFromState = ${WIN_FROM_STATE};`);
+  await cdp.eval(TEXT_RECORDER);
+  const replayWin = async (sim) => {
+    if (!sim || !sim.won || !sim.moves) return { error: 'no-solution' };
+    for (const mv of sim.moves) {
+      await cdp.touchAt('tile', mv.id);
+      await sleep(8);
+    }
+    await sleep(480);
+    return cdp.eval(`(() => { const g = window.__ddx.game; const raw = localStorage.getItem('ddx_achv'); return { status: g.status, stars: g.starsEarned, itemsUsed: g.itemsUsed, rescued: g.rescuedThisRun, achv: raw ? JSON.parse(raw) : null, result: window.__ddx.scenes.result ? { win: window.__ddx.scenes.result.win } : null }; })()`);
+  };
+  await startLevel2();
+  const simPure = await cdp.eval('window.__winMovesFromState(24)');
+  const pureWin = await replayWin(simPure);
+  check(
+    'R-405·QA-R-04/R-102 真实通关路径（第 2 关零道具全触摸）：3 星、itemsUsed=0，解锁 a_pure3 并写入 ddx_achv',
+    pureWin && pureWin.status === 'won' && pureWin.stars === 3 && pureWin.itemsUsed === 0 &&
+      pureWin.achv && pureWin.achv.unlocked && !!pureWin.achv.unlocked.a_pure3 &&
+      !isNaN(Date.parse(pureWin.achv.unlocked.a_pure3)),
+    JSON.stringify({ sim: simPure && { won: simPure.won, seed: simPure.seed, moves: simPure.moves && simPure.moves.length }, pureWin })
+  );
+  await cdp.eval('window.__ddx.scenes.goMenu(false)');
+  await sleep(160);
+  await startLevel2();
+  await tapOneTile();
+  await sleep(120);
+  await mockPatch({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await forceLose();
+  const rescueEntry = await cdp.eval(`(() => ({ status: window.__ddx.game.status, entry: window.__ddx.scenes._internals.getAdRescueEntry(), ads: window.__ddx.ads.entryState('a') }))()`);
+  await cdp.touchAt('result', 'adRescue');
+  await sleep(140);
+  await fireClose(true);
+  await sleep(260);
+  const rescuedState = await cdp.eval(`(() => { const g = window.__ddx.game; const A = window.__ddx.ads; return { status: g.status, rescued: g.rescuedThisRun, itemsUsed: g.itemsUsed, out: g.items.out, undo: g.items.undo, slot: g.slot.tiles.length, temp: g.temp.length, dayCount: A.dayCount, runCount: A.runCount }; })()`);
+  const simRescue = await cdp.eval('window.__winMovesFromState(32)');
+  const rescueWin = await replayWin(simRescue);
+  check(
+    'R-405·QA-R-04/R-102 真实广告挽救后通关路径：A 广告挽救回到对局（rescuedThisRun、itemsUsed=1、不耗原有 out=0/undo=1），继续全触摸通关后解锁 a_rescue',
+    rescueEntry.status === 'lost' && rescueEntry.entry && rescueEntry.ads.state === 'active' &&
+      rescuedState.status === 'playing' && rescuedState.rescued === true && rescuedState.itemsUsed === 1 &&
+      rescuedState.out === 0 && rescuedState.undo === 1 && rescuedState.dayCount === 1 && rescuedState.runCount.a === 1 &&
+      !!simRescue && simRescue.won === true &&
+      rescueWin && rescueWin.status === 'won' && rescueWin.rescued === true &&
+      rescueWin.achv && rescueWin.achv.unlocked && !!rescueWin.achv.unlocked.a_rescue &&
+      !isNaN(Date.parse(rescueWin.achv.unlocked.a_rescue)),
+    JSON.stringify({ rescueEntry, rescuedState, sim: simRescue && { won: simRescue.won, seed: simRescue.seed, moves: simRescue.moves && simRescue.moves.length }, rescueWin: rescueWin && { status: rescueWin.status, stars: rescueWin.stars, rescued: rescueWin.rescued, unlocked: rescueWin.achv && rescueWin.achv.unlocked } })
+  );
+
+  // ============================================================ 11. 重载段：旧存档（仅 v1/v1.1 key）/ ddx_ads 损坏
+  const oldStarsJson = JSON.stringify({ '1': 3, '2': 2 });
+  const oldDailyJson = JSON.stringify({ v: 1, lastDone: '2026-12-20', streak: 2, history: { '2026-12-20': { stars: 3, timeMs: 42000 } } });
+  const oldAchvJson = JSON.stringify({ v: 1, unlocked: { a_first_win: '2026-12-20T01:00:00.000Z' } });
+  await cdp.eval(`(() => {
+    localStorage.clear();
+    localStorage.setItem('ddx_progress', '3');
+    localStorage.setItem('ddx_stars', ${JSON.stringify(oldStarsJson)});
+    localStorage.setItem('ddx_sound', '0');
+    localStorage.setItem('ddx_daily', ${JSON.stringify(oldDailyJson)});
+    localStorage.setItem('ddx_achv', ${JSON.stringify(oldAchvJson)});
+    return true;
+  })()`);
+  await reloadReady();
+  await sleep(280);
+  const oldBoot = await cdp.eval(`(() => {
+    const raw = (k) => localStorage.getItem(k);
+    const parse = (k) => { try { return JSON.parse(raw(k)); } catch (e) { return null; } };
+    const ads = parse('ddx_ads');
+    return {
+      screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog,
+      consent: window.__ddx.ads.getConsent(), prompt: window.__ddx.ads.needsConsentPrompt(),
+      consentRaw: raw('ddx_privacy_consent'),
+      ads, adsKeys: ads ? Object.keys(ads).sort() : null,
+      firstLaunchAt: window.__ddx.ads.firstLaunchAt,
+      old: { progress: raw('ddx_progress'), stars: raw('ddx_stars'), sound: raw('ddx_sound'), daily: raw('ddx_daily'), achv: raw('ddx_achv') },
+    };
+  })()`);
+  await installMock({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  const oldEntry = await cdp.eval(`window.__ddx.ads.entryState('a')`);
+  const oldMc = await mockCounters();
+  check(
+    'R-405·QA-R-04 旧存档（仅 v1/v1.1 key）升级：旧 progress/stars/sound/daily/achv 原样保留；仅新增 ddx_ads（6 规范字段、firstLaunchAt 写入）与隐私未决定弹层；未同意 0 广告调用',
+    oldBoot.screen === 'menu' && oldBoot.dialog === 'consent' && oldBoot.consent === 'undecided' &&
+      oldBoot.prompt === true && oldBoot.consentRaw === null &&
+      oldBoot.ads && JSON.stringify(oldBoot.adsKeys) === JSON.stringify(['day', 'dayCount', 'firstLaunchAt', 'lastAt', 'runCount', 'v']) &&
+      oldBoot.ads.v === 1 && oldBoot.ads.dayCount === 0 && oldBoot.ads.lastAt === 0 &&
+      oldBoot.ads.firstLaunchAt > 0 && oldBoot.firstLaunchAt === oldBoot.ads.firstLaunchAt &&
+      oldBoot.ads.runCount.a === 0 && oldBoot.ads.runCount.b === 0 &&
+      oldBoot.old.progress === '3' && oldBoot.old.stars === oldStarsJson &&
+      oldBoot.old.sound === '0' && oldBoot.old.daily === oldDailyJson && oldBoot.old.achv === oldAchvJson &&
+      oldEntry.state === 'hidden' && oldEntry.reason === 'noConsent' &&
+      oldMc.creates === 0 && oldMc.loads === 0 && oldMc.shows === 0,
+    JSON.stringify({ oldBoot, oldEntry, oldMc })
+  );
+
+  await cdp.eval(`(() => {
+    localStorage.setItem('ddx_ads', '{{{broken-json');
+    localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: 123456 }));
+    localStorage.setItem('ddx_motion', '1');
+    return true;
+  })()`);
+  await reloadReady();
+  await sleep(280);
+  const corruptBoot = await cdp.eval(`(() => {
+    const raw = (k) => localStorage.getItem(k);
+    const parse = (k) => { try { return JSON.parse(raw(k)); } catch (e) { return null; } };
+    const ads = parse('ddx_ads');
+    return {
+      dialog: window.__ddx.scenes.dialog, consent: window.__ddx.ads.getConsent(),
+      consentRec: parse('ddx_privacy_consent'),
+      ads, keys: ads ? Object.keys(ads).sort() : null,
+      data: window.__ddx.ads._debug.getData(),
+      firstLaunchAt: window.__ddx.ads.firstLaunchAt,
+      old: { progress: raw('ddx_progress'), stars: raw('ddx_stars'), daily: raw('ddx_daily'), achv: raw('ddx_achv') },
+    };
+  })()`);
+  await installMock({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  const corruptEntry = await cdp.eval(`window.__ddx.ads.entryState('a')`);
+  const corruptMc = await mockCounters();
+  check(
+    'R-405·QA-R-04 ddx_ads 损坏（{{{broken-json）+ 合法 v2 同意：启动不崩、静默回落默认并重写 6 字段、不覆盖旧存档 key、首启 60s 内入口隐藏且 0 广告调用',
+    corruptBoot.dialog === null && corruptBoot.consent === 'agreed' &&
+      corruptBoot.consentRec && corruptBoot.consentRec.version === 'v2' && corruptBoot.consentRec.choice === 'agree' &&
+      corruptBoot.ads && JSON.stringify(corruptBoot.keys) === JSON.stringify(['day', 'dayCount', 'firstLaunchAt', 'lastAt', 'runCount', 'v']) &&
+      corruptBoot.ads.v === 1 && corruptBoot.ads.dayCount === 0 && corruptBoot.ads.lastAt === 0 &&
+      corruptBoot.ads.firstLaunchAt > 0 && corruptBoot.data && corruptBoot.data.firstLaunchAt === corruptBoot.ads.firstLaunchAt &&
+      corruptBoot.old.progress === '3' && corruptBoot.old.stars === oldStarsJson &&
+      corruptBoot.old.daily === oldDailyJson && corruptBoot.old.achv === oldAchvJson &&
+      corruptEntry.state === 'hidden' && corruptEntry.reason === 'firstLaunch' &&
+      corruptMc.creates === 0 && corruptMc.loads === 0 && corruptMc.shows === 0,
+    JSON.stringify({ corruptBoot, corruptEntry, corruptMc })
+  );
+
+  // ============================================================ 12. 重载段：减少动效（ddx_motion=0）广告 UI 静态分支
+  await cdp.eval(`(() => {
+    const now = Date.now();
+    const day = new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    localStorage.setItem('ddx_progress', '2');
+    localStorage.setItem('ddx_stars', JSON.stringify({ '1': 3 }));
+    localStorage.setItem('ddx_motion', '0');
+    localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: now - 1000 }));
+    localStorage.setItem('ddx_ads', JSON.stringify({ v: 1, day: day, dayCount: 0, lastAt: 0, firstLaunchAt: now - 120000, runCount: { a: 0, b: 0 } }));
+    localStorage.removeItem('ddx_achv');
+    return true;
+  })()`);
+  await reloadReady();
+  await sleep(280);
+  await installMock({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await cdp.eval(`(() => {
+    window.__scales = [];
+    const proto = CanvasRenderingContext2D.prototype;
+    if (!proto.__ddxScaleRec) {
+      proto.__ddxScaleRec = true;
+      const orig = proto.scale;
+      proto.scale = function (sx, sy) {
+        try { if (window.__scales) window.__scales.push([sx, sy]); } catch (e) {}
+        return orig.apply(this, arguments);
+      };
+    }
+    return true;
+  })()`);
+  const motionBoot = await cdp.eval(`({ reduced: window.__ddx.scenes._internals.isMotionReduced(), key: window.__ddx.scenes._internals.getMotionKey(), raw: localStorage.getItem('ddx_motion') })`);
+  await cdp.eval('window.__scales.length = 0');
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await sleep(120);
+  await clickItem('hint');
+  await sleep(260);
+  const motionConfirm = await cdp.eval(`(() => {
+    const sc = (window.__scales || []).filter((p) => p[0] === p[1]);
+    return { dialog: window.__ddx.scenes.dialog, scales: sc.slice(0, 8), allOne: sc.every((p) => p[0] === 1), n: sc.length };
+  })()`);
+  await cdp.eval('window.__scales.length = 0');
+  await clickDialog('adConfirmCancel');
+  await sleep(120);
+  await forceLose();
+  const motionResult = await cdp.eval(`(() => {
+    const I = window.__ddx.scenes._internals;
+    const regs = I.getRegions();
+    const sc = (window.__scales || []).filter((p) => p[0] === p[1]);
+    return {
+      status: window.__ddx.game.status, ad: !!regs.find((r) => r.id === 'resultAdRescue'),
+      scales: sc.slice(0, 8), allOne: sc.every((p) => p[0] === 1), n: sc.length,
+    };
+  })()`);
+  await shot('ads-reduced-motion-result.png');
+  check(
+    'R-405·QA-R-04/AD-58/AD-62 减少动效（ddx_motion=0）：isMotionReduced=true；确认弹窗与失败面板渲染 ctx.scale 恒 (1,1) 无缩放（静态分支），广告入口/状态正常',
+    motionBoot.reduced === true && motionBoot.key === '0' && motionBoot.raw === '0' &&
+      motionConfirm.dialog === 'adConfirm' && motionConfirm.n > 0 && motionConfirm.allOne === true &&
+      motionResult.status === 'lost' && motionResult.ad === true && motionResult.n > 0 && motionResult.allOne === true,
+    JSON.stringify({ motionBoot, motionConfirm, motionResult })
+  );
+
+  // ============================================================ 13. 重载段：隐私模式（localStorage 全部抛错）降级
+  const privacyScript = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      const deny = function () { throw new DOMException('storage disabled for privacy-mode test', 'SecurityError'); };
+      try {
+        Storage.prototype.getItem = deny;
+        Storage.prototype.setItem = deny;
+        Storage.prototype.removeItem = deny;
+        Storage.prototype.clear = deny;
+      } catch (e) {}
+      window.__ddxPrivacyModeTest = true;
+      return true;
+    })()`,
+  });
+  await reloadReady();
+  await sleep(320);
+  const privBoot = await cdp.eval(`(() => {
+    const I = window.__ddx.scenes._internals;
+    const A = window.__ddx.ads;
+    return {
+      privacyMode: window.__ddxPrivacyModeTest === true,
+      storageThrows: (() => { try { localStorage.getItem('ddx_ads'); return false; } catch (e) { return true; } })(),
+      screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog,
+      consent: A.getConsent(), prompt: A.needsConsentPrompt(),
+      firstLaunchAt: A.firstLaunchAt, dayCount: A.dayCount, ads: A._debug.getData(),
+      motionReduced: I.isMotionReduced(), achvCount: I.achvUnlockedCount(),
+    };
+  })()`);
+  await installMock({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  const privEntry = await cdp.eval(`window.__ddx.ads.entryState('a')`);
+  await cdp.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await sleep(140);
+  await cdp.eval('window.__ddx.scenes.startLevel(2)');
+  await sleep(180);
+  const privTap = await tapOneTile();
+  const privPlay = await cdp.eval(`({ screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog, status: window.__ddx.game.status, slotLen: window.__ddx.game.slot.tiles.length, mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } })`);
+  check(
+    'R-405·QA-R-04 隐私模式（localStorage 读写全部抛错）：启动不崩、静默降级内存态（同意未决定/首启/动效默认/成就空）、0 广告调用；关闭同意弹层后核心玩法可玩',
+    privBoot.privacyMode === true && privBoot.storageThrows === true &&
+      privBoot.screen === 'menu' && privBoot.dialog === 'consent' && privBoot.consent === 'undecided' &&
+      privBoot.prompt === true && privBoot.firstLaunchAt > 0 && privBoot.dayCount === 0 &&
+      privBoot.ads && privBoot.ads.v === 1 && privBoot.ads.dayCount === 0 &&
+      privBoot.motionReduced === false && privBoot.achvCount === 0 &&
+      privEntry.state === 'hidden' && privEntry.reason === 'noConsent' &&
+      privPlay.screen === 'game' && privPlay.dialog === null && privPlay.status === 'playing' &&
+      privPlay.slotLen >= 1 && privPlay.mock.creates === 0 && privPlay.mock.loads === 0 && privPlay.mock.shows === 0 &&
+      privTap === true,
+    JSON.stringify({ privBoot, privEntry, privPlay, tapped: privTap })
+  );
+  if (privacyScript && privacyScript.identifier) {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: privacyScript.identifier });
+  }
+  await reloadReady();
+  await sleep(280);
+  await installMock({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await cdp.eval(NET_AUDIT_INSTALL);
+  const netFinal = await cdp.eval('window.__adNet');
+  const nonLocalFinal = cdp.requests.filter((u) => !u.startsWith('http://127.0.0.1:' + PORT + '/') && !u.startsWith('data:'));
+  check(
+    'R-405·QA-R-04 重载段全程无外网请求（旧存档/损坏/减少动效/隐私模式/恢复），恢复后 fetch/XHR/WebSocket/beacon 初始为 0',
+    netFinal && netFinal.fetch === 0 && netFinal.xhr === 0 && netFinal.ws === 0 && netFinal.beacon === 0 && nonLocalFinal.length === 0,
+    JSON.stringify({ netFinal, nonLocalFinal: nonLocalFinal.slice(0, 5), total: cdp.requests.length })
+  );
+  await checkPermAudit(
+    'R-405·AD-41 预注入权限包装全程 0 调用（含旧存档/损坏/减少动效/隐私模式/恢复重载后）；包装自检可置位'
+  );
+  if (permScriptId) {
+    await cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: permScriptId });
+  }
 }
 
 module.exports = { runAdsSuite };
