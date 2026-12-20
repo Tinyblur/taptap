@@ -3282,6 +3282,673 @@ def build_abyss_theme():
     write_abyss_skin_json(root)
 
 
+# ---------------------------------------------------------------- v1.5 第四套主题「霓虹」Neon（assets/skins/neon/）
+# 依据：docs/skin-reward-plan.md §1/§1.1/§1.2（霓虹=紫/青/品红霓虹发光；8 徽记方向：全息行星/闪电/芯片/像素星/
+# 机器人/能量水晶/信号塔/霓虹月；常驻保底=单局五连消 a_combo5 + 后续活动/限时变体储备，以产品/owner 最终为准）
+# + owner 2026-12-20 批准继续；对齐星夜 v2 / 晨曦 / 深海同质量门禁。
+# - 风格：霓虹高饱和发光 / 赛博（近黑紫蓝牌面 + 品红/青双霓虹边 + 全息/像素/电路霓虹徽记；暗牌=暗夜紫降饱和沉色），
+#   与星夜（深空金边）、晨曦（奶油纸雕）、深海（荧光珠光）形成第四种明显差异化质感；控制发光面积、避免刺眼/全屏闪白。
+# - 默认/星夜/晨曦/深海全部既有资产与输出字节不变（本段只写 assets/skins/neon/）。
+NEON_ID = "neon"
+NEON_TX, NEON_TY, NEON_TW, NEON_TH, NEON_TR = 1, 1, 70, 94, 9
+NEON_CX, NEON_CY = 36.0, 47.5
+
+NEON_PATTERNS = [
+    # (图案 ID, 默认形状, 主色 bright, 高光 light, 深色描边 deep)
+    ("circle",   "circle",   (255, 61, 107),  (255, 196, 212), (168, 26, 72)),    # 红 → 全息行星
+    ("triangle", "triangle", (255, 158, 44),  (255, 226, 184), (168, 82, 10)),    # 橙 → 闪电
+    ("square",   "square",   (255, 232, 59),  (255, 248, 176), (160, 128, 10)),   # 黄 → 芯片
+    ("star",     "star",     (77, 255, 142),  (204, 255, 228), (18, 140, 78)),    # 绿 → 像素星
+    ("heart",    "heart",    (255, 79, 216),  (255, 202, 246), (150, 26, 132)),   # 粉 → 机器人
+    ("diamond",  "diamond",  (165, 107, 255), (228, 212, 255), (86, 44, 180)),    # 紫 → 能量水晶
+    ("hexagon",  "hexagon",  (61, 155, 255),  (196, 236, 255), (22, 80, 180)),    # 蓝 → 信号塔
+    ("cross",    "cross",    (61, 245, 255),  (208, 252, 255), (10, 132, 152)),   # 青 → 霓虹月
+]
+NEON_MOTIFS = {
+    "circle": "holo", "triangle": "bolt", "square": "chip", "star": "pixelstar",
+    "heart": "robot", "diamond": "crystal", "hexagon": "tower", "cross": "moon",
+}
+NEON_MOTIF_NAMES = {
+    "holo": "全息行星", "bolt": "闪电", "chip": "芯片", "pixelstar": "像素星",
+    "robot": "机器人", "crystal": "能量水晶", "tower": "信号塔", "moon": "霓虹月",
+}
+NEON_MOTIF_NAMES_EN = {
+    "holo": "Holo Planet", "bolt": "Lightning", "chip": "Chip", "pixelstar": "Pixel Star",
+    "robot": "Robot", "crystal": "Energy Crystal", "tower": "Signal Tower", "moon": "Neon Moon",
+}
+NEON_MOTIF_DESCS = {
+    "holo": "球体 + 全息经纬网格 + 扫描亮线 + 倾斜轨道环（红/霓虹莓红）",
+    "bolt": "折线闪电主体 + 内亮面 + 两侧电弧火花（橙/霓虹橙）",
+    "chip": "切角芯片主体 + 四边 12 引脚 + 内框/核心 + 角部焊点（黄/霓虹黄）",
+    "pixelstar": "7×7 像素块拼出的五角星 + 中心亮块 + 漂浮像素点（绿/霓虹绿）",
+    "robot": "方头机器人 + 天线球 + 双耳 + 发光眼 + 肩甲（粉/霓虹品红）",
+    "crystal": "六边棱柱主晶（亮暗切面）+ 能量折线 + 侧晶片（紫/霓虹紫）",
+    "tower": "A 字桁架塔身 + 平台/天线 + 顶灯 + 左右三层信号弧（蓝/霓虹蓝）",
+    "moon": "月牙（缺口朝右）+ 扫过的霓虹弧 + 小星/像素点（青/霓虹青）",
+}
+
+# 霓虹 VFX 色板（assets/skins/neon/skin.json 的 vfx 块同源）
+NEON_VFX = {
+    "particles": {
+        "colors": ["#3DF5FF", "#FF4FD8", "#FFE83B", "#A56BFF", "#F4F0FF"],
+        "images": ["fx/particle_bolt.png", "fx/particle_pixel.png", "fx/particle_ring.png", "fx/particle_spark.png"],
+        "perBurst": 12, "perBurstCombo": 14, "maxPerBurst": 16, "lifeMs": 380,
+        "speed": [140, 280], "comboSpeedMul": 1.5,
+    },
+    "burstRing": {"colors": ["#3DF5FF", "#FF4FD8"], "durationMs": 180, "maxScale": 1.4, "width": 5},
+    "flashTint": "#EDE4FF",
+    "glowTint": "#9FF6FF",
+    "comboText": {"fill": "#FFE83B", "stroke": "#3A0A6E", "strokeWidth": 6, "fontSize": 48},
+    "confetti": {"colors": ["#3DF5FF", "#FF4FD8", "#FFE83B", "#A56BFF"],
+                 "images": ["fx/confetti_1.png", "fx/confetti_2.png", "fx/confetti_3.png", "fx/confetti_4.png"],
+                 "count": 60},
+    "trail": {"colors": ["#3DF5FF", "#FF4FD8"], "lifeMs": 120, "maxActive": 8, "perFrame": 2, "landingSparks": 4},
+    "ambient": {"colors": ["#3DF5FF", "#FF4FD8", "#FFE83B"], "count": 12, "alphaMax": 0.35, "updateHz": 24,
+                "screens": ["start"], "inGame": 0},
+    "hint": {"color": "#3DF5FF", "glow": "rgba(61,245,255,0.9)"},
+    "dangerRed": "#FF6B6B",
+}
+
+NEON_DIM_BASE = (52, 44, 82)             # 暗牌图案向暗夜紫混合的基底色
+NEON_DUST = [
+    (11.5, 17.5, 2.0, (61, 245, 255, 150)),
+    (56.5, 22.0, 2.4, (255, 79, 216, 140)),
+    (62.0, 41.0, 2.0, (255, 232, 59, 120)),
+    (10.0, 52.0, 1.8, (61, 245, 255, 130)),
+    (60.5, 76.0, 2.2, (255, 79, 216, 120)),
+    (13.0, 71.0, 1.8, (255, 232, 59, 110)),
+    (47.0, 83.0, 2.0, (61, 245, 255, 120)),
+    (25.0, 12.0, 1.8, (255, 79, 216, 120)),
+]
+NEON_DUST_DIM = [
+    (11.5, 17.5, 1.8, (150, 132, 200, 60)),
+    (62.0, 41.0, 1.8, (150, 132, 200, 52)),
+    (13.0, 71.0, 1.6, (150, 132, 200, 48)),
+    (47.0, 83.0, 1.8, (150, 132, 200, 48)),
+]
+
+
+def neon_dim_color(bright):
+    """暗牌图案主色：向暗夜紫混合 52%（降饱和 + 降亮度），仍保留轮廓与色相可辨。"""
+    return mix_col(bright, NEON_DIM_BASE, 0.52)
+
+
+# ---- 霓虹 8 徽记（霓虹发光 / 赛博几何；轮廓两两不同）
+def _neon_holo(cx, cy, main, light, deep, dim):
+    """全息行星：球体 + 全息经纬网格 + 扫描亮线 + 倾斜轨道环。"""
+    cyy = cy - 0.5
+    R = 11.6
+    ring_rx, ring_ry, rot = 19.0, 5.6, -16.0
+    back = arc_pts(cx, cyy + 0.8, ring_rx, ring_ry, 186, 354, rot=rot, n=26)
+    front = arc_pts(cx, cyy + 0.8, ring_rx, ring_ry, 8, 172, rot=rot, n=26)
+    ops = [o_spoly(back, deep, 4.6 if dim else 5.2),
+           o_spoly(back, mix_col(main, light, 0.25) if dim else main, 2.4 if dim else 2.8)]
+    ops.append(o_circle(cx, cyy, R, main, deep, 1.4 if dim else 1.9))
+    grid_c = deep if dim else (61, 245, 255, 190)
+    for dy_ in (-3.6, 2.0):
+        hw = math.sqrt(max(0.0, R * R - dy_ * dy_)) - 1.2
+        ops.append(o_spoly(arc_pts(cx, cyy + dy_, hw, 2.6, 22, 158, n=14), grid_c, 1.3 if dim else 1.4))
+    ops.append(o_ellipse(cx, cyy, 4.9, R - 1.4, None, grid_c if dim else col((61, 245, 255), 170), 1.2))
+    if dim:
+        ops.append(o_ellipse(cx - 3.2, cyy - 3.6, 3.4, 2.2, col(light, 75)))
+    else:
+        ops.append(o_ellipse(cx - 3.6, cyy - 4.0, 3.2, 2.0, col((255, 255, 255), 200)))
+        ops.append(o_line(cx - 10.2, cyy + 4.6, cx + 10.2, cyy + 4.6, col((255, 255, 255), 220), 1.5))
+        ops.append(o_circle(cx - 10.4, cyy + 4.6, 1.5, col(light, 240)))
+        ops.append(o_circle(cx + 10.4, cyy + 4.6, 1.5, col(light, 240)))
+    ops.append(o_spoly(front, deep, 4.6 if dim else 5.2))
+    ops.append(o_spoly(front, main if not dim else mix_col(main, light, 0.25), 2.4 if dim else 2.8))
+    if not dim:
+        ops.append(o_circle(cx - 15.6, cyy - 4.8, 1.8, col(light, 235)))
+        ops.append(o_circle(cx + 15.8, cyy + 5.0, 1.5, col(light, 220)))
+    return ops
+
+
+def _neon_bolt(cx, cy, main, light, deep, dim):
+    """闪电：折线闪电主体 + 内亮面 + 两侧电弧火花。"""
+    raw = [(6.5, -20.5), (-12.5, 2.5), (-2.0, 2.5), (-7.5, 21.5), (12.5, -3.0), (2.0, -3.0), (11.5, -20.5)]
+    pts = [(cx + x * 1.08, cy + y * 1.04) for x, y in raw]
+    ops = [o_poly(pts, main, deep, 1.4 if dim else 1.9)]
+    if dim:
+        hi = [(cx + x * 0.5 - 1.4, cy + y * 0.5 - 1.6) for x, y in raw]
+        ops.append(o_poly(hi, col(mix_col(main, light, 0.30), 72)))
+    else:
+        hi = [(cx + x * 0.52 - 1.8, cy + y * 0.52 - 2.0) for x, y in raw]
+        ops.append(o_poly(hi, col(light, 175)))
+        ops.append(o_circle(cx + 6.0, cy - 12.0, 1.5, (255, 255, 255, 225)))
+        ops.append(o_poly(star_4pt_pts(cx - 17.5, cy - 6.5, 3.0, 0.2), col((61, 245, 255), 235)))
+        ops.append(o_poly(star_4pt_pts(cx + 17.5, cy + 8.0, 2.6, 0.2), col((255, 232, 59), 230)))
+        ops.append(o_poly(star_4pt_pts(cx - 15.0, cy + 12.0, 2.2, 0.2), col(light, 220)))
+    return ops
+
+
+def _neon_chip(cx, cy, main, light, deep, dim):
+    """芯片：切角芯片主体 + 四边 12 引脚 + 内框/核心 + 角部焊点。"""
+    hb = 11.8
+    pin_w = 2.6
+    ops = []
+    for off in (-7.0, 0.0, 7.0):
+        for (x0, y0, x1, y1) in [(cx + off, cy - hb - 5.0, cx + off, cy - hb + 0.6),
+                                 (cx + off, cy + hb + 5.0, cx + off, cy + hb - 0.6),
+                                 (cx - hb - 5.0, cy + off, cx - hb + 0.6, cy + off),
+                                 (cx + hb + 5.0, cy + off, cx + hb - 0.6, cy + off)]:
+            ops.append(o_line(x0, y0, x1, y1, deep, pin_w + (1.6 if dim else 2.0)))
+            ops.append(o_line(x0, y0, x1, y1, main if not dim else mix_col(main, light, 0.22), pin_w))
+    ch = 2.2
+    body = [(cx - hb + ch, cy - hb), (cx + hb - ch, cy - hb), (cx + hb, cy - hb + ch), (cx + hb, cy + hb - ch),
+            (cx + hb - ch, cy + hb), (cx - hb + ch, cy + hb), (cx - hb, cy + hb - ch), (cx - hb, cy - hb + ch)]
+    ops.append(o_poly(body, main, deep, 1.4 if dim else 1.9))
+    if dim:
+        ops.append(o_rect(cx - 6.4, cy - 6.4, 12.8, 12.8, 1.8, None, col(deep, 190), 1.4))
+        ops.append(o_rect(cx - 3.4, cy - 3.4, 6.8, 6.8, 1.2, col(mix_col(main, light, 0.30), 85)))
+    else:
+        ops.append(o_rect(cx - 6.8, cy - 6.8, 13.6, 13.6, 2.0, None, col(deep, 170), 1.5))
+        ops.append(o_rect(cx - 3.6, cy - 3.6, 7.2, 7.2, 1.4, col(light, 235)))
+        ops.append(o_rect(cx - 1.5, cy - 1.5, 3.0, 3.0, 0.7, col((255, 255, 255), 245)))
+        for (sx_, sy_) in ((-8.4, -8.4), (8.4, -8.4), (-8.4, 8.4), (8.4, 8.4)):
+            ops.append(o_circle(cx + sx_, cy + sy_, 1.5, col(deep, 210)))
+        ops.append(o_ellipse(cx - 7.4, cy - 8.6, 2.6, 1.4, (255, 255, 255, 190)))
+    return ops
+
+
+def _neon_pixelstar(cx, cy, main, light, deep, dim):
+    """像素星：7×7 像素块拼出的五角星 + 中心亮块 + 漂浮像素点。"""
+    grid = ["...#...",
+            "..###..",
+            "#######",
+            ".#####.",
+            "..###..",
+            ".##.##.",
+            ".#...#."]
+    ps = 4.7
+    x0 = cx - 3.5 * ps
+    y0 = cy - 3.5 * ps + 0.5
+    ops = []
+    for r, row in enumerate(grid):
+        for c, ch_ in enumerate(row):
+            if ch_ != '#':
+                continue
+            px_ = x0 + c * ps
+            py_ = y0 + r * ps
+            is_core = (r in (2, 3) and c in (2, 3, 4)) or (r == 1 and c == 3)
+            fill = main
+            if is_core:
+                if dim:
+                    fill = mix_col(main, light, 0.28)
+                else:
+                    fill = light
+            ops.append(o_rect(px_ + 0.35, py_ + 0.35, ps - 0.7, ps - 0.7, 0.8, fill, deep, 1.1 if dim else 1.3))
+    if not dim:
+        ops.append(o_ellipse(x0 + 3.5 * ps - 0.9, y0 + 2.5 * ps - 0.8, 2.4, 1.5, (255, 255, 255, 225)))
+        for (dx_, dy_, s_, c_) in ((17.6, -14.2, 2.6, (61, 245, 255)), (-18.6, 12.8, 2.2, (255, 79, 216)),
+                                   (18.2, 13.4, 2.0, (255, 232, 59))):
+            ops.append(o_rect(cx + dx_, cy + dy_, s_, s_, 0.4, col(c_, 225)))
+    else:
+        for (dx_, dy_, s_) in ((17.6, -14.2, 2.4), (-18.6, 12.8, 2.0)):
+            ops.append(o_rect(cx + dx_, cy + dy_, s_, s_, 0.4, col(mix_col(light, NEON_DIM_BASE, 0.5), 150)))
+    return ops
+
+
+def _neon_robot(cx, cy, main, light, deep, dim):
+    """机器人：方头机器人 + 天线球 + 双耳 + 发光眼 + 肩甲。"""
+    ops = []
+    ops.append(o_line(cx, cy - 8.4, cx, cy - 14.6, deep, 4.6 if dim else 5.2))
+    ops.append(o_line(cx, cy - 8.4, cx, cy - 14.6, main, 2.2 if dim else 2.6))
+    ops.append(o_circle(cx, cy - 16.2, 3.0, main if dim else light, deep, 1.3 if dim else 1.6))
+    if not dim:
+        ops.append(o_circle(cx - 0.8, cy - 17.0, 1.0, (255, 255, 255, 235)))
+    # 耳朵
+    ops.append(o_rect(cx - 18.8, cy - 5.4, 4.2, 8.0, 1.6, main if not dim else mix_col(main, light, 0.22), deep, 1.3 if dim else 1.6))
+    ops.append(o_rect(cx + 14.6, cy - 5.4, 4.2, 8.0, 1.6, main if not dim else mix_col(main, light, 0.22), deep, 1.3 if dim else 1.6))
+    # 脖子 + 肩甲
+    ops.append(o_rect(cx - 2.6, cy + 5.4, 5.2, 3.6, 1.0, mix_col(main, deep, 0.25) if not dim else mix_col(main, deep, 0.30), deep, 1.2 if dim else 1.5))
+    ops.append(o_rect(cx - 12.6, cy + 8.6, 25.2, 8.8, 3.6, main, deep, 1.4 if dim else 1.9))
+    # 头部
+    ops.append(o_rect(cx - 10.6, cy - 10.6, 21.2, 16.6, 4.2, main, deep, 1.4 if dim else 1.9))
+    # 眼部面板 + 眼睛 + 嘴
+    ops.append(o_rect(cx - 7.4, cy - 7.2, 14.8, 6.6, 2.2, col(deep, 235) if not dim else col(deep, 200)))
+    for sgn in (-1, 1):
+        ops.append(o_rect(cx + sgn * 3.9 - 2.1, cy - 5.6, 4.2, 3.4, 1.2,
+                          (232, 254, 255) if not dim else mix_col(light, NEON_DIM_BASE, 0.30)))
+    ops.append(o_rect(cx - 5.2, cy + 1.4, 10.4, 2.2, 1.0, col(light, 230) if not dim else col(mix_col(light, NEON_DIM_BASE, 0.35), 170)))
+    if dim:
+        ops.append(o_ellipse(cx - 5.0, cy - 8.6, 3.2, 1.6, col(mix_col(main, light, 0.30), 80)))
+        ops.append(o_circle(cx - 7.2, cy + 12.4, 1.5, col(mix_col(light, NEON_DIM_BASE, 0.3), 150)))
+        ops.append(o_circle(cx + 7.2, cy + 12.4, 1.5, col(mix_col(light, NEON_DIM_BASE, 0.3), 150)))
+    else:
+        ops.append(o_ellipse(cx - 6.0, cy - 8.8, 3.2, 1.4, (255, 255, 255, 195)))
+        ops.append(o_circle(cx - 7.2, cy + 12.4, 1.7, col(light, 240)))
+        ops.append(o_circle(cx + 7.2, cy + 12.4, 1.7, col(light, 240)))
+        ops.append(o_line(cx - 9.6, cy + 10.2, cx + 9.6, cy + 10.2, col(deep, 160), 1.2))
+    return ops
+
+
+def _neon_crystal(cx, cy, main, light, deep, dim):
+    """能量水晶：六边棱柱主晶（左亮/右暗自切面）+ 中脊 + 能量折线 + 侧晶片。"""
+    apex = (cx, cy - 19.6)
+    ul = (cx - 11.2, cy - 10.6)
+    ll = (cx - 11.2, cy + 8.4)
+    bot = (cx, cy + 19.0)
+    ur = (cx + 11.2, cy - 10.6)
+    lr = (cx + 11.2, cy + 8.4)
+    ops = [o_poly([apex, ur, lr, bot, ll, ul], main, deep, 1.4 if dim else 1.9)]
+    if dim:
+        ops.append(o_poly([apex, (cx - 2.6, cy - 10.6), (cx - 2.6, cy + 8.4), bot, ll, ul],
+                          col(mix_col(main, light, 0.30), 75)))
+    else:
+        ops.append(o_poly([apex, (cx - 2.6, cy - 10.6), (cx - 2.6, cy + 8.4), bot, ll, ul], col(mix_col(main, light, 0.50), 205)))
+        ops.append(o_poly([apex, ur, lr, bot, (cx + 2.6, cy + 8.4), (cx + 2.6, cy - 10.6)], col(mix_col(main, deep, 0.34), 160)))
+        ops.append(o_line(apex[0], apex[1] + 2.0, bot[0], bot[1] - 2.0, col((255, 255, 255), 180), 1.5))
+        ops.append(o_spoly([(cx - 5.6, cy + 3.4), (cx - 1.6, cy - 0.6), (cx - 4.6, cy - 4.0), (cx - 0.8, cy - 8.6)],
+                           col((255, 255, 255), 215), 1.6))
+        ops.append(o_spoly([(cx + 4.6, cy + 5.6), (cx + 1.2, cy + 1.6), (cx + 4.2, cy - 2.2)], col(light, 200), 1.4))
+        ops.append(o_ellipse(cx - 6.4, cy - 11.2, 2.0, 1.4, (255, 255, 255, 220)))
+    for (sx_, sy_, hw, hh, fl) in ((cx - 17.4, cy + 9.0, 3.2, 5.8, -0.4), (cx + 17.6, cy - 5.0, 2.8, 5.0, 0.4)):
+        pts = [(sx_ + fl * hw, sy_ - hh), (sx_ + hw, sy_), (sx_ + fl * hw * 0.4, sy_ + hh), (sx_ - hw, sy_)]
+        ops.append(o_poly(pts, mix_col(main, light, 0.35) if not dim else mix_col(main, light, 0.25), deep, 1.2 if dim else 1.5))
+    if not dim:
+        ops.append(o_spoly(arc_pts(cx, cy, 21.5, 15.5, 205, 250, n=10), col(light, 170), 1.6))
+        ops.append(o_spoly(arc_pts(cx, cy, 21.5, 15.5, 20, 62, n=10), col(light, 150), 1.4))
+    return ops
+
+
+def _neon_tower(cx, cy, main, light, deep, dim):
+    """信号塔：A 字桁架塔身 + 平台/天线 + 顶灯 + 左右三层信号弧。"""
+    ops = []
+    for r_ in (6.8, 10.4, 14.0):
+        for (a0, a1) in ((146, 214), (-34, 34)):
+            arc = arc_pts(cx, cy - 14.6, r_, r_, a0, a1, n=12)
+            ops.append(o_spoly(arc, deep, 3.6 if dim else 4.0))
+            ops.append(o_spoly(arc, mix_col(main, light, 0.25) if dim else main, 1.8 if dim else 2.2))
+    def halfw(y):
+        t = (17.2 - y) / (17.2 + 9.0)
+        return 10.8 + (2.6 - 10.8) * t
+    for sgn in (-1, 1):
+        leg = [(cx + sgn * 10.8, cy + 17.2), (cx + sgn * 6.4, cy + 4.0), (cx + sgn * 2.6, cy - 9.0)]
+        ops.append(o_spoly(leg, deep, 5.0 if dim else 5.8))
+        ops.append(o_spoly(leg, main if not dim else mix_col(main, light, 0.22), 2.6 if dim else 3.0))
+    for (yb, yt) in ((13.2, 5.4), (5.4, -2.6), (-2.6, -8.6)):
+        for sgn in (-1, 1):
+            p0 = (cx - sgn * halfw(yb), cy + yb)
+            p1 = (cx + sgn * halfw(yt), cy + yt)
+            ops.append(o_line(p0[0], p0[1], p1[0], p1[1], deep, 3.2 if dim else 3.6))
+            ops.append(o_line(p0[0], p0[1], p1[0], p1[1], main if not dim else mix_col(main, light, 0.22), 1.6 if dim else 1.9))
+    ops.append(o_rect(cx - 4.8, cy - 12.2, 9.6, 3.8, 1.4,
+                      mix_col(main, deep, 0.25) if not dim else mix_col(main, light, 0.2), deep, 1.3 if dim else 1.6))
+    ops.append(o_line(cx, cy - 12.2, cx, cy - 15.6, deep, 4.2 if dim else 4.8))
+    ops.append(o_line(cx, cy - 12.2, cx, cy - 15.6, main if not dim else mix_col(main, light, 0.22), 2.2 if dim else 2.6))
+    ops.append(o_circle(cx, cy - 17.2, 2.7, light if not dim else mix_col(light, NEON_DIM_BASE, 0.30), deep, 1.3 if dim else 1.6))
+    if not dim:
+        ops.append(o_circle(cx - 0.8, cy - 18.0, 1.0, (255, 255, 255, 240)))
+        ops.append(o_ellipse(cx - 5.2, cy - 11.2, 2.2, 1.1, (255, 255, 255, 190)))
+    else:
+        ops.append(o_ellipse(cx - 5.2, cy - 11.2, 2.2, 1.1, col(mix_col(light, NEON_DIM_BASE, 0.35), 90)))
+    for sgn in (-1, 1):
+        ops.append(o_circle(cx + sgn * 10.8, cy + 17.4, 2.3, main if not dim else mix_col(main, light, 0.22), deep, 1.2 if dim else 1.5))
+    return ops
+
+
+def _neon_moon(cx, cy, main, light, deep, dim):
+    """霓虹月：月牙（缺口朝右）+ 扫过的霓虹弧 + 小星/像素点。"""
+    arc1 = arc_pts(cx - 0.5, cy + 0.5, 21.5, 10.2, 168, 344, rot=-24, n=30)
+    ops = [o_spoly(arc1, deep, 4.4 if dim else 5.0),
+           o_spoly(arc1, main if not dim else mix_col(main, light, 0.25), 2.2 if dim else 2.8)]
+    moon = crescent_pts(cx - 1.2, cy + 0.6, 15.6, 7.4, 13.4, n=36)
+    ops.append(o_poly(moon, main, deep, 1.4 if dim else 1.9))
+    if dim:
+        ops.append(o_poly(crescent_pts(cx - 1.6, cy + 0.2, 11.4, 5.4, 9.8, n=28), col(mix_col(main, light, 0.30), 75)))
+    else:
+        ops.append(o_poly(crescent_pts(cx - 2.0, cy + 0.0, 11.8, 5.6, 10.2, n=28), col(mix_col(main, light, 0.52), 195)))
+        ops.append(o_circle(cx - 8.2, cy - 5.0, 1.7, col(deep, 170)))
+        ops.append(o_circle(cx - 5.6, cy + 5.4, 1.3, col(deep, 150)))
+        ops.append(o_ellipse(cx - 9.4, cy - 7.4, 2.4, 1.4, (255, 255, 255, 220)))
+        ops.append(o_poly(star_4pt_pts(cx + 13.6, cy - 10.4, 3.6, 0.22), col((255, 79, 216), 235)))
+        ops.append(o_poly(star_4pt_pts(cx - 15.2, cy + 10.4, 2.8, 0.22), col((255, 232, 59), 225)))
+        ops.append(o_poly(star_4pt_pts(cx + 12.2, cy + 8.6, 2.2, 0.22), col(light, 220)))
+        ops.append(o_rect(cx + 17.0, cy - 2.0, 2.6, 2.6, 0.4, col((61, 245, 255), 220)))
+    return ops
+
+
+_NEON_MOTIF_FUNCS = {
+    "holo": _neon_holo, "bolt": _neon_bolt, "chip": _neon_chip, "pixelstar": _neon_pixelstar,
+    "robot": _neon_robot, "crystal": _neon_crystal, "tower": _neon_tower, "moon": _neon_moon,
+}
+
+
+def neon_motif_ops(motif, cx, cy, main, light, deep, dim=False):
+    return _NEON_MOTIF_FUNCS[motif](cx, cy, main, light, deep, dim)
+
+
+def neon_tile_ops(kind, bright, light, deep, dark=False):
+    """「霓虹」牌面（72×96 逻辑）：暗夜紫蓝牌面 + 品红/青双霓虹边 + 全息/像素/电路霓虹徽记；暗牌=暗夜紫沉色。"""
+    ops = []
+    tx, ty, tw, th, tr = NEON_TX, NEON_TY, NEON_TW, NEON_TH, NEON_TR
+    cx, cy = NEON_CX, NEON_CY
+    motif = NEON_MOTIFS[kind]
+    ops.append(o_blur(36, 91.5, 31, 4.5, (3, 1, 10, 150), 2.2))
+    if dark:
+        ops.append(o_lgrad(tx, ty, tw, th, tr,
+                           [(0.0, (38, 28, 64)), (1.0, (20, 14, 38))],
+                           stroke=(84, 70, 122), sw=1.6))
+        ops.append(o_lgrad(3.2, 3.2, 65.6, 89.6, 7.2,
+                           [(0.0, (255, 255, 255, 12)), (0.35, (255, 255, 255, 0))]))
+        ops.append(o_rect(4.2, 4.2, 63.6, 87.6, 6.8, None, (255, 255, 255, 10), 1.0))
+        for dx, dy, s_, c in NEON_DUST_DIM:
+            ops.append(o_rect(dx, dy, s_, s_, 0.4, c))
+        d_main = neon_dim_color(bright)
+        d_light = mix_col(light, NEON_DIM_BASE, 0.56)
+        d_deep = mix_col(deep, NEON_DIM_BASE, 0.34)
+        ops += neon_motif_ops(motif, cx, cy, d_main, d_light, d_deep, dim=True)
+        return ops
+    # 明牌：暗夜紫蓝渐变（顶部紫蓝受光 → 底部近黑）+ 品红霓虹边 + 青内线
+    ops.append(o_lgrad(tx, ty, tw, th, tr,
+                       [(0.0, (84, 62, 150)), (0.45, (56, 40, 114)), (1.0, (34, 22, 76))],
+                       stroke=(255, 79, 216), sw=2.0))
+    ops.append(o_lgrad(3.4, 3.4, 65.2, 89.2, 7.0,
+                       [(0.0, (190, 220, 255, 46)), (0.42, (190, 220, 255, 0))]))
+    ops.append(o_rect(4.6, 4.6, 62.8, 86.8, 6.6, None, (61, 245, 255, 120), 1.1))
+    # 少量扫描线（克制，避免花）
+    ops.append(o_rect(6.8, 13.4, 58.4, 0.9, 0.45, (61, 245, 255, 26)))
+    ops.append(o_rect(6.8, 82.2, 58.4, 0.9, 0.45, (255, 79, 216, 26)))
+    for dx, dy, s_, c in NEON_DUST:
+        ops.append(o_rect(dx, dy, s_, s_, 0.4, c))
+    ops.append(o_poly(star_4pt_pts(59.0, 13.0, 4.6, 0.24), (160, 250, 255, 240)))
+    ops.append(o_poly(star_4pt_pts(11.5, 81.0, 2.8, 0.24), (255, 168, 240, 210)))
+    # 徽记霓虹光晕（主色 + 亮色内晕；alpha 克制不刺眼）
+    ops.append(o_blur(cx, cy, 19.5, 19.5, col(bright, 105), 6))
+    ops.append(o_blur(cx, cy, 11.5, 11.5, col(light, 58), 4))
+    ops.append(o_poly(star_4pt_pts(cx - 22.5, cy - 11.4, 2.4, 0.22), col(light, 230)))
+    ops.append(o_poly(star_4pt_pts(cx + 22.0, cy + 10.0, 2.0, 0.22), col(bright, 225)))
+    ops += neon_motif_ops(motif, cx, cy, bright, light, deep, dim=False)
+    return ops
+
+
+# ---- 霓虹对局背景（710×880，圆角 28；赛博霓虹夜景：暗夜紫天空 + 霓虹地平线 + 透视网格 + 城市剪影 + 电路/像素；中心干净）
+NEON_BOARD_STOPS = [(0.0, (22, 12, 46)), (0.38, (16, 8, 36)), (0.72, (11, 6, 28)), (1.0, (7, 4, 18))]
+
+
+def _neon_building_ops(x, top_y, w, base_y, edge_col, win_cols, seed=0):
+    """霓虹城市剪影楼体：暗紫楼身 + 屋顶霓虹边 + 亮窗（2-3 色）。"""
+    ops = [o_rect(x, top_y, w, base_y - top_y, 1.5, (26, 14, 50, 255), (52, 32, 92, 220), 1.2)]
+    ops.append(o_rect(x, top_y, w, 2.4, 1.2, edge_col))
+    rng = random.Random(9000 + seed)
+    cols = len(win_cols)
+    rows = max(1, int((base_y - top_y - 14) // 13))
+    ncol = max(1, int((w - 12) // 11))
+    for r in range(rows):
+        for c in range(ncol):
+            if rng.random() < 0.72:
+                wx = x + 7 + c * ((w - 12) / max(1, ncol)) + 0.6
+                wy = top_y + 9 + r * 13
+                wc = win_cols[int(rng.random() * cols) % cols]
+                ops.append(o_rect(wx, wy, 4.2, 5.4, 0.8, col(wc, 210)))
+            elif rng.random() < 0.35:
+                wx = x + 7 + c * ((w - 12) / max(1, ncol)) + 0.6
+                wy = top_y + 9 + r * 13
+                ops.append(o_rect(wx, wy, 4.2, 5.4, 0.8, (40, 24, 72, 200)))
+    return ops
+
+
+def neon_board_ops():
+    """霓虹背景装饰层（底渐变由 neon_board_png/svg 单独画；整体裁剪在圆角面板内）。"""
+    ops = []
+    # 1) 顶部/边角霓虹雾光（低 alpha，克制）
+    ops += [
+        o_blur(355, 0, 260, 110, (120, 56, 220, 52), 46),
+        o_blur(66, 70, 90, 60, (255, 60, 200, 36), 36),
+        o_blur(648, 84, 90, 60, (60, 210, 255, 36), 36),
+    ]
+    # 2) 地平线（y=618）霓虹光 + 线
+    ops += [
+        o_blur(355, 620, 330, 26, (61, 245, 255, 62), 20),
+        o_line(16, 620, 694, 620, (255, 79, 216, 165), 2.0),
+        o_line(16, 623.4, 694, 623.4, (61, 245, 255, 90), 1.2),
+    ]
+    # 3) 透视网格地面（y 620..880）
+    vx, vy = 355.0, 620.0
+    floor_h = 880.0 - vy
+    for i, t in enumerate((0.07, 0.16, 0.27, 0.40, 0.56, 0.75, 0.96)):
+        y = vy + floor_h * t
+        lx = vx + (6.0 - vx) * t
+        rx = vx + (704.0 - vx) * t
+        c_ = (61, 245, 255, 86) if i % 2 == 0 else (255, 79, 216, 74)
+        ops.append(o_line(lx, y, rx, y, c_, 1.8))
+    for i, xb in enumerate((-70, 56, 168, 264, 342, 424, 518, 628, 770)):
+        t0 = (634.0 - vy) / floor_h
+        x0 = vx + (xb - vx) * t0
+        y0 = 634.0
+        c_ = (61, 245, 255, 70) if i % 2 == 0 else (255, 79, 216, 62)
+        ops.append(o_line(x0, y0, xb, 880.0, c_, 1.7))
+    # 4) 城市剪影（底部两角）
+    ops += _neon_building_ops(18, 548, 62, 880, (61, 245, 255, 200), [(61, 245, 255), (255, 79, 216), (255, 232, 59)], 1)
+    ops += _neon_building_ops(80, 506, 58, 880, (255, 79, 216, 200), [(255, 79, 216), (165, 107, 255), (61, 245, 255)], 2)
+    ops += _neon_building_ops(138, 566, 54, 880, (255, 232, 59, 190), [(255, 232, 59), (61, 245, 255), (255, 79, 216)], 3)
+    ops += _neon_building_ops(512, 560, 52, 880, (61, 245, 255, 200), [(61, 245, 255), (165, 107, 255), (255, 79, 216)], 4)
+    ops += _neon_building_ops(564, 498, 62, 880, (255, 79, 216, 200), [(255, 79, 216), (255, 232, 59), (61, 245, 255)], 5)
+    ops += _neon_building_ops(626, 544, 56, 880, (61, 245, 255, 200), [(61, 245, 255), (255, 232, 59), (165, 107, 255)], 6)
+    # 楼顶天线 + 灯
+    for (ax_, ay_) in ((108, 506), (594, 498), (650, 544)):
+        ops.append(o_line(ax_, ay_, ax_, ay_ - 22, (120, 90, 180, 220), 1.8))
+        ops.append(o_circle(ax_, ay_ - 23.5, 2.4, (255, 79, 216, 240)))
+    # 5) 两侧电路走线（边角留白，90° 折线 + 节点）
+    traces = [
+        [(20, 128), (52, 128), (52, 170), (34, 170), (34, 206)],
+        [(24, 300), (48, 300), (48, 352), (26, 352)],
+        [(18, 448), (44, 448), (44, 492)],
+        [(690, 120), (660, 120), (660, 164), (676, 164), (676, 208)],
+        [(688, 332), (662, 332), (662, 384), (684, 384)],
+        [(692, 474), (666, 474), (666, 520)],
+    ]
+    for i, tr_ in enumerate(traces):
+        c_ = (61, 245, 255, 140) if i % 2 == 0 else (255, 79, 216, 130)
+        ops.append(o_spoly(tr_, col(c_[:3], 42), 5.2))
+        ops.append(o_spoly(tr_, c_, 2.0))
+        for (nx_, ny_) in (tr_[0], tr_[-1]):
+            ops.append(o_circle(nx_, ny_, 3.6, col(c_[:3], 50)))
+            ops.append(o_circle(nx_, ny_, 2.2, col(c_[:3], 235)))
+    # 6) 边角霓虹几何（全息环/菱形/像素簇）
+    ops.append(o_ring(78, 236, 15.0, (61, 245, 255, 175), 2.0))
+    ops.append(o_ring(78, 236, 9.0, (255, 79, 216, 140), 1.6))
+    ops.append(o_ring(78, 236, 3.2, (255, 255, 255, 200), 1.6))
+    ops.append(o_poly([(640, 250), (654, 268), (640, 286), (626, 268)], None, (255, 79, 216, 170), 2.2))
+    ops.append(o_poly([(640, 259), (646, 268), (640, 277), (634, 268)], col((255, 232, 59), 160)))
+    for (px_, py_, s_, c_) in ((60, 392, 4.0, (255, 232, 59)), (70, 404, 3.0, (61, 245, 255)), (56, 414, 2.6, (255, 79, 216)),
+                               (662, 560, 3.6, (61, 245, 255)), (672, 548, 2.8, (255, 79, 216)), (654, 570, 2.6, (255, 232, 59)),
+                               (300, 74, 3.2, (165, 107, 255)), (402, 96, 2.8, (61, 245, 255)), (238, 112, 2.6, (255, 79, 216))):
+        ops.append(o_rect(px_, py_, s_, s_, 0.5, col(c_, 200)))
+    # 7) 霓虹星芒（青/品红/黄，克制数量）
+    sparkles = [(72, 160, 7.6, (61, 245, 255, 230)), (648, 172, 6.2, (255, 79, 216, 220)),
+                (32, 540, 5.0, (61, 245, 255, 200)), (684, 420, 6.0, (255, 232, 59, 200)),
+                (352, 30, 4.8, (165, 107, 255, 200)), (222, 60, 3.8, (61, 245, 255, 190)),
+                (592, 306, 4.2, (255, 79, 216, 195)), (120, 646, 4.4, (255, 232, 59, 190)),
+                (640, 760, 4.8, (61, 245, 255, 195)), (596, 70, 4.2, (255, 79, 216, 195))]
+    for sx, sy, sz, sc in sparkles:
+        ops.append(o_circle(sx, sy, sz * 1.5, col(sc[:3], 28)))
+        ops.append(o_poly(star_4pt_pts(sx, sy, sz, 0.22), sc))
+    # 8) 霓虹微尘（方块/圆点混合，低 alpha）
+    rng = random.Random(20261220)
+    dust_cols = [((61, 245, 255), 34), ((255, 79, 216), 32), ((255, 232, 59), 16), ((165, 107, 255), 22)]
+    tw = sum(w for _, w in dust_cols)
+    placed, guard = [], 0
+    while len(placed) < 46 and guard < 800:
+        guard += 1
+        x = rng.uniform(10, 700)
+        y = rng.uniform(10, 870)
+        if any((x - qx) ** 2 + (y - qy) ** 2 < 12 ** 2 for qx, qy in placed):
+            continue
+        placed.append((x, y))
+        r = rng.uniform(0.9, 1.8)
+        a = int(rng.uniform(36, 100))
+        pick = rng.uniform(0, tw)
+        acc, c = 0, dust_cols[0][0]
+        for cc, ww in dust_cols:
+            acc += ww
+            if pick <= acc:
+                c = cc
+                break
+        if rng.random() < 0.55:
+            ops.append(o_rect(x - r, y - r, r * 2, r * 2, 0.4, col(c, a)))
+        else:
+            ops.append(o_circle(x, y, r, col(c, a)))
+    # 9) 面板描边：外圈品红霓虹边 + 内圈青线
+    ops.append(o_rect(1.6, 1.6, 706.8, 876.8, 26.6, None, (255, 79, 216, 205), 2.4))
+    ops.append(o_rect(6.8, 6.8, 696.4, 866.4, 22.0, None, (61, 245, 255, 120), 1.2))
+    return ops
+
+
+def neon_board_png():
+    img = new_img(BOARD_W, BOARD_H)
+    d = ImageDraw.Draw(img)
+    stops = NEON_BOARD_STOPS
+    for row in range(int(BOARD_H * SS)):
+        d.line([(0, row), (img.width, row)], fill=_grad_at(stops, row / (BOARD_H * SS - 1)))
+    img = Image.alpha_composite(img, render_ops(neon_board_ops(), BOARD_W, BOARD_H))
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, img.width - 1, img.height - 1], radius=int(round(BOARD_R * SS)), fill=255)
+    img.putalpha(mask)
+    return finish(img, BOARD_W, BOARD_H)
+
+
+def neon_board_svg():
+    body, defs = _ops_svg_parts(neon_board_ops())
+    stops = "".join('<stop offset="%g" stop-color="%s"/>' % (t, hexs(c)) for t, c in NEON_BOARD_STOPS)
+    defs2 = ('<defs><linearGradient id="nbg" x1="0" y1="0" x2="0" y2="1">%s</linearGradient>'
+             '<clipPath id="nclip"><rect width="%g" height="%g" rx="%g"/></clipPath></defs>'
+             % (stops, BOARD_W, BOARD_H, BOARD_R))
+    inner = ('<g clip-path="url(#nclip)"><rect width="%g" height="%g" fill="url(#nbg)"/>%s</g>'
+             % (BOARD_W, BOARD_H, body))
+    return svg_doc(BOARD_W, BOARD_H, inner, defs2 + defs)
+
+
+# ---- 霓虹 VFX 小图（可选 8 张：4 粒子 32×32 + 4 彩带 30×18；合计 ≤8KB）
+NEON_CONFETTI_COLORS = [(61, 245, 255), (255, 79, 216), (255, 232, 59), (165, 107, 255)]
+
+
+def neon_particle_ops(kind):
+    ops = []
+    cx = cy = 16.0
+    if kind == "bolt":
+        ops.append(o_blur(cx, cy, 12.5, 12.5, (255, 232, 59, 100), 4))
+        raw = [(3.5, -12.0), (-7.5, 1.5), (-1.5, 1.5), (-4.5, 12.0), (7.5, -2.0), (1.2, -2.0), (6.8, -12.0)]
+        ops.append(o_poly([(cx + x, cy + y) for x, y in raw], (255, 232, 59, 255), (150, 90, 10, 255), 1.5))
+        ops.append(o_poly([(cx + x * 0.5 - 0.8, cy + y * 0.5 - 0.8) for x, y in raw], (255, 252, 210, 220)))
+    elif kind == "pixel":
+        ops.append(o_blur(cx, cy, 12.0, 12.0, (61, 245, 255, 100), 4))
+        ops.append(o_rect(cx - 5.4, cy - 5.4, 10.8, 10.8, 1.2, (61, 245, 255, 255), (10, 60, 90, 255), 1.4))
+        ops.append(o_rect(cx - 2.6, cy - 2.6, 5.2, 5.2, 0.6, (232, 254, 255, 250)))
+        ops.append(o_rect(cx + 6.2, cy - 8.2, 4.6, 4.6, 0.6, (255, 79, 216, 245), (96, 18, 82, 255), 1.0))
+        ops.append(o_rect(cx - 10.6, cy + 5.4, 4.0, 4.0, 0.5, (255, 232, 59, 240), (110, 86, 8, 255), 1.0))
+    elif kind == "ring":
+        ops.append(o_blur(cx, cy, 12.5, 12.5, (61, 245, 255, 95), 4))
+        ops.append(o_ring(cx, cy, 9.4, (22, 70, 120, 255), 4.2))
+        ops.append(o_ring(cx, cy, 9.4, (61, 245, 255, 255), 2.8))
+        ops.append(o_ring(cx, cy, 5.4, (255, 79, 216, 230), 1.4))
+        ops.append(o_spoly(arc_pts(cx, cy, 9.4, 9.4, 200, 260, n=8), (255, 255, 255, 235), 1.6))
+    elif kind == "spark":
+        ops.append(o_blur(cx, cy, 11.5, 11.5, (255, 79, 216, 100), 4))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 12.8, 0.22), (255, 79, 216, 255)))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 8.2, 0.24), (61, 245, 255, 255)))
+        ops.append(o_poly(star_4pt_pts(cx, cy, 4.2, 0.26), (255, 255, 255, 255)))
+        ops.append(o_circle(cx, cy, 1.8, (255, 255, 255, 255)))
+    return ops
+
+
+def neon_confetti_ops(color):
+    return [
+        o_rect(0, 0, 30, 18, 4, col((28, 14, 52), 235)),
+        o_rect(1.4, 1.4, 27.2, 15.2, 3, col(color)),
+        o_rect(3.0, 3.2, 24.0, 6.0, 2.4, (255, 255, 255, 85)),
+        o_circle(23.0, 12.2, 1.6, (255, 255, 255, 200)),
+        o_rect(5.0, 11.4, 8.0, 2.2, 1.0, col(mix_col(color, (255, 255, 255), 0.45), 150)),
+    ]
+
+
+def write_neon_skin_json(root):
+    pats = []
+    for name, kind, bright, light, deep in NEON_PATTERNS:
+        motif = NEON_MOTIFS[name]
+        pats.append({
+            "id": name, "shape": kind,
+            "motif": motif, "motifName": NEON_MOTIF_NAMES[motif], "motifNameEn": NEON_MOTIF_NAMES_EN[motif],
+            "motifDesc": NEON_MOTIF_DESCS[motif],
+            "colors": {
+                "bright": hexs(bright), "highlight": hexs(light),
+                "stroke": hexs(deep), "dark": hexs(neon_dim_color(bright)),
+            },
+            "files": {"bright": "pieces/tile_%s.png" % name, "dark": "pieces/tile_%s_dark.png" % name},
+        })
+    data = {
+        "id": NEON_ID,
+        "name": "霓虹",
+        "nameEn": "Neon",
+        "version": 1,
+        "tileMotifVersion": 1,
+        "motifSet": "neon-v1",
+        "type": "theme",
+        "basePath": "assets/skins/neon/",
+        "style": "霓虹高饱和发光/赛博（暗夜紫蓝牌面 + 品红/青双霓虹边 + 全息/像素/电路霓虹徽记；暗牌=暗夜紫沉色）",
+        "unlock": {"themeId": "neon", "condition": "单局达成五连消（a_combo5，常驻保底）",
+                   "conditionDetail": "现有成就 a_combo5（单局五连消）确定性解锁；后续活动/限时变体储备须 owner 审核 + 法务复核 + 平台规则核查；以产品/owner 最终为准"},
+        "logicalSize": {"tile": [TILE_W, TILE_H], "boardBg": [BOARD_W, BOARD_H]},
+        "patternOrder": [p[0] for p in NEON_PATTERNS],
+        "patterns": pats,
+        "boardBg": {"file": "backgrounds/board_bg.png", "logicalSize": [BOARD_W, BOARD_H],
+                    "rounded": BOARD_R, "opaqueOutside": False},
+        "vfx": NEON_VFX,
+        "notes": ("文件命名与默认/星夜/晨曦/深海一致（tile_<pattern>{,_dark}.png / board_bg.png / fx 同名小图）；"
+                  "PNG 为 @2x（逻辑尺寸×2），按 assets.js 现有 drawImage 逻辑尺寸绘制；默认/星夜/晨曦/深海资产与键不变。"
+                  "8 徽记：circle 红→全息行星 holo / triangle 橙→闪电 bolt / square 黄→芯片 chip / "
+                  "star 绿→像素星 pixelstar / heart 粉→机器人 robot / diamond 紫→能量水晶 crystal / "
+                  "hexagon 蓝→信号塔 tower / cross 青→霓虹月 moon（图案 id 与默认色相一一映射）。"),
+    }
+    with open(os.path.join(root, "skin.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print("  skins/neon/skin.json")
+
+
+def build_neon_theme():
+    """生成「霓虹」主题皮肤到 assets/skins/neon/（PNG@2x + SVG 母版 + skin.json）。"""
+    root = os.path.join(ASSETS_DIR, "skins", NEON_ID)
+    for sub in ("pieces", "backgrounds", "fx"):
+        os.makedirs(os.path.join(root, sub), exist_ok=True)
+    for name, kind, bright, light, deep in NEON_PATTERNS:
+        for dark in (False, True):
+            ops = neon_tile_ops(kind, bright, light, deep, dark)
+            png = finish(render_ops(ops, TILE_W, TILE_H), TILE_W, TILE_H)
+            fn = "tile_%s%s" % (name, "_dark" if dark else "")
+            save_theme_png(png, os.path.join(root, "pieces", fn + ".png"),
+                           colors=64 if dark else 128,
+                           dither_step=8 if dark else 12)
+            with open(os.path.join(root, "pieces", fn + ".svg"), "w", encoding="utf-8") as f:
+                f.write(ops_svg(ops, TILE_W, TILE_H))
+            print("  skins/neon/pieces/%s (.png/.svg)" % fn)
+    bpng = neon_board_png()
+    save_theme_png(bpng, os.path.join(root, "backgrounds", "board_bg.png"),
+                   colors=72, dither_step=10, dither_cell=1)
+    with open(os.path.join(root, "backgrounds", "board_bg.svg"), "w", encoding="utf-8") as f:
+        f.write(neon_board_svg())
+    print("  skins/neon/backgrounds/board_bg (.png/.svg)")
+    for kind in ("bolt", "pixel", "ring", "spark"):
+        ops = neon_particle_ops(kind)
+        png = finish(render_ops(ops, 32, 32), 32, 32)
+        save_theme_png(png, os.path.join(root, "fx", "particle_%s.png" % kind),
+                       colors=32, dither_step=6)
+        with open(os.path.join(root, "fx", "particle_%s.svg" % kind), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 32, 32))
+        print("  skins/neon/fx/particle_%s (.png/.svg)" % kind)
+    for i, c in enumerate(NEON_CONFETTI_COLORS, 1):
+        ops = neon_confetti_ops(c)
+        png = finish(render_ops(ops, 30, 18), 30, 18)
+        save_theme_png(png, os.path.join(root, "fx", "confetti_%d.png" % i),
+                       colors=32, dither_step=0)
+        with open(os.path.join(root, "fx", "confetti_%d.svg" % i), "w", encoding="utf-8") as f:
+            f.write(ops_svg(ops, 30, 18))
+        print("  skins/neon/fx/confetti_%d (.png/.svg)" % i)
+    write_neon_skin_json(root)
+
+
 # ---------------------------------------------------------------- 总览图
 def load_font(sz):
     for path in ("/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Light.ttc"):
@@ -3506,6 +4173,9 @@ def main():
 
     print("生成第三套主题「深海」皮肤（assets/skins/abyss/）…")
     build_abyss_theme()
+
+    print("生成第四套主题「霓虹」皮肤（assets/skins/neon/）…")
+    build_neon_theme()
 
     print("生成总览图（preview_all.png）…")
     extras = {

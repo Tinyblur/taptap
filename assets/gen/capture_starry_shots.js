@@ -15,7 +15,8 @@
  *   node assets/gen/capture_starry_shots.js --starry-out assets/preview/shot_starry_motifs_v2.jpg
  *   node assets/gen/capture_starry_shots.js --theme dawn --out assets/preview/shot_dawn.jpg
  *   node assets/gen/capture_starry_shots.js --theme abyss --out assets/preview/shot_abyss.jpg
- *   （--theme <starry|dawn|abyss> 选主题包 assets/skins/<theme>/；--out 指定输出文件并跳过默认主题截图；
+ *   node assets/gen/capture_starry_shots.js --theme neon --out assets/preview/shot_neon.jpg
+ *   （--theme <starry|dawn|abyss|neon> 选主题包 assets/skins/<theme>/；--out 指定输出文件并跳过默认主题截图；
  *     --starry-out 为 --out 的兼容写法，等价 --theme starry --out <file>）
  * 环境变量：DDX_PORT（默认 8899）、DDX_DEBUG_PORT（默认 9444）、DDX_LEVEL（默认 8）。
  */
@@ -39,7 +40,7 @@ const THEME = argVal('--theme') || process.env.DDX_THEME || 'starry';
 const LEGACY_OUT = argVal('--starry-out') || process.env.DDX_STARRY_OUT || null;
 const OUT_ARG = argVal('--out') || LEGACY_OUT;
 const ONE_SHOT_OUT = OUT_ARG ? (path.isAbsolute(OUT_ARG) ? OUT_ARG : path.join(ROOT, OUT_ARG)) : null;
-if (!['starry', 'dawn', 'abyss'].includes(THEME)) { console.error('unknown --theme: ' + THEME); process.exit(1); }
+if (!['starry', 'dawn', 'abyss', 'neon'].includes(THEME)) { console.error('unknown --theme: ' + THEME); process.exit(1); }
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 async function fetchJson(url, method) {

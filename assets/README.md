@@ -39,8 +39,9 @@ python3 assets/gen/generate_assets.py
 | skins/starry/ | pieces/tile_*（16 张，**v2 主题徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.2 视觉奖励 MVP**「星夜」主题皮肤（牌面 8 徽记×明暗 + 对局背景 + 星夜 VFX 色板/小图；运行期 PNG 139.8KB；待 owner/UED/研发/QA 验收） |
 | skins/dawn/ | pieces/tile_*（16 张，**晨曦徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.3 第二套主题**「晨曦」Dawn 全套（牌面 8 徽记×明暗 + 晨曦天空背景 + 晨曦 VFX 色板/小图；运行期 PNG 105.8KB；待 owner/UED/研发/QA 验收） |
 | skins/abyss/ | pieces/tile_*（16 张，**深海鲜明徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.4 第三套主题**「深海」Abyss 全套（牌面 8 徽记×明暗 + 深海底背景 + 深海 VFX 色板/小图；运行期 PNG 141.3KB；待 owner/UED/研发/QA 验收） |
-| preview/ | preview_abyss.png、shot_abyss.jpg（深海验收）；preview_dawn.png、shot_dawn.jpg（晨曦）；preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（星夜 v2）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×3088 / 1600×2988 / 1600×2532 / 750×1334 | 对比海报与实机截图（仅内部验收，不入运行包） |
-| gen/ | capture_starry_shots.js（支持 `--theme starry|dawn|abyss --out ...`）、generate_starry_preview.py、generate_motifs_v2_preview.py、generate_dawn_preview.py、generate_abyss_preview.py | — | 主题实机截图与海报生成脚本（配合 generate_assets.py 可复现；晨曦/深海海报分别用 generate_dawn_preview.py / generate_abyss_preview.py） |
+| skins/neon/ | pieces/tile_*（16 张，**霓虹赛博徽记**）+ backgrounds/board_bg（1 张）+ fx/（8 张）+ skin.json + README.md | 72×96 / 710×880 | **v1.5 第四套主题**「霓虹」Neon 全套（牌面 8 徽记×明暗 + 赛博霓虹夜景背景 + 霓虹 VFX 色板/小图；运行期 PNG 140.5KB；待 owner/UED/研发/QA 验收） |
+| preview/ | preview_neon.png、shot_neon.jpg（霓虹验收）；preview_abyss.png、shot_abyss.jpg（深海）；preview_dawn.png、shot_dawn.jpg（晨曦）；preview_tile_motifs_v2.png、shot_starry_motifs_v2.jpg（星夜 v2）；preview_visual_rewards.png、shot_default.jpg、shot_starry.jpg（v1 基线） | 1600×3258 / 1600×3088 / 1600×2988 / 1600×2532 / 750×1334 | 对比海报与实机截图（仅内部验收，不入运行包） |
+| gen/ | capture_starry_shots.js（支持 `--theme starry|dawn|abyss|neon --out ...`）、generate_starry_preview.py、generate_motifs_v2_preview.py、generate_dawn_preview.py、generate_abyss_preview.py、generate_neon_preview.py | — | 主题实机截图与海报生成脚本（配合 generate_assets.py 可复现；各主题海报用对应 generate_*_preview.py） |
 | spec/ | colors.md | — | 配色与视觉规范（色板、卡牌/槽位/按钮规范、字体、动效参数） |
 | gen/ | generate_assets.py | — | 生成脚本（唯一事实来源） |
 
@@ -145,3 +146,16 @@ m.share_bg = 'backgrounds/share_bg.png';
 - **预算**：运行期 PNG **141.3KB ≤ 150KB 目标（上限 180KB）**（牌面 73.4 + 背景 60.5 + VFX 7.4）；SVG 母版/`skin.json`/README/预览图不入运行包。
 - **风格**：深海荧光 / 半透明 / 珠光——深青-宝蓝荧光牌面 + 青绿荧光边 + 珍珠/气泡/水母荧光徽记；暗牌深渊暗青沉色。亮/暗/背景平均亮度 101 / 50 / 36（亮暗比 2.01）。
 - **复现**：`python3 assets/gen/generate_assets.py` → `node assets/gen/capture_starry_shots.js --theme abyss --out assets/preview/shot_abyss.jpg` → `python3 assets/gen/generate_abyss_preview.py`。
+
+## v1.5 第四套主题「霓虹」Neon（`assets/skins/neon/`，待验收）
+
+> 依据 `docs/skin-reward-plan.md` §1/§1.1/§1.2 + owner 2026-12-20 批准继续；**独立分支 `Tinyblur/visual-rewards-neon`，未合 main**；不改默认/星夜/晨曦/深海资产、不改 `src/` 逻辑、不改活动/官方帖/商店页。
+
+- **设计说明与研发接入（先读）**：`assets/skins/neon/README.md`（8 徽记语义/轮廓/小尺寸、色板与映射、可读性指标、VFX 色板与接入、换肤方式、预算、发光克制与待验证项）。
+- **机器可读**：`assets/skins/neon/skin.json`（`patterns` 含 `motif`/`motifName`/`motifDesc` + 色板/文件映射、`boardBg`、`vfx` 色板、解锁映射建议 `neon`＝单局五连消 `a_combo5`（常驻保底）+ 活动/限时变体储备（须 owner 审核 + 法务复核 + 平台规则核查），以产品/owner 最终为准）。
+- **对比预览**：`assets/preview/preview_neon.png`（默认 / 星夜 v2 / 晨曦 / 深海 / 霓虹 五主题 8 图案明暗全对照 + 霓虹 2× 放大 + 54×72 / 36×48 小尺寸 + 真实槽位 1:1 + 实机截图 + 牌堆近景 + 指标/预算 + 霓虹 VFX 示意与色板）；实机截图 `assets/preview/shot_neon.jpg`（第 8 关同状态）。
+- **资产**：`pieces/` 16 张（8 徽记 × 明/暗：全息行星/闪电/芯片/像素星/机器人/能量水晶/信号塔/霓虹月；72×96 逻辑 @2x，命名与默认一致 `tile_<pattern>{,_dark}.png`）+ `backgrounds/board_bg.png`（710×880，圆角 28；赛博霓虹夜景 + 透视网格 + 城市剪影 + 电路/像素 + 霓虹边）+ `fx/` 8 张（4 粒子 32×32：闪电/像素/光环/火花 + 4 彩带 30×18）+ 同名 SVG 母版。
+- **预算**：运行期 PNG **140.5KB ≤ 150KB 目标（上限 180KB）**（牌面 67.1 + 背景 66.8 + VFX 6.6）；SVG 母版/`skin.json`/README/预览图不入运行包。
+- **风格**：霓虹高饱和发光 / 赛博——暗夜紫蓝牌面 + 品红/青双霓虹边 + 全息/像素/电路徽记；暗牌暗夜紫沉色；发光克制（柔紫 flash tint，不闪白）。亮/暗/背景平均亮度 80 / 39 / 21（亮暗比 2.07）。
+- **复现**：`python3 assets/gen/generate_assets.py` → `node assets/gen/capture_starry_shots.js --theme neon --out assets/preview/shot_neon.jpg` → `python3 assets/gen/generate_neon_preview.py`。
+- **五套主题齐备**：默认 + 星夜（含 v2 徽记）+ 晨曦 + 深海 + 霓虹全套美术资产已完成；后续接入（换肤加载器/主题面板/解锁与旧存档/QA 回归）由研发/UED/QA 串行推进。
