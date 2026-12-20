@@ -1050,6 +1050,7 @@ __register('ads 隐私同意三态 + 撤回：未决定/拒绝/撤回隐藏；�
   // v2 正本 JSON 读取（含已 JSON.stringify 字符串）：agree→agreed / decline→refused
   st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: 7 }));
   assert.strictEqual(Ads.loadConsent(st), 'agreed');
+  assert.deepStrictEqual(Ads.loadConsentRecord(st), { version: 'v2', choice: 'agree', at: 7 });
   assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).state, 'active');
   st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 8 }));
   assert.strictEqual(Ads.loadConsent(st), 'refused');
@@ -1060,6 +1061,7 @@ __register('ads 隐私同意三态 + 撤回：未决定/拒绝/撤回隐藏；�
     st.setItem('ddx_privacy_consent', legacy);
     assert.strictEqual(Ads.normalizeConsent(legacy), 'undecided', '旧原型字符串应拒绝: ' + legacy);
     assert.strictEqual(Ads.loadConsent(st), 'undecided', '旧原型字符串应未决定: ' + legacy);
+    assert.strictEqual(Ads.loadConsentRecord(st), null, '旧原型字符串不应解析出同意记录: ' + legacy);
     assert.strictEqual(Ads.needsConsentPrompt(st), true);
     assert.strictEqual(Ads.entryState(s0, Ads.loadConsent(st), ctx).reason, Ads.REASONS.NO_CONSENT);
   }
@@ -1286,4 +1288,108 @@ __register('storage 新增 key：ddx_ads / ddx_privacy_consent 容错读写、�
   assert.doesNotThrow(() => broken.savePrivacyConsent('agree'));
   assert.strictEqual(Ads.loadConsent(broken), 'undecided');
   assert.deepStrictEqual(Ads.loadAds(broken, 0), Ads.defaultAds(0));
+});
+
+
+// ============================================================ R-405 收尾：适配层（src/js/ads.js）create 抛错/无效实例失败降级
+const AdsAdapter = require('../src/js/ads.js');
+
+__file('ads adapter（R-405 create 同步抛错/无效实例失败降级，PM 71874ec / QA 83447d0）');
+
+__register('ads adapter：create 同步抛错/返回无效实例 → 入口按条件显示且不预调用 create；点击后捕获失败降级（load/show=0、不发奖不扣次、Toast 原文、连续 2 次置灰冷却 30s）', () => {
+  const st = memStorage();
+  let clock = 1700000000000;
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'agree', at: clock - 1000 }));
+  st.setItem('ddx_ads', JSON.stringify({ v: 1, day: Ads.dateKey(clock), dayCount: 0, lastAt: 0, firstLaunchAt: clock - 61000, runCount: { a: 0, b: 0 } }));
+  const counters = { creates: 0, loads: 0, shows: 0 };
+  let mode = 'throw';
+  const root = {
+    tap: {
+      createRewardedVideoAd() {
+        counters.creates++;
+        if (mode === 'throw') throw new Error('boom');
+        return {}; // 无效实例：缺少 load/show
+      },
+    },
+  };
+  let toast = null;
+  let started = 0;
+  let ended = 0;
+  let rewarded = 0;
+  let failed = 0;
+  const adapter = AdsAdapter.create({
+    core: Ads,
+    storage: st,
+    getRoot: () => root,
+    now: () => clock,
+    getContext: () => ({ mode: 'level', levelId: 2, clearedFirst: true }),
+    onAdStart: () => { started++; },
+    onAdEnd: () => { ended++; },
+    toastAd: (m) => { toast = m; },
+  });
+  adapter.init();
+  adapter.newRun();
+  // 入口按条件显示；启动/渲染/入口判定阶段绝不预调用 create
+  assert.strictEqual(adapter.entryState('a').state, 'active');
+  assert.strictEqual(counters.creates, 0);
+  assert.strictEqual(adapter.attempt('a', { onReward: () => { rewarded++; }, onFail: () => { failed++; } }), true);
+  // 同步抛错：捕获为失败降级，create=1、load/show=0、不发奖不扣次、Toast 原文
+  assert.strictEqual(counters.creates, 1);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(toast, Ads.TOAST_UNAVAILABLE);
+  assert.strictEqual(adapter.lastOutcome, 'failed');
+  assert.strictEqual(adapter.failureCount, 1);
+  assert.strictEqual(adapter.dayCount, 0);
+  assert.strictEqual(rewarded, 0);
+  assert.strictEqual(failed, 1);
+  assert.strictEqual(started, 1);
+  assert.strictEqual(ended, 1);
+  assert.strictEqual(adapter.currentRequest, null);
+  assert.strictEqual(adapter.entryState('a').reason, Ads.REASONS.INTERVAL);
+  // 60s 后可重试；第二次同步抛错 → failure=2 → 置灰冷却 30s
+  clock += 60000;
+  assert.strictEqual(adapter.entryState('a').state, 'active');
+  adapter.attempt('a', { onReward: () => { rewarded++; }, onFail: () => { failed++; } });
+  assert.strictEqual(counters.creates, 2);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(adapter.lastOutcome, 'failed');
+  assert.strictEqual(adapter.failureCount, 2);
+  assert.strictEqual(adapter.dayCount, 0);
+  assert.strictEqual(adapter.slots.a.cooldownUntil, clock + 30000);
+  assert.strictEqual(adapter.slots.a.greyUntil, clock + 30000);
+  let stGrey = adapter.entryState('a');
+  assert.strictEqual(stGrey.state, 'grey');
+  assert.strictEqual(stGrey.visible, true);
+  // 置灰态点击/attempt 不请求：create/load/show 不增加
+  assert.strictEqual(adapter.attempt('a', {}), false);
+  assert.strictEqual(counters.creates, 2);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  // 新局 + create 返回无效实例（缺 load/show）：入口显示且不预调用；点击后 load/show=0 失败降级，连续 2 次置灰
+  mode = 'invalid';
+  clock += 60000;
+  adapter.newRun();
+  assert.strictEqual(adapter.entryState('b').state, 'active');
+  const createsBeforeInvalid = counters.creates;
+  adapter.attempt('b', { onReward: () => { rewarded++; }, onFail: () => { failed++; } });
+  assert.strictEqual(counters.creates, createsBeforeInvalid + 1);
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(toast, Ads.TOAST_UNAVAILABLE);
+  assert.strictEqual(adapter.lastOutcome, 'failed');
+  assert.strictEqual(adapter.slots.b.failureCount, 1);
+  assert.strictEqual(adapter.dayCount, 0);
+  assert.strictEqual(rewarded, 0);
+  clock += 60000;
+  assert.strictEqual(adapter.entryState('b').state, 'active');
+  adapter.attempt('b', { onReward: () => { rewarded++; }, onFail: () => { failed++; } });
+  assert.strictEqual(counters.loads, 0);
+  assert.strictEqual(counters.shows, 0);
+  assert.strictEqual(adapter.slots.b.failureCount, 2);
+  assert.strictEqual(adapter.slots.b.cooldownUntil, clock + 30000);
+  assert.strictEqual(adapter.entryState('b').state, 'grey');
+  assert.strictEqual(rewarded, 0);
+  assert.strictEqual(adapter.dayCount, 0);
 });

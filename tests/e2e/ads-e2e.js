@@ -16,6 +16,7 @@ const path = require('path');
 const MOCK_SRC = `(cfg) => {
   const M = {
     creates: 0, loads: 0, shows: 0, destroyed: 0,
+    createImpl: 'ok', // 'ok' | 'throw'（同步抛错）| 'invalid'（返回缺少 load/show 的实例）| 'null'
     loadImpl: 'resolve', showImpl: 'resolve',
     loadReject: { errCode: '1004' }, showReject: { errCode: '1001' },
     errorOnShow: null, closeOnShow: null,
@@ -31,6 +32,9 @@ const MOCK_SRC = `(cfg) => {
     createRewardedVideoAd(opts) {
       M.creates++;
       M.lastOpts = opts;
+      if (M.createImpl === 'throw') throw new Error('mock create throw');
+      if (M.createImpl === 'invalid') return {};
+      if (M.createImpl === 'null') return null;
       const inst = {
         onLoad(cb) { M.cbs.load.push(cb); },
         onError(cb) { M.cbs.error.push(cb); },
@@ -2170,6 +2174,363 @@ async function runAdsSuite(ctx) {
   await reloadReady();
   await sleep(280);
   await installMock({ loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+
+  // ============================================================ 14. PM 裁定 71874ec / QA 83447d0 口径对齐补测
+  // 14.1 createRewardedVideoAd 为函数但同步抛错 / 返回无效实例：入口按条件显示（不预调用 create），
+  // 点击后捕获走失败降级（load/show=0、不发奖不扣次、Toast 原文、连续失败 2 次置灰冷却 30s）。
+  const jumpAdTime = async (deltaMs) => {
+    const cur = await cdp.eval('Date.now()');
+    await cdp.eval(`(${AD_DATE_SET})(${cur + deltaMs})`);
+    return cur + deltaMs;
+  };
+  await cdp.eval(NET_AUDIT_INSTALL);
+  await cdp.eval('window.__ddx.ads.setConsent("agree")');
+  await installMock({ createImpl: 'throw', loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await startLevel2();
+  await tapOneTile();
+  await clearTexts();
+  await cdp.eval(TEXT_RECORDER);
+  await sleep(80);
+  await forceLose();
+  await sleep(140);
+  const throwPanel = await cdp.eval(`(() => {
+    const I = window.__ddx.scenes._internals;
+    const regs = I.getRegions();
+    return {
+      status: window.__ddx.game.status, entry: I.getAdsEntryState('a'),
+      ad: !!regs.find((r) => r.id === 'resultAdRescue'),
+      mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+    };
+  })()`);
+  await cdp.touchAt('result', 'adRescue');
+  await sleep(220);
+  const throwA1 = await cdp.eval(`(() => {
+    const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; const regs = I.getRegions();
+    return {
+      status: g.status, result: window.__ddx.scenes.result ? { win: window.__ddx.scenes.result.win } : null,
+      entry: I.getAdsEntryState('a'), ad: !!regs.find((r) => r.id === 'resultAdRescue'),
+      failure: A.failureCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt,
+      itemsUsed: g.itemsUsed, out: g.items.out, undo: g.items.undo, dayCount: A.dayCount,
+      toast: I.getToast(), req: A.currentRequest, paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(),
+      mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+    };
+  })()`);
+  await jumpAdTime(60000);
+  await sleep(150);
+  await cdp.touchAt('result', 'adRescue');
+  await sleep(220);
+  const throwA2 = await cdp.eval(`(() => {
+    const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; const regs = I.getRegions();
+    return {
+      entry: I.getAdsEntryState('a'), ad: !!regs.find((r) => r.id === 'resultAdRescue'),
+      failure: A.failureCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt, slots: A.slots, cooldownUntil: A.cooldownUntil,
+      itemsUsed: g.itemsUsed, out: g.items.out, undo: g.items.undo, dayCount: A.dayCount,
+      toast: I.getToast(), req: A.currentRequest, paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(),
+      mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+    };
+  })()`);
+  await cdp.touchAt('result', 'adRescue'); // 置灰态点击：仅 Toast，不请求
+  await sleep(140);
+  const throwGreyClick = await cdp.eval(`({ dialog: window.__ddx.scenes.dialog, toast: window.__ddx.scenes._internals.getToast(), entry: window.__ddx.scenes._internals.getAdsEntryState('a'), mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } })`);
+  check(
+    'R-405·PM71874ec/QA83447d0/AD-01/AD-02/AD-11 createRewardedVideoAd 同步抛错：入口按条件显示且不预调用 create；点击后捕获失败降级（create=1、load/show=0、不发奖不扣次、Toast 原文、不弹平台错误框），60s 后第二次失败 failure=2 置灰冷却 30s，置灰点击仅 Toast 0 请求',
+    throwPanel.status === 'lost' && throwPanel.entry && throwPanel.entry.state === 'active' && throwPanel.ad === true &&
+      throwPanel.mock.creates === 0 && throwPanel.mock.loads === 0 && throwPanel.mock.shows === 0 &&
+      throwA1.status === 'lost' && throwA1.result && throwA1.result.win === false &&
+      throwA1.failure === 1 && throwA1.lastOutcome === 'failed' && throwA1.lastAt > 0 &&
+      throwA1.itemsUsed === 0 && throwA1.out === 0 && throwA1.undo === 1 && throwA1.dayCount === 0 &&
+      throwA1.toast && throwA1.toast.text === LABELS.toastFail && throwA1.req === null &&
+      throwA1.paused === false && throwA1.suppressed === false && throwA1.ad === false &&
+      throwA1.entry && throwA1.entry.state === 'hidden' && throwA1.entry.reason === 'interval' &&
+      throwA1.mock.creates === 1 && throwA1.mock.loads === 0 && throwA1.mock.shows === 0 &&
+      throwA2.entry && throwA2.entry.state === 'grey' && throwA2.entry.visible === true && throwA2.ad === true &&
+      throwA2.failure === 2 && throwA2.lastOutcome === 'failed' &&
+      throwA2.slots.a.cooldownUntil === throwA2.lastAt + 30000 && throwA2.slots.a.greyUntil === throwA2.lastAt + 30000 &&
+      throwA2.cooldownUntil === throwA2.lastAt + 30000 &&
+      throwA2.itemsUsed === 0 && throwA2.out === 0 && throwA2.undo === 1 && throwA2.dayCount === 0 &&
+      throwA2.toast && throwA2.toast.text === LABELS.toastFail && throwA2.req === null &&
+      throwA2.paused === false && throwA2.suppressed === false &&
+      throwA2.mock.creates === 2 && throwA2.mock.loads === 0 && throwA2.mock.shows === 0 &&
+      throwGreyClick.dialog === null && throwGreyClick.toast && throwGreyClick.toast.text === LABELS.toastFail &&
+      throwGreyClick.entry.state === 'grey' && throwGreyClick.mock.creates === 2 &&
+      throwGreyClick.mock.loads === 0 && throwGreyClick.mock.shows === 0,
+    JSON.stringify({ throwPanel, throwA1, throwA2, throwGreyClick })
+  );
+
+  await jumpAdTime(60000);
+  await installMock({ createImpl: 'invalid', loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await sleep(120);
+  await clickItem('hint');
+  const invalidConfirm = await cdp.eval(`({ dialog: window.__ddx.scenes.dialog, mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } })`);
+  await clickDialog('adConfirmWatch');
+  await sleep(220);
+  const invalidB1 = await cdp.eval(`(() => {
+    const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals;
+    return {
+      dialog: window.__ddx.scenes.dialog, charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount,
+      failure: A.failureCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt,
+      entry: I.getAdsEntryState('b'), toast: I.getToast(), req: A.currentRequest,
+      paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(),
+      mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+    };
+  })()`);
+  await jumpAdTime(60000);
+  await sleep(150);
+  await clickItem('hint');
+  await clickDialog('adConfirmWatch');
+  await sleep(220);
+  const invalidB2 = await cdp.eval(`(() => {
+    const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals;
+    return {
+      dialog: window.__ddx.scenes.dialog, charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount,
+      failure: A.failureCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt,
+      entry: I.getAdsEntryState('b'), slots: A.slots, cooldownUntil: A.cooldownUntil, toast: I.getToast(),
+      req: A.currentRequest, paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(),
+      mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+    };
+  })()`);
+  check(
+    'R-405·PM71874ec/QA83447d0/AD-02/AD-11 createRewardedVideoAd 返回无效实例（缺 load/show）：入口/确认弹窗阶段不预调用 create；点击后捕获（load/show=0、不发奖不扣次、Toast 原文），第二次失败 failure=2 置灰冷却 30s',
+    invalidConfirm.dialog === 'adConfirm' &&
+      invalidConfirm.mock.creates === 0 && invalidConfirm.mock.loads === 0 && invalidConfirm.mock.shows === 0 &&
+      invalidB1.dialog === null && invalidB1.charges === 0 && invalidB1.itemsUsed === 0 && invalidB1.dayCount === 0 &&
+      invalidB1.failure === 1 && invalidB1.lastOutcome === 'failed' && invalidB1.lastAt > 0 &&
+      invalidB1.entry && invalidB1.entry.state === 'hidden' && invalidB1.entry.reason === 'interval' &&
+      invalidB1.toast && invalidB1.toast.text === LABELS.toastFail && invalidB1.req === null &&
+      invalidB1.paused === false && invalidB1.suppressed === false &&
+      invalidB1.mock.creates >= 1 && invalidB1.mock.loads === 0 && invalidB1.mock.shows === 0 &&
+      invalidB2.dialog === null && invalidB2.charges === 0 && invalidB2.itemsUsed === 0 && invalidB2.dayCount === 0 &&
+      invalidB2.failure === 2 && invalidB2.lastOutcome === 'failed' &&
+      invalidB2.entry && invalidB2.entry.state === 'grey' && invalidB2.entry.visible === true &&
+      invalidB2.slots.b.cooldownUntil === invalidB2.lastAt + 30000 && invalidB2.slots.b.greyUntil === invalidB2.lastAt + 30000 &&
+      invalidB2.cooldownUntil === invalidB2.lastAt + 30000 &&
+      invalidB2.toast && invalidB2.toast.text === LABELS.toastFail && invalidB2.req === null &&
+      invalidB2.paused === false && invalidB2.suppressed === false &&
+      invalidB2.mock.loads === 0 && invalidB2.mock.shows === 0,
+    JSON.stringify({ invalidConfirm, invalidB1, invalidB2 })
+  );
+
+  // 14.2 R-01：广告已展示后关闭瞬间离线 + onClose isEnded===true 仍本地发奖（无网络调用）；离线入口隐藏
+  await jumpAdTime(60000);
+  await installMock({ createImpl: 'ok', loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await sleep(120);
+  await clickItem('hint');
+  await clickDialog('adConfirmWatch');
+  await sleep(160);
+  const r01Showing = await cdp.eval(`(() => { const A = window.__ddx.ads; const g = window.__ddx.game; return { req: A.currentRequest, showing: A.isShowing(), loading: A.isLoading(), charges: g.items.hint, dayCount: A.dayCount, paused: g.paused, suppressed: window.__ddx.audio.isSuppressed() }; })()`);
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })`);
+  const r01OfflineEntry = await cdp.eval(`window.__ddx.ads.entryState('b')`);
+  await fireClose(true);
+  await sleep(180);
+  const r01After = await cdp.eval(`(() => {
+    const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals;
+    return {
+      offline: navigator.onLine === false, charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount,
+      runCount: A.runCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt, req: A.currentRequest,
+      paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(), toast: I.getToast(), status: g.status,
+      net: window.__adNet,
+    };
+  })()`);
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
+  check(
+    'R-405·PM71874ec/QA83447d0/R-01 广告已展示后关闭瞬间离线且 onClose isEnded===true：仍本地发奖（道具+1、dayCount+1、runCount.b=1、无失败/无额外 Toast、H5 0 网络请求）；离线时入口隐藏',
+    r01Showing.req && r01Showing.showing === true && r01Showing.loading === false &&
+      r01Showing.charges === 0 && r01Showing.dayCount === 0 && r01Showing.paused === true && r01Showing.suppressed === true &&
+      r01OfflineEntry.state === 'hidden' && r01OfflineEntry.reason === 'offline' &&
+      r01After.offline === true && r01After.charges === 1 && r01After.itemsUsed === 0 &&
+      r01After.dayCount === r01Showing.dayCount + 1 && r01After.runCount.b === 1 &&
+      r01After.lastOutcome === 'rewarded' && r01After.lastAt > 0 && r01After.req === null &&
+      r01After.paused === false && r01After.suppressed === false && r01After.toast === null &&
+      r01After.status === 'playing' &&
+      r01After.net && r01After.net.fetch === 0 && r01After.net.xhr === 0 && r01After.net.ws === 0 && r01After.net.beacon === 0,
+    JSON.stringify({ r01Showing, r01OfflineEntry, r01After })
+  );
+
+  // R-02：广告在途断网 → 仍依赖 3s 超时降级（不立即终止/不发奖/不扣次）
+  await jumpAdTime(60000);
+  await installMock({ createImpl: 'ok', loadImpl: 'resolve', showImpl: 'hang', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await sleep(120);
+  const r02Day0 = await cdp.eval('window.__ddx.ads.dayCount');
+  await clickItem('hint');
+  await clearTexts();
+  await cdp.eval(TEXT_RECORDER);
+  const r02Start = Date.now();
+  await clickDialog('adConfirmWatch');
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })`);
+  await sleep(1300);
+  const r02t1 = await cdp.eval(`(() => { const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; return { req: A.currentRequest, loading: A.isLoading(), suppressed: window.__ddx.audio.isSuppressed(), paused: g.paused, toast: I.getToast(), entry: I.getAdsEntryState('b') }; })()`);
+  await sleep(1000);
+  const r02t2 = await cdp.eval(`({ req: !!window.__ddx.ads.currentRequest, loading: window.__ddx.ads.isLoading(), toast: window.__ddx.scenes._internals.getToast() })`);
+  await sleep(1000);
+  const r02t3 = await cdp.eval(`(() => {
+    const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals;
+    return {
+      req: A.currentRequest, loading: A.isLoading(), suppressed: window.__ddx.audio.isSuppressed(), paused: g.paused,
+      toast: I.getToast(), failure: A.failureCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt,
+      charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount, status: g.status,
+    };
+  })()`);
+  const r02Wall = Date.now() - r02Start;
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
+  check(
+    'R-405·PM71874ec/QA83447d0/R-02 广告在途断网（show 挂起 + offline）：不立即终止、~3s 超时后失败降级（Toast 原文、不发奖不扣次、恢复计时/音效、失败计数+1）',
+    r02t1.req && r02t1.loading === true && r02t1.suppressed === true && r02t1.paused === true &&
+      r02t1.entry && r02t1.entry.state === 'hidden' && r02t1.entry.reason === 'offline' &&
+      (!r02t1.toast || r02t1.toast.text !== LABELS.toastFail) &&
+      r02t2.req === true && r02t2.loading === true && (!r02t2.toast || r02t2.toast.text !== LABELS.toastFail) &&
+      r02t3.req === null && r02t3.loading === false && r02t3.suppressed === false && r02t3.paused === false &&
+      r02t3.toast && r02t3.toast.text === LABELS.toastFail && r02t3.failure === 1 && r02t3.lastOutcome === 'failed' &&
+      r02t3.lastAt > 0 && r02t3.charges === 0 && r02t3.itemsUsed === 0 && r02t3.dayCount === r02Day0 &&
+      r02t3.status === 'playing' && r02Wall >= 2900 && r02Wall < 6000 &&
+      r02t1.req && r02t1.loading === true && r02t1.req.displayed === false,
+    JSON.stringify({ r02t1, r02t2, r02t3, wall: r02Wall, day0: r02Day0 })
+  );
+
+  // R-02：在途断网 + 平台 onError → 立即失败降级；中途关闭 isEnded!==true 离线不发奖
+  await jumpAdTime(60000);
+  await installMock({ createImpl: 'ok', loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await sleep(120);
+  const r02ErrDay0 = await cdp.eval('window.__ddx.ads.dayCount');
+  await clickItem('hint');
+  await clickDialog('adConfirmWatch');
+  await sleep(160);
+  const r02ErrShowing = await cdp.eval(`(() => ({ showing: window.__ddx.ads.isShowing(), dayCount: window.__ddx.ads.dayCount, charges: window.__ddx.game.items.hint }))()`);
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })`);
+  await fireError({ errCode: '1004' });
+  await sleep(180);
+  const r02Err = await cdp.eval(`(() => { const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; return { req: A.currentRequest, failure: A.failureCount, lastOutcome: A.lastOutcome, lastErrorCode: A.lastErrorCode, lastAt: A.lastAt, toast: I.getToast(), charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount, paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(), status: g.status }; })()`);
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
+  await jumpAdTime(60000);
+  await installMock({ createImpl: 'ok', loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+  await mockReset();
+  await startLevel2();
+  await tapOneTile();
+  await cdp.eval('window.__ddx.game.items.hint = 0');
+  await sleep(120);
+  const r02CancelDay0 = await cdp.eval('window.__ddx.ads.dayCount');
+  await clickItem('hint');
+  await clickDialog('adConfirmWatch');
+  await sleep(160);
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })`);
+  await fireClose(false);
+  await sleep(180);
+  const r02Cancel = await cdp.eval(`(() => { const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; return { req: A.currentRequest, charges: g.items.hint, itemsUsed: g.itemsUsed, dayCount: A.dayCount, runCount: A.runCount, lastOutcome: A.lastOutcome, lastAt: A.lastAt, toast: I.getToast(), paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(), status: g.status }; })()`);
+  await cdp.eval(`Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true })`);
+  check(
+    'R-405·PM71874ec/QA83447d0/R-02 在途断网 + 平台 onError：立即失败降级（1004、不发奖不扣次、Toast 原文）；离线中途关闭 isEnded!==true：不发奖不扣次、Toast 取消文案、lastAt 更新',
+    r02ErrShowing.showing === true && r02ErrShowing.dayCount === r02ErrDay0 && r02ErrShowing.charges === 0 &&
+      r02Err.req === null && r02Err.failure === 1 && r02Err.lastOutcome === 'failed' && r02Err.lastErrorCode === 1004 &&
+      r02Err.lastAt > 0 && r02Err.toast && r02Err.toast.text === LABELS.toastFail &&
+      r02Err.charges === 0 && r02Err.itemsUsed === 0 && r02Err.dayCount === r02ErrDay0 &&
+      r02Err.paused === false && r02Err.suppressed === false && r02Err.status === 'playing' &&
+      r02Cancel.req === null && r02Cancel.charges === 0 && r02Cancel.itemsUsed === 0 && r02Cancel.dayCount === r02CancelDay0 &&
+      r02Cancel.runCount.b === 0 && r02Cancel.lastOutcome === 'cancelled' && r02Cancel.lastAt > 0 &&
+      r02Cancel.toast && r02Cancel.toast.text === LABELS.toastCancel &&
+      r02Cancel.paused === false && r02Cancel.suppressed === false && r02Cancel.status === 'playing',
+    JSON.stringify({ r02ErrShowing, r02Err, r02Cancel, r02ErrDay0, r02CancelDay0 })
+  );
+
+  const netPM = await cdp.eval('window.__adNet');
+  const nonLocalPM = cdp.requests.filter((u) => !u.startsWith('http://127.0.0.1:' + PORT + '/') && !u.startsWith('data:'));
+  check(
+    'R-405·PM71874ec/QA83447d0 补测段（create 抛错/无效实例/离线完播/在途断网）新增 fetch/XHR/WebSocket/beacon = 0，无外网请求',
+    netPM && netPM.fetch === 0 && netPM.xhr === 0 && netPM.beacon === 0 && netPM.ws === 0 && nonLocalPM.length === 0,
+    JSON.stringify({ netPM, nonLocalPM: nonLocalPM.slice(0, 5) })
+  );
+
+  // 14.3 QA 83447d0：strict consent 旧字符串存档启动重弹同意弹层（版本不符/未决定），拒绝/未决定 0 广告调用、入口隐藏、核心玩法可玩
+  for (const legacy of ['agreed', 'agree']) {
+    const legacyNow = Date.now();
+    const legacyDay = new Date(legacyNow + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    await cdp.eval(`(() => {
+      localStorage.clear();
+      localStorage.setItem('ddx_progress', '2');
+      localStorage.setItem('ddx_stars', JSON.stringify({ '1': 3 }));
+      localStorage.setItem('ddx_motion', '1');
+      localStorage.setItem('ddx_privacy_consent', ${JSON.stringify(legacy)});
+      localStorage.setItem('ddx_ads', JSON.stringify({ v: 1, day: ${JSON.stringify(legacyDay)}, dayCount: 0, lastAt: 0, firstLaunchAt: ${legacyNow - 120000}, runCount: { a: 0, b: 0 } }));
+      return true;
+    })()`);
+    await reloadReady();
+    await sleep(280);
+    await installMock({ createImpl: 'ok', loadImpl: 'resolve', showImpl: 'resolve', loadReject: null, showReject: null, errorOnShow: null, closeOnShow: null });
+    await mockReset();
+    await sleep(120);
+    const legacyBoot = await cdp.eval(`(() => {
+      const I = window.__ddx.scenes._internals;
+      return {
+        dialog: window.__ddx.scenes.dialog, screen: window.__ddx.scenes.screen,
+        consent: window.__ddx.ads.getConsent(), record: window.__ddx.ads.getConsentRecord(),
+        prompt: window.__ddx.ads.needsConsentPrompt(), rawConsent: localStorage.getItem('ddx_privacy_consent'),
+        entry: I.getAdsEntryState('a'),
+        mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows },
+      };
+    })()`);
+    let play;
+    let afterAction;
+    if (legacy === 'agreed') {
+      // 未决定路径：返回键关闭本次同意弹层（不写 agree），核心可玩
+      await cdp.eval(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+      await sleep(140);
+      await startLevel2();
+      await tapOneTile();
+      await cdp.eval('window.__ddx.game.items.hint = 0');
+      await sleep(100);
+      await clickItem('hint');
+      await sleep(120);
+      afterAction = await cdp.eval(`({ consent: window.__ddx.ads.getConsent(), rawConsent: localStorage.getItem('ddx_privacy_consent'), prompt: window.__ddx.ads.needsConsentPrompt(), dialog: window.__ddx.scenes.dialog })`);
+      play = await cdp.eval(`(() => { const I = window.__ddx.scenes._internals; const g = window.__ddx.game; return { screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog, status: g.status, slotLen: g.slot.tiles.length, toast: I.getToast(), mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } }; })()`);
+    } else {
+      // 拒绝路径：legacy 'agree' 不再视为同意，点拒绝写 v2 decline，0 调用、入口隐藏、核心可玩
+      await clickDialog('consentDecline');
+      await sleep(180);
+      afterAction = await cdp.eval(`({ consent: window.__ddx.ads.getConsent(), record: JSON.parse(localStorage.getItem('ddx_privacy_consent') || 'null'), dialog: window.__ddx.scenes.dialog, entry: window.__ddx.scenes._internals.getAdsEntryState('a') })`);
+      await startLevel2();
+      await tapOneTile();
+      await cdp.eval('window.__ddx.game.items.hint = 0');
+      await sleep(100);
+      await clickItem('hint');
+      await sleep(120);
+      play = await cdp.eval(`(() => { const I = window.__ddx.scenes._internals; const g = window.__ddx.game; return { screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog, status: g.status, slotLen: g.slot.tiles.length, toast: I.getToast(), mock: { creates: window.__tapMock.creates, loads: window.__tapMock.loads, shows: window.__tapMock.shows } }; })()`);
+    }
+    const baseOk =
+      legacyBoot.dialog === 'consent' && legacyBoot.screen === 'menu' &&
+      legacyBoot.consent === 'undecided' && legacyBoot.record === null && legacyBoot.prompt === true &&
+      legacyBoot.rawConsent === legacy &&
+      legacyBoot.entry && legacyBoot.entry.state === 'hidden' && legacyBoot.entry.reason === 'noConsent' &&
+      legacyBoot.mock.creates === 0 && legacyBoot.mock.loads === 0 && legacyBoot.mock.shows === 0 &&
+      play && play.screen === 'game' && play.dialog === null && play.status === 'playing' && play.slotLen >= 1 &&
+      play.toast && play.toast.text === '提示次数已用完' &&
+      play.mock.creates === 0 && play.mock.loads === 0 && play.mock.shows === 0;
+    const actionOk = legacy === 'agreed'
+      ? afterAction.consent === 'undecided' && afterAction.rawConsent === legacy && afterAction.prompt === true && afterAction.dialog === null
+      : afterAction.consent === 'refused' && afterAction.record && afterAction.record.version === 'v2' &&
+        afterAction.record.choice === 'decline' && afterAction.dialog === null &&
+        afterAction.entry && afterAction.entry.state === 'hidden' && afterAction.entry.reason === 'noConsent';
+    check(
+      'R-405·QA83447d0/strict consent 旧字符串存档 ddx_privacy_consent="' + legacy + '" 启动重弹同意弹层（未决定/版本不符）：0 create/load/show、入口隐藏、核心玩法可玩（' + (legacy === 'agreed' ? '未决定关闭后' : '拒绝后') + '仍 0 调用）',
+      baseOk && actionOk,
+      JSON.stringify({ legacy, legacyBoot, afterAction, play })
+    );
+  }
+
   await cdp.eval(NET_AUDIT_INSTALL);
   const netFinal = await cdp.eval('window.__adNet');
   const nonLocalFinal = cdp.requests.filter((u) => !u.startsWith('http://127.0.0.1:' + PORT + '/') && !u.startsWith('data:'));

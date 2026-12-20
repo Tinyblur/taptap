@@ -1,10 +1,10 @@
 # R-405 TapTap 激励视频广告（方案 A）实现交付材料（§四 / 法务复核与 QA 验收用）
 
-- 版本：实现交付 v1.0（2026-12-20）；收尾修订 v1.1（2026-12-20，QA P2 测试质量 + 法务非阻塞观察 2，见 §十一）
+- 版本：实现交付 v1.0（2026-12-20）；收尾修订 v1.1（2026-12-20，QA P2 测试质量 + 法务非阻塞观察 2）；口径对齐 v1.2（2026-12-20，PM 裁定 71874ec / QA 83447d0，见 §十一）
 - 负责人：H5 游戏研发
 - 同步基线：已合并 main（含 QA test-plan §12.7 AD-55~AD-62 与 `docs/ads-mock-acceptance.md`）
 - 分支：`Tinyblur/v11-ads`（独立分支开发，未合并 main、未发版/提审、未动活动/官方帖/内购）
-- 依据：`docs/roadmap.md` §三·补 R-405（含 2026-12-20 产品冻结文案口径 40d36b9）、`docs/ued-spec.md` v1.5 §14/§15（d72857b/22a863c，替代原 620×940 兜底布局）、`docs/privacy-policy-v2.md`（v2.0 定稿）、`docs/ad-compliance-assessment.md`、`docs/test-plan.md` §12（含 §12.7 AD-55~AD-62 校准）、`docs/ads-mock-acceptance.md`
+- 依据：`docs/roadmap.md` §三·补 R-405（含 2026-12-20 产品冻结文案口径 40d36b9 与 **PM 三项口径裁定 71874ec**）、`docs/ued-spec.md` v1.5 §14/§15（d72857b/22a863c，替代原 620×940 兜底布局）、`docs/privacy-policy-v2.md`（v2.0 定稿）、`docs/ad-compliance-assessment.md`、`docs/test-plan.md` §12（含 §12.7 AD-55~AD-62 校准与 **QA 83447d0 按 71874ec 的修订口径**）、`docs/ads-mock-acceptance.md`（同上修订）
 - 新增/修改代码：`src/js/core/ads.js`、`src/js/core/privacy-text.js`、`src/js/ads.js`、`src/js/scenes.js`、`src/js/game.js`（挽救移出可用性判定与 `itemAvailability` 对齐，不改规则）、`src/js/audio.js`（广告期静音接口）、`src/js/core/storage.js`（`ddx_ads`/`ddx_privacy_consent` 读写）、`src/js/main.js`、`src/index.html`、`tests/test-core.js`、`tests/e2e/run-e2e.js`、`tests/e2e/ads-e2e.js`、`tests/e2e/render-perf.js`
 - 未修改：`docs/` 下其他角色文件、活动相关文件、官方帖、内购、关卡配置、`Stars.fromItemUses`、每日挑战、成就定义；未新增任何视觉资产/外链资源。
 
@@ -116,9 +116,9 @@
 
 ## 八、QA 测试与报告（本分支自测结果；QA 正式报告/真机证据待补）
 
-- 单测：`node tests/run.js` → **123 / 123 通过**（原 110 + R-405 核心 ads 13 项：dateKey、ddx_ads 容错/跨日、首启 60s 边界、每日≤4 仅成功+1、60s 间隔、每局 A/B 及重置、同意三态/撤回、隐藏条件、错误码归一、失败计数/冷却、文案逐字、storage 容错；收尾修订扩展断言：仅 v2 JSON 同意、旧原型字符串一律拒绝、UTC+8 23:59:59→00:00:00 精确边界、仅 `{errno}`/未知码 9999）。
-- E2E：`DDX_E2E_PORT=8140 DDX_E2E_DEBUG_PORT=9486 node tests/e2e/run-e2e.js` → **251 / 251 通过**（原 163 项 + 预置同意态回归 1 项 + R-405 原专项 63 项 + 收尾补测/断言修复 24 项；`tests/e2e/ads-e2e.js` 由 `run-e2e.js` 主流程末尾调用，独立入口 `node tests/e2e/ads-e2e.js` 仅导出模块并正常退出；已对齐 QA test-plan §12.7 AD-55~AD-62 与 docs/ads-mock-acceptance.md；覆盖同意弹层三态/撤回/重新同意/未决定重弹、0 广告调用、首启 60s、第 1 关/未通关/每日/主界面隐藏、A/B 全分支、3s 真实超时（load + show 挂起）、连续失败置灰/2004/2005/仅 errno/未知码 9999 冷却、每日/跨日/UTC+8 精确跨日/间隔、iOS 字符串与 Android 数字错误码、幂等/连点、加载遮罩/暂停计时/静音恢复、三视口 + 21:9 + 桌面 letterbox、无 tap/离线真实 UI、旧存档/ddx_ads 损坏/隐私模式降级、真实通关 a_pure3/a_rescue、减少动效静态分支、请求/权限真实包装审计、无页面 JS 错误）。
-- 性能：`node tests/e2e/render-perf.js` → 渲染检查通过，第 10 关 168 牌持续交互平均 **57.6 FPS**（≥30 达标；基线 ~58fps 无显著回退）。
+- 单测：`node tests/run.js` → **124 / 124 通过**（原 110 + R-405 核心 ads 13 项：dateKey、ddx_ads 容错/跨日、首启 60s 边界、每日≤4 仅成功+1、60s 间隔、每局 A/B 及重置、同意三态/撤回、隐藏条件、错误码归一、失败计数/冷却、文案逐字、storage 容错；收尾修订扩展断言：仅 v2 JSON 同意、旧原型字符串一律拒绝、`loadConsentRecord` 旧值 null、UTC+8 23:59:59→00:00:00 精确边界、仅 `{errno}`/未知码 9999；新增适配层 `src/js/ads.js` 单测 1 项：create 同步抛错/返回无效实例失败降级与不预调用 create）。
+- E2E：`DDX_E2E_PORT=8140 DDX_E2E_DEBUG_PORT=9486 node tests/e2e/run-e2e.js` → **261 / 261 通过**（原 163 项 + 预置同意态回归 1 项 + R-405 原专项 63 项 + 收尾补测/口径对齐 34 项；`tests/e2e/ads-e2e.js` 由 `run-e2e.js` 主流程末尾调用，独立入口 `node tests/e2e/ads-e2e.js` 仅导出模块并正常退出；已对齐 QA test-plan §12.7 AD-55~AD-62、PM 71874ec 与 QA 83447d0 修订口径及 docs/ads-mock-acceptance.md；覆盖同意弹层三态/撤回/重新同意/未决定重弹、旧原型字符串存档启动重弹同意弹层、0 广告调用、首启 60s、第 1 关/未通关/每日/主界面隐藏、A/B 全分支、3s 真实超时（load + show 挂起、在途断网 3s）、create 同步抛错/无效实例失败降级与不预调用 create、R-01 离线完播发奖/R-02 在途断网 onError 与离线中途关闭、连续失败置灰/2004/2005/仅 errno/未知码 9999 冷却、每日/跨日/UTC+8 精确跨日/间隔、iOS 字符串与 Android 数字错误码、幂等/连点、加载遮罩/暂停计时/静音恢复、三视口 + 21:9 + 桌面 letterbox、无 tap/离线真实 UI、旧存档/ddx_ads 损坏/隐私模式降级、真实通关 a_pure3/a_rescue、减少动效静态分支、请求/权限真实包装审计、无页面 JS 错误）。
+- 性能：`node tests/e2e/render-perf.js` → 渲染检查通过，第 10 关 168 牌持续交互平均 **57.5 FPS**（本轮复测，历史 57.5~57.6 FPS；≥30 达标，基线 ~58fps 无显著回退）。
 - 真机/PC TapTap 宿主联调：**未覆盖**（平台未开通/无测试广告位/无真机），待 owner/运营开通后补测并留证（AD-42/43/51）。
 - 已知本地时间频控风险（R9）：每日上限按设备本地日期（北京时间计算）可被改设备时间绕过，作为无服务端本地频控可接受，不加技术；不崩溃/不破坏存档；上线后监控异常高频。
 
@@ -174,7 +174,7 @@ window.tap = {
 - 超时：`load()`/`show()` 启动阶段 3s 真实墙钟超时（挂起 Promise 即触发失败降级）；`show()` 成功后清理启动计时避免真实 15–30s 视频误判，仅保留 120s `onClose` 极端兜底防永久锁输入。
 - 回调：`onClose` 仅 `res.isEnded === true` 发奖；`isEnded:false`/缺失/非 `true` → 不奖 + Toast 取消；`onError(err)` 用 `Number(err.errCode ?? err.errno)` 归一；重复回调在请求 settle 后全部忽略；`show()` 挂起时既可等 3s 超时也可手动 `closeCb({isEnded:true})` 完成发奖（此时不发奖给超时后迟到的回调）。
 - 时间控制：状态判定/首启 60s/60s 间隔/UTC+8 跨日读取 `Date.now()`，可在页面内替换 `Date.now`（建议在启动前注入或在 `window.__adBase` 基础上偏移；`firstLaunchAt` 首次启动写入后不随刷新重置）。
-- 验证参考实现：`tests/e2e/ads-e2e.js` 内含可配置 mock（`loadImpl/showImpl/loadReject/showReject/errorOnShow/closeOnShow` 与 `creates/loads/shows/destroyed` 计数），可作为 QA mock 验收脚本参考；测试命令：`node tests/run.js`、`DDX_E2E_PORT=8135 DDX_E2E_DEBUG_PORT=9482 node tests/e2e/run-e2e.js`、`node tests/e2e/render-perf.js`。
+- 验证参考实现：`tests/e2e/ads-e2e.js` 内含可配置 mock（`createImpl:'ok'|'throw'|'invalid'|'null'`、`loadImpl/showImpl/loadReject/showReject/errorOnShow/closeOnShow` 与 `creates/loads/shows/destroyed` 计数），可作为 QA mock 验收脚本参考；测试命令：`node tests/run.js`、`DDX_E2E_PORT=8140 DDX_E2E_DEBUG_PORT=9486 node tests/e2e/run-e2e.js`、`node tests/e2e/render-perf.js`。
 
 ### 10.4 隐私 v2.0 游戏内同步稿说明
 
@@ -207,8 +207,13 @@ window.tap = {
   - 减少动效（`ddx_motion="0"`，重载）：`isMotionReduced=true`，广告确认弹窗与失败面板渲染 `ctx.scale` 恒 `(1,1)` 无缩放（静态分支）。
   - 21:9 高屏（420×980）与桌面 letterbox（1440×900）：布局 portrait/letterbox 正确，失败面板 620×980 广告按钮/分享/回主页、同意/隐私弹层均在逻辑画布内，广告命中点落在视口内。
   - 测试结果：单测 123/123、E2E 251/251、render-perf 通过（57.6 FPS），无页面 JS 错误。
+- 4）口径对齐（PM 裁定 71874ec / QA 83447d0；读取 origin/main 文档对齐措辞，不改其它角色文档、不引入无关主线改动，不改生产逻辑）：
+  - **AD-01/AD-02/AD-11 `createRewardedVideoAd` 为函数但同步抛错/返回无效实例**：按 PM 裁定仅「缺失/非函数（`typeof !== 'function'`）」永久隐藏；函数体同步抛错或返回缺少 `load/show` 的无效实例归入失败降级——入口按条件显示、启动/渲染/入口/确认阶段不预调用 create（create=0）；玩家点击后捕获异常，`load/show=0`、不发奖不扣次数/道具、Toast 原文、不自动弹平台错误框；连续失败 2 次本局对应入口置灰并冷却 30s。测试：单测新增 `src/js/ads.js` 适配层用例（同步抛错 + 无效实例，验证 create 计数/load-show=0/连续 2 次置灰/置灰点击不请求）；E2E 新增 A 路径 create 同步抛错（create=1→load/show=0，第二次 failure=2 置灰 30s，置灰点击 0 请求）与 B 路径返回无效实例（确认弹窗阶段 create=0，点击后 load/show=0，第二次 failure=2 置灰 30s）。
+  - **R-01 离线完播即发奖**：广告已展示（`show()` 已 resolve、`isShowing()===true`）后关闭瞬间 `navigator.onLine===false` 且 `onClose({isEnded:true})` 仍按完播本地发奖（道具 +1、`dayCount+1`、`runCount.b=1`、无失败/无额外 Toast、H5 0 网络调用）；离线时入口仍隐藏（reason=offline）。E2E 新增该断言并记录 `window.__adNet` 计数=0。
+  - **R-02 在途断网 3s 降级 / onError / 中途关闭**：广告在途（show 挂起、`displayed=false`）后切离线，不立即终止，~3s 超时后失败降级（Toast 原文、不发奖不扣次、恢复计时/音效、failure=1，wall ≥2.9s 且 <6s）；在途离线 + 平台 `onError({errCode:'1004'})` 立即失败降级（不发奖不扣次）；离线中途关闭 `isEnded:false` 不发奖不扣次、Toast 取消文案、`lastAt` 更新。E2E 新增覆盖（dayCount 相对断言，避免受前序 R-01 发奖影响）。
+  - **strict consent 旧字符串启动重弹（QA 83447d0）**：E2E 预置 `ddx_privacy_consent="agreed"` 与 `"agree"` 旧原型字符串存档并重载：启动仍弹出同意弹层（`consent=undecided`、`needsConsentPrompt=true`、`getConsentRecord()=null`、原 key 未被改写为 v2 同意），入口隐藏（noConsent），0 create/load/show；`"agreed"` 走未决定（Escape 关闭本次弹层）与 `"agree"` 走拒绝（写 `{version:"v2",choice:"decline"}`）后核心玩法仍可玩、点击用尽道具仅回退普通提示且 0 广告调用。单测补充 `loadConsentRecord` 对旧字符串返回 null。
+  - 口径对齐后的测试结果：单测 **124/124**、E2E **261/261**（连续两次全绿）、render-perf **57.5 FPS**，无页面 JS 错误。
 - 仍未覆盖/未在本轮处理（不得宣称通过）：
   - 真机/PC TapTap 宿主联调、平台 `status=active`、正式广告位提审、真实权限/广告画面/关闭热区/真实错误码/无填充/未成年人能力/聚合名单/协议与数据出境等外部与真机证据（平台仍 `NOT_ENABLED`，见 §六/QA §4）。
-  - QA F-01（AD-01 `createRewardedVideoAd` 函数体抛错时入口可见且 create=1）属产品/QA 口径待确认项，本轮未改奖励/能力探测逻辑。
-  - QA R-01（关闭瞬间离线仍本地发奖）/R-02（在途断网依赖 3s 超时或平台错误）属产品口径确认项，本轮未改行为。
-  - 本轮未新增：B 入口四态像素级颜色/徽标几何、隐私弹层滚动到底、同意拒绝提示约 2.85s 时长的逐段时间断言、`create` 抛错降级 E2E（均由 QA 独立脚本覆盖；如需纳入仓库可后续补充）。
+  - QA F-01 已按 PM 71874ec / QA 83447d0 裁定归入 AD-02/AD-11 失败降级并补齐单测/E2E（见上 4)），生产逻辑无需改动；R-01/R-02 已按同裁定确认并补齐 E2E（见上 4)），生产逻辑无需改动。
+  - 本轮未新增：B 入口四态像素级颜色/徽标几何、隐私弹层滚动到底、同意拒绝提示约 2.85s 时长的逐段时间断言（均由 QA 独立脚本覆盖；如需纳入仓库可后续补充）。
