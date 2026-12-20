@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
   const DDX = (root.DDX = root.DDX || {});
-  const { Layout, Render, Assets, Fx, Daily, Achievements } = DDX;
+  const { Layout, Render, Assets, Fx, Daily, Achievements, AdsCore, PrivacyText, Items } = DDX;
 
   const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
   const ITEM_ORDER = ['out', 'undo', 'shuffle', 'hint'];
@@ -88,22 +88,37 @@
   ];
   const AGE_RATING = '12+';
 
-  // G3 隐私政策入口（compliance.md 5.2 法务裁定：启动页底部文字链接 + 页内弹层展示 §3.1 全文；
-  // 不新建设置页，暂停菜单维持不变）。文案逐字引用 docs/compliance.md §3.1（仅去除 markdown
-  // 引用符/加粗标记，文字一字未改）；第 0 段为弹层标题，其余为正文条款。
-  const PRIVACY_PARAGRAPHS = [
-    '隐私政策（草案 v1）',
-    '本游戏（以下简称「本游戏」）为单机休闲小游戏，我们高度重视用户隐私：',
-    '1. 不收集个人信息：本游戏不联网、不注册、不登录，不收集您的姓名、手机号、位置信息、设备标识符等任何个人信息。',
-    '2. 本地数据：游戏进度、最高分等数据仅保存在您的设备本地（浏览器本地存储），我们无法访问。卸载或清除浏览器数据后该数据将被删除。',
-    '3. 不申请敏感权限：本游戏不申请摄像头、麦克风、通讯录、位置等任何系统权限。',
-    '4. 第三方 SDK：本游戏当前未接入任何第三方 SDK（含广告、统计、支付 SDK）。',
-    '5. 政策更新：如本政策发生重大变化（如新增联网功能），我们将通过游戏内公告及商店页更新说明提前告知。',
-    '发布日期：2026-12-19 · 版本：v1',
-  ];
+  // R-405 / UED v1.5：隐私政策 v2.0 正文（逐字取自 docs/privacy-policy-v2.md 第一部分 /
+  // docs/compliance.md §3.1，E2E 逐字比对防回归）。启动页弹层与首启同意弹层共用同一份全文。
+  const PRIVACY_PARAGRAPHS = PrivacyText.PRIVACY_V2_PARAGRAPHS;
+
+  // R-405 / UED v1.5 广告 UI 几何（文案逐字按 roadmap 2026-12-20 冻结口径）
+  const AD_BADGE = { stdW: 108, stdH: 36, smallW: 92, smallH: 30 };
+  // 失败面板广告挽救布局（UED v1.5 §14.3：仅广告按钮呈现「可用/置灰」时 620×980）
+  const AD_FAIL = {
+    panelH: 980,
+    rescueY: 512, // 免费挽救 512..600（有无广告按钮时 508..596）
+    adRescue: { x: 40, y: 624, w: 540, h: 108, badgeY: 14, labelY: 80 },
+    shareY: 756,
+    menuTextY: 892,
+    menuHitY: 848,
+  };
+  // 道具用尽确认弹窗（UED v1.5 §14.5：620×660）
+  const AD_CONFIRM = {
+    w: 620,
+    h: 660,
+    radius: 32,
+    badge: { x: 256, y: 28, w: 108, h: 36 },
+    titleY: 104,
+    body: { x: 40, y: 136, w: 540, lineH: 44, size: 28 },
+    watch: { x: 160, y: 400, w: 300, h: 104 },
+    cancel: { x: 160, y: 528, w: 300, h: 88 },
+  };
+  // 广告加载遮罩（UED v1.5 §14.6：中央 380×180）
+  const AD_LOADING = { w: 380, h: 180, radius: 24 };
 
   function create(opts) {
-    const { canvas, engine, assets, audio, storage, levels, dailyConfig } = opts;
+    const { canvas, engine, assets, audio, storage, levels, dailyConfig, rawStorage } = opts;
     const ctx = canvas.getContext('2d');
     const fx = Fx.create();
 
@@ -158,6 +173,46 @@
     // 默认，保持 v1 观感）/ "0"=减少动效（UI 开）。切换即时生效并持久化；与音效互相独立。
     let motionReduced = storage.loadMotion() === '0';
     let motionSwitchAnim = null; // { t0, from }（减少动效开关切换动画起点）
+
+    // R-405 广告 / 隐私 v2 状态（UED v1.5 §14）
+    let adConfirm = null; // 奖励位 B 确认弹窗 { item }（dialog==='adConfirm' 时有效）
+    let adPausedEngine = false; // 广告加载/展示期间是否由广告层暂停了引擎
+    let adOverlayT0 = 0; // 加载遮罩淡入起点（performance.now）
+    let privacyReturnToConsent = false; // 从首启同意弹层打开隐私全文：关闭后回同意弹层
+    let privacyScroll = 0; // S1 隐私弹层 v2 滚动偏移（逻辑像素）
+    let consentScroll = 0; // 首启同意弹层滚动偏移
+    let scrollDrag = null; // { kind:'privacy'|'consent', startY, scroll, moved }
+    let consentToast = null; // 拒绝后顶部轻提示 { t0 }
+    let consentDismissed = false; // 本次启动已关闭同意弹层（未决定；不写 agree）
+    let privacyWrapCache = null; // { key, blocks, contentH }
+    let consentWrapCache = null;
+
+    function getAdContext() {
+      return {
+        mode: engine.mode,
+        levelId: engine.levelId,
+        clearedFirst: isFirstLevelCleared(),
+      };
+    }
+
+    function isFirstLevelCleared() {
+      // 未通关第 1 关前所有广告入口不渲染：以存档为准（best['1']≥1 或已解锁 ≥2 关）
+      return !!(save && ((save.best && Number(save.best['1']) >= 1) || Number(save.unlocked) >= 2));
+    }
+
+    // R-405 隐私政策 v2.0 首启同意弹层：仅含广告版本启用（UED v1.5 §14.10 / 隐私政策 v2.0 §2）。
+    // TODO(法务/运营): 版本升级（v2→v3）时同步更新 PrivacyText.VERSION_LINE 与 docs/privacy-policy-v2.md，
+    // 读取到的 version 非 'v2' 的同意记录将自动失效并重新弹窗。
+    const ads = DDX.Ads.create({
+      storage: rawStorage || storage,
+      core: AdsCore,
+      getContext: getAdContext,
+      onAdStart: onAdStart,
+      onAdEnd: onAdEnd,
+      toastAd: showAdToast,
+    });
+    ads.init();
+    if (ads.needsConsentPrompt()) dialog = 'consent';
 
     // 安全区探针（env(safe-area-inset-*) → JS）
     const probe = document.createElement('div');
@@ -240,6 +295,77 @@
 
     function showToast(str) {
       toastState = { text: str, t0: nowMs() };
+    }
+
+    // R-405 广告专用 Toast（UED v1.5 §14.7：总时长 2000ms；失败面板打开时显示于顶部安全区+140）
+    function showAdToast(str) {
+      toastState = { text: str, t0: nowMs(), ad: true };
+    }
+
+    // R-405 广告加载/展示期间：复用现有暂停逻辑暂停计时、静音音效（不打开暂停弹窗、不改 dialog）。
+    function onAdStart() {
+      adOverlayT0 = nowMs();
+      audio.setSuppressed(true);
+      adPausedEngine = false;
+      if (engine.status === 'playing' && !engine.paused) {
+        engine.pause();
+        adPausedEngine = true;
+      }
+    }
+
+    function onAdEnd() {
+      audio.setSuppressed(false);
+      if (adPausedEngine) {
+        adPausedEngine = false;
+        if (engine.paused) engine.resume();
+      }
+    }
+
+    // R-405 奖励位 A 对象判定（与玩家原有道具次数无关）：移出可用（卡槽有牌且临时区有空位）优先，
+    // 其次撤销可用（存在可撤销步骤）；两者均不可用返回 null（隐藏且不占位）。
+    function adRescueItem() {
+      if (engine.status !== 'lost') return null;
+      if (Items.canUseOut(1, engine.slot.tiles.length, engine.temp.length, 3)) return 'out';
+      if (Items.canUndo(engine.history)) return 'undo';
+      return null;
+    }
+
+    /** 奖励位 A 入口状态：null=隐藏；否则 { item, state:'active'|'grey', label } */
+    function adRescueEntry() {
+      if (!result || result.win) return null;
+      if (engine.mode !== 'level' || engine.levelId < 2) return null;
+      const item = adRescueItem();
+      if (!item) return null;
+      const st = ads.entryState('a');
+      if (st.state !== 'active' && st.state !== 'grey') return null;
+      return { item: item, state: st.state, label: AdsCore.RESCUE_LABELS[item] };
+    }
+
+    // R-405 奖励位 B：道具当前按可用性规则是否可立即使用（忽略剩余次数，专供用尽态广告判定）
+    function itemUsableIgnoringCharge(name) {
+      if (engine.status !== 'playing') return false;
+      switch (name) {
+        case 'undo':
+          return Items.canUndo(engine.history);
+        case 'shuffle':
+          return engine.pileCount >= 2;
+        case 'hint':
+          return engine.clickableTiles().length > 0;
+        case 'out':
+          return Items.canUseOut(1, engine.slot.tiles.length, engine.temp.length, 3);
+        default:
+          return false;
+      }
+    }
+
+    /** 奖励位 B 用尽态入口：null=隐藏（回退普通用尽）；否则 { state:'active'|'grey', st } */
+    function getItemAdEntry(name) {
+      if ((engine.items[name] || 0) > 0) return null;
+      if (!itemUsableIgnoringCharge(name)) return null;
+      if (engine.mode !== 'level' || engine.levelId < 2) return null;
+      const st = ads.entryState('b');
+      if (st.state === 'active' || st.state === 'grey') return { state: st.state, st: st };
+      return null;
     }
 
     function openDialog(name) {
@@ -518,6 +644,63 @@
     }
 
     /**
+     * R-405 奖励位 A 失败面板「广告挽救」按钮（UED v1.5 §14.3）：
+     * 540×108 圆角 28；可用：白底 + 3px #FF9F43 描边 + 顶部「广告/视频」标准标识 108×36（#FF6B6B）
+     * + 主文案 28 bold #FF9F43；置灰：底 #EDE6DA、描边 #E0D5C3、标识 #B8AFA3、文案 #B8AFA3。
+     * 按下：缩放 0.98 + 底 #FFF6E9（减少动效取消缩放）；
+     */
+    function drawAdRescueButton(id, x, y, w, h, label, state, cb) {
+      const grey = state === 'grey';
+      const pressed = pressedRegion && pressedRegion.id === id;
+      const scale = pressed && !grey && !motionReduced ? 0.98 : 1;
+      const ww = w * scale;
+      const hh = h * scale;
+      const xx = x + (w - ww) / 2;
+      const yy = y + (h - hh) / 2;
+      ctx.save();
+      Render.roundRectPath(ctx, xx, yy, ww, hh, 28);
+      ctx.fillStyle = grey ? '#EDE6DA' : pressed ? '#FFF6E9' : '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = grey ? '#E0D5C3' : '#FF9F43';
+      ctx.stroke();
+      ctx.restore();
+      // 顶部居中「广告/视频」标准标识（108×36；按钮内 y+14..+50）
+      const bw = AD_BADGE.stdW;
+      const bh = AD_BADGE.stdH;
+      drawAdBadge(x + (w - bw) / 2, y + AD_FAIL.adRescue.badgeY, bw, bh, grey, 22, 18);
+      // 主文案居中 y+80（过长时自动微缩以不溢出 540 宽）
+      let fs = 28;
+      while (fs > 20 && textWidth(label, fs, 'bold') > w - 32) fs -= 1;
+      text(label, x + w / 2, y + AD_FAIL.adRescue.labelY, {
+        size: fs,
+        weight: 'bold',
+        color: grey ? '#B8AFA3' : '#FF9F43',
+      });
+      addRegion(id, x, y, w, h, cb);
+    }
+
+    /** R-405 奖励位 A 发奖（仅 onClose isEnded===true）：校验入口状态仍成立 → 对应道具临时 +1 →
+     *  立即执行既有 rescue()（不消耗玩家原有次数；走消耗/动画/计时恢复/rescued 事件/itemsUsed+1），
+     *  关闭失败结算回到对局；不额外弹 Toast（既有 rescued 事件 Toast/动效保留）。 */
+    function executeAdRescue(meta) {
+      if (!result || result.win) return;
+      if (engine.status !== 'lost') return;
+      if (engine.mode !== 'level' || engine.levelId < 2) return;
+      const item = meta && meta.item;
+      if (item !== 'out' && item !== 'undo') return;
+      // 发奖时校验入口状态仍成立：对应挽救对象仍可执行
+      if (adRescueItem() !== item) return;
+      engine.items[item] = (engine.items[item] || 0) + 1; // 临时 +1 次（净效果不耗原有次数）
+      const rr = engine.rescue();
+      if (rr.ok) {
+        result = null; // 关闭失败结算回到 S2（引擎事件播放道具动画/计时恢复）
+      } else {
+        engine.items[item] = Math.max(0, (engine.items[item] || 0) - 1);
+      }
+    }
+
+    /**
      * 暂停弹窗开关行（§11.5）：行 x=100..460（面板内）、高 80；命中区外扩为高 88
      * （y=rowTop−4 起）。左侧标签 32 #5D4037（面板内 x=120 左对齐）；右侧状态文字
      * 28 #8D6E63（「开」/「关」，右对齐面板内 x=352）+ 开关 88×48（面板内 x=372..460，
@@ -667,6 +850,7 @@
 
     /** 进入每日挑战：今日 dateKey + seed='daily-'+dateKey 开局（同日期牌局全服一致）。 */
     function startDaily(opts) {
+      ads.newRun(); // R-405：每日挑战无广告入口，仍按新局重置内存/每局计数
       const config = dailyConfig || Daily.getConfig();
       const dk = Daily.dateKey(); // 开局日期（跨日对局按此日期结算，R-101 跨日边界）
       engine.startLevel(config, { seed: Daily.seedFor(dk), dateKey: dk });
@@ -687,6 +871,8 @@
       quitFrom = null;
       result = null;
       shareState = null; // R-104：分享面板状态随场景复位
+      adConfirm = null; // R-405：道具用尽确认弹窗随场景复位
+      scrollDrag = null;
       toastState = null;
       pressedTile = null;
       pressedRegion = null;
@@ -1381,7 +1567,10 @@
       ctx.restore();
       addRegion('privacyEntry', L.W / 2 - pvW / 2 - 24, bottomY - 12, pvW + 48, 88, () => {
         audio.play('button');
+        privacyScroll = 0;
+        privacyReturnToConsent = dialog === 'consent';
         openDialog('privacy');
+        scrollDrag = null;
       });
       iconButton(
         'soundMenu',
@@ -1460,25 +1649,430 @@
       return out;
     }
 
-    // 隐私弹层排版（静态文案，首帧计算后缓存）：面板宽 640（同规则弹窗），正文 26px（ued-spec §6.2 下限）
-    let privacyLay = null;
+    // ------------------------------------------------------------ R-405 隐私 v2 弹层 / 首启同意弹层 排版与绘制
+    // （UED v1.5 §14.10/§14.11；正文逐字取自 docs/privacy-policy-v2.md 第一部分）
+    function buildBlocks(paragraphs, maxW, size, gap) {
+      return paragraphs.map((p, idx) => ({
+        lines: wrapParagraph(p, maxW, size),
+        gapBefore: idx > 0 ? gap : 0,
+      }));
+    }
+
+    function blocksContentH(blocks, lineH) {
+      let h = 0;
+      for (const b of blocks) h += b.gapBefore + b.lines.length * lineH;
+      return h;
+    }
+
+    function drawScrollbar(x, y, h, contentH, viewH, scroll) {
+      if (!(contentH > viewH) || viewH <= 0) return;
+      ctx.save();
+      Render.roundRectPath(ctx, x, y, 6, h, 3);
+      ctx.fillStyle = '#F0E6D8';
+      ctx.fill();
+      const thumbH = Math.max(36, Math.round((h * viewH) / contentH));
+      const maxScroll = contentH - viewH;
+      const p = maxScroll > 0 ? Math.max(0, Math.min(1, scroll / maxScroll)) : 0;
+      const ty = y + p * (h - thumbH);
+      Render.roundRectPath(ctx, x, ty, 6, thumbH, 3);
+      ctx.fillStyle = '#E0D5C3';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // S1 隐私政策弹层 v2（UED v1.5 §14.11）：640 宽、H=min(1180, logicalH−2×safeTop−2×safeBottom−80) 居中；
+    // 两行标题 + 可滚动全文 + 固定底部「撤回广告同意/关闭广告 / 同意并开启广告」+「关闭」。
     function privacyLayout() {
-      if (privacyLay) return privacyLay;
+      const L = layout || { logicalH: Layout.H, safeTopL: 0, safeBottomL: 0 };
+      const panelW = 640;
       const size = 26;
       const lineH = 36;
-      const panelW = 640;
-      const padX = 48;
-      const maxW = panelW - padX * 2;
-      const blocks = PRIVACY_PARAGRAPHS.slice(1).map((p, idx) => ({
-        lines: wrapParagraph(p, maxW, size),
-        gapBefore: idx > 0 ? 14 : 0, // 段间距（引言/条款/落款之间）
-      }));
-      const bodyH = blocks.reduce((h, b) => h + b.gapBefore + b.lines.length * lineH, 0);
-      const bodyTop = 124; // 标题区高度
+      const padX = 32;
+      const maxW = 576;
+      if (!privacyWrapCache || privacyWrapCache.maxW !== maxW || privacyWrapCache.size !== size) {
+        privacyWrapCache = { maxW, size, blocks: buildBlocks(PRIVACY_PARAGRAPHS, maxW, size, 14) };
+      }
+      const blocks = privacyWrapCache.blocks;
+      const contentH = blocksContentH(blocks, lineH);
+      const availH = L.logicalH - 2 * (L.safeTopL || 0) - 2 * (L.safeBottomL || 0) - 80;
+      const h = Math.max(460, Math.min(1180, availH));
+      const bodyTop = 124;
+      const bodyBottom = h - 240;
+      const bodyH = Math.max(80, bodyBottom - bodyTop);
       const btnH = 88;
-      const h = bodyTop + bodyH + 28 + btnH + 32;
-      privacyLay = { size, lineH, panelW, padX, bodyTop, btnH, blocks, bodyH, h };
-      return privacyLay;
+      return {
+        size,
+        lineH,
+        panelW,
+        padX,
+        bodyTop,
+        bodyH,
+        bodyBottom,
+        blocks,
+        contentH,
+        maxScroll: Math.max(0, contentH - bodyH),
+        h,
+        btnH,
+        titleY: 62,
+        verY: 100,
+        toggle: { x: 90, y: h - 224, w: 460, h: 88 },
+        close: { x: 170, y: h - 112, w: 300, h: 88 },
+      };
+    }
+
+    // 首启隐私政策 v2.0 同意/拒绝弹层（UED v1.5 §14.10 / 隐私政策 v2.0 §2）：
+    // 680×H、x=35..715、顶边 y=380 固定（不遮挡 12+/健康忠告；底部栏隐私入口保持可点），H=min(1000, bottomY−20−380)。
+    function consentLayout() {
+      const L = layout || { logicalH: Layout.H, safeTopL: 0, safeBottomL: 0 };
+      const panelW = 680;
+      const x = (750 - panelW) / 2; // 35
+      const top = 380;
+      const bottomY = L.logicalH - (L.safeBottomL || 0) - 76;
+      const h = Math.max(380, Math.min(1000, bottomY - 20 - top));
+      const size = 26;
+      const lineH = 36;
+      const maxW = 600;
+      if (!consentWrapCache || consentWrapCache.maxW !== maxW || consentWrapCache.size !== size) {
+        consentWrapCache = { maxW, size, blocks: buildBlocks(PRIVACY_PARAGRAPHS, maxW, size, 14) };
+      }
+      const blocks = consentWrapCache.blocks;
+      const contentH = blocksContentH(blocks, lineH);
+      const bodyTop = 222;
+      const bodyBottom = h - 336;
+      const bodyH = Math.max(80, bodyBottom - bodyTop);
+      let descSize = 24;
+      let descLines = wrapParagraph(PrivacyText.DESC, 600, descSize);
+      while (descLines.length > 3 && descSize > 16) {
+        descSize -= 2;
+        descLines = wrapParagraph(PrivacyText.DESC, 600, descSize);
+      }
+      return {
+        panelW,
+        x,
+        top,
+        h,
+        size,
+        lineH,
+        blocks,
+        contentH,
+        bodyTop,
+        bodyBottom,
+        bodyH,
+        maxScroll: Math.max(0, contentH - bodyH),
+        descLines,
+        descSize,
+        descTop: 114,
+        descLineH: 32,
+        linkTextY: h - 296,
+        linkHit: { x: 180, y: h - 340, w: 320, h: 88 },
+        agree: { x: 110, y: h - 234, w: 460, h: 88 },
+        decline: { x: 110, y: h - 122, w: 460, h: 88 },
+      };
+    }
+
+    function clampScrolls() {
+      if (dialog === 'privacy') {
+        const lay = privacyLayout();
+        if (privacyScroll > lay.maxScroll) privacyScroll = lay.maxScroll;
+        if (privacyScroll < 0) privacyScroll = 0;
+      } else if (dialog === 'consent') {
+        const lay = consentLayout();
+        if (consentScroll > lay.maxScroll) consentScroll = lay.maxScroll;
+        if (consentScroll < 0) consentScroll = 0;
+      }
+    }
+
+    function closePrivacyDialog() {
+      audio.play('button');
+      const back = privacyReturnToConsent;
+      privacyReturnToConsent = false;
+      scrollDrag = null;
+      if (back) {
+        dialog = 'consent';
+        dialogT0 = nowMs();
+      } else {
+        dialog = null;
+      }
+    }
+
+    function drawNeutralButton(id, x, y, w, h, label, cb) {
+      const pressed = pressedRegion && pressedRegion.id === id;
+      const scale = pressed && !motionReduced ? 0.96 : 1;
+      const ww = w * scale;
+      const hh = h * scale;
+      const xx = x + (w - ww) / 2;
+      const yy = y + (h - hh) / 2;
+      ctx.save();
+      Render.roundRectPath(ctx, xx, yy, ww, hh, hh / 2);
+      ctx.fillStyle = pressed ? '#FFF6E9' : '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADFCF';
+      ctx.stroke();
+      ctx.restore();
+      text(label, xx + ww / 2, yy + hh / 2 + 2, { size: 36, color: '#5D4037' });
+      addRegion(id, x, y, w, h, cb);
+    }
+
+    function drawPrivacyDialog(now, px, py, conf) {
+      const lay = privacyLayout();
+      const pw = conf.w;
+      const ph = conf.h;
+      clampScrolls();
+      // 两行标题：隐私政策 / v2.0（2026-12-20 生效）
+      text(PrivacyText.TITLE, px + pw / 2, py + 62, { size: 44, weight: 'bold', color: '#5D4037' });
+      text(PrivacyText.VERSION_LINE, px + pw / 2, py + 100, { size: 24, color: '#8D6E63' });
+      // 可滚动正文（x=32..608，宽 576；26/page lineH 36）
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px + 32, py + lay.bodyTop, 576, lay.bodyH);
+      ctx.clip();
+      let ly = py + lay.bodyTop - privacyScroll;
+      lay.blocks.forEach((b) => {
+        ly += b.gapBefore;
+        b.lines.forEach((ln) => {
+          const cy = ly + lay.lineH / 2;
+          if (cy >= py + lay.bodyTop - 40 && cy <= py + lay.bodyTop + lay.bodyH + 40) {
+            text(ln, px + lay.padX, cy, { size: lay.size, color: '#5D4037', align: 'left' });
+          }
+          ly += lay.lineH;
+        });
+      });
+      ctx.restore();
+      drawScrollbar(px + pw - 36, py + lay.bodyTop, lay.bodyH, lay.contentH, lay.bodyH, privacyScroll);
+      // 右上关闭 X（56×56，命中外扩 88×88）
+      iconButton('privacyClose', { x: px + pw - 76, y: py + 20, w: 56, h: 56 }, null, drawDialogCloseX, closePrivacyDialog);
+      // 固定底部操作区：同意态 ↔「撤回广告同意/关闭广告」/「同意并开启广告」；即时生效、不关弹层
+      const agreed = ads.getConsent() === AdsCore.CONSENT_AGREED;
+      imgButton(
+        'privacyConsentToggle',
+        px + 90,
+        py + ph - 224,
+        460,
+        88,
+        agreed ? PrivacyText.BTN_REVOKE : PrivacyText.BTN_REAGREE,
+        'secondary',
+        () => {
+          audio.play('button');
+          ads.setConsent(agreed ? 'decline' : 'agree');
+        },
+        { labelSize: 32 }
+      );
+      imgButton('privacyCloseBtn', px + 170, py + ph - 112, 300, 88, PrivacyText.BTN_CLOSE, 'secondary', closePrivacyDialog);
+    }
+
+    function drawConsentDialog(now, px, py) {
+      const lay = consentLayout();
+      clampScrolls();
+      text(PrivacyText.TITLE, px + lay.panelW / 2, py + 56, { size: 44, weight: 'bold', color: '#5D4037' });
+      text(PrivacyText.VERSION_LINE, px + lay.panelW / 2, py + 94, { size: 24, color: '#8D6E63' });
+      lay.descLines.forEach((ln, i) => {
+        text(ln, px + 40, py + lay.descTop + 16 + i * lay.descLineH, {
+          size: lay.descSize || 24,
+          color: '#5D4037',
+          align: 'left',
+        });
+      });
+      // 可滚动完整 v2.0 全文（x=40..640，y=222..H−336）
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px + 40, py + lay.bodyTop, 600, lay.bodyH);
+      ctx.clip();
+      let ly = py + lay.bodyTop - consentScroll;
+      lay.blocks.forEach((b) => {
+        ly += b.gapBefore;
+        b.lines.forEach((ln) => {
+          const cy = ly + lay.lineH / 2;
+          if (cy >= py + lay.bodyTop - 40 && cy <= py + lay.bodyTop + lay.bodyH + 40) {
+            text(ln, px + 40, cy, { size: lay.size, color: '#5D4037', align: 'left' });
+          }
+          ly += lay.lineH;
+        });
+      });
+      ctx.restore();
+      drawScrollbar(px + lay.panelW - 46, py + lay.bodyTop, lay.bodyH, lay.contentH, lay.bodyH, consentScroll);
+      // 次要文字链「隐私政策全文」（打开完整隐私弹层，叠于同意弹层之上；关闭回同意弹层状态不变）
+      text(PrivacyText.LINK_FULL, px + lay.panelW / 2, py + lay.linkTextY, { size: 28, color: '#8D6E63' });
+      const lw = textWidth(PrivacyText.LINK_FULL, 28);
+      ctx.save();
+      ctx.strokeStyle = '#8D6E63';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px + lay.panelW / 2 - lw / 2, py + lay.linkTextY + 19);
+      ctx.lineTo(px + lay.panelW / 2 + lw / 2, py + lay.linkTextY + 19);
+      ctx.stroke();
+      ctx.restore();
+      addRegion('consentFullLink', px + lay.linkHit.x, py + lay.linkHit.y, lay.linkHit.w, lay.linkHit.h, () => {
+        audio.play('button');
+        privacyScroll = 0;
+        privacyReturnToConsent = true;
+        openDialog('privacy');
+        scrollDrag = null;
+      });
+      // 主按钮「同意并继续」：写入 choice:'agree'（version:'v2'）→ 关闭弹层、进入 S1
+      imgButton('consentAgree', px + lay.agree.x, py + lay.agree.y, lay.agree.w, lay.agree.h, PrivacyText.BTN_AGREE, 'primary', () => {
+        audio.play('button');
+        ads.setConsent('agree');
+        dialog = null;
+        consentDismissed = true;
+        privacyReturnToConsent = false;
+        scrollDrag = null;
+      }, { labelSize: 36 });
+      // 次按钮「拒绝」：中性拒绝样式（不用红色警示、不诱导同意）；写 decline + 顶部轻提示
+      drawNeutralButton('consentDecline', px + lay.decline.x, py + lay.decline.y, lay.decline.w, lay.decline.h, PrivacyText.BTN_DECLINE, () => {
+        audio.play('button');
+        ads.setConsent('decline');
+        dialog = null;
+        consentDismissed = true;
+        privacyReturnToConsent = false;
+        scrollDrag = null;
+        consentToast = { t0: nowMs() };
+      });
+    }
+
+    // 奖励位 B 道具用尽确认弹窗（UED v1.5 §14.5：620×660）
+    function closeAdConfirm() {
+      adConfirm = null;
+      dialog = null;
+      scrollDrag = null;
+    }
+
+    function drawAdConfirm(px, py) {
+      const item = adConfirm ? adConfirm.item : 'out';
+      // 「广告/视频」标准标识 108×36 居中 y=28..64
+      drawAdBadge(px + AD_CONFIRM.badge.x, py + AD_CONFIRM.badge.y, AD_BADGE.stdW, AD_BADGE.stdH, false, 22, 18);
+      // 标题：看视频广告 · 获得 +1 次〈道具名〉（逐字）
+      text(AdsCore.adConfirmTitle(item), px + AD_CONFIRM.w / 2, py + AD_CONFIRM.titleY, {
+        size: 36,
+        weight: 'bold',
+        color: '#5D4037',
+      });
+      // 正文：逐字，左对齐 x=40 起、y=136 起、28px、行高 44、宽 540（自动换行、行首标点禁排）
+      const lines = wrapParagraph(AdsCore.adConfirmBody(item), AD_CONFIRM.body.w, AD_CONFIRM.body.size);
+      lines.forEach((ln, i) => {
+        text(ln, px + AD_CONFIRM.body.x, py + AD_CONFIRM.body.y + 22 + i * AD_CONFIRM.body.lineH, {
+          size: AD_CONFIRM.body.size,
+          color: '#5D4037',
+          align: 'left',
+        });
+      });
+      // 主按钮「观看广告」300×104 @(160,400..504)：点击立即关闭弹窗进入加载（防连点：ads.isBusy + dialog 关闭）
+      imgButton(
+        'adConfirmWatch',
+        px + AD_CONFIRM.watch.x,
+        py + AD_CONFIRM.watch.y,
+        AD_CONFIRM.watch.w,
+        AD_CONFIRM.watch.h,
+        '观看广告',
+        'primary',
+        () => {
+          if (!adConfirm || dialog !== 'adConfirm') return;
+          if (ads.isBusy()) return;
+          const it = adConfirm.item;
+          const entry = getItemAdEntry(it);
+          if (!entry || entry.state !== 'active') {
+            closeAdConfirm();
+            showAdToast(AdsCore.TOAST_UNAVAILABLE);
+            return;
+          }
+          audio.play('button');
+          const meta = { item: it };
+          // 尽快关闭弹窗并进入加载遮罩（adapter.attempt 同步触发 onAdStart → 遮罩下一帧显示）
+          closeAdConfirm();
+          const started = ads.attempt(
+            'b',
+            {
+              onReward(m) {
+                grantAdItem(m);
+              },
+            },
+            meta
+          );
+          if (!started) showAdToast(AdsCore.TOAST_UNAVAILABLE);
+        },
+        { labelSize: 44 }
+      );
+      // 次按钮「取消」300×88 @(160,528..616)：点取消/遮层/返回键均关闭，不播放/不扣次数/不请求广告
+      imgButton(
+        'adConfirmCancel',
+        px + AD_CONFIRM.cancel.x,
+        py + AD_CONFIRM.cancel.y,
+        AD_CONFIRM.cancel.w,
+        AD_CONFIRM.cancel.h,
+        '取消',
+        'secondary',
+        () => {
+          audio.play('button');
+          closeAdConfirm();
+        },
+        { labelSize: 36 }
+      );
+    }
+
+    /** 奖励位 B 发奖（仅 onClose isEnded===true）：校验该道具仍用尽且可立即使用 → 次数 +1（不自动使用，
+     *  不触发 consumeCharge/itemsUsed）；不额外弹 Toast；次数徽标下一帧立即更新。 */
+    function grantAdItem(meta) {
+      if (!meta || !meta.item) return;
+      const item = meta.item;
+      if (!ITEM_NAMES[item]) return;
+      if (engine.mode !== 'level' || engine.levelId < 2) return;
+      if (engine.status !== 'playing') return;
+      if ((engine.items[item] || 0) !== 0) return; // 仍用尽
+      if (!itemUsableIgnoringCharge(item)) return; // 仍可立即使用
+      engine.items[item] = 1;
+    }
+
+    // 广告加载遮罩（UED v1.5 §14.6：全屏 rgba(93,64,55,0.55) 淡入 150/80ms + 中央 380×180 面板；
+    // 仅加载阶段显示，平台广告展示后由平台画面接管、游戏侧不叠加遮挡层）
+    function drawAdLoading(now) {
+      const L = layout;
+      if (!L) return;
+      const dur = motionReduced ? 80 : 150;
+      const a = clamp01((now - adOverlayT0) / dur);
+      ctx.save();
+      ctx.fillStyle = 'rgba(93,64,55,' + (0.55 * a).toFixed(3) + ')';
+      ctx.fillRect(0, 0, L.W, L.logicalH);
+      ctx.globalAlpha = a;
+      const pw = AD_LOADING.w;
+      const ph = AD_LOADING.h;
+      const px = (L.W - pw) / 2;
+      const py = (L.logicalH - ph) / 2;
+      Render.roundRectPath(ctx, px, py, pw, ph, AD_LOADING.radius);
+      ctx.fillStyle = '#FFF6E9';
+      ctx.fill();
+      text('广告加载中…', L.W / 2, py + 72, { size: 32, weight: 'bold', color: '#5D4037' });
+      text('请稍候', L.W / 2, py + 122, { size: 24, color: '#8D6E63' });
+      ctx.restore();
+    }
+
+    // 拒绝隐私同意后的顶部轻提示（UED v1.5 §14.10：670×108 两行、顶部安全区+100；150/2500/200ms）
+    function drawConsentToast(now) {
+      if (!consentToast) return;
+      const age = now - consentToast.t0;
+      const inMs = motionReduced ? 80 : 150;
+      const outMs = motionReduced ? 80 : 200;
+      const holdMs = 2500;
+      const total = inMs + holdMs + outMs;
+      if (age > total) {
+        consentToast = null;
+        return;
+      }
+      let alpha = 1;
+      if (age < inMs) alpha = age / inMs;
+      else if (age > inMs + holdMs) alpha = (total - age) / outMs;
+      const L = layout;
+      const x = 40;
+      const y = L.safeTopL + 100;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      Render.roundRectPath(ctx, x, y, 670, 108, 20);
+      ctx.fillStyle = 'rgba(93,64,55,0.88)';
+      ctx.fill();
+      const lines = PrivacyText.DECLINE_TOAST_LINES;
+      lines.forEach((ln, i) => {
+        text(ln, L.W / 2, y + 38 + i * 36, { size: 28, color: '#FFFFFF' });
+      });
+      ctx.restore();
     }
 
     function drawLevelCircle(i, cx, cy, d, now) {
@@ -1611,6 +2205,20 @@
       drawItemBar(now);
     }
 
+    /** R-405 广告标识胶囊（UED v1.5 §14.2）：固定文案「广告/视频」；可用 #FF6B6B / 置灰 #B8AFA3 */
+    function drawAdBadge(x, y, w, h, grey, fontSize, radius) {
+      ctx.save();
+      Render.roundRectPath(ctx, x, y, w, h, radius === undefined ? h / 2 : radius);
+      ctx.fillStyle = grey ? '#B8AFA3' : '#FF6B6B';
+      ctx.fill();
+      ctx.restore();
+      text('广告/视频', x + w / 2, y + h / 2 + 1, {
+        size: fontSize || 22,
+        weight: 'bold',
+        color: '#FFFFFF',
+      });
+    }
+
     function drawItemBar(now) {
       const L = layout;
       const bw = Layout.ITEM_BTN;
@@ -1625,29 +2233,46 @@
         const usable = avail.usable && charges > 0 && engine.status === 'playing' && !engine.paused;
         const exhausted = charges <= 0;
         const pressed = pressedRegion && pressedRegion.id === 'item_' + name;
+        // R-405 奖励位 B：用尽态且可立即使用时显示广告/视频标识（active）或冷却置灰（grey）
+        const adEntry = exhausted ? getItemAdEntry(name) : null;
+        const adActive = !!(adEntry && adEntry.state === 'active');
+        const adGrey = !!(adEntry && adEntry.state === 'grey');
 
-        // 按钮底：可用白底橙描边；用尽/不可用灰底（§3.2/§4）
+        // 按钮底：广告可补次数 = 白底橙描边/全彩图标/无次数徽标/底部骑边标识；
+        // 广告置灰 = 灰底灰描边/图标 0.4/灰标识；其余保持 v1.1 原样（零回归）。
         ctx.save();
-        const scale = pressed && usable ? 0.96 : 1;
+        let scale = 1;
+        if (pressed) {
+          if (adActive || adGrey) scale = motionReduced ? 1 : 0.96;
+          else if (usable) scale = 0.96;
+        }
         const ww = bw * scale;
         const xx = x + (bw - ww) / 2;
         Render.roundRectPath(ctx, xx, y, ww, bw, 24);
-        if (usable || exhausted === false) {
-          ctx.fillStyle = usable ? '#FFFFFF' : '#F7F1E6';
-        } else {
-          ctx.fillStyle = '#EDE6DA';
-        }
-        ctx.fill();
-        if (usable) {
+        if (adActive || adGrey) {
+          ctx.fillStyle = adGrey ? '#EDE6DA' : pressed ? '#FFF6E9' : '#FFFFFF';
+          ctx.fill();
           ctx.lineWidth = 3;
-          ctx.strokeStyle = '#FF9F43';
+          ctx.strokeStyle = adGrey ? '#E0D5C3' : '#FF9F43';
           ctx.stroke();
+        } else {
+          if (usable || exhausted === false) {
+            ctx.fillStyle = usable ? '#FFFFFF' : '#F7F1E6';
+          } else {
+            ctx.fillStyle = '#EDE6DA';
+          }
+          ctx.fill();
+          if (usable) {
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#FF9F43';
+            ctx.stroke();
+          }
         }
         ctx.restore();
 
-        // 图标 64×64（用尽降 alpha 0.4，colors.md §5）
+        // 图标 64×64（普通用尽/不可用降 alpha 0.4；广告可用全彩、广告置灰 0.4）
         ctx.save();
-        if (exhausted || !usable) ctx.globalAlpha = 0.4;
+        if (adGrey || (!adActive && (exhausted || !usable))) ctx.globalAlpha = 0.4;
         const ico = 64;
         const ix = x + bw / 2 - ico / 2;
         const iy = y + bw / 2 - ico / 2 - 6;
@@ -1657,7 +2282,7 @@
         else drawHintGlyph(x + bw / 2, iy + ico / 2, ico);
         ctx.restore();
 
-        // 次数徽标 44×44（用尽不显示，§3.2）
+        // 次数徽标 44×44（用尽不显示，§3.2；广告可补次数亦不显示）
         if (!exhausted) {
           const bx = x + bw - 14;
           const by = y + bw - 14;
@@ -1668,6 +2293,11 @@
           ctx.fill();
           ctx.restore();
           text(String(charges), bx, by + 1, { size: 26, weight: 'bold', color: '#FFFFFF' });
+        }
+
+        // 底部骑边小号标识 92×30（x+14..x+106，y+105..y+135）
+        if (adActive || adGrey) {
+          drawAdBadge(x + 14, y + 105, AD_BADGE.smallW, AD_BADGE.smallH, adGrey, 18, 15);
         }
 
         addRegion('item_' + name, x, y, bw, bw, () => useItem(name));
@@ -1683,8 +2313,22 @@
       const charges = engine.items[name] || 0;
       // 道具按钮自身动画期间锁定：连点忽略（不重复扣次/不重复执行）
       if (nowMs() < itemLockUntil[name]) return;
+      if (ads.isBusy()) return; // 广告加载/展示中锁定输入，不重复发起
       if (charges <= 0) {
-        // §4：用尽即禁用态，点击无响应且播轻提示 + Toast（穷举场景之一）
+        // R-405 奖励位 B：用尽态入口（仅普通关 ≥2 且所有条件满足）
+        const adEntry = getItemAdEntry(name);
+        if (adEntry && adEntry.state === 'active') {
+          audio.play('button');
+          adConfirm = { item: name };
+          openDialog('adConfirm');
+          return;
+        }
+        if (adEntry && adEntry.state === 'grey') {
+          audio.play('button');
+          showAdToast(AdsCore.TOAST_UNAVAILABLE);
+          return;
+        }
+        // §4：普通用尽即禁用态，点击无响应且播轻提示 + Toast（v1.1 原文，不变）
         audio.play('button');
         showToast(ITEM_NAMES[name] + '次数已用完');
         return;
@@ -1920,8 +2564,9 @@
       // 每日胜 620×820（v1.4 §11.3 表2）/ 失败 620×840（v1.4 §11.3 表3/表4；R-103）
       const isDailyWin = r.win && engine.mode === 'daily' && !!engine.dateKey;
       const isDailyLose = !r.win && engine.mode === 'daily' && !!engine.dateKey;
+      const adRescue = !r.win ? adRescueEntry() : null; // UED v1.5：可用或置灰 → 620×980；隐藏 → 840
       const pw = 620;
-      const ph = r.win ? (isDailyWin ? 820 : 940) : 840;
+      const ph = r.win ? (isDailyWin ? 820 : 940) : adRescue ? AD_FAIL.panelH : 840;
       const px = (L.W - pw) / 2;
       const py = (L.logicalH - ph) / 2;
       const popP = clamp01(pAge / 250);
@@ -2089,15 +2734,15 @@
           audio.play('button');
           restartCurrent();
         });
-        // 挽救按钮（460×88，y 508..596）：仅还有可用挽救次数时显示（移出优先，其次撤销）；
-        // 两者都不可用则整行不显示不占位（§11.3 表3）。点击：关结算回 S2 自动执行道具。
+        // 免费挽救按钮（460×88；UED v1.5：广告布局 y=512..600，无广告布局沿用 §11.3 y=508..596）：
+        // 仅还有可用挽救次数时显示（移出优先，其次撤销）；两者都不可用则隐藏、不占位（主路径保留）。
         const rescue = engine.rescueItem();
         if (rescue) {
           const label =
             rescue.item === 'out'
               ? '用移出挽救（剩 ' + rescue.count + ' 次）'
               : '用撤销挽救（剩 ' + rescue.count + ' 次）';
-          drawRescueButton('resultRescue', px + 80, py + 508, 460, 88, label, () => {
+          drawRescueButton('resultRescue', px + 80, py + (adRescue ? AD_FAIL.rescueY : 508), 460, 88, label, () => {
             audio.play('button');
             const rr = engine.rescue();
             if (rr.ok) {
@@ -2107,14 +2752,45 @@
             }
           });
         }
-        // 「分享成绩」次按钮（300×88，y 616..704，§11.3 表3/表4；R-104 → 打开分享面板 §11.4）
-        imgButton('resultShare', L.W / 2 - 150, py + 616, 300, 88, '分享成绩', 'secondary', () => {
+        // 奖励位 A 失败面板广告挽救按钮（UED v1.5 §14.3：540×108 @(40,624..732)；隐藏不占位）
+        if (adRescue) {
+          drawAdRescueButton(
+            'resultAdRescue',
+            px + AD_FAIL.adRescue.x,
+            py + AD_FAIL.adRescue.y,
+            AD_FAIL.adRescue.w,
+            AD_FAIL.adRescue.h,
+            adRescue.label,
+            adRescue.state,
+            () => {
+              const cur = adRescueEntry();
+              if (!cur) return;
+              if (cur.state === 'grey') {
+                audio.play('button');
+                showAdToast(AdsCore.TOAST_UNAVAILABLE);
+                return;
+              }
+              if (ads.isBusy()) return; // 加载/展示中不重复发起
+              audio.play('button');
+              const item = cur.item;
+              ads.attempt('a', {
+                onReward(meta) {
+                  executeAdRescue(meta);
+                },
+              }, { item: item });
+            }
+          );
+        }
+        // 「分享成绩」次按钮（300×88；广告布局 y=756..844，无广告布局 y=616..704）
+        imgButton('resultShare', L.W / 2 - 150, py + (adRescue ? AD_FAIL.shareY : 616), 300, 88, '分享成绩', 'secondary', () => {
           audio.play('button');
           openSharePanel();
         });
-        // 「回主页」文字链：居中 y=752（命中 708..796，220×88）
-        text('回主页', L.W / 2, py + 752, { size: 32, color: '#8D6E63' });
-        addRegion('resultMenu', L.W / 2 - 110, py + 708, 220, 88, () => {
+        // 「回主页」文字链（广告布局居中 y=892、命中 848..936；无广告布局 y=752、命中 708..796）
+        const menuTextY = adRescue ? AD_FAIL.menuTextY : 752;
+        const menuHitY = adRescue ? AD_FAIL.menuHitY : 708;
+        text('回主页', L.W / 2, py + menuTextY, { size: 32, color: '#8D6E63' });
+        addRegion('resultMenu', L.W / 2 - 110, py + menuHitY, 220, 88, () => {
           audio.play('button');
           engine.quitToMenu();
           goMenu(true);
@@ -2129,6 +2805,9 @@
       // 遮层（§3.4：rgba(93,64,55,0.45)；R-104 §11.4 分享面板：0.55 淡入 150ms）；点击遮层不关闭
       let maskA = 0.45;
       if (dialog === 'share') maskA = 0.55 * clamp01((now - (dialogT0 || now)) / 150);
+      else if (dialog === 'privacy' || dialog === 'consent' || dialog === 'adConfirm') {
+        maskA = 0.45 * clamp01((now - (dialogT0 || now)) / (motionReduced ? 80 : 150));
+      }
       ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
       ctx.fillRect(0, 0, L.W, L.logicalH);
 
@@ -2136,7 +2815,7 @@
       const pw = conf.w;
       const ph = conf.h;
       const px = (L.W - pw) / 2;
-      const py = (L.logicalH - ph) / 2;
+      const py = dialog === 'consent' ? consentLayout().top : (L.logicalH - ph) / 2;
       // 面板缩放 0.9→1（easeOutBack 200ms）；R-105 减少动效（§11.7）：80ms 淡入、无缩放
       const p = clamp01((now - (dialogT0 || now)) / 200);
       const scale = motionReduced ? 1 : 0.9 + 0.1 * Fx.easeOutBack(p);
@@ -2178,27 +2857,14 @@
           dialog = null;
         });
       } else if (dialog === 'privacy') {
-        // G3 隐私政策弹层：§3.1 条款全文（逐字），标题 + 左对齐正文 + 关闭按钮（ued-spec §3.4 弹窗规范）
-        const lay = privacyLayout();
-        text(PRIVACY_PARAGRAPHS[0], L.W / 2, py + 66, { size: 44, weight: 'bold' });
-        let ly = py + lay.bodyTop;
-        lay.blocks.forEach((b) => {
-          ly += b.gapBefore;
-          b.lines.forEach((ln) => {
-            text(ln, px + lay.padX, ly + lay.lineH / 2, { size: lay.size, color: '#5D4037', align: 'left' });
-            ly += lay.lineH;
-          });
-        });
-        // 关闭 56×56（右上，同规则弹窗）
-        iconButton('privacyClose', { x: px + pw - 76, y: py + 20, w: 56, h: 56 }, null, drawDialogCloseX, () => {
-          audio.play('button');
-          dialog = null;
-        });
-        // 底部「关闭」按钮（移动端可点区域 ≥88，§7）
-        imgButton('privacyCloseBtn', L.W / 2 - 150, py + conf.h - lay.btnH - 32, 300, lay.btnH, '关闭', 'secondary', () => {
-          audio.play('button');
-          dialog = null;
-        });
+        // R-405 / UED v1.5 §14.11：隐私政策弹层 v2.0（可滚动全文 + 撤回/重新同意 + 双关闭出口）
+        drawPrivacyDialog(now, px, py, conf);
+      } else if (dialog === 'consent') {
+        // R-405 / UED v1.5 §14.10：首启隐私政策 v2.0 同意/拒绝弹层
+        drawConsentDialog(now, px, py);
+      } else if (dialog === 'adConfirm') {
+        // R-405 / UED v1.5 §14.5：奖励位 B 道具用尽确认弹窗
+        drawAdConfirm(px, py);
       } else if (dialog === 'confirmQuit') {
         text('放弃本关？', L.W / 2, py + 100, { size: 44, weight: 'bold' });
         text('本局进度将丢失', L.W / 2, py + 160, { size: 30, color: '#8D6E63' });
@@ -2268,6 +2934,11 @@
         const lay = privacyLayout();
         return { w: lay.panelW, h: lay.h, radius: 32 };
       }
+      if (dialog === 'consent') {
+        const lay = consentLayout();
+        return { w: lay.panelW, h: lay.h, radius: 32 };
+      }
+      if (dialog === 'adConfirm') return { w: AD_CONFIRM.w, h: AD_CONFIRM.h, radius: AD_CONFIRM.radius };
       if (dialog === 'confirmQuit') return { w: 560, h: 340, radius: 28 };
       // R-102 成就面板（§11.6：690×1180、圆角 32、居中；弹入 0.9→1 复用 drawDialog 200ms 机制）
       if (dialog === 'achievements') return { w: ACHV_PANEL.w, h: ACHV_PANEL.h, radius: ACHV_PANEL.radius };
@@ -2281,25 +2952,34 @@
     function drawToast(now) {
       if (!toastState) return;
       const age = now - toastState.t0;
-      // §4：150 入 + 1500 停 + 200 出；R-105 减少动效（§11.7）：无位移，80ms 淡入/淡出
-      const TOTAL = motionReduced ? 1660 : 1850;
+      const ad = !!toastState.ad;
+      // §4 普通 Toast：150 入 + 1500 停 + 200 出（减少动效 80/1500/80）；
+      // R-405 广告 Toast（UED v1.5 §14.7）：总时长 2000ms = 150 入(上移12) + 1650 停 + 200 出
+      // （减少动效 80 + 1840 + 80，无位移）。
+      const TOTAL = ad ? 2000 : motionReduced ? 1660 : 1850;
       if (age > TOTAL) {
         toastState = null;
         return;
       }
       let alpha = 1;
       let rise = 0;
+      const inMs = ad ? (motionReduced ? 80 : 150) : motionReduced ? 80 : 150;
+      const outMs = ad ? (motionReduced ? 80 : 200) : motionReduced ? 80 : 200;
       if (motionReduced) {
-        if (age < 80) alpha = age / 80;
-        else if (age > TOTAL - 80) alpha = (TOTAL - age) / 80;
-      } else if (age < 150) {
-        alpha = age / 150;
-        rise = 12 * (1 - age / 150);
-      } else if (age > TOTAL - 200) {
-        alpha = (TOTAL - age) / 200;
+        if (age < inMs) alpha = age / inMs;
+        else if (age > TOTAL - outMs) alpha = (TOTAL - age) / outMs;
+      } else if (age < inMs) {
+        alpha = age / inMs;
+        rise = 12 * (1 - age / inMs);
+      } else if (age > TOTAL - outMs) {
+        alpha = (TOTAL - age) / outMs;
       }
       const L = layout;
-      const y = L.slotBar.y - 70 + rise;
+      // 失败结算面板打开时（广告 Toast）显示于顶部安全区+140（面板上方，不遮面板按钮）；其余沿用槽位栏上方
+      const y =
+        ad && result && !result.win
+          ? L.safeTopL + 140 + rise
+          : L.slotBar.y - 70 + rise;
       ctx.save();
       ctx.globalAlpha = alpha;
       const tw = textWidth(toastState.text, 30) + 48;
@@ -2314,6 +2994,7 @@
     function startLevel(n, opts) {
       const config = levels[n];
       if (!config) return;
+      ads.newRun(); // R-405：新开局实例（重开/下一关/重试）重置每局 A/B 计数与失败冷却
       engine.startLevel(config);
       enterGame(opts);
     }
@@ -2324,6 +3005,9 @@
       quitFrom = null;
       result = null;
       shareState = null; // R-104：分享面板状态随场景复位
+      adConfirm = null;
+      privacyReturnToConsent = false;
+      scrollDrag = null;
       pressedTile = null;
       pressedRegion = null;
       downInfo = null;
@@ -2357,16 +3041,66 @@
       return { x: (cx - layout.offX) / layout.scale, y: (cy - layout.offY) / layout.scale };
     }
 
+    function bodyRectFor(kind) {
+      const L = layout;
+      if (!L) return null;
+      if (kind === 'privacy') {
+        const lay = privacyLayout();
+        const px = (L.W - lay.panelW) / 2;
+        const py = (L.logicalH - lay.h) / 2;
+        return { x: px + 32, y: py + lay.bodyTop, w: 576, h: lay.bodyH, maxScroll: lay.maxScroll };
+      }
+      if (kind === 'consent') {
+        const lay = consentLayout();
+        const px = lay.x;
+        const py = lay.top;
+        return { x: px + 40, y: py + lay.bodyTop, w: 600, h: lay.bodyH, maxScroll: lay.maxScroll };
+      }
+      return null;
+    }
+
+    function inRect(p, r) {
+      return !!r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    }
+
+    function setDialogScroll(kind, val) {
+      const br = bodyRectFor(kind);
+      if (!br) return;
+      const v = Math.max(0, Math.min(br.maxScroll, val));
+      if (kind === 'privacy') privacyScroll = v;
+      else if (kind === 'consent') consentScroll = v;
+    }
+
     function bindInput() {
       canvas.addEventListener(
         'pointerdown',
         (e) => {
           e.preventDefault();
           audio.unlock(); // iOS/微信内核：首次手势解锁（§7）
+          if (ads.isBusy()) {
+            downInfo = null;
+            pressedRegion = null;
+            pressedTile = null;
+            scrollDrag = null;
+            return;
+          }
           const p = toLogical(e);
           downInfo = { x: p.x, y: p.y, t: nowMs() };
           pressedRegion = null;
           pressedTile = null;
+          // R-405：隐私/同意弹层正文区纵向拖拽滚动起点（独立捕获，不穿透）
+          if (dialog === 'privacy' || dialog === 'consent') {
+            const br = bodyRectFor(dialog);
+            if (inRect(p, br)) {
+              scrollDrag = {
+                kind: dialog,
+                startY: p.y,
+                scroll: dialog === 'privacy' ? privacyScroll : consentScroll,
+                moved: false,
+              };
+              return;
+            }
+          }
           if (screen === 'game' && !dialog && !result && engine.status === 'playing' && !engine.paused) {
             const tf = Layout.pileTransform(layout, engine.bounds);
             const tile = Render.hitTestPile(engine, tf, p.x, p.y);
@@ -2375,8 +3109,39 @@
             }
           }
           const r = hitRegion(p.x, p.y);
-          // 弹窗打开时仅其自身命中区有按压反馈（底层按钮不可误触，R-104 SH-08 / §11.5 输入锁）
-          if (r && !r.disabled && (!dialog || r.owner === dialog)) pressedRegion = { id: r.id, t0: nowMs() };
+          // 弹窗打开时仅其自身命中区有按压反馈（底层按钮不可误触，R-104 SH-08 / §11.5 输入锁）；
+          // R-405：首启同意弹层显示时仅 S1 底部「隐私政策」入口保持可点（UED v1.5 §14.10）。
+          const allowed =
+            r && !r.disabled && (!dialog || r.owner === dialog || (dialog === 'consent' && r.id === 'privacyEntry'));
+          if (allowed) pressedRegion = { id: r.id, t0: nowMs() };
+        },
+        { passive: false }
+      );
+
+      canvas.addEventListener(
+        'pointermove',
+        (e) => {
+          if (!scrollDrag) return;
+          e.preventDefault();
+          const p = toLogical(e);
+          const dy = scrollDrag.startY - p.y;
+          if (Math.abs(dy) > 2) scrollDrag.moved = true;
+          setDialogScroll(scrollDrag.kind, scrollDrag.scroll + dy);
+        },
+        { passive: false }
+      );
+
+      canvas.addEventListener(
+        'wheel',
+        (e) => {
+          if (dialog !== 'privacy' && dialog !== 'consent') return;
+          if (ads.isBusy()) return;
+          const p = toLogical(e);
+          const br = bodyRectFor(dialog);
+          if (!inRect(p, br)) return;
+          e.preventDefault();
+          const cur = dialog === 'privacy' ? privacyScroll : consentScroll;
+          setDialogScroll(dialog, cur + (Number(e.deltaY) || 0) * 0.8);
         },
         { passive: false }
       );
@@ -2394,13 +3159,36 @@
           const wasPressedTile = pressedTile;
           pressedRegion = null;
           pressedTile = null;
+          if (scrollDrag) {
+            const moved = scrollDrag.moved;
+            scrollDrag = null;
+            if (moved) return; // 拖拽滚动不触发点击
+          }
+          if (ads.isBusy()) return; // 广告加载/展示中锁定全部输入
           // 点击判定：位移 <10px 且时长 <500ms（§7）
           if (dist >= 10 || dur >= 500) return;
 
           if (dialog) {
             // 弹窗期间底层输入锁定（§3.4/§11.5）：仅弹窗自身命中区响应，遮层/底层按钮点击穿透无效
             const r = hitRegion(p.x, p.y);
-            if (r && r.owner === dialog && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) r.cb();
+            const allow =
+              r &&
+              r.owner === dialog &&
+              !r.disabled &&
+              wasPressedRegion &&
+              r.id === wasPressedRegion.id &&
+              r.cb;
+            if (allow) {
+              r.cb();
+              return;
+            }
+            if (dialog === 'consent' && r && r.id === 'privacyEntry' && wasPressedRegion && wasPressedRegion.id === 'privacyEntry' && r.cb) {
+              r.cb();
+              return;
+            }
+            // R-405 UED v1.5 §14.5：道具用尽确认弹窗点击遮层 = 取消（不播放/不扣次数/不请求广告）；
+            // 首启同意弹层点击遮层不关闭（§14.10）；其余弹窗保持既有「遮层点击不关闭」。
+            if (dialog === 'adConfirm' && (!r || r.owner !== dialog)) closeAdConfirm();
             return;
           }
           if (result) {
@@ -2445,8 +3233,29 @@
         downInfo = null;
         pressedRegion = null;
         pressedTile = null;
+        scrollDrag = null;
       });
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // R-405 返回键（桌面 Escape 等价）：取消确认弹窗 / 关闭隐私弹层；首启同意弹层未决定可关闭
+      // （不写入 agree，本次启动不再弹、下次启动再次弹出，核心玩法可玩）。
+      root.addEventListener('keydown', (e) => {
+        if (!e || (e.key !== 'Escape' && e.keyCode !== 27)) return;
+        if (ads.isBusy()) return;
+        if (dialog === 'adConfirm') {
+          e.preventDefault();
+          closeAdConfirm();
+        } else if (dialog === 'privacy') {
+          e.preventDefault();
+          closePrivacyDialog();
+        } else if (dialog === 'consent') {
+          e.preventDefault();
+          dialog = null;
+          consentDismissed = true;
+          privacyReturnToConsent = false;
+          scrollDrag = null;
+        }
+      });
     }
 
     // ------------------------------------------------------------ E2E 调试钩子
@@ -2512,6 +3321,7 @@
           replay: ['resultReplay', 0],
           retry: ['resultRetry', 0],
           rescue: ['resultRescue', 0],
+          adRescue: ['resultAdRescue', 0], // R-405 失败面板广告挽救按钮
           menu: ['resultMenu', 0],
           menuWin: ['resultMenuWin', 0], // 胜利面板「返回主界面」（普通关/每日挑战同区域 id）
           share: ['resultShare', 0], // R-104：结算「分享成绩」次按钮（四路径同区域 id）
@@ -2568,6 +3378,8 @@
       drawToast(now);
       fx.drawTop(ctx, now, assets, layout.logicalH);
       drawAchvToast(now); // R-102 解锁提示条（§11.6）：覆盖在场景/结算/特效之上，不注册命中区
+      if (ads.isLoading()) drawAdLoading(now); // R-405 加载遮罩（加载阶段；平台展示后不叠加游戏 UI）
+      drawConsentToast(now); // R-405 拒绝隐私同意后的顶部轻提示
 
       if (transition) {
         // 界面转场 200ms 淡入；R-105 减少动效（§11.7）：≤120ms（取 80ms）直接淡入、无位移/缩放
@@ -2613,17 +3425,46 @@
       resize,
       clientPos,
       showToast,
-      // 启动页合规落位内容（E2E/自检断言用：适龄标识、忠告文案、隐私政策条款）
+      // R-405 广告适配层（main.js 挂到 window.__ddx.ads，只读状态钩子 + mock tap 动态检测）
+      ads: ads,
+      // 启动页合规落位内容（E2E/自检断言用：适龄标识、忠告文案、隐私政策 v2.0 条款）
       compliance: {
         ageRating: AGE_RATING,
         healthAdvice: HEALTH_ADVICE,
         privacyPolicy: PRIVACY_PARAGRAPHS,
+        privacyVersionLine: PrivacyText.VERSION_LINE,
+        consentCopy: {
+          title: PrivacyText.TITLE,
+          desc: PrivacyText.DESC,
+          agree: PrivacyText.BTN_AGREE,
+          decline: PrivacyText.BTN_DECLINE,
+          link: PrivacyText.LINK_FULL,
+          revoke: PrivacyText.BTN_REVOKE,
+          reagree: PrivacyText.BTN_REAGREE,
+          declineToastLines: PrivacyText.DECLINE_TOAST_LINES,
+        },
       },
       _internals: {
         fx,
         getLayout: () => layout,
         getSave: () => save,
         getPrivacyLayout: () => privacyLayout(),
+        // R-405 广告/隐私 v2 E2E 断言钩子
+        getConsentLayout: () => consentLayout(),
+        getAdConfirmLayout: () => AD_CONFIRM,
+        getAdFailLayout: () => AD_FAIL,
+        getAdsEntryState: (slot) => ads.entryState(slot),
+        getAdRescueEntry: () => adRescueEntry(),
+        getAdConfirm: () => (adConfirm ? { item: adConfirm.item } : null),
+        getConsent: () => ads.getConsent(),
+        getConsentRecord: () => ads.getConsentRecord(),
+        getPrivacyScroll: () => privacyScroll,
+        getConsentScroll: () => consentScroll,
+        getToast: () => (toastState ? { text: toastState.text, ad: !!toastState.ad, t0: toastState.t0 } : null),
+        getConsentToast: () => (consentToast ? { t0: consentToast.t0 } : null),
+        isAdLoading: () => ads.isLoading(),
+        isConsentDismissed: () => consentDismissed,
+        showAdToast,
         // R-101：入口卡片几何与今日态（E2E 布局/状态断言用）
         getDailyCard: () => DAILY_CARD,
         getDailyStatus: () => dailyStatusInfo(),

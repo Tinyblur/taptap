@@ -82,7 +82,7 @@
     const engine = new DDX.Game.GameEngine({ storage, audio });
 
     let scenes = null;
-    scenes = DDX.Scenes.create({ canvas, engine, assets, audio, storage, levels, dailyConfig });
+    scenes = DDX.Scenes.create({ canvas, engine, assets, audio, storage, levels, dailyConfig, rawStorage: root.localStorage });
     scenes.start();
     if (loadingEl) loadingEl.hidden = true;
 
@@ -105,6 +105,7 @@
       dailyConfig, // R-101 每日挑战配置（daily.json；加载失败为 null，场景层兜底）
       save: () => storage.load(),
       patterns: DDX.Assets.PATTERNS,
+      ads: scenes.ads, // R-405 只读状态钩子（mock tap 由测试注入 window.tap）
     };
     root.__ready = true;
   }
