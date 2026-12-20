@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
   const DDX = (root.DDX = root.DDX || {});
-  const { Layout, Render, Assets, Fx, Daily, Achievements } = DDX;
+  const { Layout, Render, Assets, Fx, Daily, Achievements, Rewards } = DDX;
 
   const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
   const ITEM_ORDER = ['out', 'undo', 'shuffle', 'hint'];
@@ -37,6 +37,33 @@
     grid: { x: 25, y: 176, cw: 310, ch: 204, gapX: 20, gapY: 16 },
     closeBtn: { x: 195, y: 1060, w: 300, h: 88 },
     closeX: { x: 614, y: 20, size: 56 },
+  };
+
+  // v1.7 视觉奖励 MVP 主题入口胶囊（ued-spec §16.3）：176×52 @(x=252, 安全区+20) 圆角 26；
+  // 命中区 (244, 安全区+2, 192, 88)；与成就胶囊并列，不重叠 12+/健康忠告/隐私入口/底部栏。
+  const THEME_CAPSULE = { x: 252, y: 20, w: 176, h: 52 };
+  const THEME_CAPSULE_HIT = { x: 244, y: 2, w: 192, h: 88 };
+
+  // v1.7 主题面板（ued-spec §18.2）：680×H、x=35、顶 y=380 固定；H=min(1040, bottomY-20-380)；
+  // 固定头/底 + 单列纵向滚动列表（行 620×248、行距 16、缩略图 200×200、按钮 180×88）。
+  const THEME_PANEL = {
+    w: 680,
+    x: 35,
+    topY: 380,
+    radius: 32,
+    rowW: 620,
+    rowH: 248,
+    rowGap: 16,
+    rowX: 30,
+    viewX: 25,
+    viewW: 630,
+    viewTop: 124,
+    viewBottomInset: 128,
+    thumb: { x: 16, y: 16, w: 200, h: 200 },
+    btn: { x: 232, y: 144, w: 180, h: 88 },
+    closeX: { x: 604, y: 20, w: 56, h: 56 },
+    closeBtn: { x: 190, w: 300, h: 88, bottom: 24 },
+    scrollbar: { x: 659, w: 6, trackTop: 132, trackBottomInset: 136, hitX: 644, hitW: 32 },
   };
 
   // R-104 分享面板（ued-spec v1.4 §11.4）：660×1180、圆角 32、居中 (375, logicalH/2)；
@@ -159,6 +186,24 @@
     let motionReduced = storage.loadMotion() === '0';
     let motionSwitchAnim = null; // { t0, from }（减少动效开关切换动画起点）
 
+    // v1.7 视觉奖励 MVP：五套主题（ddx_rewards + 懒加载 + 面板/红点/解锁提示队列）
+    let rewardsState = storage.loadRewards();
+    // 当前装备（selected）与当前实际渲染主题（启动加载失败时渲染回退默认，保留 selected 下次重试）
+    let themeId = opts.theme && opts.theme.id && opts.theme.id !== 'default' && opts.theme.images ? opts.theme.id : 'default';
+    let themeAssets = themeId === 'default' ? null : opts.theme.images;
+    let themeLoading = null; // 正在加载/装备的主题 id（防连点；按钮「加载中…」）
+    let themeThumbs = {}; // 面板内缩略图缓存（面板关闭即释放）: id -> {status,images,loadedAt}
+    let themePanelScroll = 0; // 主题面板滚动位置（逻辑像素）
+    let themeDrag = null; // 主题面板拖拽/滚动条拖动状态
+    let themePendingSet = new Set(); // 已入队/展示中尚未 seen 的主题（防重复入队）
+    // R-209 帧率自适应降档（仅内存态 ddx_lowfx，不持久化/不弹窗/不提示）
+    let lowfx = false;
+    let fpsMocked = false; // E2E mock 模式（_simulateFps 驱动，禁用真实帧采样）
+    const fpsWindow = { frames: 0, elapsed: 0 };
+    let wasDialogOpen = false; // 模态关闭 → 仍在胜利结算时恢复彩带
+    rewardsState = Rewards.normalizeState(rewardsState, Rewards.ctxFrom(save, dailyData, achvData));
+    fx.setTheme(themeId, Rewards.vfxFor(themeId), themeAssets);
+
     // 安全区探针（env(safe-area-inset-*) → JS）
     const probe = document.createElement('div');
     probe.style.cssText =
@@ -238,13 +283,15 @@
       return null;
     }
 
-    function showToast(str) {
-      toastState = { text: str, t0: nowMs() };
+    function showToast(str, total) {
+      toastState = { text: str, t0: nowMs(), total: total || 0 };
     }
 
     function openDialog(name) {
       dialog = name;
       dialogT0 = nowMs();
+      // 任意模态打开（L3）：立即清空/隐藏全部瞬态 VFX（L0a/L0b/L1a/L2a），关闭后不补播
+      fx.clearAll();
     }
 
     function toggleSound() {
@@ -735,71 +782,277 @@
       for (const id of ids) {
         if (achvData.unlocked[id]) continue; // 首次时间戳不覆盖、不重复弹
         achvData.unlocked[id] = iso;
-        achvQueue.push(id);
+        achvQueue.push({ kind: 'achv', id });
         changed = true;
       }
       if (changed) storage.saveAchv(achvData);
     }
 
-    /** 全屏模态（成就面板/规则/隐私/暂停/放弃确认等 dialog；分享面板 R-104 同此机制）打开时 Toast 队列暂停。 */
+    // ------------------------------------------------------------ v1.7 主题奖励状态/提示/面板
+    function currentThemeCtx() {
+      return Rewards.ctxFrom(save, dailyData, achvData);
+    }
+
+    /** 实时派生解锁集合：已满足条件且未 seen 的主题按固定顺序入队（幂等，不重复弹） */
+    function refreshRewards() {
+      rewardsState = Rewards.normalizeState(rewardsState, currentThemeCtx());
+      const ids = Rewards.newUnlockIds(rewardsState, currentThemeCtx());
+      for (const id of ids) {
+        if (themePendingSet.has(id)) continue;
+        themePendingSet.add(id);
+        achvQueue.push({ kind: 'theme', id });
+      }
+    }
+
+    function unlockedThemeCount() {
+      return Rewards.unlockedCount(currentThemeCtx());
+    }
+
+    /** 切换实际渲染主题（整套：牌面 16 + board_bg + VFX 色板/小图）；切主题立即清旧瞬态 VFX */
+    function applyEffectiveTheme(id, images) {
+      themeId = id;
+      themeAssets = images || null;
+      fx.setTheme(themeId, Rewards.vfxFor(themeId), themeAssets);
+      fx.clearAll();
+      fx.setQuality({ reduced: motionReduced, lowfx });
+    }
+
+    function defaultThumbImages() {
+      return {
+        board_bg: assets.board_bg,
+        tile_circle: assets.tile_circle,
+        tile_star: assets.tile_star,
+        tile_heart: assets.tile_heart,
+        tile_circle_dark: assets.tile_circle_dark,
+      };
+    }
+
+    /** 主题面板几何（ued-spec §18.2）：外框 680×H@(35,380)，视口 630×viewH，内容高 1304 */
+    function themePanelGeom() {
+      const L = layout;
+      const bottomY = L.logicalH - L.safeBottomL - 76;
+      const h = Math.max(0, Math.min(1040, bottomY - 20 - THEME_PANEL.topY));
+      const viewH = Math.max(0, h - THEME_PANEL.viewTop - THEME_PANEL.viewBottomInset);
+      const n = Rewards.THEME_IDS.length;
+      const contentH = n * THEME_PANEL.rowH + (n - 1) * THEME_PANEL.rowGap;
+      return {
+        x: THEME_PANEL.x,
+        y: THEME_PANEL.topY,
+        w: THEME_PANEL.w,
+        h,
+        viewY: THEME_PANEL.viewTop,
+        viewH,
+        contentH,
+        maxScroll: Math.max(0, contentH - viewH),
+      };
+    }
+
+    function initialThemeScroll(geo) {
+      const sel = Rewards.selectedTheme(rewardsState);
+      const idx = Rewards.THEME_IDS.indexOf(sel);
+      if (idx <= 0) return 0;
+      const top = idx * (THEME_PANEL.rowH + THEME_PANEL.rowGap);
+      const bottom = top + THEME_PANEL.rowH;
+      // 完全位于视口外 → 行顶对齐视口顶；已在视口内/默认（第 1 行）→ 0
+      if (top >= geo.viewH || bottom <= 0) return Math.max(0, Math.min(geo.maxScroll, top));
+      return 0;
+    }
+
+    function openThemePanel() {
+      const geo = themePanelGeom();
+      themePanelScroll = initialThemeScroll(geo);
+      themeDrag = null;
+      // 面板缩略图按需加载（默认用默认资产；其余主题仅加载 5 张小图，不预加载整套）
+      themeThumbs = { default: { status: 'loaded', images: defaultThumbImages(), loadedAt: nowMs() } };
+      for (const id of Rewards.THEME_IDS) {
+        if (id === 'default') continue;
+        const req = id;
+        themeThumbs[req] = { status: 'loading', images: null, loadedAt: 0 };
+        Assets.loadThumb(req)
+          .then((images) => {
+            if (!themeThumbs[req]) return;
+            themeThumbs[req] = { status: 'loaded', images, loadedAt: nowMs() };
+          })
+          .catch(() => {
+            if (!themeThumbs[req]) return;
+            themeThumbs[req] = { status: 'error', images: null, loadedAt: 0 };
+          });
+      }
+      // 打开面板：当前所有已解锁主题标 seen（红点消失），移除队列中未播放的主题解锁提示
+      const ids = Rewards.unlockedIds(currentThemeCtx());
+      rewardsState = Rewards.markSeen(rewardsState, ids, new Date().toISOString());
+      storage.saveRewards(rewardsState);
+      themePendingSet.clear();
+      achvQueue = achvQueue.filter((e) => !(e && e.kind === 'theme'));
+      if (achvToast && achvToast.kind === 'theme') achvToast = null;
+      openDialog('themes');
+    }
+
+    function closeThemePanel() {
+      dialog = null;
+      themeDrag = null;
+      themeThumbs = {};
+      themeLoading = null;
+    }
+
+    /** 整套装备（加载成功才应用并写 selected；失败保持原主题 + Toast 2000ms） */
+    function equipTheme(id) {
+      if (themeLoading) return;
+      const ctx = currentThemeCtx();
+      if (!Rewards.isUnlocked(id, ctx)) return;
+      const def = Rewards.defById(id);
+      if (!def) return;
+      const sel = Rewards.selectedTheme(rewardsState);
+      if (id === sel && (id === 'default' || (themeId === id && themeAssets))) return;
+      if (id === 'default') {
+        rewardsState = Rewards.equip(rewardsState, 'default', ctx);
+        storage.saveRewards(rewardsState);
+        applyEffectiveTheme('default', null);
+        showToast('已装备「默认」主题', 2000);
+        return;
+      }
+      if (themeId === id && themeAssets) {
+        rewardsState = Rewards.equip(rewardsState, id, ctx);
+        rewardsState = Rewards.markSeen(rewardsState, [id], new Date().toISOString());
+        storage.saveRewards(rewardsState);
+        applyEffectiveTheme(id, themeAssets);
+        showToast('已装备「' + def.name + '」主题', 2000);
+        return;
+      }
+      themeLoading = id;
+      const reqId = id;
+      Assets.loadTheme(reqId)
+        .then((images) => {
+          if (themeLoading !== reqId) return;
+          themeLoading = null;
+          const c = currentThemeCtx();
+          rewardsState = Rewards.equip(rewardsState, reqId, c);
+          rewardsState = Rewards.markSeen(rewardsState, [reqId], new Date().toISOString());
+          storage.saveRewards(rewardsState);
+          applyEffectiveTheme(reqId, images);
+          showToast('已装备「' + def.name + '」主题', 2000);
+        })
+        .catch(() => {
+          if (themeLoading !== reqId) return;
+          themeLoading = null;
+          showToast('主题加载失败，请稍后再试', 2000);
+        });
+    }
+
+    /** 全屏模态（成就面板/规则/隐私/暂停/放弃确认/主题面板/分享面板 R-104 同此机制）打开时 Toast 队列暂停。 */
     function achvModalOpen() {
       return !!dialog;
     }
 
+    function toastTiming(entry) {
+      if (entry && entry.kind === 'theme' && motionReduced) {
+        return { in: 80, hold: 1400, out: 80, total: 1560, dy: 0 };
+      }
+      return { in: ACHV_TOAST.in, hold: ACHV_TOAST.hold, out: ACHV_TOAST.out, total: ACHV_TOAST.total, dy: 16 };
+    }
+
+    /** 主题提示条展示完成：写入 seen 时间（不覆盖已有值），红点消失、不重复弹 */
+    function completeThemeToast(entry) {
+      if (!entry || entry.kind !== 'theme') return;
+      rewardsState = Rewards.markSeen(rewardsState, [entry.id], new Date().toISOString());
+      storage.saveRewards(rewardsState);
+      themePendingSet.delete(entry.id);
+    }
+
     /**
-     * 解锁 Toast 状态机（每帧调用，§11.6）：
-     * - 同屏最多 1 个、FIFO：上一项完全消失（age ≥ 1.8s）后下一项才开始（起始间隔 1.8s ≥ 1.2s）；
-     * - 全屏模态打开 → 当前项先淡出（150ms，无位移）；未播完的回到队首，模态关闭后继续（不静默丢失）；
-     * - 队列不因场景切换丢失（结算→再玩一次/回主页均继续，位置按当前场景安全区计算）。
+     * 解锁提示状态机（每帧调用，§11.6；成就与主题解锁共用同一 FIFO 队列）：
+     * - 同屏最多 1 个、FIFO：上一项完全消失后下一项才开始；
+     * - 全屏模态打开 → 当前项先淡出（150ms，无位移）；未播完的回到队首，模态关闭后继续；
+     * - 队列不因场景切换丢失。
      */
     function updateAchvToasts(now) {
       if (achvToast) {
+        const timing = toastTiming(achvToast);
         if (achvModalOpen()) {
           if (achvToast.dismissAt === undefined) achvToast.dismissAt = now;
           if (now - achvToast.dismissAt >= ACHV_TOAST.dismiss) {
-            if (now - achvToast.t0 < ACHV_TOAST.total) achvQueue.unshift(achvToast.id);
+            if (now - achvToast.t0 < timing.total) achvQueue.unshift(achvToast);
             achvToast = null;
           }
           return; // 模态期间不弹新项（队列暂停）
         }
         achvToast.dismissAt = undefined;
-        if (now - achvToast.t0 >= ACHV_TOAST.total) achvToast = null;
+        if (now - achvToast.t0 >= timing.total) {
+          completeThemeToast(achvToast);
+          achvToast = null;
+        }
       }
       if (!achvToast && achvQueue.length > 0 && !achvModalOpen()) {
-        achvToast = { id: achvQueue.shift(), t0: now };
+        const next = achvQueue.shift();
+        achvToast = typeof next === 'string' ? { kind: 'achv', id: next } : next;
+        achvToast.t0 = now;
       }
     }
 
+    /** 主题解锁提示条左侧主题图标 56×56（主题色圆底 + 白色星芒） */
+    function drawThemeToastIcon(cx, cy, size, id) {
+      const hint = Rewards.hintFor(id);
+      const col = id === 'default' ? '#FF9F43' : hint.color;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, size / 2, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.stroke();
+      // 五角星
+      const R = size * 0.28;
+      const r = R * 0.42;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rad = i % 2 === 0 ? R : r;
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.restore();
+    }
+
     /**
-     * 解锁 Toast 绘制（§11.6 全局覆盖层）：670×96 @(x=40, 安全区+100)，圆角 20，
-     * 底 rgba(93,64,55,0.94)；左侧解锁态徽章 56×56 @(x+20, 垂直居中)；文字区 x+92 左对齐——
-     * 上行 y+34「成就解锁」24 #FFD93D、下行 y+68 成就名称 30 bold #FFFFFF；右端不设按钮。
+     * 解锁 Toast 绘制（§11.6 / §16.4 / §18.5 全局覆盖层）：670×96 @(x=40, 安全区+100)，圆角 20，
+     * 底 rgba(93,64,55,0.94)；成就：左侧徽章 56×56 + 上行「成就解锁」+ 下行成就名；
+     * 主题：左侧主题图标 56×56 + 上行「主题解锁」24 #FFD93D + 下行主题名 30 bold #FFFFFF。
      * 不注册任何命中区 → pointer-events: none，不阻塞任何输入；绘制在场景/结算/彩带之上。
      */
     function drawAchvToast(now) {
       updateAchvToasts(now);
       if (!achvToast) return;
-      const def = Achievements.defById(achvToast.id);
+      const entry = achvToast;
+      const isThemeToast = entry.kind === 'theme';
+      const def = isThemeToast ? Rewards.defById(entry.id) : Achievements.defById(entry.id);
       if (!def) {
+        completeThemeToast(entry);
         achvToast = null;
         return;
       }
+      const timing = toastTiming(entry);
       const L = layout;
       let alpha = 1;
-      let dy = 0; // 纵向位移（滑入自 y−16、滑出上滑 16）
-      if (achvToast.dismissAt !== undefined) {
+      let dy = 0; // 纵向位移（滑入自 y−16、滑出上滑 16；减少动效主题条无位移）
+      if (entry.dismissAt !== undefined) {
         // 模态暂停：当前项先淡出（150ms，无位移）
-        alpha = clamp01(1 - (now - achvToast.dismissAt) / ACHV_TOAST.dismiss);
+        alpha = clamp01(1 - (now - entry.dismissAt) / ACHV_TOAST.dismiss);
       } else {
-        const a = now - achvToast.t0;
-        if (a < ACHV_TOAST.in) {
-          const p = Fx.easeOutCubic(a / ACHV_TOAST.in);
+        const a = now - entry.t0;
+        if (a < timing.in) {
+          const p = Fx.easeOutCubic(a / timing.in);
           alpha = p;
-          dy = -16 * (1 - p);
-        } else if (a > ACHV_TOAST.total - ACHV_TOAST.out) {
-          const p = clamp01((a - (ACHV_TOAST.total - ACHV_TOAST.out)) / ACHV_TOAST.out);
+          dy = -timing.dy * (1 - p);
+        } else if (a > timing.total - timing.out) {
+          const p = clamp01((a - (timing.total - timing.out)) / timing.out);
           alpha = 1 - p;
-          dy = -16 * p;
+          dy = -timing.dy * p;
         }
       }
       const t = ACHV_TOAST;
@@ -810,12 +1063,18 @@
       Render.roundRectPath(ctx, x, y, t.w, t.h, 20);
       ctx.fillStyle = 'rgba(93,64,55,0.94)';
       ctx.fill();
-      // 左侧徽章 56×56（解锁态；资产缺失回退奖杯图标）
-      const badge = assets['badge_' + def.id] || assets.icon_trophy;
-      if (badge) ctx.drawImage(badge, x + 20, y + (t.h - 56) / 2, 56, 56);
-      // 文字区 x+92 左对齐：上行「成就解锁」24 #FFD93D @(y+34)；下行名称 30 bold #FFFFFF @(y+68)
-      text('成就解锁', x + 92, y + 34, { size: 24, color: '#FFD93D', align: 'left' });
-      text(def.name, x + 92, y + 68, { size: 30, weight: 'bold', color: '#FFFFFF', align: 'left' });
+      if (isThemeToast) {
+        drawThemeToastIcon(x + 20 + 28, y + t.h / 2, 56, entry.id);
+        text('主题解锁', x + 92, y + 34, { size: 24, color: '#FFD93D', align: 'left' });
+        text(def.name, x + 92, y + 68, { size: 30, weight: 'bold', color: '#FFFFFF', align: 'left' });
+      } else {
+        // 左侧徽章 56×56（解锁态；资产缺失回退奖杯图标）
+        const badge = assets['badge_' + def.id] || assets.icon_trophy;
+        if (badge) ctx.drawImage(badge, x + 20, y + (t.h - 56) / 2, 56, 56);
+        // 文字区 x+92 左对齐：上行「成就解锁」24 #FFD93D @(y+34)；下行名称 30 bold #FFFFFF @(y+68)
+        text('成就解锁', x + 92, y + 34, { size: 24, color: '#FFD93D', align: 'left' });
+        text(def.name, x + 92, y + 68, { size: 30, weight: 'bold', color: '#FFFFFF', align: 'left' });
+      }
       ctx.restore();
     }
 
@@ -860,6 +1119,72 @@
       addRegion('achvEntry', h.x, L.safeTopL + h.y, h.w, h.h, () => {
         audio.play('button');
         openDialog('achievements');
+      });
+    }
+
+    /**
+     * S1「主题」入口胶囊（ued-spec §16.3）：176×52 @(252, 安全区+20) 圆角 26，白底 92% +
+     * 3px #FF9F43 描边；主题图标 32×32 @(x+14, 垂直居中) +「主题」30 bold #5D4037 @x+54 +
+     * 计数「X/N」24 #8D6E63 右对齐 x+162（X=已解锁主题数，含默认）；按下底 #FFF6E9 + 缩放 0.96。
+     * 红点：存在已解锁未查看主题时，直径 14 #FF6B6B @(x+168=420, 安全区+28) 压边 3px 白描边。
+     * 命中区 (244, 安全区+2, 192, 88)；与成就胶囊/12+/健康忠告/底部栏无重叠。
+     */
+    function drawThemeCapsule(now) {
+      const L = layout;
+      const c = THEME_CAPSULE;
+      const h = THEME_CAPSULE_HIT;
+      const pressed = pressedRegion && pressedRegion.id === 'themeEntry';
+      const scale = pressed ? 0.96 : 1;
+      const ww = c.w * scale;
+      const hh = c.h * scale;
+      const xx = c.x + (c.w - ww) / 2;
+      const yy = L.safeTopL + c.y + (c.h - hh) / 2;
+      ctx.save();
+      Render.roundRectPath(ctx, xx, yy, ww, hh, hh / 2);
+      ctx.fillStyle = pressed ? '#FFF6E9' : 'rgba(255,255,255,0.92)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#FF9F43';
+      ctx.stroke();
+      ctx.restore();
+      // 主题图标 32×32 @(x+14, 垂直居中)：复用 star_full（缺失时程序绘制星芒）
+      const iy = L.safeTopL + c.y + (c.h - 32) / 2;
+      const star = assets.star_full;
+      if (star) ctx.drawImage(star, c.x + 14, iy, 32, 32);
+      else {
+        ctx.save();
+        ctx.fillStyle = '#FF9F43';
+        ctx.beginPath();
+        ctx.arc(c.x + 14 + 16, iy + 16, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      text('主题', c.x + 54, L.safeTopL + c.y + c.h / 2 + 1, {
+        size: 30,
+        weight: 'bold',
+        color: '#5D4037',
+        align: 'left',
+      });
+      text(unlockedThemeCount() + '/' + Rewards.THEME_IDS.length, c.x + 162, L.safeTopL + c.y + c.h / 2 + 1, {
+        size: 24,
+        color: '#8D6E63',
+        align: 'right',
+      });
+      // 红点（14px #FF6B6B 压边 3px 白描边）
+      if (Rewards.hasNewUnlock(rewardsState, currentThemeCtx())) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(c.x + c.w - 8, L.safeTopL + c.y + 8, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#FF6B6B';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke();
+        ctx.restore();
+      }
+      addRegion('themeEntry', h.x, L.safeTopL + h.y, h.w, h.h, () => {
+        audio.play('button');
+        openThemePanel();
       });
     }
 
@@ -1287,6 +1612,8 @@
       } else {
         gradBackground();
       }
+      // L0a 氛围星点（仅非默认主题且 S1、空白带裁剪、≤12、α≤0.35、24Hz；对局内 0）
+      fx.drawAmbient(ctx, now, L, screen === 'menu' && !dialog && !result);
       // 高屏弹性位移（选关块 + 怎么玩，§3.1）
       const shift = menuShift();
       if (!L.portrait) {
@@ -1299,6 +1626,8 @@
       // icon_trophy 32×32 +「成就」+「X/7」；点击打开成就面板 §11.6）。与 12+ 徽标（x626..718）及
       // 忠告面板（y210 起）不冲突：真实刘海机安全区 ≤88 → 命中区底 ≤178 < 210，合规落位不被遮挡。
       drawAchvCapsule(now);
+      // v1.7 主题入口胶囊（x=252..428，命中 192×88；与成就胶囊并列，不重叠合规落位）
+      drawThemeCapsule(now);
 
       // LOGO（牌匾为 start_bg 资产元素：图像 rect 140,400 470×170 → 中心 375,485；
       // colors.md §6：主色 + 深棕描边）。ued-spec v1.3 §3.1：背景宽适配 + 顶部锚定恒
@@ -1583,18 +1912,23 @@
         });
       }
 
-      // 牌堆区：背景板 + 牌堆 + 消除收尾
+      // 牌堆区：背景板 → L0b 拖尾/落位星点（牌层之下）→ 牌堆 → 消除收尾
       Render.drawPile(ctx, engine, L, assets, fx, {
         tf,
         pressedId: pressedTile ? pressedTile.id : null,
         pressT0: pressedTile ? pressedTile.t0 : 0,
         now,
         reduced: motionReduced, // R-105 §11.7：取消按下缩放/暗牌抖动改红描边
+        themeAssets,
+        onAfterBg: (c) => fx.drawTrails(c, now),
       });
-      Render.drawVanished(ctx, engine, L, assets, fx, now);
+      Render.drawVanished(ctx, engine, L, assets, fx, now, themeAssets);
+
+      // L1a 牌堆局部 VFX（非默认主题：裁剪在牌堆区，位于牌层之上、槽位栏/道具/顶栏/面板之下）
+      if (themeId !== 'default') fx.drawPileVfx(ctx, now, L, assets);
 
       // 临时区
-      Render.drawTempArea(ctx, engine, L, assets, fx, { now });
+      Render.drawTempArea(ctx, engine, L, assets, fx, { now, themeAssets });
 
       // 卡槽栏（失败碎裂阶段：抖动 + 裂纹 + 灰化，§5.6）
       const slotFx =
@@ -1605,10 +1939,27 @@
               gray: now - result.t0 > 150,
             }
           : {};
-      Render.drawSlotBar(ctx, engine, L, assets, fx, { now, slotFx, reduced: motionReduced });
+      Render.drawSlotBar(ctx, engine, L, assets, fx, {
+        now,
+        slotFx,
+        reduced: motionReduced,
+        themeAssets,
+      });
 
       // 道具区
       drawItemBar(now);
+
+      // 默认主题：v1.1 现状参数/观感（层序归位：位于结算/弹窗/Toast 之下，槽位之上）
+      if (themeId === 'default') fx.drawPileVfx(ctx, now, L, assets);
+
+      // L1b 提示高亮层（高于 L1a 瞬态 VFX；低于模态/Toast/面板；五主题最终色 §18.3）
+      Render.drawHint(ctx, engine, L, assets, fx, {
+        tf,
+        now,
+        themeId,
+        reduced: motionReduced,
+        hintFor: Rewards.hintFor,
+      });
     }
 
     function drawItemBar(now) {
@@ -1765,6 +2116,28 @@
             const at = first.fx.at;
             const anchor = first.fx.anchor;
             const anchorRect = where === 'temp' ? render_tempCell(anchor) : layout.slotCell(anchor);
+            // 主题牌堆局部 VFX 锚点（L1a 裁剪在牌堆区）：取被消三牌在原牌堆区的包围盒 / 临时区格
+            const tfNow = Layout.pileTransform(layout, engine.bounds);
+            const burstRects = evt.tiles
+              .map((id) => {
+                const t = engine.tileById(id);
+                const fxInfo = t && t.fx;
+                if (!t) return null;
+                if (fxInfo && fxInfo.where === 'temp') return render_tempCell(fxInfo.at);
+                return Render.pileTileRect(t, tfNow);
+              })
+              .filter(Boolean);
+            let burstRect = anchorRect;
+            if (burstRects.length) {
+              let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+              for (const r of burstRects) {
+                bx0 = Math.min(bx0, r.x);
+                by0 = Math.min(by0, r.y);
+                bx1 = Math.max(bx1, r.x + r.w);
+                by1 = Math.max(by1, r.y + r.h);
+              }
+              burstRect = { x: bx0, y: by0, w: bx1 - bx0, h: by1 - by0 };
+            }
             // 减少动效（§11.7）：高亮 ≤120ms 后直接消失；时序衔接 80ms 淡入
             const vanishDelay = motionReduced ? 80 : where === 'temp' ? 0 : 160;
             fx.addVanish(
@@ -1780,7 +2153,8 @@
               anchorRect,
               now + vanishDelay,
               evt.combo,
-              motionReduced
+              motionReduced,
+              burstRect
             );
             if (evt.combo >= 2) {
               fx.addComboFloat(
@@ -1795,6 +2169,7 @@
             unlockAchievements(
               Achievements.evaluate({ event: 'combo', maxCombo: engine.maxCombo }, achvData.unlocked)
             );
+            refreshRewards(); // 霓虹（a_combo5）等确定性解锁即时入队
             break;
           }
           case 'undone': {
@@ -1871,6 +2246,7 @@
                 )
               );
             }
+            refreshRewards(); // 第 5/10 关、每日累计/五连消等主题解锁即时入队（幂等）
             break;
           }
           case 'lost': {
@@ -1909,11 +2285,24 @@
       if (age < panelDelay) return;
 
       const pAge = age - panelDelay;
+      // 失败结算面板打开：清空/暂停全部对局 VFX 与氛围/拖尾（无彩带；§16.2）
+      if (!r.win && !r.failCleared) {
+        r.failCleared = true;
+        fx.clearAll();
+      }
       // 遮层淡入 150ms（§3.3）；R-105 减少动效（§11.7）：80ms 淡入
       if (!opts || !opts.noMask) {
         const maskA = clamp01(pAge / (motionReduced ? 80 : 150)) * 0.55;
         ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
         ctx.fillRect(0, 0, L.W, L.logicalH);
+      }
+      // L2a 胜利彩带：结算遮层之上、结算面板之下；任一模态打开时隐藏（Q2）
+      if (r.win) {
+        if (!r.confetti && pAge >= 1300) {
+          r.confetti = true;
+          if (!motionReduced && !lowfx && !dialog) fx.startConfetti(now);
+        }
+        if (!dialog) fx.drawConfetti(ctx, now, assets, L.logicalH);
       }
 
       // 面板尺寸（弹入 0.8→1）：普通胜 620×940（v1.4 §11.3 表1，R-104 加「分享成绩」次按钮）/
@@ -1975,11 +2364,16 @@
               const sp = clamp01((pAge - litAt) / 200);
               const ss = sp < 0.5 ? Fx.easeOutBack(sp * 2) * 1.3 : 1.3 - 0.3 * ((sp - 0.5) * 2);
               const w = sw * Math.min(ss, 1.3);
-              // 星芒底光
+              // 星芒底光（主题：glowTint 离屏 tint 一次；默认不变）
               if (assets.glow) {
                 ctx.save();
                 ctx.globalAlpha = Math.max(0, 0.8 - sp * 0.6);
-                ctx.drawImage(assets.glow, sx + sw / 2 - 90, sy + sw / 2 - 90, 180, 180);
+                let glowImg = assets.glow;
+                if (themeId !== 'default' && themeAssets && !lowfx && fx.tintedImage) {
+                  const tint = (Rewards.vfxFor(themeId) || {}).glowTint;
+                  if (tint) glowImg = fx.tintedImage('glow', assets.glow, tint) || assets.glow;
+                }
+                ctx.drawImage(glowImg, sx + sw / 2 - 90, sy + sw / 2 - 90, 180, 180);
                 ctx.restore();
               }
               const fullImg = assets.star_full;
@@ -2004,11 +2398,7 @@
             color: '#8D6E63',
           });
         }
-        // 彩带：星星点完启动，持续至离开结算（§5.5）
-        if (!r.confetti && pAge >= 1300) {
-          r.confetti = true;
-          if (!motionReduced) fx.startConfetti(now);
-        }
+        // 彩带：星星点完启动（已在遮层之上、面板之下绘制；§5.5 / §16.2 L2a）
         // R-101：每日挑战无「下一关」——主按钮「再玩一次」y=496..600（v1.4 §11.3 表2），
         // 次按钮「重玩」省略；普通关按 v1.4 §11.3 表1 重排（620×940，R-104 加「分享成绩」）。
         // 重开统一走幂等 restartCurrent（R-103）。
@@ -2123,28 +2513,320 @@
       ctx.restore();
     }
 
+    // ------------------------------------------------------------ v1.7 主题面板绘制（ued-spec §18.2）
+    function drawLockGlyph(cx, cy, size, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = Math.max(2.5, size * 0.1);
+      ctx.lineCap = 'round';
+      const bw = size * 0.62;
+      const bh = size * 0.48;
+      const bx = cx - bw / 2;
+      const by = cy - bh / 2 + size * 0.1;
+      Render.roundRectPath(ctx, bx, by, bw, bh, size * 0.1);
+      ctx.fill();
+      // 锁梁
+      ctx.beginPath();
+      ctx.arc(cx, by, bw * 0.3, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCheckGlyph(cx, cy, size, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(2.5, size * 0.12);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - size * 0.3, cy);
+      ctx.lineTo(cx - size * 0.06, cy + size * 0.24);
+      ctx.lineTo(cx + size * 0.32, cy - size * 0.26);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /** 主题行缩略图（200×200：该主题 board_bg cover + 暗牌 + circle/star/heart 明牌） */
+    function drawThemeThumb(x, y, def, locked, now) {
+      const tx = x + THEME_PANEL.thumb.x;
+      const ty = y + THEME_PANEL.thumb.y;
+      const tw = THEME_PANEL.thumb.w;
+      const th = THEME_PANEL.thumb.h;
+      const info = themeThumbs[def.id];
+      const images = info && info.status === 'loaded' ? info.images : null;
+      let fade = 1;
+      if (images && info.loadedAt && !motionReduced) {
+        fade = Fx.easeOutCubic(clamp01((now - info.loadedAt) / 100));
+      }
+      ctx.save();
+      Render.roundRectPath(ctx, tx, ty, tw, th, 16);
+      ctx.clip();
+      if (images) {
+        ctx.globalAlpha = fade * (locked ? 0.45 : 1);
+        if (locked && 'filter' in ctx) ctx.filter = 'grayscale(1)';
+        if (images.board_bg) {
+          const s = Math.max(tw / 710, th / 880); // cover 裁切 710×880 → 200×200 居中
+          const dw = 710 * s;
+          const dh = 880 * s;
+          ctx.drawImage(images.board_bg, tx + (tw - dw) / 2, ty + (th - dh) / 2, dw, dh);
+        }
+        // 先绘 1 张暗牌 54×72 @(73,98)，后绘 3 张明牌 @(22,58)/(73,46)/(124,58)
+        if (images.tile_circle_dark) ctx.drawImage(images.tile_circle_dark, tx + 73, ty + 98, 54, 72);
+        if (images.tile_circle) ctx.drawImage(images.tile_circle, tx + 22, ty + 58, 54, 72);
+        if (images.tile_star) ctx.drawImage(images.tile_star, tx + 73, ty + 46, 54, 72);
+        if (images.tile_heart) ctx.drawImage(images.tile_heart, tx + 124, ty + 58, 54, 72);
+      } else {
+        // 加载中/失败：浅底骨架 #F2ECE2（无 shimmer 动画）
+        ctx.fillStyle = '#F2ECE2';
+        ctx.fillRect(tx, ty, tw, th);
+      }
+      ctx.restore();
+      // 描边 2px #EADFCF
+      ctx.save();
+      Render.roundRectPath(ctx, tx, ty, tw, th, 16);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#EADFCF';
+      ctx.stroke();
+      ctx.restore();
+      // 锁定态：居中锁定圆标 56×56 @(x+116, y+116)（白 90% 圆底 + 锁图标 32 #8D6E63）
+      if (locked) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x + 116, y + 116, 28, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fill();
+        ctx.restore();
+        drawLockGlyph(x + 116, y + 116, 32, '#8D6E63');
+      }
+    }
+
+    /** 主题行卡片（620×248，圆角 24；行左上为原点） */
+    function drawThemeRow(x, y, def, now) {
+      const ctxR = currentThemeCtx();
+      const unlocked = Rewards.isUnlocked(def.id, ctxR);
+      const selected = Rewards.selectedTheme(rewardsState) === def.id;
+      const loading = themeLoading === def.id;
+      const anyLoading = !!themeLoading;
+      const pw = THEME_PANEL.rowW;
+      const ph = THEME_PANEL.rowH;
+      ctx.save();
+      Render.roundRectPath(ctx, x, y, pw, ph, 24);
+      ctx.fillStyle = selected ? '#FFF6E9' : unlocked ? '#FFFFFF' : '#F2ECE2';
+      ctx.fill();
+      ctx.lineWidth = selected ? 3 : 2;
+      ctx.strokeStyle = selected ? '#FF9F43' : '#EADFCF';
+      ctx.stroke();
+      ctx.restore();
+
+      drawThemeThumb(x, y, def, !unlocked, now);
+
+      // 名称 x=232 基线 y=48，34 bold（锁定态 #8D6E63）
+      text(def.name, x + 232, y + 48, {
+        size: 34,
+        weight: 'bold',
+        align: 'left',
+        baseline: 'alphabetic',
+        color: unlocked ? '#5D4037' : '#8D6E63',
+      });
+      // 说明 x=232 基线 y=86，24（锁定态 #B8AFA3）
+      text(def.desc, x + 232, y + 86, {
+        size: 24,
+        align: 'left',
+        baseline: 'alphabetic',
+        color: unlocked ? '#8D6E63' : '#B8AFA3',
+      });
+      // 条件行：图标 24×24 @x232..256 中心 y=120；文字 x=264 基线 y=128，24
+      if (unlocked) drawCheckGlyph(x + 244, y + 120, 24, '#6BCB77');
+      else drawLockGlyph(x + 244, y + 120, 24, '#B8AFA3');
+      text(def.cond, x + 264, y + 128, {
+        size: 24,
+        align: 'left',
+        baseline: 'alphabetic',
+        color: unlocked ? '#5D4037' : '#8D6E63',
+      });
+
+      // 操作按钮 180×88 圆角 44 @(232,144)
+      const b = THEME_PANEL.btn;
+      const bx = x + b.x;
+      const by = y + b.y;
+      let label, fill, stroke, textColor, size, weight, disabled;
+      if (loading) {
+        label = '加载中…';
+        fill = '#EDE6DA';
+        stroke = null;
+        textColor = '#8D6E63';
+        size = 32;
+        weight = 'bold';
+        disabled = true;
+      } else if (selected) {
+        label = '使用中';
+        fill = '#FFF6E9';
+        stroke = '#FF9F43';
+        textColor = '#FF9F43';
+        size = 32;
+        weight = 'bold';
+        disabled = true;
+      } else if (unlocked) {
+        label = '装备';
+        fill = '#FF9F43';
+        stroke = null;
+        textColor = '#FFFFFF';
+        size = 34;
+        weight = 'bold';
+        disabled = anyLoading;
+      } else {
+        label = '未解锁';
+        fill = '#EDE6DA';
+        stroke = null;
+        textColor = '#B8AFA3';
+        size = 32;
+        weight = 'bold';
+        disabled = true;
+      }
+      const pressed = pressedRegion && pressedRegion.id === 'themeEquip_' + def.id;
+      const scale = pressed && !disabled && !motionReduced ? 0.96 : 1;
+      const ww = b.w * scale;
+      const hh = b.h * scale;
+      const bxx = bx + (b.w - ww) / 2;
+      const byy = by + (b.h - hh) / 2;
+      ctx.save();
+      Render.roundRectPath(ctx, bxx, byy, ww, hh, hh / 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+      }
+      if (pressed && !disabled && !motionReduced) {
+        Render.roundRectPath(ctx, bxx, byy, ww, hh, hh / 2);
+        ctx.fillStyle = 'rgba(232,139,46,0.28)';
+        ctx.fill();
+      }
+      ctx.restore();
+      text(label, bxx + ww / 2, byy + hh / 2 + 1, {
+        size,
+        weight,
+        color: textColor,
+      });
+      const defId = def.id;
+      addRegion(
+        'themeEquip_' + defId,
+        bx,
+        by,
+        b.w,
+        b.h,
+        () => {
+          audio.play('button');
+          equipTheme(defId);
+        },
+        disabled
+      );
+    }
+
+    /** 主题面板内容（ued-spec §18.2：固定头/底 + 单列纵向滚动 5 卡） */
+    function drawThemesPanel(px, py, now) {
+      const geo = themePanelGeom();
+      const H = geo.h;
+      const viewY = geo.viewY;
+      const viewH = geo.viewH;
+      themePanelScroll = Math.max(0, Math.min(geo.maxScroll, themePanelScroll));
+
+      // 固定头部：标题 / 解锁进度 / 副标题 / 关闭 X
+      text('主题', px + 340, py + 54, { size: 44, weight: 'bold', color: '#5D4037' });
+      text('已解锁 ' + unlockedThemeCount() + ' / ' + Rewards.THEME_IDS.length, px + 650, py + 54, {
+        size: 24,
+        color: '#8D6E63',
+        align: 'right',
+      });
+      text('整套装备：牌面、对局背景与特效一起切换', px + 340, py + 96, {
+        size: 24,
+        color: '#8D6E63',
+      });
+      iconButton(
+        'themeClose',
+        { x: px + THEME_PANEL.closeX.x, y: py + THEME_PANEL.closeX.y, w: 56, h: 56 },
+        null,
+        drawDialogCloseX,
+        () => {
+          audio.play('button');
+          closeThemePanel();
+        }
+      );
+
+      // 滚动视口裁剪 x=25..655, y=124..H−128
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(px + THEME_PANEL.viewX, py + viewY, THEME_PANEL.viewW, viewH);
+      ctx.clip();
+      const step = THEME_PANEL.rowH + THEME_PANEL.rowGap;
+      for (let i = 0; i < Rewards.REWARD_DEFS.length; i++) {
+        const def = Rewards.REWARD_DEFS[i];
+        const rowTop = py + viewY - themePanelScroll + i * step;
+        if (rowTop + THEME_PANEL.rowH <= py + viewY || rowTop >= py + viewY + viewH) continue;
+        drawThemeRow(px + THEME_PANEL.rowX, rowTop, def, now);
+      }
+      ctx.restore();
+
+      // 滚动条（右侧 x=659..665 宽 6；内容 ≤ 视口时隐藏）
+      if (geo.contentH > viewH && geo.maxScroll > 0) {
+        const trackY = py + THEME_PANEL.scrollbar.trackTop;
+        const trackH = H - THEME_PANEL.scrollbar.trackTop - THEME_PANEL.scrollbar.trackBottomInset;
+        const thumbH = Math.max(40, (viewH * viewH) / geo.contentH);
+        const thumbY = trackY + (trackH - thumbH) * (themePanelScroll / geo.maxScroll);
+        ctx.save();
+        Render.roundRectPath(ctx, px + THEME_PANEL.scrollbar.x, trackY, 6, trackH, 3);
+        ctx.fillStyle = 'rgba(234,223,207,0.55)';
+        ctx.fill();
+        Render.roundRectPath(ctx, px + THEME_PANEL.scrollbar.x, thumbY, 6, thumbH, 3);
+        ctx.fillStyle = '#E0D5C3';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 底部提示行 + 底部「关闭」次按钮 300×88 @(190, H−112)
+      text('主题为整套装备，切换后立即生效', px + 340, py + H - 166, { size: 24, color: '#8D6E63' });
+      imgButton(
+        'themeCloseBtn',
+        px + THEME_PANEL.closeBtn.x,
+        py + H - 112,
+        THEME_PANEL.closeBtn.w,
+        THEME_PANEL.closeBtn.h,
+        '关闭',
+        'secondary',
+        () => {
+          audio.play('button');
+          closeThemePanel();
+        }
+      );
+    }
+
     // ------------------------------------------------------------ 弹窗
     function drawDialog(now) {
       const L = layout;
       // 遮层（§3.4：rgba(93,64,55,0.45)；R-104 §11.4 分享面板：0.55 淡入 150ms）；点击遮层不关闭
       let maskA = 0.45;
       if (dialog === 'share') maskA = 0.55 * clamp01((now - (dialogT0 || now)) / 150);
+      else if (dialog === 'themes') maskA = 0.45 * clamp01((now - (dialogT0 || now)) / (motionReduced ? 80 : 150));
       ctx.fillStyle = 'rgba(93,64,55,' + maskA.toFixed(3) + ')';
       ctx.fillRect(0, 0, L.W, L.logicalH);
 
       const conf = dialogConf();
       const pw = conf.w;
       const ph = conf.h;
-      const px = (L.W - pw) / 2;
-      const py = (L.logicalH - ph) / 2;
+      const px = conf.x !== undefined ? conf.x : (L.W - pw) / 2;
+      const py = conf.y !== undefined ? conf.y : (L.logicalH - ph) / 2;
       // 面板缩放 0.9→1（easeOutBack 200ms）；R-105 减少动效（§11.7）：80ms 淡入、无缩放
       const p = clamp01((now - (dialogT0 || now)) / 200);
       const scale = motionReduced ? 1 : 0.9 + 0.1 * Fx.easeOutBack(p);
       ctx.save();
       if (motionReduced) ctx.globalAlpha = clamp01((now - (dialogT0 || now)) / 80);
-      ctx.translate(L.W / 2, L.logicalH / 2);
+      const ccx = px + pw / 2;
+      const ccy = py + ph / 2;
+      ctx.translate(ccx, ccy);
       ctx.scale(scale, scale);
-      ctx.translate(-L.W / 2, -L.logicalH / 2);
+      ctx.translate(-ccx, -ccy);
       Render.roundRectPath(ctx, px, py, pw, ph, conf.radius || 28);
       ctx.fillStyle = '#FFF6E9';
       ctx.fill();
@@ -2152,6 +2834,8 @@
       // R-102 成就面板（§11.6）：标题/副标题/关闭 X/2×4 网格/底部关闭按钮（面板内坐标）
       if (dialog === 'achievements') {
         drawAchvPanel(px, py);
+      } else if (dialog === 'themes') {
+        drawThemesPanel(px, py, now);
       } else if (dialog === 'share') {
         // R-104 分享面板（§11.4）：标题/关闭 X/分享图（DOM 叠加）/保存提示/复制文案/关闭/下载链
         drawSharePanel(px, py);
@@ -2273,6 +2957,11 @@
       if (dialog === 'achievements') return { w: ACHV_PANEL.w, h: ACHV_PANEL.h, radius: ACHV_PANEL.radius };
       // R-104 分享面板（§11.4：660×1180、圆角 32、居中；弹入 0.9→1 同机制，DOM 分享图同步缩放）
       if (dialog === 'share') return { w: SHARE_PANEL.w, h: SHARE_PANEL.h, radius: SHARE_PANEL.radius };
+      // v1.7 主题面板：680×H 固定顶 y=380（不遮挡 12+/健康忠告/隐私入口/底部栏）
+      if (dialog === 'themes') {
+        const geo = themePanelGeom();
+        return { w: geo.w, h: geo.h, radius: THEME_PANEL.radius, x: geo.x, y: geo.y };
+      }
       // 暂停弹窗 v1.4：560×720（§11.5，含「重新开始」与开关行）
       return { w: PAUSE_LAYOUT.w, h: PAUSE_LAYOUT.h, radius: 28 };
     }
@@ -2331,6 +3020,8 @@
       save = storage.load(); // 重新读取（胜利/挽救后已写入）
       dailyData = storage.loadDaily(); // R-101：回主界面重读打卡数据（今日态随今日 dateKey 每帧重算）
       dailyResultInfo = null;
+      rewardsState = Rewards.normalizeState(rewardsState, currentThemeCtx());
+      refreshRewards(); // 回到 S1 补评估（幂等；已解锁未 seen → 红点/提示条队列）
       transition = { t0: nowMs() };
       if (savedToast) showToast('进度已保存');
     }
@@ -2347,6 +3038,50 @@
       engine.pause();
       openDialog('pause');
       return true;
+    }
+
+    // ------------------------------------------------------------ R-209 帧率自适应降档
+    // 连续 2 秒平均帧率 <45fps → 自动降档（内存态 ddx_lowfx，不持久化/不弹窗/不提示）；
+    // 降档后连续 5 秒平均 ≥50fps → 恢复。切主题/重开/切后台不清除降档，刷新重置。
+    function resetFpsWindow() {
+      fpsWindow.frames = 0;
+      fpsWindow.elapsed = 0;
+    }
+
+    function sampleFps(dt, force) {
+      if (!force && fpsMocked) return;
+      if (!(dt > 0) || dt > 250) return; // 切后台/卡顿尖峰不计入
+      fpsWindow.frames++;
+      fpsWindow.elapsed += dt;
+      if (!lowfx) {
+        if (fpsWindow.elapsed >= 2000) {
+          const avg = fpsWindow.frames / (fpsWindow.elapsed / 1000);
+          if (avg < 45) lowfx = true;
+          resetFpsWindow();
+        }
+      } else if (fpsWindow.elapsed >= 5000) {
+        const avg = fpsWindow.frames / (fpsWindow.elapsed / 1000);
+        if (avg >= 50) lowfx = false;
+        resetFpsWindow();
+      }
+    }
+
+    /** E2E mock：以固定 fps 注入 ms 时长帧间隔（仅驱动降档状态机，不产生真实帧） */
+    function simulateFps(fps, ms) {
+      fpsMocked = true;
+      resetFpsWindow();
+      const f = Math.max(1, Number(fps) || 60);
+      const dt = 1000 / f;
+      const n = Math.max(1, Math.round((Number(ms) || 0) / dt));
+      for (let i = 0; i < n; i++) sampleFps(dt, true);
+      return { lowfx, frames: n, avg: f };
+    }
+
+    /** 主题面板内逻辑坐标（面板左上为原点） */
+    function themePointerLocal(p) {
+      if (dialog !== 'themes') return null;
+      const geo = themePanelGeom();
+      return { lx: p.x - geo.x, ly: p.y - geo.y, geo };
     }
 
     // ------------------------------------------------------------ 输入（Pointer Events，§7）
@@ -2377,6 +3112,95 @@
           const r = hitRegion(p.x, p.y);
           // 弹窗打开时仅其自身命中区有按压反馈（底层按钮不可误触，R-104 SH-08 / §11.5 输入锁）
           if (r && !r.disabled && (!dialog || r.owner === dialog)) pressedRegion = { id: r.id, t0: nowMs() };
+          // v1.7 主题面板：视口拖拽/滚动条拖拽起点（垂直位移 >10px 不触发点击）
+          if (dialog === 'themes') {
+            const loc = themePointerLocal(p);
+            if (loc) {
+              const lx = loc.lx, ly = loc.ly, geo = loc.geo;
+              const inViewport = lx >= THEME_PANEL.viewX && lx <= THEME_PANEL.viewX + THEME_PANEL.viewW &&
+                ly >= geo.viewY && ly <= geo.h - THEME_PANEL.viewBottomInset;
+              const sb = THEME_PANEL.scrollbar;
+              const inScrollbar = geo.maxScroll > 0 && lx >= sb.hitX && lx <= sb.hitX + sb.hitW &&
+                ly >= sb.trackTop && ly <= geo.h - sb.trackBottomInset;
+              if (inViewport || inScrollbar) {
+                const drag = {
+                  startY: p.y,
+                  startScroll: themePanelScroll,
+                  active: false,
+                  scrollbar: inScrollbar,
+                  draggingThumb: false,
+                };
+                if (inScrollbar) {
+                  const trackH = geo.h - sb.trackTop - sb.trackBottomInset;
+                  const thumbH = Math.max(40, (geo.viewH * geo.viewH) / geo.contentH);
+                  const thumbY = sb.trackTop + (trackH - thumbH) * (geo.maxScroll > 0 ? themePanelScroll / geo.maxScroll : 0);
+                  drag.draggingThumb = true;
+                  drag.grabOffset = ly >= thumbY && ly <= thumbY + thumbH ? ly - thumbY : thumbH / 2;
+                  drag.trackY = sb.trackTop;
+                  drag.trackH = trackH;
+                  drag.thumbH = thumbH;
+                }
+                themeDrag = drag;
+              }
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      canvas.addEventListener(
+        'pointermove',
+        (e) => {
+          if (!themeDrag || dialog !== 'themes') return;
+          const p = toLogical(e);
+          const loc = themePointerLocal(p);
+          if (!loc) return;
+          const geo = loc.geo;
+          const dy = p.y - themeDrag.startY;
+          if (themeDrag.scrollbar) {
+            if (Math.abs(dy) >= 1) themeDrag.active = true;
+            if (themeDrag.draggingThumb) {
+              e.preventDefault();
+              let thumbTop = loc.ly - themeDrag.grabOffset - themeDrag.trackY;
+              const range = themeDrag.trackH - themeDrag.thumbH;
+              thumbTop = Math.max(0, Math.min(range, thumbTop));
+              themePanelScroll = range > 0 ? (thumbTop / range) * geo.maxScroll : 0;
+              themePanelScroll = Math.max(0, Math.min(geo.maxScroll, themePanelScroll));
+              pressedRegion = null;
+              if (downInfo) downInfo.dragged = true;
+            }
+          } else {
+            if (!themeDrag.active && Math.abs(dy) > 10) themeDrag.active = true;
+            if (themeDrag.active) {
+              e.preventDefault();
+              themePanelScroll = Math.max(0, Math.min(geo.maxScroll, themeDrag.startScroll - dy));
+              pressedRegion = null;
+              if (downInfo) downInfo.dragged = true;
+            }
+          }
+        },
+        { passive: false }
+      );
+
+      // 鼠标滚轮：仅指针位于主题面板视口内生效，每格 60 逻辑像素（不穿透到底层 S1）
+      canvas.addEventListener(
+        'wheel',
+        (e) => {
+          if (dialog !== 'themes') return;
+          const p = toLogical(e);
+          const loc = themePointerLocal(p);
+          if (!loc) return;
+          if (
+            loc.lx < THEME_PANEL.viewX ||
+            loc.lx > THEME_PANEL.viewX + THEME_PANEL.viewW ||
+            loc.ly < loc.geo.viewY ||
+            loc.ly > loc.geo.h - THEME_PANEL.viewBottomInset
+          ) {
+            return;
+          }
+          e.preventDefault();
+          const dir = e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0;
+          themePanelScroll = Math.max(0, Math.min(loc.geo.maxScroll, themePanelScroll + dir * 60));
         },
         { passive: false }
       );
@@ -2389,18 +3213,35 @@
           const p = toLogical(e);
           const dist = Math.hypot(p.x - downInfo.x, p.y - downInfo.y);
           const dur = nowMs() - downInfo.t;
+          const wasThemeDrag = !!(themeDrag && themeDrag.active);
+          themeDrag = null;
           downInfo = null;
           const wasPressedRegion = pressedRegion;
           const wasPressedTile = pressedTile;
           pressedRegion = null;
           pressedTile = null;
-          // 点击判定：位移 <10px 且时长 <500ms（§7）
-          if (dist >= 10 || dur >= 500) return;
+          // 点击判定：位移 <10px 且时长 <500ms（§7）；主题面板拖拽 >10px 不触发按钮点击
+          if (wasThemeDrag || dist >= 10 || dur >= 500) return;
 
           if (dialog) {
             // 弹窗期间底层输入锁定（§3.4/§11.5）：仅弹窗自身命中区响应，遮层/底层按钮点击穿透无效
             const r = hitRegion(p.x, p.y);
-            if (r && r.owner === dialog && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) r.cb();
+            if (r && r.owner === dialog && !r.disabled && wasPressedRegion && r.id === wasPressedRegion.id && r.cb) {
+              // 主题面板：被视口裁剪的按钮区域不响应点击
+              if (r.id.indexOf('themeEquip_') === 0) {
+                const loc = themePointerLocal(p);
+                if (
+                  !loc ||
+                  loc.lx < THEME_PANEL.viewX ||
+                  loc.lx > THEME_PANEL.viewX + THEME_PANEL.viewW ||
+                  loc.ly < loc.geo.viewY ||
+                  loc.ly > loc.geo.h - THEME_PANEL.viewBottomInset
+                ) {
+                  return;
+                }
+              }
+              r.cb();
+            }
             return;
           }
           if (result) {
@@ -2445,6 +3286,7 @@
         downInfo = null;
         pressedRegion = null;
         pressedTile = null;
+        themeDrag = null;
       });
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     }
@@ -2464,6 +3306,15 @@
         return toClient(175 + col * 100, 1080 + menuShift() + row * 102);
       }
       if (kind === 'start') return toClient(375, 760);
+      if (kind === 'themeEntry') {
+        // v1.7 S1 主题入口胶囊：176×52 @(252, 安全区+20)，命中 (244, 安全区+2, 192, 88)
+        return toClient(THEME_CAPSULE.x + THEME_CAPSULE.w / 2, layout.safeTopL + THEME_CAPSULE.y + THEME_CAPSULE.h / 2);
+      }
+      if (kind === 'themeViewport') {
+        // 主题面板视口中心（拖拽/滚轮测试用）
+        const geo = themePanelGeom();
+        return toClient(geo.x + THEME_PANEL.viewX + THEME_PANEL.viewW / 2, geo.y + geo.viewY + geo.viewH / 2);
+      }
       if (kind === 'dailyEntry') {
         // R-101 每日挑战入口卡片中心（v1.4 §11.1：40, 848+shift, 670×136）
         return toClient(
@@ -2534,15 +3385,28 @@
     function frame(t) {
       if (!running) return;
       const now = t;
+      const rawDt = lastFrame ? now - lastFrame : 0;
       const dt = Math.min(50, now - (lastFrame || now));
       lastFrame = now;
+      // R-209 帧率采样（连续 2s <45fps 降档 / ≥50fps 5s 恢复；仅内存态）
+      sampleFps(rawDt, false);
       engine.update(now);
+      fx.setQuality({ reduced: motionReduced, lowfx });
       fx.update(now, dt, layout ? layout.logicalH : 1334);
       draw(now);
       root.requestAnimationFrame(frame);
     }
 
     function draw(now) {
+      // 模态关闭：若仍在胜利结算且彩带已开始，重新开始彩带（模态期间已清空/隐藏，不补播其他瞬态）
+      const dialogNowOpen = !!dialog;
+      if (wasDialogOpen && !dialogNowOpen) {
+        if (result && result.win && result.confetti && !motionReduced && !lowfx && screen === 'game') {
+          fx.startConfetti(now);
+        }
+      }
+      wasDialogOpen = dialogNowOpen;
+      fx.setQuality({ reduced: motionReduced, lowfx });
       regions = [];
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = '#FFF6E9'; // letterbox 填充（§2）
@@ -2566,7 +3430,6 @@
       regionOwner = null;
       updateShareDom(now); // R-104：分享面板 DOM 覆盖层（img/textarea/下载链）同步
       drawToast(now);
-      fx.drawTop(ctx, now, assets, layout.logicalH);
       drawAchvToast(now); // R-102 解锁提示条（§11.6）：覆盖在场景/结算/特效之上，不注册命中区
 
       if (transition) {
@@ -2585,6 +3448,8 @@
       if (running) return;
       running = true;
       resize();
+      refreshRewards(); // 启动/进入 S1：旧存档补评估（幂等，不重复弹）
+      fx.setQuality({ reduced: motionReduced, lowfx });
       bindEngine();
       bindInput();
       root.addEventListener('resize', resize);
@@ -2644,9 +3509,54 @@
         getAchvCapsule: () => ({ capsule: ACHV_CAPSULE, hit: ACHV_CAPSULE_HIT }),
         getAchvPanel: () => ACHV_PANEL,
         getAchvData: () => achvData,
-        getAchvToast: () => achvToast,
-        getAchvQueue: () => achvQueue.slice(),
+        getAchvToast: () => (achvToast ? { id: achvToast.id, kind: achvToast.kind } : null),
+        getAchvQueue: () => achvQueue.filter((e) => e && e.kind === 'achv').map((e) => e.id),
         achvUnlockedCount,
+        // v1.7 视觉奖励 MVP：主题状态/面板几何/解锁队列/降档（E2E 断言用）
+        getRewardsState: () => JSON.parse(JSON.stringify(rewardsState)),
+        getThemeState: () => ({
+          selected: Rewards.selectedTheme(rewardsState),
+          renderTheme: themeId,
+          loading: themeLoading,
+          lowfx,
+          unlocked: Rewards.unlockedIds(currentThemeCtx()),
+          unseen: Rewards.newUnlockIds(rewardsState, currentThemeCtx()),
+        }),
+        getThemeCapsule: () => ({ capsule: THEME_CAPSULE, hit: THEME_CAPSULE_HIT }),
+        getThemePanel: () => {
+          const geo = themePanelGeom();
+          return {
+            ...geo,
+            scrollTop: themePanelScroll,
+            panel: THEME_PANEL,
+            rows: Rewards.REWARD_DEFS.map((d, i) => ({
+              id: d.id,
+              y: geo.y + geo.viewY - themePanelScroll + i * (THEME_PANEL.rowH + THEME_PANEL.rowGap),
+              x: geo.x + THEME_PANEL.rowX,
+              w: THEME_PANEL.rowW,
+              h: THEME_PANEL.rowH,
+            })),
+          };
+        },
+        getThemeScroll: () => themePanelScroll,
+        getThemeThumbs: () => {
+          const out = {};
+          for (const k in themeThumbs) out[k] = themeThumbs[k] ? themeThumbs[k].status : null;
+          return out;
+        },
+        getThemeToast: () => (achvToast && achvToast.kind === 'theme' ? { id: achvToast.id } : null),
+        getThemeQueue: () => achvQueue.filter((e) => e && e.kind === 'theme').map((e) => e.id),
+        getToastQueueRaw: () => achvQueue.map((e) => ({ kind: e.kind, id: e.id })),
+        getLowFx: () => lowfx,
+        _simulateFps: (fps, ms) => simulateFps(fps, ms),
+        _resetFpsMock: () => {
+          fpsMocked = false;
+          resetFpsWindow();
+          lowfx = false;
+        },
+        equipTheme,
+        openThemePanel,
+        closeThemePanel,
         // R-104：分享面板几何/状态/分享图 dataURL 与文案（E2E 版式与内容断言用）
         getSharePanel: () => SHARE_PANEL,
         getShareState: () =>

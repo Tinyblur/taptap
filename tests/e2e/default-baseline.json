@@ -1,0 +1,8 @@
+{
+  "capturedAt": "2026-12-20T01:46:58.854Z",
+  "note": "默认主题像素回归基线（无头 Chrome 390x844 dpr2，S2 牌堆静态帧，固定 seed：det-<level>；v1.1 基线 commit 9fcdce8）",
+  "seedPrefix": "det-",
+  "level1": "77924538",
+  "level2": "6e85034f",
+  "level8": "dc2e982b"
+}

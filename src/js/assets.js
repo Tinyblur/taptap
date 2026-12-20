@@ -72,6 +72,44 @@
     return m;
   }
 
+  // 五主题皮肤清单（assets/skins/<id>/；文件命名与默认一致：牌面 tile_<pattern>{,_dark}.png /
+  // board_bg.png / fx 小图）。默认主题不使用本清单（默认 manifest/键/文件完全不变，保 v1/v1.1 回归）。
+  const SKIN_IDS = ['starry', 'dawn', 'abyss', 'neon'];
+  const SKIN_PARTICLES = {
+    starry: ['star', 'spark', 'dot', 'moon'],
+    dawn: ['sun', 'petal', 'puff', 'spark'],
+    abyss: ['bubble', 'pearl', 'drop', 'spark'],
+    neon: ['bolt', 'pixel', 'ring', 'spark'],
+  };
+  // 面板缩略图只取该主题 board_bg + circle/star/heart 明牌 + 1 张暗牌（不加载整套 24 张）
+  const THUMB_KEYS = ['board_bg', 'tile_circle', 'tile_star', 'tile_heart', 'tile_circle_dark'];
+
+  /** 某主题的资产清单（键名与默认一致，值为相对主题目录的路径，不含 basePath） */
+  function skinManifest(id) {
+    if (SKIN_IDS.indexOf(id) < 0) return null;
+    const m = {};
+    const base = 'skins/' + id + '/';
+    for (const p of PATTERNS) {
+      m['tile_' + p] = base + 'pieces/tile_' + p + '.png';
+      m['tile_' + p + '_dark'] = base + 'pieces/tile_' + p + '_dark.png';
+    }
+    m.board_bg = base + 'backgrounds/board_bg.png';
+    for (let i = 1; i <= 4; i++) m['confetti_' + i] = base + 'fx/confetti_' + i + '.png';
+    for (const name of SKIN_PARTICLES[id]) {
+      m['particle_' + name] = base + 'fx/particle_' + name + '.png';
+    }
+    return m;
+  }
+
+  /** 主题缩略图子集清单（仅 5 张，按需加载） */
+  function skinThumbManifest(id, all) {
+    const m = all || skinManifest(id);
+    if (!m) return null;
+    const out = {};
+    for (const k of THUMB_KEYS) out[k] = m[k];
+    return out;
+  }
+
   function loadImage(url) {
     return new Promise((resolve, reject) => {
       const img = new Image();
@@ -79,6 +117,48 @@
       img.onerror = () => reject(new Error('资产加载失败: ' + url));
       img.src = url;
     });
+  }
+
+  let basePath = null;
+  /** 配置资源根（含尾斜杠）；main.js 启动时注入，主题懒加载复用同一本地根。 */
+  function configure(base) {
+    basePath = base;
+  }
+
+  function resolveUrl(rel) {
+    if (!basePath) return rel;
+    return basePath + rel;
+  }
+
+  /** 按清单加载一组图片（任一失败即 reject；不带模块级常驻缓存，由调用方管理引用释放） */
+  function loadFromManifest(m, onProgress) {
+    const names = Object.keys(m);
+    let loaded = 0;
+    const out = {};
+    return Promise.all(
+      names.map((name) =>
+        loadImage(resolveUrl(m[name])).then((img) => {
+          out[name] = img;
+          loaded++;
+          if (onProgress) onProgress(loaded, names.length);
+          return img;
+        })
+      )
+    ).then(() => out);
+  }
+
+  /** 懒加载整套主题资产（16 牌面 + board_bg + 8 fx = 25 张，仅本地静态资源） */
+  function loadTheme(id, onProgress) {
+    const m = skinManifest(id);
+    if (!m) return Promise.reject(new Error('未知主题: ' + id));
+    return loadFromManifest(m, onProgress);
+  }
+
+  /** 懒加载主题缩略图（5 张：board_bg + circle/star/heart 明牌 + circle 暗牌） */
+  function loadThumb(id) {
+    const m = skinThumbManifest(id);
+    if (!m) return Promise.reject(new Error('未知主题: ' + id));
+    return loadFromManifest(m);
   }
 
   /**
@@ -104,5 +184,17 @@
     return out;
   }
 
-  DDX.Assets = { PATTERNS, PATTERN_COLORS, manifest, load };
+  DDX.Assets = {
+    PATTERNS,
+    PATTERN_COLORS,
+    SKIN_IDS,
+    THUMB_KEYS,
+    manifest,
+    load,
+    skinManifest,
+    skinThumbManifest,
+    configure,
+    loadTheme,
+    loadThumb,
+  };
 })(typeof self !== 'undefined' ? self : this);

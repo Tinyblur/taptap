@@ -16,6 +16,8 @@ const Storage = require('../src/js/core/storage.js');
 const Gen = require('../src/js/core/generator.js');
 const Daily = require('../src/js/core/daily.js');
 const Achievements = require('../src/js/core/achievements.js');
+const Rewards = require('../src/js/core/rewards.js');
+const Assets = require('../src/js/assets.js').DDX.Assets;
 
 __file('core/rng');
 __register('makeRng: 同种子结果一致，shuffle 为同一元素集合', () => {
@@ -491,6 +493,8 @@ __register('D-08 打卡状态机：首次=1 / 次日+1 / 同日不变 / 断签�
     lastDone: '2026-12-20',
     streak: 1,
     history: { '2026-12-20': { stars: 3, timeMs: 87000 } },
+    totalDone: 1,
+    maxStreak: 1,
   });
   // ② 次日通关 → streak+1，历史保留
   d = Daily.updateDaily(d, '2026-12-21', { stars: 2, timeMs: 61000 });
@@ -561,9 +565,16 @@ __register('updateDaily 纯函数：不修改传入对象；isTodayDone 判定',
   assert.strictEqual(Daily.isTodayDone(next, '2026-12-22'), false);
   assert.strictEqual(Daily.isTodayDone(null, '2026-12-21'), false);
   assert.strictEqual(Daily.isTodayDone({}, '2026-12-21'), false);
-  // 非法 dateKey 原样返回（容错）
+  // 非法 dateKey 原样返回（容错；v1.7 只追加字段 totalDone/maxStreak 按旧档口径回填）
   const bad = Daily.updateDaily(prev, 'not-a-date', { stars: 3, timeMs: 1 });
-  assert.deepStrictEqual(bad, prev);
+  assert.deepStrictEqual(bad, {
+    v: 1,
+    lastDone: '2026-12-20',
+    streak: 1,
+    history: { '2026-12-20': { stars: 2, timeMs: 5000 } },
+    totalDone: 1,
+    maxStreak: 1,
+  });
 });
 
 __register('addDays：UTC 解析跨月/跨年/闰日', () => {
@@ -580,9 +591,9 @@ __register('ddx_daily 键名与结构：{"v":1,"lastDone","streak","history"}，
   assert.strictEqual(Storage.KEY_DAILY, 'ddx_daily');
   const impl = fakeStorage();
   const st = Storage.createStorage(impl);
-  // 默认空数据
+  // 默认空数据（v1.7 追加 totalDone/maxStreak 字段）
   let d = st.loadDaily();
-  assert.deepStrictEqual(d, { v: 1, lastDone: null, streak: 0, history: {} });
+  assert.deepStrictEqual(d, { v: 1, lastDone: null, streak: 0, history: {}, totalDone: 0, maxStreak: 0 });
   // 写入/读回
   d = Daily.updateDaily(d, '2026-12-20', { stars: 3, timeMs: 87000 });
   st.saveDaily(d);
@@ -595,6 +606,8 @@ __register('ddx_daily 键名与结构：{"v":1,"lastDone","streak","history"}，
     lastDone: '2026-12-20',
     streak: 1,
     history: { '2026-12-20': { stars: 3, timeMs: 87000 } },
+    totalDone: 1,
+    maxStreak: 1,
   });
   // 旧 key 读写不受影响（回归）
   let save = st.load();
@@ -606,7 +619,7 @@ __register('D-12③ ddx_daily 损坏/非法时静默降级为默认值，不抛�
   const impl = fakeStorage();
   impl.setItem('ddx_daily', '{broken json!!');
   let st = Storage.createStorage(impl);
-  assert.deepStrictEqual(st.loadDaily(), { v: 1, lastDone: null, streak: 0, history: {} });
+  assert.deepStrictEqual(st.loadDaily(), { v: 1, lastDone: null, streak: 0, history: {}, totalDone: 0, maxStreak: 0 });
   // 结构字段非法逐项过滤
   impl.setItem(
     'ddx_daily',
@@ -618,7 +631,14 @@ __register('D-12③ ddx_daily 损坏/非法时静默降级为默认值，不抛�
     })
   );
   st = Storage.createStorage(impl);
-  assert.deepStrictEqual(st.loadDaily(), { v: 1, lastDone: null, streak: 0, history: { '2026-12-20': { stars: 3, timeMs: 0 } } });
+  assert.deepStrictEqual(st.loadDaily(), {
+    v: 1,
+    lastDone: null,
+    streak: 0,
+    history: { '2026-12-20': { stars: 3, timeMs: 0 } },
+    totalDone: 1,
+    maxStreak: 0,
+  });
   // storage 实现抛异常（隐私模式等）→ 同样降级
   const throwing = {
     getItem: () => {
@@ -629,7 +649,7 @@ __register('D-12③ ddx_daily 损坏/非法时静默降级为默认值，不抛�
     },
   };
   const st2 = Storage.createStorage(throwing);
-  assert.deepStrictEqual(st2.loadDaily(), { v: 1, lastDone: null, streak: 0, history: {} });
+  assert.deepStrictEqual(st2.loadDaily(), { v: 1, lastDone: null, streak: 0, history: {}, totalDone: 0, maxStreak: 0 });
   st2.saveDaily({ v: 1, lastDone: '2026-12-20', streak: 1, history: {} }); // 不抛错
   // 普通存档 load 不受每日数据影响
   const impl2 = fakeStorage();
@@ -857,4 +877,426 @@ __register('share-text 容错：非法入参不抛错（toInt 兜底）', () => 
   assert.doesNotThrow(() => ShareText.dailyWinText('bad', NaN, undefined));
   assert.doesNotThrow(() => ShareText.formatDurationMs('abc'));
   assert.strictEqual(ShareText.formatDurationMs('abc'), '0 秒');
+});
+
+// ============================================================ v1.7 视觉奖励 MVP（主题套装）
+__file('v1.7 rewards（五主题定义/解锁条件/状态机）');
+
+__register('REWARD_DEFS：五主题顺序/名称/说明/条件行逐字对齐 ued-spec v1.7 §18.1', () => {
+  assert.deepStrictEqual(Rewards.THEME_IDS, ['default', 'starry', 'dawn', 'abyss', 'neon']);
+  assert.deepStrictEqual(
+    Rewards.REWARD_DEFS.map((d) => [d.id, d.name, d.desc, d.cond]),
+    [
+      ['default', '默认', '经典原版 · 奶油底牌面', '初始主题'],
+      ['starry', '星夜', '深空星卡 · 星夜特效', '通关第 10 关解锁'],
+      ['dawn', '晨曦', '奶油日光卡 · 晨曦天空', '通关第 5 关解锁'],
+      ['abyss', '深海', '深蓝荧光卡 · 深海特效', '每日挑战累计打卡 7 天解锁'],
+      ['neon', '霓虹', '暗夜霓虹卡 · 赛博特效', '单局达成 5 连消解锁'],
+    ]
+  );
+  // 文案红线：无活动/限时/抽奖/免费/必得/绝版等表述，无第三方品牌/绝对化用语
+  const banned = ['活动', '限时', '抽奖', '免费', '必得', '绝版', '限定', '最强', '第一', '唯一', '现金', '红包', '100%', '消消乐'];
+  for (const d of Rewards.REWARD_DEFS) {
+    for (const str of [d.name, d.desc, d.cond]) {
+      for (const w of banned) assert.ok(str.indexOf(w) < 0, '文案含禁用词「' + w + '」：' + str);
+    }
+  }
+  assert.strictEqual(Rewards.defById('starry').name, '星夜');
+  assert.strictEqual(Rewards.defById('nope'), null);
+});
+
+__register('提示高亮最终色（§18.3）：默认 #FFC400 / 星夜 #8FE3FF / 晨曦 #FF7A3D / 深海 #8CF4FA / 霓虹 #3DF5FF', () => {
+  assert.strictEqual(Rewards.hintFor('default').color, '#FFC400');
+  assert.strictEqual(Rewards.hintFor('default').glow, 'rgba(255,196,0,0.9)');
+  assert.strictEqual(Rewards.hintFor('default').outline, null);
+  assert.strictEqual(Rewards.hintFor('default').pulse, true);
+  assert.strictEqual(Rewards.hintFor('default').width, 3);
+  assert.strictEqual(Rewards.hintFor('starry').color, '#8FE3FF');
+  assert.strictEqual(Rewards.hintFor('starry').glow, 'rgba(143,227,255,0.9)');
+  assert.strictEqual(Rewards.hintFor('starry').width, 4);
+  assert.strictEqual(Rewards.hintFor('dawn').color, '#FF7A3D');
+  assert.strictEqual(Rewards.hintFor('dawn').glow, 'rgba(255,122,61,0.9)');
+  assert.deepStrictEqual(Rewards.hintFor('dawn').outline, { color: '#5D4037', width: 2 });
+  assert.strictEqual(Rewards.hintFor('abyss').color, '#8CF4FA');
+  assert.strictEqual(Rewards.hintFor('abyss').glow, 'rgba(140,244,250,0.9)');
+  assert.strictEqual(Rewards.hintFor('neon').color, '#3DF5FF');
+  assert.strictEqual(Rewards.hintFor('neon').glow, 'rgba(61,245,255,0.9)');
+  assert.deepStrictEqual(Rewards.hintFor('neon').outline, { color: '#120A24', width: 2 });
+  // 告急红五主题不变
+  assert.strictEqual(Rewards.DANGER_RED, '#FF6B6B');
+  for (const id of Rewards.THEME_IDS) assert.strictEqual(Rewards.vfxFor(id) ? Rewards.vfxFor(id).hint.color : '#FFC400', Rewards.hintFor(id).color);
+});
+
+__register('五主题 VFX 色板/参数与 §18.4 表一致（取自 skin.json.vfx；default=null 保持 v1.1）', () => {
+  assert.strictEqual(Rewards.vfxFor('default'), null);
+  for (const id of ['starry', 'dawn', 'abyss', 'neon']) {
+    const v = Rewards.vfxFor(id);
+    assert.ok(v && v.particles && v.ring && v.confetti && v.trail && v.ambient, id + ' VFX 配置缺失');
+    assert.strictEqual(v.particles.perBurst, 12);
+    assert.strictEqual(v.particles.perBurstCombo, 14);
+    assert.strictEqual(v.particles.maxPerBurst, 16);
+    assert.strictEqual(v.particles.lifeMs, 380);
+    assert.strictEqual(v.particles.images.length, 4);
+    assert.ok(v.particles.colors.length >= 4);
+    assert.strictEqual(v.confetti.count, 60);
+    assert.strictEqual(v.confetti.images.length, 4);
+    assert.strictEqual(v.confetti.colors.length, 4);
+    assert.strictEqual(v.ring.durationMs, 180);
+    assert.strictEqual(v.ring.colors.length, 2);
+    assert.strictEqual(v.trail.maxActive, 8);
+    assert.strictEqual(v.trail.lifeMs, 120);
+    assert.strictEqual(v.ambient.count, 12);
+    assert.strictEqual(v.ambient.alphaMax, 0.35);
+    assert.strictEqual(v.ambient.updateHz, 24);
+  }
+  assert.deepStrictEqual(Rewards.vfxFor('starry').particles.colors, ['#FFE08A', '#9AE8FF', '#FFF6D8', '#FFA8DD']);
+  assert.deepStrictEqual(Rewards.vfxFor('starry').ring.colors, ['#FFE08A', '#8FE3FF']);
+  assert.strictEqual(Rewards.vfxFor('starry').comboText.fill, '#FFE066');
+  assert.strictEqual(Rewards.vfxFor('starry').comboText.stroke, '#1E2258');
+  assert.deepStrictEqual(Rewards.vfxFor('dawn').particles.images, ['particle_sun', 'particle_petal', 'particle_puff', 'particle_spark']);
+  assert.strictEqual(Rewards.vfxFor('dawn').comboText.fill, '#FF5E4A');
+  assert.strictEqual(Rewards.vfxFor('dawn').flashTint, '#FFF3D6');
+  assert.deepStrictEqual(Rewards.vfxFor('abyss').ring.colors, ['#7FF0F5', '#FFB48A']);
+  assert.strictEqual(Rewards.vfxFor('abyss').comboText.stroke, '#092238');
+  assert.deepStrictEqual(Rewards.vfxFor('neon').confetti.colors, ['#3DF5FF', '#FF4FD8', '#FFE83B', '#A56BFF']);
+  assert.strictEqual(Rewards.vfxFor('neon').flashTint, '#EDE4FF');
+});
+
+__register('解锁条件：default 恒解锁；starry 第 10 关；dawn 第 5 关；abyss 累计打卡 7 天；neon a_combo5；a_rescue 不映射', () => {
+  const ctx0 = { progress: 1, stars: {}, daily: { totalDone: 0 }, achv: {} };
+  assert.strictEqual(Rewards.isUnlocked('default', ctx0), true);
+  assert.strictEqual(Rewards.isUnlocked('starry', ctx0), false);
+  assert.strictEqual(Rewards.isUnlocked('dawn', ctx0), false);
+  assert.strictEqual(Rewards.isUnlocked('abyss', ctx0), false);
+  assert.strictEqual(Rewards.isUnlocked('neon', ctx0), false);
+  // starry：progress>=10 或 stars['10']>=1
+  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 10, stars: {} }), true);
+  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 9, stars: { 10: 1 } }), true);
+  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 9, stars: { 10: 0 } }), false);
+  // dawn：stars['5']>=1 为主、progress>=6 兜底
+  assert.strictEqual(Rewards.isUnlocked('dawn', { progress: 5, stars: { 5: 1 } }), true);
+  assert.strictEqual(Rewards.isUnlocked('dawn', { progress: 6, stars: {} }), true);
+  assert.strictEqual(Rewards.isUnlocked('dawn', { progress: 5, stars: { 5: 0 } }), false);
+  assert.strictEqual(Rewards.isUnlocked('dawn', { progress: 4, stars: { 5: 2 } }), true);
+  // abyss：totalDone>=7（不要求连续）；缺失字段时按 history/streak 保守派生
+  assert.strictEqual(Rewards.isUnlocked('abyss', { daily: { totalDone: 7 } }), true);
+  assert.strictEqual(Rewards.isUnlocked('abyss', { daily: { totalDone: 6 } }), false);
+  assert.strictEqual(Rewards.isUnlocked('abyss', { daily: { totalDone: 3, streak: 3 } }), false);
+  assert.strictEqual(
+    Rewards.isUnlocked('abyss', { daily: { streak: 2, history: { '2026-12-01': {}, '2026-12-02': {}, '2026-12-03': {} } } }),
+    false
+  );
+  assert.strictEqual(
+    Rewards.isUnlocked('abyss', { daily: { streak: 2, history: { '2026-12-01': {}, '2026-12-02': {}, '2026-12-03': {}, '2026-12-04': {}, '2026-12-05': {}, '2026-12-06': {}, '2026-12-07': {} } } }),
+    true
+  );
+  // neon：a_combo5 存在即解锁；a_rescue 不映射；无记录不推测
+  assert.strictEqual(Rewards.isUnlocked('neon', { achv: { a_combo5: '2026-12-20T00:00:00.000Z' } }), true);
+  assert.strictEqual(Rewards.isUnlocked('neon', { achv: { a_rescue: '2026-12-20T00:00:00.000Z' } }), false);
+  assert.strictEqual(Rewards.isUnlocked('neon', { achv: { unlocked: { a_combo5: 'x' } } }), true);
+  assert.strictEqual(Rewards.isUnlocked('neon', { achv: {} }), false);
+  // 未知主题 / a_rescue 永不映射
+  assert.strictEqual(Rewards.isUnlocked('a_rescue', { progress: 10, stars: { 10: 3 } }), false);
+  assert.strictEqual(Rewards.isUnlocked('warm', { progress: 10 }), false);
+  // 固定顺序返回
+  assert.deepStrictEqual(
+    Rewards.unlockedIds({
+      progress: 10,
+      stars: { 5: 3, 10: 3 },
+      daily: { totalDone: 7 },
+      achv: { a_combo5: 't' },
+    }),
+    ['default', 'starry', 'dawn', 'abyss', 'neon']
+  );
+  assert.strictEqual(Rewards.unlockedCount(ctx0), 1);
+});
+
+__register('ddx_rewards 状态：默认结构、非法/锁定 selected 回退 default、旧三字段结构兼容、seen 只追加不覆盖', () => {
+  assert.deepStrictEqual(Rewards.defaultState(), { v: 1, selected: { theme: 'default' }, seen: {} });
+  const ctx5 = { progress: 6, stars: { 5: 3 } };
+  assert.deepStrictEqual(Rewards.normalizeState(null, ctx5), Rewards.defaultState());
+  assert.deepStrictEqual(Rewards.normalizeState('broken', ctx5), Rewards.defaultState());
+  assert.deepStrictEqual(Rewards.normalizeState({ selected: { theme: 'nope' } }, ctx5).selected, { theme: 'default' });
+  // selected 仅允许已解锁主题
+  assert.deepStrictEqual(Rewards.normalizeState({ selected: { theme: 'dawn' } }, ctx5).selected, { theme: 'dawn' });
+  assert.deepStrictEqual(Rewards.normalizeState({ selected: { theme: 'starry' } }, ctx5).selected, { theme: 'default' });
+  assert.deepStrictEqual(Rewards.normalizeState({ selected: { theme: 'neon' } }, ctx5).selected, { theme: 'default' });
+  // v1.6 三字段结构兼容（三字段一致才等价识别）
+  assert.strictEqual(
+    Rewards.normalizeState({ selected: { tile: 'dawn', bg: 'dawn', fx: 'dawn' } }, ctx5).selected.theme,
+    'dawn'
+  );
+  assert.strictEqual(
+    Rewards.normalizeState({ selected: { tile: 'dawn', bg: 'dawn', fx: 'default' } }, ctx5).selected.theme,
+    'default'
+  );
+  // seen 保留合法值、丢弃非法项、不覆盖已有
+  const raw = { v: 1, selected: { theme: 'dawn' }, seen: { dawn: 'T1', bad: 'x', starry: 123 } };
+  const norm = Rewards.normalizeState(raw, ctx5);
+  assert.deepStrictEqual(norm.seen, { dawn: 'T1' });
+  assert.strictEqual(Rewards.markSeen(norm, ['dawn', 'default'], 'T2').seen.dawn, 'T1', '已有 seen 时间不覆盖');
+  assert.strictEqual(Rewards.markSeen(norm, ['default'], 'T2').seen.default, 'T2');
+  // 纯函数不修改入参
+  assert.deepStrictEqual(raw.seen, { dawn: 'T1', bad: 'x', starry: 123 });
+});
+
+__register('新解锁/红点：默认主题不弹；已解锁未 seen 按固定顺序；markSeen 后幂等；equip 仅允许已解锁', () => {
+  const ctx = {
+    progress: 10,
+    stars: { 5: 3, 10: 3 },
+    daily: { totalDone: 7 },
+    achv: { a_combo5: 't' },
+  };
+  const st = Rewards.defaultState();
+  // 默认初始主题不作为新解锁提示/红点
+  assert.deepStrictEqual(Rewards.newUnlockIds(st, { progress: 1, stars: {}, daily: {}, achv: {} }), []);
+  assert.deepStrictEqual(Rewards.newUnlockIds(st, ctx), ['starry', 'dawn', 'abyss', 'neon']);
+  assert.strictEqual(Rewards.hasNewUnlock(st, ctx), true);
+  const seen = Rewards.markSeen(st, ['starry', 'dawn'], 'T1');
+  assert.deepStrictEqual(Rewards.newUnlockIds(seen, ctx), ['abyss', 'neon']);
+  assert.strictEqual(Rewards.hasNewUnlock(seen, ctx), true);
+  const allSeen = Rewards.markSeen(seen, Rewards.unlockedIds(ctx), 'T2');
+  assert.deepStrictEqual(Rewards.newUnlockIds(allSeen, ctx), []);
+  assert.strictEqual(Rewards.hasNewUnlock(allSeen, ctx), false);
+  assert.strictEqual(allSeen.seen.starry, 'T1', '不覆盖已查看时间');
+  // 重复 markSeen 幂等
+  assert.deepStrictEqual(Rewards.markSeen(allSeen, ['starry'], 'T3'), allSeen);
+  // equip：仅已解锁可装备，保留 seen
+  const eq = Rewards.equip(st, 'starry', ctx);
+  assert.strictEqual(Rewards.selectedTheme(eq), 'starry');
+  assert.strictEqual(Rewards.selectedTheme(Rewards.equip(st, 'warm', ctx)), 'default');
+  assert.strictEqual(Rewards.selectedTheme(Rewards.equip(st, 'starry', { progress: 1, stars: {}, daily: {}, achv: {} })), 'default');
+  assert.deepStrictEqual(eq.seen, {});
+  const eq2 = Rewards.equip(seen, 'dawn', ctx);
+  assert.strictEqual(eq2.seen.starry, 'T1');
+  // 同输入重复判定结果一致（无随机）
+  assert.deepStrictEqual(Rewards.newUnlockIds(st, ctx), Rewards.newUnlockIds(st, ctx));
+});
+
+__register('旧存档补评估：无 ddx_rewards 时按现有进度/打卡/成就派生，幂等且不写旧 key', () => {
+  const impl = fakeStorage();
+  impl.setItem('ddx_progress', '10');
+  impl.setItem('ddx_stars', JSON.stringify({ 5: 3, 10: 3 }));
+  impl.setItem('ddx_daily', JSON.stringify({ v: 1, lastDone: '2026-12-20', streak: 7, history: { '2026-12-20': { stars: 3, timeMs: 1000 } } }));
+  impl.setItem('ddx_achv', JSON.stringify({ v: 1, unlocked: { a_combo5: '2026-12-20T00:00:00.000Z' } }));
+  const st = Storage.createStorage(impl);
+  const save = st.load();
+  const daily = st.loadDaily();
+  const achv = st.loadAchv();
+  const ctx = Rewards.ctxFrom(save, daily, achv);
+  const rewards = Rewards.normalizeState(st.loadRewards(), ctx); // 旧档无 ddx_rewards → 默认
+  assert.deepStrictEqual(rewards, { v: 1, selected: { theme: 'default' }, seen: {} });
+  assert.deepStrictEqual(Rewards.unlockedIds(ctx), ['default', 'starry', 'dawn', 'abyss', 'neon']);
+  assert.deepStrictEqual(Rewards.newUnlockIds(rewards, ctx), ['starry', 'dawn', 'abyss', 'neon']);
+  // 旧 key 字节未变（仅读取派生，不写回）
+  assert.strictEqual(impl.getItem('ddx_progress'), '10');
+  assert.strictEqual(impl.getItem('ddx_stars'), JSON.stringify({ 5: 3, 10: 3 }));
+  assert.strictEqual(impl.getItem('ddx_daily'), JSON.stringify({ v: 1, lastDone: '2026-12-20', streak: 7, history: { '2026-12-20': { stars: 3, timeMs: 1000 } } }));
+  assert.strictEqual(impl.getItem('ddx_rewards'), null);
+  // 写 seen 后只新增 ddx_rewards，不改其他 key
+  const seen = Rewards.markSeen(rewards, Rewards.unlockedIds(ctx), 'T1');
+  st.saveRewards(seen);
+  assert.ok(impl.getItem('ddx_rewards').indexOf('"theme":"default"') >= 0);
+  assert.strictEqual(impl.getItem('ddx_progress'), '10');
+});
+
+__file('v1.7 daily 追加字段 totalDone/maxStreak（旧档回填/同日只计 1 次/断签不清零/裁剪不丢）');
+
+__register('旧档回填：totalDone=max(history 有效条目, streak)、maxStreak=max(maxStreak, streak)，只追加不虚增', () => {
+  // 情况 A：history 5 条、streak 2 → totalDone=5, maxStreak=2
+  const oldA = {
+    v: 1,
+    lastDone: '2026-12-20',
+    streak: 2,
+    history: {
+      '2026-12-16': { stars: 3, timeMs: 1000 },
+      '2026-12-17': { stars: 2, timeMs: 1000 },
+      '2026-12-18': { stars: 1, timeMs: 1000 },
+      '2026-12-19': { stars: 3, timeMs: 1000 },
+      '2026-12-20': { stars: 3, timeMs: 1000 },
+    },
+  };
+  const impl = fakeStorage();
+  impl.setItem('ddx_daily', JSON.stringify(oldA));
+  const st = Storage.createStorage(impl);
+  const loaded = st.loadDaily();
+  assert.strictEqual(loaded.totalDone, 5);
+  assert.strictEqual(loaded.maxStreak, 2);
+  // 读取不写回（不改旧档原字段）
+  assert.strictEqual(impl.getItem('ddx_daily'), JSON.stringify(oldA));
+  // 同日重玩不加 totalDone
+  const same = Daily.updateDaily(loaded, '2026-12-20', { stars: 3, timeMs: 500 });
+  assert.strictEqual(same.totalDone, 5);
+  assert.strictEqual(same.streak, 2);
+  assert.strictEqual(same.maxStreak, 2);
+  // 新的一天 +1
+  const next = Daily.updateDaily(same, '2026-12-21', { stars: 3, timeMs: 500 });
+  assert.strictEqual(next.totalDone, 6);
+  assert.strictEqual(next.streak, 3);
+  assert.strictEqual(next.maxStreak, 3);
+  // 情况 B：history 2 条、streak 9 → totalDone=max(2,9)=9, maxStreak=9
+  const oldB = { v: 1, lastDone: '2026-12-20', streak: 9, history: { '2026-12-19': {}, '2026-12-20': {} } };
+  const implB = fakeStorage();
+  implB.setItem('ddx_daily', JSON.stringify(oldB));
+  const lb = Storage.createStorage(implB).loadDaily();
+  assert.strictEqual(lb.totalDone, 9);
+  assert.strictEqual(lb.maxStreak, 9);
+  // 已有合法 totalDone/maxStreak 不被回填降低
+  const implC = fakeStorage();
+  implC.setItem('ddx_daily', JSON.stringify({ v: 1, lastDone: '2026-12-20', streak: 1, history: {}, totalDone: 20, maxStreak: 8 }));
+  const lc = Storage.createStorage(implC).loadDaily();
+  assert.strictEqual(lc.totalDone, 20);
+  assert.strictEqual(lc.maxStreak, 8);
+});
+
+__register('累计打卡：同日多次只计 1 次、断签不清零、回拨不增加、maxStreak 只增不减', () => {
+  let d = null;
+  for (let day = 1; day <= 7; day++) {
+    const key = '2026-12-0' + day;
+    d = Daily.updateDaily(d, key, { stars: 3, timeMs: 1000 });
+    // 同日重玩 3 次
+    d = Daily.updateDaily(d, key, { stars: 2, timeMs: 900 });
+    d = Daily.updateDaily(d, key, { stars: 3, timeMs: 800 });
+    d = Daily.updateDaily(d, key, { stars: 1, timeMs: 700 });
+    assert.strictEqual(d.totalDone, day, '第 ' + day + ' 天同日多次只计 1 次');
+    assert.strictEqual(d.maxStreak, day);
+  }
+  assert.strictEqual(d.totalDone, 7);
+  assert.strictEqual(d.streak, 7);
+  // 断签（隔两天）：streak 归 1，totalDone 不清零
+  d = Daily.updateDaily(d, '2026-12-10', { stars: 1, timeMs: 1000 });
+  assert.strictEqual(d.streak, 1);
+  assert.strictEqual(d.totalDone, 8);
+  assert.strictEqual(d.maxStreak, 7, '断签后历史最长连续天数保留');
+  // 回拨时间：totalDone/maxStreak 不增加、不覆盖
+  const snap = JSON.parse(JSON.stringify(d));
+  d = Daily.updateDaily(d, '2026-12-09', { stars: 3, timeMs: 100 });
+  assert.deepStrictEqual(d, snap);
+  d = Daily.updateDaily(d, 'not-a-date', { stars: 3, timeMs: 100 });
+  assert.deepStrictEqual(d, snap);
+  // 再连续 8 天 → maxStreak 超过旧值
+  let key = '2026-12-11';
+  for (let i = 0; i < 8; i++) {
+    d = Daily.updateDaily(d, key, { stars: 2, timeMs: 100 });
+    key = Daily.addDays(key, 1);
+  }
+  assert.strictEqual(d.streak, 9);
+  assert.strictEqual(d.maxStreak, 9);
+  assert.strictEqual(d.totalDone, 16);
+});
+
+__register('40 天连续打卡：history 裁剪 31 天但 totalDone/maxStreak 不丢（累计 40）', () => {
+  let d = null;
+  let key = '2026-11-01';
+  for (let i = 0; i < 40; i++) {
+    d = Daily.updateDaily(d, key, { stars: 1 + (i % 3), timeMs: 1000 + i });
+    key = Daily.addDays(key, 1);
+  }
+  assert.strictEqual(Object.keys(d.history).length, 31);
+  assert.strictEqual(d.totalDone, 40);
+  assert.strictEqual(d.maxStreak, 40);
+  assert.strictEqual(d.streak, 40);
+});
+
+__register('daily 损坏/非法新字段：totalDone/maxStreak 保守回退不抛错', () => {
+  const impl = fakeStorage();
+  impl.setItem('ddx_daily', JSON.stringify({ v: 1, lastDone: '2026-12-20', streak: 3, history: {}, totalDone: -5, maxStreak: 'x' }));
+  const st = Storage.createStorage(impl);
+  const d = st.loadDaily();
+  assert.strictEqual(d.totalDone, 3, '非法 totalDone 按 max(history=0, streak=3) 回填');
+  assert.strictEqual(d.maxStreak, 3, '非法 maxStreak 按 streak 回填');
+  // 非对象/损坏
+  impl.setItem('ddx_daily', '[]');
+  assert.strictEqual(Storage.createStorage(impl).loadDaily().totalDone, 0);
+  assert.strictEqual(Storage.createStorage(impl).loadDaily().maxStreak, 0);
+});
+
+__file('v1.7 storage ddx_rewards（新增 key/旧档/损坏/隐私模式降级/不覆盖旧 key）');
+
+__register('ddx_rewards 键名与结构：默认 default、写入/读回一致、不触碰既有 key、ddx_skin 不启用', () => {
+  assert.strictEqual(Storage.KEY_REWARDS, 'ddx_rewards');
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  assert.deepStrictEqual(st.loadRewards(), { v: 1, selected: { theme: 'default' }, seen: {} });
+  const data = { v: 1, selected: { theme: 'starry' }, seen: { starry: '2026-12-20T12:00:00.000Z' } };
+  st.saveRewards(data);
+  assert.ok(impl._map.has('ddx_rewards'));
+  assert.ok(!impl._map.has('ddx_skin'), '不写 ddx_skin');
+  assert.deepStrictEqual(st.loadRewards(), data);
+  // 不触碰既有 key
+  assert.ok(!impl._map.has('ddx_progress') && !impl._map.has('ddx_stars') && !impl._map.has('ddx_achv') && !impl._map.has('ddx_daily'));
+  // 旧三字段 selected 结构读取兼容（三字段一致等价识别）
+  const impl2 = fakeStorage();
+  impl2.setItem('ddx_rewards', JSON.stringify({ v: 1, selected: { tile: 'starry', bg: 'starry', fx: 'starry' }, seen: {} }));
+  assert.strictEqual(Storage.createStorage(impl2).loadRewards().selected.theme, 'starry');
+  impl2.setItem('ddx_rewards', JSON.stringify({ v: 1, selected: { tile: 'starry', bg: 'dawn', fx: 'starry' }, seen: {} }));
+  assert.strictEqual(Storage.createStorage(impl2).loadRewards().selected.theme, 'default');
+  // 旧 ddx_skin 仅忽略不报错
+  impl2.setItem('ddx_skin', 'starry');
+  assert.doesNotThrow(() => Storage.createStorage(impl2).loadRewards());
+  assert.strictEqual(Storage.createStorage(impl2).loadRewards().selected.theme, 'default');
+});
+
+__register('ddx_rewards 损坏/隐私模式/不可用静默回退默认主题（不抛错、不阻塞）', () => {
+  const impl = fakeStorage();
+  const st = Storage.createStorage(impl);
+  for (const bad of ['{broken json!!', '[]', 'null', '"str"', JSON.stringify({ selected: { theme: 'evil' }, seen: { evil: 'T' } })]) {
+    impl.setItem('ddx_rewards', bad);
+    const d = st.loadRewards();
+    assert.deepStrictEqual(d, { v: 1, selected: { theme: 'default' }, seen: {} });
+  }
+  const throwing = {
+    getItem: () => {
+      throw new Error('denied');
+    },
+    setItem: () => {
+      throw new Error('denied');
+    },
+  };
+  const st2 = Storage.createStorage(throwing);
+  assert.deepStrictEqual(st2.loadRewards(), { v: 1, selected: { theme: 'default' }, seen: {} });
+  assert.doesNotThrow(() => st2.saveRewards({ v: 1, selected: { theme: 'starry' }, seen: {} }));
+});
+
+__register('assets 主题清单：默认 manifest 完全不变；四套 skin manifest 16 牌面 + board_bg + 8 fx；缩略图 5 张', () => {
+  const def = Assets.manifest();
+  // 默认键/路径保持不变（v1/v1.1 回归）
+  assert.strictEqual(def.tile_circle, 'pieces/tile_circle.png');
+  assert.strictEqual(def.tile_circle_dark, 'pieces/tile_circle_dark.png');
+  assert.strictEqual(def.board_bg, 'backgrounds/board_bg.png');
+  assert.strictEqual(def.start_bg, 'backgrounds/start_bg.png');
+  assert.strictEqual(def.share_bg, 'backgrounds/share_bg.png');
+  assert.strictEqual(def.confetti_1, 'fx/confetti_1.png');
+  assert.strictEqual(def.particle_circle, 'fx/particle_circle.png');
+  assert.strictEqual(Object.keys(def).length, 59);
+  assert.ok(!Object.keys(def).some((k) => k.indexOf('skins/') >= 0), '默认 manifest 不含主题资产（不预加载全部）');
+  assert.deepStrictEqual(Assets.SKIN_IDS, ['starry', 'dawn', 'abyss', 'neon']);
+  assert.strictEqual(Assets.skinManifest('default'), null);
+  assert.strictEqual(Assets.skinManifest('nope'), null);
+  for (const id of Assets.SKIN_IDS) {
+    const m = Assets.skinManifest(id);
+    assert.strictEqual(Object.keys(m).length, 25, id + ' manifest 应为 16 牌面 + board_bg + 8 fx');
+    for (const p of Assets.PATTERNS) {
+      assert.strictEqual(m['tile_' + p], 'skins/' + id + '/pieces/tile_' + p + '.png');
+      assert.strictEqual(m['tile_' + p + '_dark'], 'skins/' + id + '/pieces/tile_' + p + '_dark.png');
+    }
+    assert.strictEqual(m.board_bg, 'skins/' + id + '/backgrounds/board_bg.png');
+    for (let i = 1; i <= 4; i++) assert.strictEqual(m['confetti_' + i], 'skins/' + id + '/fx/confetti_' + i + '.png');
+    assert.strictEqual(Object.keys(m).filter((k) => k.indexOf('particle_') === 0).length, 4);
+    const thumb = Assets.skinThumbManifest(id);
+    assert.strictEqual(Object.keys(thumb).length, 5);
+    assert.ok(thumb.board_bg && thumb.tile_circle && thumb.tile_star && thumb.tile_heart && thumb.tile_circle_dark);
+    // manifest 声明的文件全部真实存在（不新增外网/不引用缺失文件）
+    const root = path.join(__dirname, '..', 'assets');
+    for (const k in m) {
+      assert.ok(fs.existsSync(path.join(root, m[k])), '资产缺失：' + m[k]);
+    }
+  }
+});
+
+__register('隐私本地数据接口：列出 ddx_rewards 与 ddx_daily.totalDone/maxStreak（待法务文本，研发不改正本）', () => {
+  assert.deepStrictEqual(Rewards.PRIVACY_LOCAL_DATA.keys, ['ddx_rewards', 'ddx_daily']);
+  const ids = Rewards.PRIVACY_LOCAL_DATA.pending.map((p) => p.key);
+  assert.ok(ids.indexOf('ddx_rewards') >= 0);
+  assert.ok(Rewards.PRIVACY_LOCAL_DATA.pending.some((p) => p.key === 'ddx_daily' && /totalDone/.test(p.fields) && /maxStreak/.test(p.fields)));
 });

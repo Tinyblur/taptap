@@ -13,7 +13,10 @@
  *                  老存档（仅 ddx_progress/ddx_stars/ddx_sound/ddx_daily）首次读取自动补空对象；
  *                  首次解锁时间戳写入后不覆盖（幂等由调用方 achievements.js + 场景层保证）。
  *   ddx_motion   — 减少动效开关（v1.1 R-105）："1"（默认完整动效）/ "0"（减少动效）。
- * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily/ddx_achv/ddx_motion 损坏/不可用同样静默降级。
+ *   ddx_rewards  — 视觉奖励 MVP 主题套装状态（v1.7，只追加新 key）：{"v":1,"selected":{"theme":"default"},"seen":{...}}；
+ *                  兼容旧三字段 selected:{tile,bg,fx}（一致时等价识别）；损坏/不可用静默降级为默认主题。
+ *                  不启用 ddx_skin；不改写既有 key。
+ * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily/ddx_achv/ddx_motion/ddx_rewards 损坏/不可用同样静默降级。
  * 通过注入 storage 实现（浏览器默认 localStorage），便于在 Node 中单测。
  */
 (function (root, factory) {
@@ -32,6 +35,8 @@
   const KEY_DAILY = 'ddx_daily'; // v1.1 R-101 每日挑战打卡（只追加，不迁移/不覆盖旧 key）
   const KEY_ACHV = 'ddx_achv'; // v1.1 R-102 成就墙（只追加，不迁移/不覆盖旧 key）
   const KEY_MOTION = 'ddx_motion'; // v1.1 R-105 减少动效（"1" 默认完整动效 / "0" 减少动效）
+  const KEY_REWARDS = 'ddx_rewards'; // v1.7 视觉奖励 MVP 主题套装（只追加，不迁移/不覆盖旧 key）
+  const THEME_IDS = ['default', 'starry', 'dawn', 'abyss', 'neon'];
   const MAX_LEVEL = 10;
 
   function defaults() {
@@ -116,7 +121,7 @@
     // 与旧 key 完全隔离：只读写 ddx_daily；损坏/不可用静默降级为默认空数据（不崩溃、只是不记忆）。
 
     function dailyDefaults() {
-      return { v: 1, lastDone: null, streak: 0, history: {} };
+      return { v: 1, lastDone: null, streak: 0, history: {}, totalDone: 0, maxStreak: 0 };
     }
 
     const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -147,6 +152,14 @@
             };
           }
         }
+        // v1.7 只追加字段 totalDone / maxStreak（旧档保守回填，不虚增、不覆盖已有合法值）
+        const histCount = Object.keys(out.history).length;
+        const td = parsed.totalDone;
+        const tdNum = td === undefined || td === null || td === '' ? NaN : Math.floor(Number(td));
+        out.totalDone = Number.isFinite(tdNum) && tdNum >= 0 ? Math.max(tdNum, histCount) : Math.max(histCount, out.streak);
+        const ms = parsed.maxStreak;
+        const msNum = ms === undefined || ms === null || ms === '' ? NaN : Math.floor(Number(ms));
+        out.maxStreak = Number.isFinite(msNum) && msNum >= 0 ? Math.max(msNum, out.streak) : out.streak;
       } catch (e) {
         return dailyDefaults();
       }
@@ -217,6 +230,60 @@
       } catch (e) {}
     }
 
+    // ------------------------------------------------------------ 视觉奖励主题存档（v1.7，ddx_rewards）
+    // 建议结构 {"v":1,"selected":{"theme":"default"},"seen":{"starry":"ISO时间"}}；
+    // 兼容旧三字段 selected:{tile,bg,fx}（三字段一致时等价识别为当前主题）；
+    // 读写失败/损坏/隐私模式静默回退默认主题；不触碰任何既有 key；ddx_skin 不启用/忽略。
+    function rewardsDefaults() {
+      return { v: 1, selected: { theme: 'default' }, seen: {} };
+    }
+
+    function isThemeId(id) {
+      return typeof id === 'string' && THEME_IDS.indexOf(id) >= 0;
+    }
+
+    function normalizeRewards(raw) {
+      const out = rewardsDefaults();
+      if (!raw || typeof raw !== 'object') return out;
+      let sel = 'default';
+      if (typeof raw.selected === 'string' && isThemeId(raw.selected)) {
+        sel = raw.selected;
+      } else if (raw.selected && typeof raw.selected === 'object') {
+        if (isThemeId(raw.selected.theme)) sel = raw.selected.theme;
+        else {
+          const t = raw.selected.tile;
+          if (isThemeId(t) && t === raw.selected.bg && t === raw.selected.fx) sel = t;
+        }
+      }
+      if (isThemeId(raw.theme)) sel = raw.theme;
+      out.selected.theme = sel;
+      if (raw.seen && typeof raw.seen === 'object') {
+        for (const id of THEME_IDS) {
+          const ts = raw.seen[id];
+          if (typeof ts === 'string' && ts.length > 0) out.seen[id] = ts;
+        }
+      }
+      return out;
+    }
+
+    /** 读取 ddx_rewards；缺失/损坏/不可用 → 默认主题状态（静默降级）。 */
+    function loadRewards() {
+      try {
+        const raw = impl.getItem(KEY_REWARDS);
+        if (!raw) return rewardsDefaults();
+        return normalizeRewards(JSON.parse(raw));
+      } catch (e) {
+        return rewardsDefaults();
+      }
+    }
+
+    /** 写入 ddx_rewards（失败静默降级；只写该 key）。 */
+    function saveRewards(data) {
+      try {
+        impl.setItem(KEY_REWARDS, JSON.stringify(normalizeRewards(data)));
+      } catch (e) {}
+    }
+
     return {
       KEY_PROGRESS,
       KEY_STARS,
@@ -224,6 +291,7 @@
       KEY_DAILY,
       KEY_ACHV,
       KEY_MOTION,
+      KEY_REWARDS,
       MAX_LEVEL,
       defaults,
       load,
@@ -235,6 +303,8 @@
       saveAchv,
       loadMotion,
       saveMotion,
+      loadRewards,
+      saveRewards,
     };
   }
 
@@ -254,5 +324,6 @@
     KEY_DAILY,
     KEY_ACHV,
     KEY_MOTION,
+    KEY_REWARDS,
   };
 });

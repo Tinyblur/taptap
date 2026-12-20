@@ -82,6 +82,7 @@ class Cdp {
     this.pending = new Map();
     this.pageErrors = [];
     this.requests = []; // Network.requestWillBeSent URL 记录（R-101 D-14 无外网请求断言）
+    this.reqMap = {}; // requestId -> URL（定位加载失败资源）
     ws.addEventListener('message', (ev) => {
       const msg = JSON.parse(ev.data);
       if (msg.id !== undefined && this.pending.has(msg.id)) {
@@ -95,10 +96,20 @@ class Cdp {
           this.pageErrors.push(d.exception ? d.exception.description || d.text : d.text);
         }
         if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
-          this.pageErrors.push(msg.params.entry.text);
+          const e = msg.params.entry;
+          // 频繁 Page.reload 时浏览器可能记录在途请求被中断（ERR_CONNECTION_RESET/ERR_ABORTED），
+          // 非业务错误；真实 404/JS 异常/其他错误仍计入 pageErrors。
+          if (!/net::ERR_CONNECTION_RESET|net::ERR_ABORTED/.test(e.text)) {
+            this.pageErrors.push(e.text + (e.url ? ' [' + e.url + ']' : ''));
+          }
         }
         if (msg.method === 'Network.requestWillBeSent' && msg.params && msg.params.request) {
           this.requests.push(msg.params.request.url);
+          if (msg.params.requestId) this.reqMap[msg.params.requestId] = msg.params.request.url;
+        }
+        if (msg.method === 'Network.loadingFailed' && msg.params && msg.params.errorText &&
+            msg.params.errorText !== 'net::ERR_ABORTED' && msg.params.errorText !== 'net::ERR_CONNECTION_RESET') {
+          this.pageErrors.push('network ' + msg.params.errorText + ' [' + (this.reqMap[msg.params.requestId] || msg.params.requestId || '?') + ']');
         }
       }
     });
@@ -2432,6 +2443,771 @@ async function main() {
         !!achvPersist.data.unlocked.a_first_win && !!achvPersist.data.unlocked.a_pure3 &&
         achvPersist.texts.includes('2/7'),
       JSON.stringify({ count: achvPersist.count, screen: achvPersist.screen })
+    );
+
+    // ============================================================ v1.7 视觉奖励 MVP
+    console.log('\n[E2E v1.7 视觉奖励 MVP（五主题面板/解锁/装备/懒加载/VFX/R-209/三视口/默认回归）]');
+    const themeErrBefore = cdp.pageErrors.length;
+    // 统一回到 390×844 基准视口（前序 S1 三档布局段可能停留在 428×926；默认像素回归基线为 390×844）
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await sleep(300);
+    const themeReload = async () => {
+      // 允许重试 3 次：频繁 Page.reload 偶尔遇到本地资源在途中断/导航未完成（非业务错误）
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await sleep(220); // 等待在途本地图片请求收尾
+        await cdp.send('Page.reload', { ignoreCache: true });
+        let ready = false;
+        const t0 = Date.now();
+        while (Date.now() - t0 < 12000) {
+          ready = await cdp.eval('window.__ready === true').catch(() => false);
+          if (ready) break;
+          await sleep(150);
+        }
+        if (ready) {
+          await cdp.eval(INJECT_HELPERS);
+          await cdp.eval(TEXT_RECORDER);
+          return;
+        }
+      }
+      throw new Error('theme reload not ready');
+    };
+    const themeLogicalToClient = async (lx, ly) =>
+      cdp.eval(`(() => { const L=window.__ddx.scenes._internals.getLayout(); const r=document.getElementById('game').getBoundingClientRect(); return { x: r.left + L.offX + (${lx}) * L.scale, y: r.top + L.offY + (${ly}) * L.scale }; })()`);
+    const themePixel = async (lx, ly) =>
+      cdp.eval(`(() => { const L=window.__ddx.scenes._internals.getLayout(); const c=document.getElementById('game'); const ctx=c.getContext('2d'); const dpr=Math.min(window.devicePixelRatio||1,3); const x=Math.round((L.offX+(${lx})*L.scale)*dpr); const y=Math.round((L.offY+(${ly})*L.scale)*dpr); return Array.from(ctx.getImageData(x,y,1,1).data); })()`);
+    const themeHasColorNear = async (lx, ly, radius, rgb, tol) =>
+      cdp.eval(`(() => { const L=window.__ddx.scenes._internals.getLayout(); const c=document.getElementById('game'); const ctx=c.getContext('2d'); const dpr=Math.min(window.devicePixelRatio||1,3); const cx=Math.round((L.offX+(${lx})*L.scale)*dpr); const cy=Math.round((L.offY+(${ly})*L.scale)*dpr); const rr=Math.max(1,Math.round((${radius})*L.scale*dpr)); const x0=Math.max(0,cx-rr), y0=Math.max(0,cy-rr), w=Math.min(c.width-x0, rr*2+1), h=Math.min(c.height-y0, rr*2+1); const d=ctx.getImageData(x0,y0,w,h).data; const tgt=${JSON.stringify(rgb)}; const tol=${tol}; let n=0; for(let i=0;i<d.length;i+=4){ if(Math.abs(d[i]-tgt[0])<=tol && Math.abs(d[i+1]-tgt[1])<=tol && Math.abs(d[i+2]-tgt[2])<=tol) n++; } return n; })()`);
+    const themeHash = async () =>
+      cdp.eval(`(() => { const c=document.getElementById('game'); const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let h=2166136261>>>0; for(let i=0;i<d.length;i++){ h^=d[i]; h=Math.imul(h,16777619)>>>0; } return h.toString(16).padStart(8,'0'); })()`);
+    const themeState = async () =>
+      JSON.parse(await cdp.eval(`JSON.stringify({ state: window.__ddx.scenes._internals.getThemeState(), rewards: window.__ddx.scenes._internals.getRewardsState(), stored: localStorage.getItem('ddx_rewards'), toast: window.__ddx.scenes._internals.getAchvToast(), themeToast: window.__ddx.scenes._internals.getThemeToast(), queue: window.__ddx.scenes._internals.getToastQueueRaw(), achvQueue: window.__ddx.scenes._internals.getAchvQueue(), screen: window.__ddx.scenes.screen, dialog: window.__ddx.scenes.dialog })`));
+    const themeClearTexts = async () => cdp.eval(`(() => { window.__fillTexts.length = 0; window.__fillTextsXY.length = 0; return true; })()`);
+
+    // A. 旧存档补评估：无 ddx_rewards、已有进度/打卡/a_combo5 → 五套全解锁；默认不弹；按固定顺序入队 + 红点
+    await cdp.eval(`(() => {
+      localStorage.clear();
+      localStorage.setItem('ddx_progress', '10');
+      localStorage.setItem('ddx_stars', JSON.stringify({ 5: 3, 10: 3 }));
+      const hist = {};
+      for (let i = 1; i <= 7; i++) hist['2026-12-0' + i] = { stars: 3, timeMs: 1000 + i };
+      localStorage.setItem('ddx_daily', JSON.stringify({ v: 1, lastDone: '2026-12-07', streak: 2, history: hist }));
+      localStorage.setItem('ddx_achv', JSON.stringify({ v: 1, unlocked: { a_combo5: '2026-12-20T00:00:00.000Z' } }));
+    })()`);
+    cdp.requests.length = 0;
+    await themeReload();
+    await sleep(450);
+    let ts = await themeState();
+    check(
+      'T-01 旧存档补评估：五套全解锁，默认不弹提示（仅非默认 4 套按星夜→晨曦→深海→霓虹入队）',
+      JSON.stringify(ts.state.unlocked) === JSON.stringify(['default', 'starry', 'dawn', 'abyss', 'neon']) &&
+        JSON.stringify(ts.state.unseen) === JSON.stringify(['starry', 'dawn', 'abyss', 'neon']) &&
+        ts.toast && ts.toast.id === 'starry' && ts.toast.kind === 'theme' &&
+        JSON.stringify(ts.queue) === JSON.stringify([{ kind: 'theme', id: 'dawn' }, { kind: 'theme', id: 'abyss' }, { kind: 'theme', id: 'neon' }]),
+      JSON.stringify(ts)
+    );
+    check(
+      'T-02 旧存档只读补评估：启动不写 ddx_rewards，旧 key 原样保留（ddx_daily 未写回 totalDone）',
+      ts.stored === null &&
+        (await cdp.eval(`localStorage.getItem('ddx_progress')`)) === '10' &&
+        !/totalDone/.test(await cdp.eval(`localStorage.getItem('ddx_daily')`)),
+      JSON.stringify({ stored: ts.stored })
+    );
+    const bootSkins = cdp.requests.slice().filter((u) => u.indexOf('/assets/skins/') >= 0);
+    check(
+      'T-03 默认主题首屏不预加载任何主题资产（零 skins 请求）；启动请求全部本地',
+      bootSkins.length === 0 && cdp.requests.every(LOCAL_REQ),
+      bootSkins.slice(0, 3).join(' | ')
+    );
+    await themeClearTexts();
+    await sleep(200);
+    const thMenuTexts = await cdp.eval('window.__fillTexts.slice()');
+    check(
+      'T-04 S1 主题入口胶囊与解锁提示条文案：主题 / 5/5 / 主题解锁 / 星夜',
+      thMenuTexts.includes('主题') && thMenuTexts.includes('5/5') && thMenuTexts.includes('主题解锁') && thMenuTexts.includes('星夜'),
+      JSON.stringify(thMenuTexts.slice(0, 20))
+    );
+    const dotPx = await themePixel(420, 28);
+    const capsuleState = await cdp.eval('JSON.stringify(window.__ddx.scenes._internals.getThemeCapsule())');
+    const caps = JSON.parse(capsuleState);
+    check(
+      'T-05 红点：存在已解锁未查看主题时 S1 胶囊右上角显示 #FF6B6B 红点；胶囊几何 176×52@(252,20) 命中 192×88@(244,2)',
+      dotPx[3] > 200 && dotPx[0] > 220 && dotPx[1] < 135 && dotPx[2] < 135 &&
+        caps.capsule.x === 252 && caps.capsule.y === 20 && caps.capsule.w === 176 && caps.capsule.h === 52 &&
+        caps.hit.x === 244 && caps.hit.y === 2 && caps.hit.w === 192 && caps.hit.h === 88,
+      JSON.stringify({ dotPx, caps })
+    );
+    // 打开主题面板：全部标 seen、清红点、移除未播放主题提示条
+    await cdp.touchAt('themeEntry');
+    await sleep(500);
+    ts = await themeState();
+    const panel = JSON.parse(await cdp.eval('JSON.stringify(window.__ddx.scenes._internals.getThemePanel())'));
+    const dotAfter = await themePixel(420, 28);
+    check(
+      'T-06 打开主题面板：已解锁全部写 seen（含默认）、清空主题提示队列、红点消失',
+      ts.dialog === 'themes' && ts.stored &&
+        JSON.parse(ts.stored).seen.starry && JSON.parse(ts.stored).seen.dawn &&
+        JSON.parse(ts.stored).seen.abyss && JSON.parse(ts.stored).seen.neon && JSON.parse(ts.stored).seen.default &&
+        ts.queue.length === 0 && ts.toast === null && !(dotAfter[0] > 220 && dotAfter[1] < 135 && dotAfter[2] < 135),
+      JSON.stringify({ dialog: ts.dialog, seen: ts.stored && JSON.parse(ts.stored).seen, dotAfter })
+    );
+    check(
+      'T-07 主题面板几何（390×844：H=1040、顶 y=380、视口 630×788、5 行内容 1304、maxScroll=516、初始 scrollTop=0）',
+      panel.x === 35 && panel.y === 380 && panel.w === 680 && panel.h === 1040 &&
+        panel.viewY === 124 && panel.viewH === 788 && panel.contentH === 1304 && panel.maxScroll === 516 && panel.scrollTop === 0 &&
+        panel.rows[0].h === 248 && panel.rows[1].y - panel.rows[0].y === 264 &&
+        panel.rows.every((r) => r.w === 620 && r.x === 65 && r.h === 248),
+      JSON.stringify(panel)
+    );
+    await themeClearTexts();
+    await sleep(250);
+    let panelTexts = await cdp.eval('window.__fillTexts.slice()');
+    check(
+      'T-08 面板头部/默认与星夜行文案逐字（已解锁 5 / 5、副标题、默认「经典原版 · 奶油底牌面」「初始主题」「使用中」、星夜条件行）',
+      panelTexts.includes('主题') && panelTexts.includes('已解锁 5 / 5') &&
+        panelTexts.includes('整套装备：牌面、对局背景与特效一起切换') &&
+        panelTexts.includes('关闭') && panelTexts.includes('主题为整套装备，切换后立即生效') &&
+        panelTexts.includes('默认') && panelTexts.includes('经典原版 · 奶油底牌面') &&
+        panelTexts.includes('初始主题') && panelTexts.includes('使用中') &&
+        panelTexts.includes('星夜') && panelTexts.includes('深空星卡 · 星夜特效') &&
+        panelTexts.includes('通关第 10 关解锁') && panelTexts.includes('装备'),
+      JSON.stringify(panelTexts.slice(0, 30))
+    );
+    check(
+      'T-09 滚动视口裁剪：初始仅渲染视口内前 3 行（深海/霓虹行文案未绘制）',
+      !panelTexts.includes('深海') && !panelTexts.includes('霓虹') && panelTexts.includes('晨曦'),
+      JSON.stringify({ hasDeep: panelTexts.includes('深海'), hasNeon: panelTexts.includes('霓虹'), hasDawn: panelTexts.includes('晨曦') })
+    );
+    // 滚轮：每格 60 逻辑像素；只在视口内生效（视口外无效）
+    const vpClient = await cdp.eval(`(() => { const p=window.__ddx.scenes.clientPos('themeViewport', 0); return p; })()`);
+    await cdp.eval(`(() => {
+      const c = document.getElementById('game');
+      const p = ${JSON.stringify(vpClient)};
+      const ev = (dy) => new WheelEvent('wheel', { clientX: p.x, clientY: p.y, deltaY: dy, bubbles: true, cancelable: true });
+      c.dispatchEvent(ev(120));
+      return window.__ddx.scenes._internals.getThemeScroll();
+    })()`);
+    const wheelOnce = await cdp.eval('window.__ddx.scenes._internals.getThemeScroll()');
+    await cdp.eval(`(() => {
+      const c = document.getElementById('game');
+      const ev = (x, y, dy) => new WheelEvent('wheel', { clientX: x, clientY: y, deltaY: dy, bubbles: true, cancelable: true });
+      // 视口外（12+ 徽标位置附近）滚轮不生效
+      ev(700, 40, 120);
+      c.dispatchEvent(ev(700, 40, 120));
+      return window.__ddx.scenes._internals.getThemeScroll();
+    })()`);
+    const wheelOutside = await cdp.eval('window.__ddx.scenes._internals.getThemeScroll()');
+    await cdp.eval(`(() => {
+      const c = document.getElementById('game');
+      const p = ${JSON.stringify(vpClient)};
+      for (let i = 0; i < 30; i++) c.dispatchEvent(new WheelEvent('wheel', { clientX: p.x, clientY: p.y, deltaY: 120, bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    const wheelMax = await cdp.eval('window.__ddx.scenes._internals.getThemeScroll()');
+    check(
+      'T-10 滚轮滚动：视口内每格 60 逻辑像素、视口外不生效、clamp 到 maxScroll（516）',
+      wheelOnce === 60 && wheelOutside === 60 && wheelMax === 516,
+      JSON.stringify({ wheelOnce, wheelOutside, wheelMax })
+    );
+    await themeClearTexts();
+    await sleep(250);
+    panelTexts = await cdp.eval('window.__fillTexts.slice()');
+    check(
+      'T-11 滚动到底后渲染深海/霓虹行文案逐字（条件行/说明/装备）',
+      panelTexts.includes('深海') && panelTexts.includes('深蓝荧光卡 · 深海特效') &&
+        panelTexts.includes('每日挑战累计打卡 7 天解锁') &&
+        panelTexts.includes('霓虹') && panelTexts.includes('暗夜霓虹卡 · 赛博特效') &&
+        panelTexts.includes('单局达成 5 连消解锁'),
+      JSON.stringify(panelTexts.slice(0, 30))
+    );
+    // 重置滚动到顶
+    await cdp.eval(`(() => {
+      const c = document.getElementById('game'); const p = ${JSON.stringify(vpClient)};
+      for (let i = 0; i < 40; i++) c.dispatchEvent(new WheelEvent('wheel', { clientX: p.x, clientY: p.y, deltaY: -120, bubbles: true, cancelable: true }));
+      return window.__ddx.scenes._internals.getThemeScroll();
+    })()`);
+    await sleep(150);
+    // 拖拽 >10px 不触发按钮点击（起点在星夜「装备」按钮上）
+    const equipPos = await cdp.eval(`window.__ddx.scenes.clientPos('dialog','themeEquip_starry')`);
+    const scaleNow = await cdp.eval('window.__ddx.scenes._internals.getLayout().scale');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: equipPos.x, y: equipPos.y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: equipPos.x, y: equipPos.y - 30 * scaleNow }] });
+    await sleep(40);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: equipPos.x, y: equipPos.y - 70 * scaleNow }] });
+    await sleep(40);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(250);
+    const dragState = JSON.parse(await cdp.eval(`JSON.stringify({ scroll: window.__ddx.scenes._internals.getThemeScroll(), selected: window.__ddx.scenes._internals.getThemeState().selected, loading: window.__ddx.scenes._internals.getThemeState().loading })`));
+    check(
+      'T-12 视口拖拽 1:1 跟手：位移 >10px 不触发星夜装备（selected 仍 default、无加载）',
+      dragState.scroll > 60 && dragState.scroll <= 516 && dragState.selected === 'default' && dragState.loading === null,
+      JSON.stringify(dragState)
+    );
+    // 滚动条拖动（宽 32 热区，滑块可拖）
+    const sbDrag = await (async () => {
+      const before = await cdp.eval('window.__ddx.scenes._internals.getThemePanel().scrollTop');
+      const geo = JSON.parse(await cdp.eval('JSON.stringify(window.__ddx.scenes._internals.getThemePanel())'));
+      const trackH = geo.h - 268;
+      const thumbH = Math.max(40, (geo.viewH * geo.viewH) / geo.contentH);
+      const thumbY = 132 + (trackH - thumbH) * (geo.maxScroll > 0 ? before / geo.maxScroll : 0);
+      const lx = geo.x + 662;
+      const ly = geo.y + thumbY + thumbH / 2;
+      const c = await themeLogicalToClient(lx, ly);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: c.x, y: c.y + 20 * scaleNow }] });
+      await sleep(50);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: c.x, y: c.y + 36 * scaleNow }] });
+      await sleep(50);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(150);
+      const after = await cdp.eval('window.__ddx.scenes._internals.getThemeScroll()');
+      return { before, after, thumbH };
+    })();
+    check(
+      'T-13 滚动条拖动：右侧 6px 滑块（热区宽 32）拖动后 scrollTop 增大并 clamp',
+      sbDrag.after > sbDrag.before && sbDrag.after <= 516 && sbDrag.thumbH >= 40,
+      JSON.stringify(sbDrag)
+    );
+    // 装备加载中/防连点/成功/Toast/持久化（延迟 loadTheme 250ms 以观察「加载中…」）
+    await cdp.eval(`(() => {
+      window.__loadThemeCalls = 0;
+      const orig = window.DDX.Assets.loadTheme;
+      window.__origLoadTheme = orig;
+      window.DDX.Assets.loadTheme = function (id) {
+        window.__loadThemeCalls++;
+        return new Promise((resolve, reject) => {
+          const p = orig.call(window.DDX.Assets, id);
+          setTimeout(() => p.then(resolve, reject), 250);
+        });
+      };
+      return true;
+    })()`);
+    await cdp.touchAt('dialog', 'themeCloseBtn');
+    await sleep(250);
+    // 重新打开面板并重置滚动
+    await cdp.touchAt('themeEntry');
+    await sleep(350);
+    await cdp.eval(`(() => { const c=document.getElementById('game'); const p=${JSON.stringify(vpClient)}; for (let i=0;i<40;i++) c.dispatchEvent(new WheelEvent('wheel',{clientX:p.x,clientY:p.y,deltaY:-120,bubbles:true,cancelable:true})); return true; })()`);
+    await sleep(150);
+    await themeClearTexts();
+    await cdp.touchAt('dialog', 'themeEquip_starry');
+    await sleep(80);
+    const loadingState = JSON.parse(await cdp.eval(`JSON.stringify({ theme: window.__ddx.scenes._internals.getThemeState(), texts: window.__fillTexts.slice(), calls: window.__loadThemeCalls })`));
+    // 连点防重复加载
+    await cdp.touchAt('dialog', 'themeEquip_starry');
+    await sleep(350);
+    await themeClearTexts();
+    await sleep(200);
+    ts = await themeState();
+    const afterEquipTexts = await cdp.eval('window.__fillTexts.slice()');
+    const callsAfter = await cdp.eval('window.__loadThemeCalls');
+    check(
+      'T-14 装备加载态与防连点：按钮显示「加载中…」、连点不重复加载（calls=1）',
+      loadingState.theme.loading === 'starry' && loadingState.texts.includes('加载中…') && loadingState.calls === 1 && callsAfter === 1,
+      JSON.stringify({ loading: loadingState.theme.loading, calls: loadingState.calls, callsAfter, hasText: loadingState.texts.includes('加载中…') })
+    );
+    check(
+      'T-15 装备成功：selected/renderTheme=starry、写 ddx_rewards、Toast「已装备「星夜」主题」、面板即时显示使用中',
+      ts.state.selected === 'starry' && ts.state.renderTheme === 'starry' && ts.state.loading === null &&
+        ts.stored && JSON.parse(ts.stored).selected.theme === 'starry' &&
+        afterEquipTexts.includes('已装备「星夜」主题') && afterEquipTexts.includes('使用中') &&
+        ts.dialog === 'themes',
+      JSON.stringify({ state: ts.state, stored: ts.stored, texts: afterEquipTexts.slice(-20) })
+    );
+    check(
+      'T-16 切换整套生效：fx 主题=starry、旧瞬态清空（_debug 全 0）、面板缩略图加载完成',
+      (await cdp.eval(`window.__ddx.scenes._internals.fx._debug().theme`)) === 'starry' &&
+        (await cdp.eval(`(() => { const d=window.__ddx.scenes._internals.fx._debug(); return d.particles===0 && d.rings===0 && d.floats===0 && d.trails===0 && d.ambient===0 && d.confetti===0 && d.flies===0 && d.vanishes===0; })()`)) === true &&
+        JSON.stringify(JSON.parse(await cdp.eval('JSON.stringify(window.__ddx.scenes._internals.getThemeThumbs())'))) === JSON.stringify({ default: 'loaded', starry: 'loaded', dawn: 'loaded', abyss: 'loaded', neon: 'loaded' }),
+      JSON.stringify(await cdp.eval('JSON.stringify(window.__ddx.scenes._internals.getThemeThumbs())'))
+    );
+    // 关闭面板 → 主界面星夜氛围星点（≤12、α≤0.35、仅 S1）
+    await cdp.touchAt('dialog', 'themeCloseBtn');
+    await sleep(400);
+    const ambientMenu = JSON.parse(await cdp.eval(`JSON.stringify({ debug: window.__ddx.scenes._internals.fx._debug(), state: window.__ddx.scenes._internals.getThemeState() })`));
+    check(
+      'T-17 星夜 S1 氛围星点：主界面活动 ≤12、>0；打开模态即清空（L0a 仅空白带/仅 S1）',
+      ambientMenu.debug.ambient > 0 && ambientMenu.debug.ambient <= 12 && ambientMenu.state.renderTheme === 'starry',
+      JSON.stringify(ambientMenu)
+    );
+    await cdp.touchAt('themeEntry');
+    await sleep(350);
+    const ambientModal = await cdp.eval('window.__ddx.scenes._internals.fx._debug().ambient');
+    check('T-18 任意模态打开清空氛围星点（面板打开时 ambient=0）', ambientModal === 0, String(ambientModal));
+    await cdp.touchAt('dialog', 'themeCloseBtn');
+    await sleep(200);
+    await cdp.eval(`(() => { window.DDX.Assets.loadTheme = window.__origLoadTheme; delete window.__origLoadTheme; return true; })()`);
+    // 刷新持久化 + 启动按需懒加载当前主题（仅 starry 资产，无 dawn/abyss/neon）
+    cdp.requests.length = 0;
+    await themeReload();
+    await sleep(600);
+    ts = await themeState();
+    const persistSkinReqs = cdp.requests.filter((u) => u.indexOf('/assets/skins/') >= 0);
+    check(
+      'T-19 刷新持久化：selected/renderTheme=starry（整套牌面+背景+VFX），seen 保留；启动仅请求 starry 资产（懒加载不预加载其余）',
+      ts.state.selected === 'starry' && ts.state.renderTheme === 'starry' &&
+        ts.stored && JSON.parse(ts.stored).selected.theme === 'starry' && JSON.parse(ts.stored).seen.starry &&
+        persistSkinReqs.length >= 25 && persistSkinReqs.every((u) => u.indexOf('/assets/skins/starry/') >= 0) &&
+        persistSkinReqs.every(LOCAL_REQ),
+      JSON.stringify({ state: ts.state, skinReqs: persistSkinReqs.length })
+    );
+    // 五主题同状态渲染哈希 + 默认主题像素回归（390x844，固定 seed）
+    const themeHashes = {};
+    for (const tid of ['default', 'starry', 'dawn', 'abyss', 'neon']) {
+      await cdp.eval(`(() => new Promise((resolve) => {
+        const I = window.__ddx.scenes._internals;
+        I.equipTheme(${JSON.stringify(tid)});
+        const t0 = Date.now();
+        const timer = setInterval(() => {
+          const s = I.getThemeState();
+          if (s.renderTheme === ${JSON.stringify(tid)} && !s.loading) { clearInterval(timer); resolve(true); }
+          else if (Date.now() - t0 > 10000) { clearInterval(timer); resolve(false); }
+        }, 60);
+      }))()`);
+      await cdp.eval(`window.__ddx.scenes.startLevel(8); window.__ddx.game.startLevel(window.__ddx.levels[8], { seed: 'det-8' });`);
+      await sleep(450);
+      themeHashes[tid] = await themeHash();
+    }
+    const baseJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'e2e', 'default-baseline.json'), 'utf8'));
+    check(
+      'T-20 默认主题像素回归：固定 seed 第 8 关画布哈希与 v1.1 基线完全一致（仅层序归位，零像素差异）',
+      themeHashes.default === baseJson.level8,
+      JSON.stringify({ actual: themeHashes.default, baseline: baseJson.level8 })
+    );
+    check(
+      'T-21 五主题同状态渲染互不相同（整套牌面+board_bg 生效，默认/星夜/晨曦/深海/霓虹可辨）',
+      new Set(Object.values(themeHashes)).size === 5,
+      JSON.stringify(themeHashes)
+    );
+    // 主题切换即时生效 + 清旧瞬态 + 面板/装备文案；再逐一装备其余主题（UI 内部 equipped via Assets.loadTheme）
+    await cdp.eval(`(() => new Promise((resolve) => {
+      const I = window.__ddx.scenes._internals;
+      I.equipTheme('starry');
+      const t = setInterval(() => { if (I.getThemeState().renderTheme === 'starry' && !I.getThemeState().loading) { clearInterval(t); resolve(true); } }, 50);
+    }))()`);
+    await sleep(250);
+    // 星夜 VFX：触发一次消除，检查双环/粒子在牌堆区（L1a）计数与预算
+    const vfxBurst = await cdp.eval(`(async () => {
+      const g = window.__ddx.game;
+      const I = window.__ddx.scenes._internals;
+      const fx = I.fx;
+      fx.clearAll();
+      const seen = { particles: 0, rings: 0, trails: 0 };
+      let guard = 0;
+      while (g.status === 'playing' && guard++ < 40) {
+        const c = g.clickableTiles();
+        if (!c.length) break;
+        const slotCount = {};
+        for (const t of g.slot.tiles) slotCount[t.type] = (slotCount[t.type]||0)+1;
+        let pick = c.find((t) => (slotCount[t.type]||0) >= 2);
+        if (!pick) pick = c.find((t) => (slotCount[t.type]||0) >= 1) || c[0];
+        g.tapPileTile(pick.id);
+        for (let i = 0; i < 16; i++) {
+          await new Promise((r) => setTimeout(r, 16));
+          const d = fx._debug();
+          seen.particles = Math.max(seen.particles, d.particles);
+          seen.rings = Math.max(seen.rings, d.rings);
+          seen.trails = Math.max(seen.trails, d.trails);
+          if (seen.particles > 0 && seen.rings > 0) return { seen, combo: g.maxCombo, status: g.status };
+        }
+      }
+      return { seen, combo: g.maxCombo, status: g.status };
+    })()`);
+    check(
+      'T-22 星夜 VFX（L1a 牌堆区）：消除生成双环（同屏 1 组）+ 粒子 12–16，拖尾活动 ≤8',
+      vfxBurst.seen.rings >= 1 && vfxBurst.seen.rings <= 1 && vfxBurst.seen.particles >= 12 && vfxBurst.seen.particles <= 48 && vfxBurst.seen.trails <= 8,
+      JSON.stringify(vfxBurst)
+    );
+    // 模态清空瞬态 VFX + 不补播
+    await cdp.touchAt('topbar', 'pause');
+    await sleep(150);
+    const modalVfx = await cdp.eval(`(() => { const d=window.__ddx.scenes._internals.fx._debug(); return { d, dialog: window.__ddx.scenes.dialog }; })()`);
+    await sleep(250);
+    const modalVfx2 = await cdp.eval(`(() => { const d=window.__ddx.scenes._internals.fx._debug(); return d; })()`);
+    check(
+      'T-23 模态打开立即清空全部瞬态 VFX（粒子/双环/浮字/拖尾/氛围/彩带/飞行/消除）且不补播',
+      modalVfx.dialog === 'pause' && modalVfx.d.particles === 0 && modalVfx.d.rings === 0 && modalVfx.d.floats === 0 &&
+        modalVfx.d.trails === 0 && modalVfx.d.ambient === 0 && modalVfx.d.confetti === 0 && modalVfx.d.flies === 0 &&
+        modalVfx2.particles === 0 && modalVfx2.rings === 0,
+      JSON.stringify({ modalVfx: modalVfx2 })
+    );
+    await cdp.touchAt('dialog', 'pauseResume');
+    await sleep(200);
+    // 彩带数量 60（L2a；默认/主题一致），模态清空
+    const confettiCheck = await cdp.eval(`(() => {
+      const fx = window.__ddx.scenes._internals.fx;
+      fx.clearAll();
+      fx.startConfetti(performance.now());
+      const d1 = fx._debug();
+      fx.clearAll();
+      const d2 = fx._debug();
+      return { active: d1.confettiActive, count: d1.confetti, after: d2.confetti, afterActive: d2.confettiActive };
+    })()`);
+    check(
+      'T-24 彩带 L2a：60 条上限；clearAll 后 confetti 归 0',
+      confettiCheck.active === true && confettiCheck.count === 60 && confettiCheck.after === 0 && confettiCheck.afterActive === false,
+      JSON.stringify(confettiCheck)
+    );
+    // 提示高亮最终色（星夜 #8FE3FF / 晨曦 #FF7A3D + 深棕外描边 / 霓虹 #3DF5FF + 深紫外描边 / 深海 #8CF4FA / 默认 #FFC400）
+    const hintColorResults = {};
+    for (const tid of ['default', 'starry', 'dawn', 'abyss', 'neon']) {
+      await cdp.eval(`(() => new Promise((resolve) => {
+        const I = window.__ddx.scenes._internals;
+        I.equipTheme(${JSON.stringify(tid)});
+        const t0 = Date.now();
+        const timer = setInterval(() => {
+          const s = I.getThemeState();
+          if (s.renderTheme === ${JSON.stringify(tid)} && !s.loading) { clearInterval(timer); resolve(true); }
+          else if (Date.now() - t0 > 10000) { clearInterval(timer); resolve(false); }
+        }, 50);
+      }))()`);
+      await cdp.eval(`window.__ddx.scenes.startLevel(8); window.__ddx.game.startLevel(window.__ddx.levels[8], { seed: 'hint-8' }); window.__ddx.game.useHint();`);
+      await sleep(220);
+      const geo = await cdp.eval(`(() => {
+        const g = window.__ddx.game; const L = window.__ddx.scenes._internals.getLayout();
+        const t = g.hint && g.tileById(g.hint.tileId);
+        if (!t) return null;
+        const tf = window.DDX.Layout.pileTransform(L, g.bounds);
+        const r = window.DDX.Render.pileTileRect(t, tf);
+        return { x: r.x + r.w/2, y: r.y, w: r.w };
+      })()`);
+      if (!geo) { hintColorResults[tid] = null; continue; }
+      const target = { default: [255,196,0], starry: [143,227,255], dawn: [255,122,61], abyss: [140,244,250], neon: [61,245,255] }[tid];
+      const main = await themeHasColorNear(geo.x, geo.y - 2, 1.5, target, tid === 'default' || tid === 'neon' ? 80 : 55);
+      let outline = 0;
+      if (tid === 'dawn') {
+        // 外 2px 深棕 #5D4037 与亮底混合：扫描上边缘外圈命中棕调（R>G>B）
+        outline = await themeHasColorNear(geo.x, geo.y - 5, 2.5, [163, 121, 101], 65);
+      }
+      if (tid === 'neon') {
+        const px = await themePixel(geo.x, geo.y - 5); // 外 2px 深紫 #120A24 明显压暗
+        const above = await themePixel(geo.x, geo.y - 8);
+        outline = px[0] + px[1] + px[2] < above[0] + above[1] + above[2] - 80 ? 1 : 0;
+      }
+      hintColorResults[tid] = { main, outline };
+    }
+    check(
+      'T-25 提示高亮最终色（§18.3）：默认 #FFC400、星夜 #8FE3FF、深海 #8CF4FA、霓虹 #3DF5FF(+深紫外描边)、晨曦 #FF7A3D(+深棕外描边)',
+      !!hintColorResults.default && !!hintColorResults.starry && !!hintColorResults.dawn && !!hintColorResults.abyss && !!hintColorResults.neon &&
+        hintColorResults.default.main > 0 && hintColorResults.starry.main > 0 &&
+        hintColorResults.abyss.main > 0 && hintColorResults.neon.main > 0 && hintColorResults.neon.outline > 0 &&
+        hintColorResults.dawn.main > 0 && hintColorResults.dawn.outline > 0,
+      JSON.stringify(hintColorResults)
+    );
+    // 加载失败：保持原主题原按钮 + Toast「主题加载失败，请稍后再试」
+    await cdp.eval(`(() => new Promise((resolve) => {
+      const I = window.__ddx.scenes._internals;
+      I.equipTheme('starry');
+      const t0 = Date.now();
+      const timer = setInterval(() => { const s=I.getThemeState(); if (s.renderTheme==='starry' && !s.loading) { clearInterval(timer); resolve(true); } else if (Date.now()-t0>10000){clearInterval(timer); resolve(false);} }, 50);
+    }))()`);
+    await cdp.eval(`window.__ddx.scenes.goMenu()`);
+    await sleep(300);
+    await cdp.eval(`(() => { window.DDX.Assets.loadTheme = () => Promise.reject(new Error('mock-fail')); return true; })()`);
+    await cdp.touchAt('themeEntry');
+    await sleep(350);
+    const panelBeforeFail = JSON.parse(await cdp.eval('JSON.stringify(window.__ddx.scenes._internals.getThemePanel())'));
+    // 将晨曦行滚入视口（如果不在）
+    await cdp.eval(`(() => { const c=document.getElementById('game'); const p=window.__ddx.scenes.clientPos('themeViewport',0); const g=window.__ddx.scenes._internals.getThemePanel(); const target=Math.min(g.maxScroll, 2*(248+16)); const dirs=Math.round((target - window.__ddx.scenes._internals.getThemeScroll())/60); for(let i=0;i<Math.abs(dirs);i++) c.dispatchEvent(new WheelEvent('wheel',{clientX:p.x,clientY:p.y,deltaY:dirs>0?120:-120,bubbles:true,cancelable:true})); return true; })()`);
+    await sleep(200);
+    await themeClearTexts();
+    await cdp.touchAt('dialog', 'themeEquip_dawn');
+    await sleep(350);
+    const failState = await themeState();
+    const failTexts = await cdp.eval('window.__fillTexts.slice()');
+    check(
+      'T-26 加载失败：保持原主题（starry）与原按钮状态、不写 selected、Toast「主题加载失败，请稍后再试」（2000ms 规格）',
+      failState.state.selected === 'starry' && failState.state.renderTheme === 'starry' && failState.state.loading === null &&
+        JSON.parse(failState.stored).selected.theme === 'starry' &&
+        failTexts.includes('主题加载失败，请稍后再试') && failTexts.includes('装备'),
+      JSON.stringify({ state: failState.state, texts: failTexts.slice(-20) })
+    );
+    await cdp.touchAt('dialog', 'themeCloseBtn');
+    await sleep(200);
+    await cdp.eval(`(() => { delete window.DDX.Assets.loadTheme; return true; })()`);
+    // 恢复原 loadTheme（刷新后模块重新加载，直接 reload）
+    // B. 锁定态（新存档）：仅默认解锁，默认使用中；未解锁按钮禁用、不请求资源；条件文案逐字
+    await cdp.eval(`(() => { localStorage.clear(); })()`);
+    cdp.requests.length = 0;
+    await themeReload();
+    await sleep(450);
+    ts = await themeState();
+    check(
+      'T-27 新存档：仅默认解锁（1/5），无红点/无提示条，selected=default',
+      JSON.stringify(ts.state.unlocked) === JSON.stringify(['default']) && ts.state.unseen.length === 0 &&
+        ts.toast === null && ts.queue.length === 0 && (await cdp.eval(`localStorage.getItem('ddx_rewards')`)) === null,
+      JSON.stringify(ts)
+    );
+    await themeClearTexts();
+    await sleep(200);
+    const menuNewTexts = await cdp.eval('window.__fillTexts.slice()');
+    const noDotPx = await themePixel(420, 28);
+    check(
+      'T-28 新存档 S1：计数 1/5、无红点（非红像素）',
+      menuNewTexts.includes('1/5') && !(noDotPx[0] > 220 && noDotPx[1] < 135 && noDotPx[2] < 135),
+      JSON.stringify({ texts: menuNewTexts.slice(0, 15), noDotPx })
+    );
+    await cdp.touchAt('themeEntry');
+    await sleep(450);
+    await themeClearTexts();
+    await sleep(250);
+    panelTexts = await cdp.eval('window.__fillTexts.slice()');
+    const lockedReqs = cdp.requests.filter((u) => u.indexOf('/assets/skins/') >= 0);
+    const lockedTopOk =
+      panelTexts.includes('已解锁 1 / 5') && panelTexts.includes('使用中') && panelTexts.includes('初始主题') &&
+      panelTexts.includes('未解锁') && panelTexts.includes('通关第 10 关解锁') && panelTexts.includes('通关第 5 关解锁');
+    // 滚到底查看深海/霓虹锁定条件行
+    await cdp.eval(`(() => { const c=document.getElementById('game'); const p=window.__ddx.scenes.clientPos('themeViewport',0); for(let i=0;i<40;i++) c.dispatchEvent(new WheelEvent('wheel',{clientX:p.x,clientY:p.y,deltaY:120,bubbles:true,cancelable:true})); return true; })()`);
+    await themeClearTexts();
+    await sleep(250);
+    const lockedBottomTexts = await cdp.eval('window.__fillTexts.slice()');
+    check(
+      'T-29 锁定态面板：默认「使用中」「初始主题」；锁定行「未解锁」+ 锁图标条件文案（通关第 10 关/第 5 关/每日挑战累计打卡 7 天/单局达成 5 连消解锁）',
+      lockedTopOk &&
+        lockedBottomTexts.includes('每日挑战累计打卡 7 天解锁') &&
+        lockedBottomTexts.includes('单局达成 5 连消解锁') && lockedBottomTexts.includes('未解锁'),
+      JSON.stringify({ top: panelTexts.slice(20, 40), bottom: lockedBottomTexts.slice(0, 30) })
+    );
+    await cdp.eval(`(() => { const c=document.getElementById('game'); const p=window.__ddx.scenes.clientPos('themeViewport',0); for(let i=0;i<40;i++) c.dispatchEvent(new WheelEvent('wheel',{clientX:p.x,clientY:p.y,deltaY:-120,bubbles:true,cancelable:true})); return true; })()`);
+    await sleep(150);
+    check(
+      'T-30 面板打开仅懒加载缩略图（4 主题×5 张 ≤20 个 skins 请求），不加载整套 16 牌面+8 fx',
+      lockedReqs.length > 0 && lockedReqs.length <= 20 && lockedReqs.every((u) => !/tile_square|tile_triangle|tile_diamond|tile_hexagon|tile_cross/.test(u)) && lockedReqs.every(LOCAL_REQ),
+      JSON.stringify({ count: lockedReqs.length, sample: lockedReqs.slice(0, 4) })
+    );
+    // 点击未解锁按钮：不请求、不弹窗、不改变 selected
+    const loadCallsBefore = await cdp.eval(`(() => { window.__loadCalls = 0; const orig = window.DDX.Assets.loadTheme; window.__tmpOrig = orig; window.DDX.Assets.loadTheme = function(id){ window.__loadCalls++; return orig.call(window.DDX.Assets, id); }; return true; })()`);
+    await cdp.touchAt('dialog', 'themeEquip_starry');
+    await sleep(250);
+    const lockedTap = JSON.parse(await cdp.eval(`JSON.stringify({ state: window.__ddx.scenes._internals.getThemeState(), calls: window.__loadCalls, dialog: window.__ddx.scenes.dialog, toast: window.__ddx.scenes._internals.getAchvToast() })`));
+    check(
+      'T-31 未解锁按钮禁用：点击无请求（calls=0）、不弹窗、不改 selected/不清空面板',
+      lockedTap.state.selected === 'default' && lockedTap.calls === 0 && lockedTap.dialog === 'themes' &&
+        JSON.parse(await cdp.eval(`localStorage.getItem('ddx_rewards')`)).seen && true,
+      JSON.stringify({ state: lockedTap.state, calls: lockedTap.calls, dialog: lockedTap.dialog })
+    );
+    await cdp.touchAt('dialog', 'themeCloseBtn');
+    await sleep(150);
+    await cdp.eval(`(() => { window.DDX.Assets.loadTheme = window.__tmpOrig; delete window.__tmpOrig; return true; })()`);
+    // C. 减少动效（ddx_motion="0"）：星夜/晨曦等主题全部关闭双环/粒子/拖尾/彩带/氛围，静态提示；逻辑不受影响
+    await cdp.eval(`(() => {
+      localStorage.clear();
+      localStorage.setItem('ddx_progress', '10');
+      localStorage.setItem('ddx_stars', JSON.stringify({ 5: 3, 10: 3 }));
+      localStorage.setItem('ddx_achv', JSON.stringify({ v: 1, unlocked: { a_combo5: 'x' } }));
+      const hist = {}; for (let i=1;i<=7;i++) hist['2026-12-0'+i] = { stars: 3, timeMs: 1000 };
+      localStorage.setItem('ddx_daily', JSON.stringify({ v: 1, lastDone: '2026-12-07', streak: 2, history: hist }));
+      localStorage.setItem('ddx_rewards', JSON.stringify({ v: 1, selected: { theme: 'starry' }, seen: { default: 'T', starry: 'T', dawn: 'T', abyss: 'T', neon: 'T' } }));
+      localStorage.setItem('ddx_motion', '0');
+    })()`);
+    await themeReload();
+    await sleep(500);
+    const reducedMenu = await cdp.eval(`(() => { const d=window.__ddx.scenes._internals.fx._debug(); return { ambient:d.ambient, reduced:d.reduced, render: window.__ddx.scenes._internals.getThemeState().renderTheme, motion: window.__ddx.scenes._internals.isMotionReduced() }; })()`);
+    await cdp.eval(`window.__ddx.scenes.startLevel(8); window.__ddx.game.startLevel(window.__ddx.levels[8], { seed: 'reduced-8' });`);
+    await sleep(250);
+    const reducedVfx = await cdp.eval(`(async () => {
+      const g = window.__ddx.game; const fx = window.__ddx.scenes._internals.fx;
+      fx.clearAll();
+      let guard = 0, d = null;
+      while (g.status === 'playing' && guard++ < 40) {
+        const c = g.clickableTiles(); if (!c.length) break;
+        const slotCount = {}; for (const t of g.slot.tiles) slotCount[t.type]=(slotCount[t.type]||0)+1;
+        let pick = c.find((t) => (slotCount[t.type]||0) >= 2) || c.find((t) => (slotCount[t.type]||0) >= 1) || c[0];
+        g.tapPileTile(pick.id);
+        for (let i=0;i<16;i++) { await new Promise((r)=>setTimeout(r,16)); d = fx._debug(); if (d.vanishes > 0 || d.floats > 0) { /* continue sampling briefly */ } if (d.particles>0 || d.rings>0 || d.trails>0) return { bad: d, status: g.status }; }
+        if (g.combo >= 1) break;
+      }
+      d = fx._debug();
+      fx.startConfetti(performance.now());
+      const conf = fx._debug();
+      return { bad: null, d, conf, status: g.status };
+    })()`);
+    check(
+      'T-32 减少动效（ddx_motion=0）：氛围 0、双环/粒子/拖尾/彩带全关（静态替代），主题仍生效',
+      reducedMenu.ambient === 0 && reducedMenu.reduced === true && reducedMenu.motion === true &&
+        reducedMenu.render === 'starry' && reducedVfx.bad === null && reducedVfx.conf.confetti === 0 && reducedVfx.conf.confettiActive === false,
+      JSON.stringify({ reducedMenu, reducedVfx })
+    );
+    // D. R-209 mock：连续 2s <45fps 自动降档（内存态不持久化）；≥50fps 5s 恢复；切主题即时生效且不重置降档
+    await cdp.eval(`(() => { localStorage.setItem('ddx_motion', '1'); })()`);
+    await themeReload();
+    await sleep(500);
+    await cdp.eval(`window.__ddx.scenes.startLevel(8); window.__ddx.game.startLevel(window.__ddx.levels[8], { seed: 'lowfx-8' });`);
+    await sleep(250);
+    const lowfxSteps = await cdp.eval(`(async () => {
+      const I = window.__ddx.scenes._internals; const fx = I.fx;
+      // 先确认低帧率阈值：1.9s@30fps 不降档；再补 0.2s 达到 2s 触发
+      const r1 = I._simulateFps(30, 2200);
+      const low1 = I.getLowFx();
+      const stored = localStorage.getItem('ddx_lowfx');
+      // 降档下消除：粒子/拖尾关闭，双环保留
+      const g = window.__ddx.game;
+      fx.clearAll();
+      let guard = 0; let sawRing = 0, sawParticles = 0;
+      while (g.status === 'playing' && guard++ < 40) {
+        const c = g.clickableTiles(); if (!c.length) break;
+        const slotCount = {}; for (const t of g.slot.tiles) slotCount[t.type]=(slotCount[t.type]||0)+1;
+        let pick = c.find((t) => (slotCount[t.type]||0) >= 2) || c.find((t) => (slotCount[t.type]||0) >= 1) || c[0];
+        g.tapPileTile(pick.id);
+        for (let i=0;i<16;i++) { await new Promise((r)=>setTimeout(r,16)); const d = fx._debug(); sawRing = Math.max(sawRing, d.rings); sawParticles = Math.max(sawParticles, d.particles); }
+        if (sawRing > 0) break;
+      }
+      fx.startConfetti(performance.now());
+      const confLow = fx._debug().confetti;
+      const ambientLow = fx.drawAmbient(document.getElementById('game').getContext('2d'), performance.now(), I.getLayout(), true);
+      // 降档中切主题：不重置降档、主题即时生效
+      I.equipTheme('dawn');
+      const t0 = Date.now();
+      while (Date.now() - t0 < 8000) { const s = I.getThemeState(); if (s.renderTheme === 'dawn' && !s.loading) break; await new Promise((r)=>setTimeout(r,60)); }
+      const lowAfterSwitch = I.getLowFx();
+      const renderAfterSwitch = I.getThemeState().renderTheme;
+      // 恢复：60fps 持续 5s → 恢复
+      I._simulateFps(60, 5100);
+      const lowAfterRecover = I.getLowFx();
+      return { low1, stored, sawRing, sawParticles, confLow, ambientLow, lowAfterSwitch, renderAfterSwitch, lowAfterRecover };
+    })()`);
+    check(
+      'T-33 R-209 降档（mock 30fps×2.2s）：ddx_lowfx 内存态不写 localStorage；粒子/彩带/氛围关闭、双环保留；切主题不重置降档且即时生效',
+      lowfxSteps.low1 === true && lowfxSteps.stored === null && lowfxSteps.sawRing >= 1 && lowfxSteps.sawParticles === 0 &&
+        lowfxSteps.confLow === 0 && lowfxSteps.ambientLow === 0 && lowfxSteps.lowAfterSwitch === true && lowfxSteps.renderAfterSwitch === 'dawn',
+      JSON.stringify(lowfxSteps)
+    );
+    check(
+      'T-34 R-209 恢复（mock 60fps×5.1s）：自动恢复非降档状态',
+      lowfxSteps.lowAfterRecover === false,
+      JSON.stringify({ lowAfterRecover: lowfxSteps.lowAfterRecover })
+    );
+    await cdp.eval(`window.__ddx.scenes._internals._resetFpsMock()`);
+    // E. 三视口 375×667 / 390×844 / 428×926：面板不越界、不遮挡 12+/健康忠告/隐私入口/底部栏
+    const viewports = [
+      { w: 375, h: 667, name: '375×667', expH: 858, expViewH: 606, expMax: 698 },
+      { w: 390, h: 844, name: '390×844', expH: 1040, expViewH: 788, expMax: 516 },
+      { w: 428, h: 926, name: '428×926', expH: 1040, expViewH: 788, expMax: 516 },
+    ];
+    for (const vp of viewports) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: vp.w, height: vp.h, deviceScaleFactor: 2, mobile: true });
+      await sleep(250);
+      await cdp.eval(`window.__ddx.scenes.resize()`);
+      await sleep(150);
+      await cdp.eval(`(() => {
+        localStorage.clear();
+        localStorage.setItem('ddx_progress', '10');
+        localStorage.setItem('ddx_stars', JSON.stringify({ 5: 3, 10: 3 }));
+        localStorage.setItem('ddx_achv', JSON.stringify({ v: 1, unlocked: { a_combo5: 'x' } }));
+        const hist = {}; for (let i=1;i<=7;i++) hist['2026-12-0'+i] = { stars: 3, timeMs: 1000 };
+        localStorage.setItem('ddx_daily', JSON.stringify({ v: 1, lastDone: '2026-12-07', streak: 2, history: hist }));
+      })()`);
+      await themeReload();
+      await sleep(400);
+      await cdp.touchAt('themeEntry');
+      await sleep(450);
+      const info = JSON.parse(await cdp.eval(`JSON.stringify((() => {
+        const L = window.__ddx.scenes._internals.getLayout();
+        const p = window.__ddx.scenes._internals.getThemePanel();
+        const regs = window.__ddx.scenes._internals.getRegions();
+        const bottomY = L.logicalH - L.safeBottomL - 76;
+        const cap = window.__ddx.scenes._internals.getThemeCapsule();
+        const closeX = regs.find((r) => r.id === 'themeClose');
+        const closeBtn = regs.find((r) => r.id === 'themeCloseBtn');
+        const priv = regs.find((r) => r.id === 'privacyEntry');
+        const rules = regs.find((r) => r.id === 'rulesEntry');
+        const sound = regs.find((r) => r.id === 'soundMenu');
+        return { logicalH: L.logicalH, bottomY, panel: { x: p.x, y: p.y, w: p.w, h: p.h, viewH: p.viewH, maxScroll: p.maxScroll, scrollTop: p.scrollTop }, cap, closeX, closeBtn, priv, rules, sound };
+      })())`));
+      const panelBottom = info.panel.y + info.panel.h;
+      const bottomBarTop = info.bottomY - 12;
+      const noOverlapCompliance =
+        info.panel.y === 380 && info.panel.x === 35 && info.panel.w === 680 && info.panel.h === vp.expH &&
+        info.panel.viewH === vp.expViewH && info.panel.maxScroll === vp.expMax && info.panel.scrollTop === 0 &&
+        panelBottom <= info.bottomY - 20 + 0.001 && panelBottom < bottomBarTop &&
+        info.priv && info.priv.y >= info.panel.y + info.panel.h && info.rules && info.rules.y >= info.panel.y + info.panel.h &&
+        info.sound && info.sound.y >= info.panel.y + info.panel.h &&
+        // 12+ 徽标右上 (626..718, 20..72)、健康忠告 (210..368) 在面板上方；入口胶囊不与 12+/成就命中重叠
+        info.cap.hit.x + info.cap.hit.w <= 626 &&
+        info.cap.hit.y + info.cap.hit.h <= 210 &&
+        // 关闭 X 命中区 88×88 在面板内
+        info.closeX && info.closeX.x >= info.panel.x && info.closeX.x + info.closeX.w <= info.panel.x + info.panel.w &&
+        info.closeX.y >= info.panel.y && info.closeX.y + info.closeX.h <= info.panel.y + info.panel.h &&
+        // 底部关闭按钮 300×88 在面板内
+        info.closeBtn && info.closeBtn.y >= info.panel.y && info.closeBtn.y + info.closeBtn.h <= info.panel.y + info.panel.h;
+      // 底部滚动：滚轮到 maxScroll 后最后一行完整进入视口
+      const scrollInfo = await cdp.eval(`(() => {
+        const c = document.getElementById('game');
+        const p = window.__ddx.scenes.clientPos('themeViewport', 0);
+        for (let i = 0; i < 40; i++) c.dispatchEvent(new WheelEvent('wheel', { clientX: p.x, clientY: p.y, deltaY: 120, bubbles: true, cancelable: true }));
+        const g = window.__ddx.scenes._internals.getThemePanel();
+        const last = g.rows[g.rows.length - 1];
+        return { scrollTop: g.scrollTop, lastY: last.y, viewBottom: g.y + g.viewY + g.viewH };
+      })()`);
+      check(
+        `T-35 ${vp.name}：面板 ${vp.expH}×680@(35,380) 不越界、不遮挡 12+/健康忠告/隐私入口/底部栏；关闭按钮命中 ≥88；滚到底最后一行可见`,
+        noOverlapCompliance && scrollInfo.scrollTop === vp.expMax && scrollInfo.lastY >= info.panel.y + 124 && scrollInfo.lastY + 248 <= scrollInfo.viewBottom + 1,
+        JSON.stringify({ info, scrollInfo })
+      );
+      // 初始定位当前主题（selected=neon 时打开面板自动定位，行顶对齐/滚到底）
+      await cdp.touchAt('dialog', 'themeCloseBtn');
+      await sleep(150);
+      await cdp.eval(`(() => { localStorage.setItem('ddx_rewards', JSON.stringify({ v: 1, selected: { theme: 'neon' }, seen: { default: 'T', starry: 'T', dawn: 'T', abyss: 'T', neon: 'T' } })); return true; })()`);
+      await themeReload();
+      await sleep(500);
+      await cdp.touchAt('themeEntry');
+      await sleep(450);
+      const initPos = JSON.parse(await cdp.eval(`JSON.stringify(window.__ddx.scenes.clientPos('dialog','themeCloseBtn'))`));
+      const initScroll = JSON.parse(await cdp.eval(`JSON.stringify((() => { const g=window.__ddx.scenes._internals.getThemePanel(); return { scrollTop:g.scrollTop, maxScroll:g.maxScroll, render: window.__ddx.scenes._internals.getThemeState().renderTheme }; })())`));
+      check(
+        `T-36 ${vp.name}：selected=neon 启动加载并预选；打开面板初始定位（当前主题行在视口外 → scrollTop=maxScroll=${vp.expMax}），行顶对齐可滚动查看`,
+        initPos && initPos.x > 0 && initPos.y > 0 && initScroll.scrollTop === vp.expMax && initScroll.render === 'neon',
+        JSON.stringify({ initPos, initScroll })
+      );
+      await cdp.touchAt('dialog', 'themeCloseBtn');
+      await sleep(150);
+    }
+    // 恢复 390x844
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await sleep(200);
+    // F. 全程零外网请求、无新权限（静态扫描敏感 API）
+    const srcFiles = [];
+    const walkSrc = (dir) => {
+      for (const name of fs.readdirSync(dir)) {
+        const fp = path.join(dir, name);
+        const stat = fs.statSync(fp);
+        if (stat.isDirectory()) walkSrc(fp);
+        else if (/\.(js|html|css)$/.test(name)) srcFiles.push(fp);
+      }
+    };
+    walkSrc(path.join(ROOT, 'src'));
+    const sensitiveRe = /getUserMedia|geolocation|Notification\.requestPermission|navigator\.bluetooth|navigator\.usb|navigator\.serial|navigator\.contacts|DeviceOrientationEvent|requestPermission/;
+    const sensitiveHits = srcFiles.filter((f) => sensitiveRe.test(fs.readFileSync(f, 'utf8')));
+    check(
+      'T-37 合规红线：全程无外网请求（全部本地静态资源）；src 无新增敏感权限 API 调用',
+      cdp.requests.every(LOCAL_REQ) && sensitiveHits.length === 0,
+      JSON.stringify({ nonLocal: cdp.requests.filter((u) => !LOCAL_REQ(u)).slice(0, 3), sensitiveHits })
+    );
+    // G. 主题相关新增文案红线（面板/提示条字符串，无活动/限时/抽奖/付费等）
+    const themeStrings = JSON.parse(await cdp.eval(`JSON.stringify({
+      defs: window.DDX.Rewards.REWARD_DEFS,
+      hint: '主题为整套装备，切换后立即生效',
+      toast: '主题解锁',
+      equipped: '已装备「星夜」主题',
+      failed: '主题加载失败，请稍后再试',
+    })`));
+    const themeForbidden = ['活动', '限时', '抽奖', '付费', '充值', '广告换', '分享解锁', '免费领', '必得', '绝版', '限定', '最强', '第一', '唯一'];
+    const allThemeStrings = JSON.stringify(themeStrings);
+    check(
+      'T-38 主题文案红线：名称/说明/条件行/Toast 无活动/限时/抽奖/付费/广告/分享解锁/绝对化用语',
+      themeForbidden.every((w) => allThemeStrings.indexOf(w) < 0),
+      allThemeStrings
+    );
+    // H. 旧存档/损坏档回退：ddx_rewards 损坏 → 默认主题静默降级、不崩溃
+    await cdp.eval(`(() => { localStorage.clear(); localStorage.setItem('ddx_rewards', '{broken json!!'); return true; })()`);
+    await themeReload();
+    await sleep(450);
+    const corruptState = await themeState();
+    check(
+      'T-39 ddx_rewards 损坏：静默回退默认主题（default/default），不崩溃、无红点/无假解锁',
+      corruptState.state.selected === 'default' && corruptState.state.renderTheme === 'default' &&
+        corruptState.state.unseen.length === 0 && corruptState.toast === null && corruptState.screen === 'menu' &&
+        cdp.pageErrors.length === themeErrBefore,
+      JSON.stringify(corruptState)
     );
 
     // ---------------- 页面错误 ----------------

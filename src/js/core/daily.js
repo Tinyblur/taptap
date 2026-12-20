@@ -70,10 +70,16 @@
   }
 
   function emptyData() {
-    return { v: 1, lastDone: null, streak: 0, history: {} };
+    return { v: 1, lastDone: null, streak: 0, history: {}, totalDone: 0, maxStreak: 0 };
   }
 
-  /** 宽容解析任意来源的打卡数据（localStorage 可能损坏），非法字段回落默认值。 */
+  /**
+   * 宽容解析任意来源的打卡数据（localStorage 可能损坏），非法字段回落默认值。
+   * v1.7 只追加字段 totalDone / maxStreak（深海主题「累计打卡 7 天」解锁用）：
+   * - 旧档缺 totalDone 时保守回填 max(history 有效条目数, streak)（不虚增）；
+   * - 旧档缺 maxStreak 时回填 streak（已有值取 max）；
+   * - 已有合法 totalDone/maxStreak 不覆盖（只增不减）。
+   */
   function normalize(data) {
     const out = emptyData();
     if (!data || typeof data !== 'object') return out;
@@ -93,6 +99,13 @@
         };
       }
     }
+    const histCount = Object.keys(out.history).length;
+    const tdRaw = data.totalDone;
+    const td = tdRaw === undefined || tdRaw === null || tdRaw === '' ? NaN : Math.floor(Number(tdRaw));
+    out.totalDone = Number.isFinite(td) && td >= 0 ? Math.max(td, histCount) : Math.max(histCount, out.streak);
+    const msRaw = data.maxStreak;
+    const ms = msRaw === undefined || msRaw === null || msRaw === '' ? NaN : Math.floor(Number(msRaw));
+    out.maxStreak = Number.isFinite(ms) && ms >= 0 ? Math.max(ms, out.streak) : out.streak;
     return out;
   }
 
@@ -122,7 +135,7 @@
    * @param {object} prevData 现有 ddx_daily 数据（可为 null/损坏）
    * @param {string} key      本局结算归属的 dateKey（每日对局按「开局日期」传入）
    * @param {object} win      { stars, timeMs } 本局成绩
-   * @returns {object} 新打卡数据 {v:1,lastDone,streak,history}
+   * @returns {object} 新打卡数据 {v:1,lastDone,streak,history,totalDone,maxStreak}
    *
    * 分支：
    * - key < lastDone（回拨时间）：不加天、不覆盖 lastDone/streak、不写新历史，原样返回；
@@ -137,7 +150,7 @@
     const timeMs = clampMs(win && win.timeMs);
 
     if (data.lastDone && key < data.lastDone) {
-      // 回拨系统时间：不更新打卡（streak/lastDone 原样，历史也不新增）。
+      // 回拨系统时间：不更新打卡（streak/lastDone/totalDone/maxStreak 原样，历史也不新增）。
       return data;
     }
 
@@ -145,12 +158,15 @@
     data.history[key] = prev
       ? { stars: Math.max(prev.stars, stars), timeMs: Math.min(prev.timeMs, timeMs) }
       : { stars, timeMs };
+    // 累计打卡天数：每个自然日只计 1 次（同日重玩/已有历史不增加）；断签不清零。
+    if (!prev) data.totalDone = data.totalDone + 1;
 
     if (key !== data.lastDone) {
       if (!data.lastDone || key !== addDays(data.lastDone, 1)) data.streak = 1; // 首次/断签
       else data.streak = data.streak + 1; // 连续次日
     }
     // key === lastDone：同日重玩，streak 不变。
+    if (data.streak > data.maxStreak) data.maxStreak = data.streak;
     data.lastDone = key;
     data.history = trimHistory(data.history);
     return data;

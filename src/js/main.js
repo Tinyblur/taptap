@@ -68,8 +68,10 @@
     const loadingEl = document.getElementById('loading');
     const loadingText = document.getElementById('loading-text');
     let assets;
+    let basePath;
     try {
-      const basePath = new URL('../assets/', document.baseURI).href;
+      basePath = new URL('../assets/', document.baseURI).href;
+      DDX.Assets.configure(basePath);
       assets = await DDX.Assets.load(basePath, (loaded, total) => {
         if (loadingText) loadingText.textContent = '加载资源 ' + loaded + ' / ' + total;
       });
@@ -78,11 +80,33 @@
       return;
     }
 
+    // v1.7 视觉奖励 MVP：读取 ddx_rewards，仅当 selected 为非默认主题时按需懒加载当前主题；
+    // 启动加载失败静默回退默认渲染（保留 selected，下次启动重试），不阻塞启动。
+    let bootTheme = null;
+    try {
+      const rewardsRaw = storage.loadRewards();
+      const rewardCtx = DDX.Rewards.ctxFrom(save, storage.loadDaily(), storage.loadAchv());
+      const rewardsNorm = DDX.Rewards.normalizeState(rewardsRaw, rewardCtx);
+      const selTheme = DDX.Rewards.selectedTheme(rewardsNorm);
+      if (selTheme !== 'default') {
+        try {
+          const images = await DDX.Assets.loadTheme(selTheme);
+          bootTheme = { id: selTheme, images };
+        } catch (e) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[ddx] 主题启动加载失败，静默回退默认渲染：', e && e.message);
+          }
+        }
+      }
+    } catch (e) {
+      bootTheme = null;
+    }
+
     const canvas = document.getElementById('game');
     const engine = new DDX.Game.GameEngine({ storage, audio });
 
     let scenes = null;
-    scenes = DDX.Scenes.create({ canvas, engine, assets, audio, storage, levels, dailyConfig });
+    scenes = DDX.Scenes.create({ canvas, engine, assets, audio, storage, levels, dailyConfig, theme: bootTheme });
     scenes.start();
     if (loadingEl) loadingEl.hidden = true;
 
@@ -101,6 +125,7 @@
       audio,
       storage,
       assets,
+      rewards: DDX.Rewards,
       levels,
       dailyConfig, // R-101 每日挑战配置（daily.json；加载失败为 null，场景层兜底）
       save: () => storage.load(),

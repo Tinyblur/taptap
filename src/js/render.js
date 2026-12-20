@@ -26,9 +26,9 @@
     ctx.closePath();
   }
 
-  /** 牌堆区背景板（board_bg.png 710×880，fit contain 居中） */
-  function drawBoardBg(ctx, layout, assets) {
-    const img = assets.board_bg;
+  /** 牌堆区背景板（board_bg.png 710×880，fit contain 居中；主题主题图优先，默认不变） */
+  function drawBoardBg(ctx, layout, assets, themeAssets) {
+    const img = (themeAssets && themeAssets.board_bg) || assets.board_bg;
     if (!img) return;
     const z = layout.pile;
     const s = Math.min(z.w / 710, z.h / 880);
@@ -67,7 +67,9 @@
       const h = r.h * s;
       r = { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
     }
-    const img = assets['tile_' + Assets.PATTERNS[drawType % 8] + (opts.dark ? '_dark' : '')];
+    const key = 'tile_' + Assets.PATTERNS[drawType % 8] + (opts.dark ? '_dark' : '');
+    // 主题主题图（当前装备主题）优先；默认主题或主题加载失败回退默认资产
+    const img = (opts.themeAssets && opts.themeAssets[key]) || assets[key];
     if (!img) return;
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -97,17 +99,52 @@
       ctx.stroke();
       ctx.restore();
     }
-    if (opts.hintGlow) {
-      const pulse = 0.55 + 0.45 * Math.sin(opts.now / 140);
-      ctx.save();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(255,196,0,' + pulse.toFixed(2) + ')';
-      ctx.shadowColor = 'rgba(255,196,0,0.9)';
+  }
+
+  /**
+   * L1b 提示高亮层（ued-spec v1.7 §18.3；高于 L1a 瞬态 VFX，低于模态/Toast/面板）：
+   * - 默认主题：v1.1 原样 3px #FFC400 + shadowBlur=10 + 脉动（减少动效静态）；
+   * - 星夜 #8FE3FF / 深海 #8CF4FA：4px 主描边 + glow；
+   * - 晨曦 #FF7A3D：内 4px + 外 2px #5D4037 双描边 + glow；
+   * - 霓虹 #3DF5FF：内 4px + 外 2px #120A24 双描边 + glow。
+   * 同屏 1 处；不注册命中、不改变可点判定。
+   */
+  function drawHint(ctx, g, layout, assets, fx, view) {
+    if (!g.hint || !g.hint.tileId) return;
+    const tile = g.tileById ? g.tileById(g.hint.tileId) : null;
+    if (!tile || tile.state !== 'pile') return;
+    const rect = pileTileRect(tile, view.tf);
+    const themeId = view.themeId || 'default';
+    const cfg = (view.hintFor && view.hintFor(themeId)) || {
+      color: '#FFC400',
+      glow: 'rgba(255,196,0,0.9)',
+      width: 3,
+      outline: null,
+      pulse: true,
+    };
+    const reduced = !!view.reduced;
+    let alpha = 1;
+    if (cfg.pulse && !reduced) alpha = 0.55 + 0.45 * Math.sin(view.now / 140);
+    ctx.save();
+    if (cfg.outline) {
+      // 双描边：先用外描边色画更宽的描边，再叠内描边色（外圈可见 2px）
+      ctx.lineWidth = cfg.width + cfg.outline.width * 2;
+      ctx.strokeStyle = cfg.outline.color;
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = cfg.glow;
       ctx.shadowBlur = 10;
       roundRectPath(ctx, rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4, rect.w * 0.16);
       ctx.stroke();
-      ctx.restore();
     }
+    ctx.lineWidth = cfg.width;
+    ctx.strokeStyle = cfg.color;
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.shadowColor = cfg.glow;
+    ctx.shadowBlur = 10;
+    roundRectPath(ctx, rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4, rect.w * 0.16);
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** 抖动偏移与闪白（§5.3）：tile.shakeUntil 由引擎设置 */
@@ -135,7 +172,9 @@
    * @param {object} view { tf, pressedId, pressT0, now, reduced }
    */
   function drawPile(ctx, g, layout, assets, fx, view) {
-    drawBoardBg(ctx, layout, assets);
+    drawBoardBg(ctx, layout, assets, view.themeAssets);
+    // L0b：牌下拖尾/落位星点（在 board_bg 之上、牌面之前）
+    if (view.onAfterBg) view.onAfterBg(ctx);
     const ordered = g
       .pileTiles()
       .sort((a, b) => a.layer - b.layer || a.y - b.y || a.x - b.x);
@@ -158,14 +197,14 @@
         shakeOff: sh.off || null,
         flashAlpha: sh.flash,
         redStroke: !!sh.red,
-        hintGlow: !!(g.hint && g.hint.tileId === t.id),
+        themeAssets: view.themeAssets,
         now: view.now,
       });
     }
   }
 
   /** 已消除牌的收尾绘制（聚拢/淡出，由 fx 覆盖驱动；延迟期用引擎标记兜底画在原格） */
-  function drawVanished(ctx, g, layout, assets, fx, now) {
+  function drawVanished(ctx, g, layout, assets, fx, now, themeAssets) {
     for (const t of g.tiles) {
       if (t.state !== 'gone') continue;
       const o = fx.tileOverride(t.id, now);
@@ -175,6 +214,7 @@
           override: o,
           // R-105 减少动效：消除高亮（白覆盖 alpha 0→0.5→0，≤120ms）
           flashAlpha: o.flash || 0,
+          themeAssets,
           now,
         });
         continue;
@@ -187,7 +227,7 @@
           t.fx.where === 'temp'
             ? tempTileCell(layout, t.fx.at)
             : layout.slotCell(t.fx.at);
-        drawTile(ctx, assets, t.type, rect, { dark: false, override: null, now });
+        drawTile(ctx, assets, t.type, rect, { dark: false, override: null, themeAssets, now });
       }
     }
   }
@@ -203,6 +243,7 @@
     const bar = layout.slotBar;
     const slotFx = view.slotFx || {};
     const reduced = !!view.reduced;
+    const themeAssets = view.themeAssets || null;
     const danger = g.slot.tiles.length === g.slot.capacity - 1 && g.status === 'playing';
     const gray = !!slotFx.gray;
     let ox = 0;
@@ -239,7 +280,7 @@
       const t = g.slot.tiles[i];
       const o = fx.tileOverride(t.id, view.now);
       const rect = layout.slotCell(i);
-      drawTile(ctx, assets, t.type, rect, { dark: false, override: o, now: view.now });
+      drawTile(ctx, assets, t.type, rect, { dark: false, override: o, themeAssets, now: view.now });
     }
     ctx.restore();
   }
@@ -287,7 +328,7 @@
       const t = g.temp[i];
       const o = fx.tileOverride(t.id, view.now);
       const cell = tempTileCell(layout, i);
-      drawTile(ctx, assets, t.type, cell, { dark: false, override: o, now: view.now });
+      drawTile(ctx, assets, t.type, cell, { dark: false, override: o, themeAssets: view.themeAssets, now: view.now });
     }
     ctx.font = '26px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
     ctx.textAlign = 'center';
@@ -347,6 +388,7 @@
     drawSlotBar,
     drawTempArea,
     drawBoardBg,
+    drawHint,
     pileTileRect,
     tempTileCell,
     hitTestPile,
