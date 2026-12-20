@@ -95,7 +95,8 @@ class Cdp {
           this.pageErrors.push(d.exception ? d.exception.description || d.text : d.text);
         }
         if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
-          this.pageErrors.push(msg.params.entry.text);
+          const en = msg.params.entry;
+          this.pageErrors.push(en.text + (en.url ? ' [' + en.url + ']' : ''));
         }
         if (msg.method === 'Network.requestWillBeSent' && msg.params && msg.params.request) {
           this.requests.push(msg.params.request.url);
@@ -700,7 +701,7 @@ async function main() {
 
     await cdp.send('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/src/' });
 
-    const t0 = Date.now();
+    let t0 = Date.now();
     let ready = false;
     while (Date.now() - t0 < 20000) {
       ready = await cdp.eval('window.__ready === true').catch(() => false);
@@ -708,6 +709,21 @@ async function main() {
       await sleep(150);
     }
     check('页面加载并初始化（window.__ready）', ready === true);
+    if (!ready) throw new Error('游戏未就绪，终止 E2E');
+
+    // R-405 / UED v1.5：含广告版本首次启动会弹隐私政策 v2.0 同意弹层。既有 v1/v1.1 回归流程
+    // 默认以「已拒绝（decline）」进入（无广告入口、界面与 v1.1 一致）；同意弹层/同意/拒绝/
+    // 未决定/撤回等三态与门禁由文末 [E2E R-405 激励视频广告] 专项段覆盖。
+    await cdp.eval(`(() => { try { localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 1 })); } catch (e) {} return true; })()`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    t0 = Date.now();
+    ready = false;
+    while (Date.now() - t0 < 20000) {
+      ready = await cdp.eval('window.__ready === true').catch(() => false);
+      if (ready) break;
+      await sleep(150);
+    }
+    check('既有回归段：预置 decline 同意态后重载就绪（不弹首启同意弹层）', ready === true);
     if (!ready) throw new Error('游戏未就绪，终止 E2E');
 
     // 页面内策略：会玩的一步（返回牌 id；pile 空时取临时区）
@@ -2433,6 +2449,20 @@ async function main() {
         achvPersist.texts.includes('2/7'),
       JSON.stringify({ count: achvPersist.count, screen: achvPersist.screen })
     );
+
+    // ---------------- R-405 TapTap 激励视频广告 / 隐私政策 v2.0 同意弹层 专项 ----------------
+    const { runAdsSuite } = require('./ads-e2e.js');
+    await runAdsSuite({
+      cdp,
+      check,
+      sleep,
+      SHOT_DIR,
+      INJECT_HELPERS,
+      TEXT_RECORDER,
+      NORMAL_FORCE_LOSE,
+      privacyDocs,
+      PORT,
+    });
 
     // ---------------- 页面错误 ----------------
     console.log('\n[E2E 运行时错误]');

@@ -68,6 +68,10 @@ class Cdp {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/src/` });
     for (let i = 0; i < 100; i++) { if (await cdp.eval('window.__ready === true').catch(()=>false)) break; await sleep(150); }
+    // R-405：含广告版本首启弹隐私政策 v2.0 同意弹层；性能基线以 decline（无广告界面 + v1.1 行为）测
+    await cdp.eval(`(() => { try { localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 1 })); } catch (e) {} window.__ready = false; return true; })()`);
+    await cdp.send('Page.reload', { ignoreCache: true });
+    for (let i = 0; i < 100; i++) { if (await cdp.eval('window.__ready === true').catch(()=>false)) break; await sleep(150); }
 
     // 直接进入第 10 关（168 张牌、6 层、极高遮挡）
     await cdp.eval('window.__ddx.scenes.startLevel(10)');

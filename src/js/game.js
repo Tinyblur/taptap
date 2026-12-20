@@ -153,7 +153,9 @@
     /** 当前可执行的挽救道具（移出优先，其次撤回）；无则 null */
     rescueItem() {
       if (this.status !== 'lost') return null;
-      if (this.items.out > 0 && this.slot.tiles.length > 0) {
+      // 移出可用 = 有次数 + 卡槽有牌 + 临时区有空位（与 Items.canUseOut / itemAvailability 同口径；
+      // R-405 奖励位 A 的「移出可用（卡槽有牌且临时区有空位）」沿用该判定）。
+      if (Items.canUseOut(this.items.out, this.slot.tiles.length, this.temp.length, TEMP_CAPACITY)) {
         return { item: 'out', count: this.items.out };
       }
       if (this.items.undo > 0 && Items.canUndo(this.history)) {

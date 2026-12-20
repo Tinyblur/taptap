@@ -13,7 +13,13 @@
  *                  老存档（仅 ddx_progress/ddx_stars/ddx_sound/ddx_daily）首次读取自动补空对象；
  *                  首次解锁时间戳写入后不覆盖（幂等由调用方 achievements.js + 场景层保证）。
  *   ddx_motion   — 减少动效开关（v1.1 R-105）："1"（默认完整动效）/ "0"（减少动效）。
- * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily/ddx_achv/ddx_motion 损坏/不可用同样静默降级。
+ *   ddx_ads      — 广告频控/计数（v1.2 R-405，只追加不迁移）：
+ *                  {"v":1,"day":"YYYY-MM-DD","dayCount":0,"lastAt":0,"firstLaunchAt":0,"runCount":{"a":0,"b":0}}
+ *                  仅计数/日期/时间戳，不存广告内容、不含个人信息、不上传；解析/容错由 core/ads.js 负责。
+ *   ddx_privacy_consent — 隐私政策 v2 同意状态（v1.2 R-405 R2）："agreed"|"refused"|"withdrawn"；
+ *                  缺失/非法=未决定；仅 "agreed" 才允许创建/请求/展示广告。
+ * 读写失败静默降级为内存态（隐私模式等），不弹错；ddx_daily/ddx_achv/ddx_motion/ddx_ads/ddx_privacy_consent
+ * 损坏/不可用同样静默降级。
  * 通过注入 storage 实现（浏览器默认 localStorage），便于在 Node 中单测。
  */
 (function (root, factory) {
@@ -32,6 +38,8 @@
   const KEY_DAILY = 'ddx_daily'; // v1.1 R-101 每日挑战打卡（只追加，不迁移/不覆盖旧 key）
   const KEY_ACHV = 'ddx_achv'; // v1.1 R-102 成就墙（只追加，不迁移/不覆盖旧 key）
   const KEY_MOTION = 'ddx_motion'; // v1.1 R-105 减少动效（"1" 默认完整动效 / "0" 减少动效）
+  const KEY_ADS = 'ddx_ads'; // v1.2 R-405 广告频控/计数（仅计数/日期/时间戳）
+  const KEY_CONSENT = 'ddx_privacy_consent'; // v1.2 R-405 R2 隐私同意（agreed/refused/withdrawn）
   const MAX_LEVEL = 10;
 
   function defaults() {
@@ -217,6 +225,69 @@
       } catch (e) {}
     }
 
+    // ------------------------------------------------------------ 广告频控与隐私同意（R-405，只追加不迁移）
+    // ddx_ads 的具体结构校验/默认值/频控在 core/ads.js；此处只做容错读写，不覆盖旧 key。
+
+    /** 读取广告频控原始对象（JSON 解析失败/不可用/非对象 → null，由 core/ads.js 回落默认值）。 */
+    function loadAdsRaw() {
+      try {
+        const raw = impl.getItem(KEY_ADS);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    /** 写入广告频控数据（失败静默；内容合法性由 core/ads.js 保证）。 */
+    function saveAdsRaw(data) {
+      try {
+        impl.setItem(KEY_ADS, JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    /**
+     * 读取隐私同意原始记录（UED v1.5 / 隐私政策 v2.0：{version:'v2',choice:'agree'|'decline',at}；
+     * 兼容旧值 'agreed'/'refused'/'withdrawn'）。缺失/损坏/不可用 → null（未决定）。
+     */
+    function loadPrivacyConsent() {
+      try {
+        const raw = impl.getItem(KEY_CONSENT);
+        if (!raw) return null;
+        if (raw === 'agreed') return { version: 'v2', choice: 'agree', at: 0 };
+        if (raw === 'refused' || raw === 'withdrawn') return { version: 'v2', choice: 'decline', at: 0 };
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return null;
+        if (parsed.choice !== 'agree' && parsed.choice !== 'decline') return null;
+        return {
+          version: typeof parsed.version === 'string' ? parsed.version : 'v2',
+          choice: parsed.choice,
+          at: Number.isFinite(Number(parsed.at)) ? Math.floor(Number(parsed.at)) : 0,
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    /** 写入隐私同意 JSON 记录（仅 v2 正本结构）；非法/未决定清除 key；返回写入记录或 null。 */
+    function savePrivacyConsent(choice, at) {
+      try {
+        const c = choice === 'agree' || choice === 'agreed' ? 'agree' : choice === 'decline' || choice === 'refused' || choice === 'withdrawn' ? 'decline' : null;
+        if (!c) {
+          if (impl.removeItem) impl.removeItem(KEY_CONSENT);
+          else impl.setItem(KEY_CONSENT, '');
+          return null;
+        }
+        const t = Number.isFinite(Number(at)) ? Math.floor(Number(at)) : Date.now();
+        const rec = { version: 'v2', choice: c, at: t };
+        impl.setItem(KEY_CONSENT, JSON.stringify(rec));
+        return rec;
+      } catch (e) {
+        return null;
+      }
+    }
+
     return {
       KEY_PROGRESS,
       KEY_STARS,
@@ -224,6 +295,8 @@
       KEY_DAILY,
       KEY_ACHV,
       KEY_MOTION,
+      KEY_ADS,
+      KEY_CONSENT,
       MAX_LEVEL,
       defaults,
       load,
@@ -235,6 +308,10 @@
       saveAchv,
       loadMotion,
       saveMotion,
+      loadAdsRaw,
+      saveAdsRaw,
+      loadPrivacyConsent,
+      savePrivacyConsent,
     };
   }
 
@@ -254,5 +331,7 @@
     KEY_DAILY,
     KEY_ACHV,
     KEY_MOTION,
+    KEY_ADS,
+    KEY_CONSENT,
   };
 });
