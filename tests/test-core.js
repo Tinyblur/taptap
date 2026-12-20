@@ -969,10 +969,11 @@ __register('解锁条件：default 恒解锁；starry 第 10 关；dawn 第 5 �
   assert.strictEqual(Rewards.isUnlocked('dawn', ctx0), false);
   assert.strictEqual(Rewards.isUnlocked('abyss', ctx0), false);
   assert.strictEqual(Rewards.isUnlocked('neon', ctx0), false);
-  // starry：progress>=10 或 stars['10']>=1
-  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 10, stars: {} }), true);
+  // starry：只认 stars['10']>=1；progress=10 在通关第 9 关后成立，不得提前解锁
+  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 10, stars: {} }), false);
+  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 10, stars: { 10: 0 } }), false);
   assert.strictEqual(Rewards.isUnlocked('starry', { progress: 9, stars: { 10: 1 } }), true);
-  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 9, stars: { 10: 0 } }), false);
+  assert.strictEqual(Rewards.isUnlocked('starry', { progress: 10, stars: { 10: 1 } }), true);
   // dawn：stars['5']>=1 为主、progress>=6 兜底
   assert.strictEqual(Rewards.isUnlocked('dawn', { progress: 5, stars: { 5: 1 } }), true);
   assert.strictEqual(Rewards.isUnlocked('dawn', { progress: 6, stars: {} }), true);

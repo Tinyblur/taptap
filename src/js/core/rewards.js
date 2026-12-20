@@ -19,7 +19,7 @@
  *
  * 解锁规则（确定性、本地、幂等；无随机/付费/广告/分享）：
  *   default 恒解锁；
- *   starry  ddx_progress>=10 || ddx_stars['10']>=1（通关第 10 关）；
+ *   starry  ddx_stars['10']>=1（通关第 10 关；不得用 ddx_progress>=10——通关第 9 关后 progress 即为 10）；
  *   dawn    ddx_stars['5']>=1 || ddx_progress>=6（通关第 5 关）；
  *   abyss   ddx_daily.totalDone>=7（每日挑战累计打卡 7 天；旧档按 daily 回填口径）；
  *   neon    ddx_achv.unlocked.a_combo5（单局五连消；a_rescue 不映射）。
@@ -272,7 +272,7 @@
     const c = ctx || {};
     const stars = starsOf(c);
     const progress = toInt(c.progress);
-    if (id === 'starry') return progress >= 10 || toInt(stars['10']) >= 1;
+    if (id === 'starry') return toInt(stars['10']) >= 1;
     if (id === 'dawn') return toInt(stars['5']) >= 1 || progress >= 6;
     if (id === 'abyss') return dailyTotalDoneOf(c) >= 7;
     if (id === 'neon') {
