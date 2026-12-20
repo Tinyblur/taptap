@@ -469,6 +469,10 @@
         var rt = Core.normalizeRuntime(runtime);
         return Math.max(rt.cooldownUntil.a || 0, rt.cooldownUntil.b || 0, rt.greyUntil.a || 0, rt.greyUntil.b || 0);
       },
+      get greyUntil() {
+        var rt = Core.normalizeRuntime(runtime);
+        return Math.max(rt.greyUntil.a || 0, rt.greyUntil.b || 0);
+      },
       get lastErrorCode() {
         return runtime.lastErrorCode;
       },

@@ -39,7 +39,7 @@
   const INTERVAL_MS = 60000; // 两次广告尝试最小间隔（lastAt 在每次尝试终止时更新）
   const FIRST_LAUNCH_MS = 60000; // 首次启动 60s 内无入口
   const FAIL_LIMIT = 2; // 同一局同一入口连续失败 2 次 → 置灰冷却
-  const COOLDOWN_MS = 30000; // 置灰冷却 30s（与 60s 间隔同时生效，实际可重试取两者较大值）
+  const COOLDOWN_MS = 30000; // 置灰冷却 30s；30s 后若 60s 间隔未满回隐藏，60s 后可重试
   const TIMEOUT_MS = 3000; // 真实墙钟超时 3s（load/show 启动阶段）
   const RUN_LIMIT = { a: 1, b: 1 }; // 每局 A≤1、B≤1（合计 ≤2）
 
@@ -211,7 +211,7 @@
       return rec.version === 'v2' ? CONSENT_AGREED : CONSENT_UNDECIDED;
     }
     if (choice === 'decline' || choice === 'declined' || choice === 'refused' || choice === 'withdrawn') {
-      return CONSENT_REFUSED;
+      return rec.version === 'v2' ? CONSENT_REFUSED : CONSENT_UNDECIDED;
     }
     return CONSENT_UNDECIDED;
   }
@@ -436,7 +436,7 @@
     if (data.dayCount >= DAILY_LIMIT) return hide(REASONS.DAILY_LIMIT);
     if ((data.runCount[slot] || 0) >= RUN_LIMIT[slot]) return hide(REASONS.RUN_LIMIT);
 
-    // 连续失败 2 次 / 2004/2005 冷却：greyUntil 已覆盖冷却与 60s 间隔的较大值。
+    // 连续失败 2 次 / 2004/2005 冷却：30s 内置灰（优先于间隔隐藏）；30s 后若间隔未满回隐藏。
     if ((rt.greyUntil[slot] || 0) > now) {
       return Object.assign(base, {
         visible: true,
@@ -462,8 +462,8 @@
    * - 每次终止都更新 lastAt=now；
    * - 仅 rewarded：dayCount+1（跨日后先重置）、runCount[slot]+1、该入口失败计数/冷却清零；
    * - cancelled：不计失败、不计每日/每局次数，仅更新 lastAt；
-   * - failed：该入口失败计数 +1；达到 2 次或错误码 2004/2005 → 冷却 30s（greyUntil 取
-   *   cooldown 与 60s 间隔的较大值）。
+   * - failed：该入口失败计数 +1；达到 2 次或错误码 2004/2005 → 置灰冷却 30s（cooldownUntil/greyUntil=now+30s）；
+   *   30s 后若 60s 最小间隔未到按隐藏（条件 3）处理，到 60s 后可重试。
    */
   function applyResult(prevData, prevRuntime, evt) {
     evt = evt || {};
@@ -498,8 +498,9 @@
       if (freq || limitReached) {
         const cd = now + COOLDOWN_MS;
         rt.cooldownUntil[slot] = cd;
-        // 30s 冷却与 60s 最小间隔同时生效：置灰态持续到两者中较晚者结束。
-        rt.greyUntil[slot] = Math.max(cd, now + INTERVAL_MS);
+        // 置灰冷却 30s（UED v1.5 §14.1 条件 4）；30s 后若 60s 最小间隔未到则回隐藏
+        // （条件 3），到 60s 后可重试（条件 5）。
+        rt.greyUntil[slot] = cd;
       }
       rt.lastOutcome = 'failed';
     }

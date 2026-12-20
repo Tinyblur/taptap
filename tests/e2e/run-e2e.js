@@ -60,11 +60,14 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-/** 从 docs/compliance.md §3.1 提取隐私政策逐字文案（去 markdown 引用符/加粗标记，与游戏内文案同源比对） */
+/**
+ * 从 docs/privacy-policy-v2.md 第一部分提取隐私政策 v2.0 逐字文案（对外正本；
+ * R-405 含广告版本 E2E 比对源，AD-39/AD-61；去 markdown 引用符/加粗标记，与游戏内文案同源比对）。
+ */
 function privacyPolicyFromDocs() {
-  const doc = fs.readFileSync(path.join(ROOT, 'docs', 'compliance.md'), 'utf8');
-  const m = doc.match(/### 3\.1[^\n]*\n([\s\S]*?)\n### 3\.2/);
-  if (!m) throw new Error('docs/compliance.md 未找到 §3.1 隐私政策条款');
+  const doc = fs.readFileSync(path.join(ROOT, 'docs', 'privacy-policy-v2.md'), 'utf8');
+  const m = doc.match(/## 一、[^\n]*\n([\s\S]*?)\n\*\*（对外正本结束）\*\*/);
+  if (!m) throw new Error('docs/privacy-policy-v2.md 未找到第一部分隐私政策 v2.0 正本');
   const lines = [];
   for (let ln of m[1].split('\n')) {
     ln = ln.replace(/^>\s?/, '').replace(/\*\*/g, '').trim();
@@ -715,6 +718,7 @@ async function main() {
     // 默认以「已拒绝（decline）」进入（无广告入口、界面与 v1.1 一致）；同意弹层/同意/拒绝/
     // 未决定/撤回等三态与门禁由文末 [E2E R-405 激励视频广告] 专项段覆盖。
     await cdp.eval(`(() => { try { localStorage.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v2', choice: 'decline', at: 1 })); } catch (e) {} return true; })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     t0 = Date.now();
     ready = false;
@@ -984,6 +988,7 @@ async function main() {
     })`);
     check('胜利写入 ddx_progress/ddx_stars', save1.progress === '2' && JSON.parse(save1.stars)['1'] === 3, JSON.stringify(save1));
 
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     const t1 = Date.now();
     let ready2 = false;
@@ -1251,6 +1256,7 @@ async function main() {
       }));
       return { today, y };
     })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     let readyD = false;
     const tD0 = Date.now();
@@ -1598,6 +1604,7 @@ async function main() {
     // D-12③ 存档损坏静默降级：ddx_daily 非法 → 入口仍可玩、不崩溃
     const errBefore = cdp.pageErrors.length;
     await cdp.eval(`localStorage.setItem('ddx_daily', '{{{broken json!!')`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     let readyC = false;
     const tC0 = Date.now();
@@ -1656,6 +1663,7 @@ async function main() {
       }));
       return today;
     })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     let readyR = false;
     const tR0 = Date.now();
@@ -2321,6 +2329,7 @@ async function main() {
       localStorage.removeItem('ddx_achv');
       return true;
     })()`);
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     let readyA = false;
     const tA0 = Date.now();
@@ -2427,6 +2436,7 @@ async function main() {
     );
 
     // 刷新后持久化 + 胶囊计数即时更新
+    await cdp.eval('window.__ready = false').catch(() => {}); // 防重载竞态：旧文档 ready 留在等待循环前
     await cdp.send('Page.reload', { ignoreCache: true });
     let readyB = false;
     const tB0 = Date.now();

@@ -849,7 +849,7 @@ async function runAdsSuite(ctx) {
     JSON.stringify(failLoadB)
   );
 
-  // 第二次失败：iOS 错误码 2004（字符串）→ 置灰冷却 30s（greyUntil 取 30s/60s 较大值）
+  // 第二次失败：iOS 错误码 2004（字符串）→ 置灰冷却 30s；30s 后间隔未满回隐藏，60s 后可重试
   await shiftRelativeToLastAt(60000);
   await mockPatch({ loadImpl: 'resolve', showImpl: 'resolve', errorOnShow: { errCode: '2004' } });
   await clearTexts();
@@ -860,12 +860,12 @@ async function runAdsSuite(ctx) {
   await sleep(240);
   const freqB = await cdp.eval(`(() => { const A = window.__ddx.ads; const g = window.__ddx.game; const I = window.__ddx.scenes._internals; return { charges: g.items.hint, itemsUsed: g.itemsUsed, failure: A.failureCount, lastErrorCode: A.lastErrorCode, lastAt: A.lastAt, state: I.getAdsEntryState('b'), slots: A.slots, cooldownUntil: A.cooldownUntil, toast: I.getToast(), paused: g.paused, suppressed: window.__ddx.audio.isSuppressed(), req: A.currentRequest }; })()`);
   check(
-    'R-405·AD-11/AD-36 平台频控 2004（iOS 字符串）：错误码归一 2004 → 本局入口置灰（30s 冷却，greyUntil 覆盖 60s 间隔），不发奖',
+    'R-405·AD-11/AD-36 平台频控 2004（iOS 字符串）：错误码归一 2004 → 本局入口置灰冷却 30s（620×980 保留位），不发奖',
     freqB.charges === 0 && freqB.itemsUsed === 0 && freqB.failure === 2 && freqB.lastErrorCode === 2004 &&
       freqB.state.state === 'grey' && freqB.state.visible === true &&
       freqB.slots.b.cooldownUntil === freqB.lastAt + 30000 &&
-      freqB.slots.b.greyUntil === freqB.lastAt + 60000 &&
-      freqB.cooldownUntil === freqB.lastAt + 60000 &&
+      freqB.slots.b.greyUntil === freqB.lastAt + 30000 &&
+      freqB.cooldownUntil === freqB.lastAt + 30000 &&
       freqB.toast && freqB.toast.text === LABELS.toastFail && freqB.paused === false && freqB.suppressed === false && freqB.req === null,
     JSON.stringify(freqB)
   );
@@ -890,9 +890,9 @@ async function runAdsSuite(ctx) {
   await shiftRelativeToLastAt(60000);
   const grey60 = await entry('b');
   check(
-    'R-405·AD-11 冷却边界：30s 后仍置灰（60s 间隔未到）；60s 后可重试（active）',
-    grey30.state === 'grey' && grey60.state === 'active',
-    JSON.stringify({ grey30: grey30.state, grey60: grey60.state })
+    'R-405·AD-11/AD-55 冷却边界：30s 置灰结束但 60s 间隔未到 → 回隐藏（不占位）；60s 后可重试（active）',
+    grey30.state === 'hidden' && grey30.reason === 'interval' && grey60.state === 'active',
+    JSON.stringify({ grey30: grey30.state, grey30Reason: grey30.reason, grey60: grey60.state })
   );
 
   // ============================================================ 5. 奖励位 A：布局（620×980）/ 移出优先 / 完整观看 rescue
@@ -1097,10 +1097,10 @@ async function runAdsSuite(ctx) {
   await sleep(220);
   const aFail2 = await cdp.eval(`(() => { const A = window.__ddx.ads; const I = window.__ddx.scenes._internals; const regs = I.getRegions(); return { failure: A.failureCount, lastErrorCode: A.lastErrorCode, lastAt: A.lastAt, state: I.getAdsEntryState('a'), slots: A.slots, cooldownUntil: A.cooldownUntil, toast: I.getToast(), ad: !!regs.find((r) => r.id === 'resultAdRescue'), itemsUsed: window.__ddx.game.itemsUsed, dayCount: A.dayCount }; })()`);
   check(
-    'R-405·AD-11/AD-36 A 连续失败 2 次（load 1004 + show reject 1001）：本局入口置灰（620×980 保留位）、冷却 30s/greyUntil 60s、Toast 失败',
+    'R-405·AD-11/AD-36 A 连续失败 2 次（load 1004 + show reject 1001）：本局入口置灰（620×980 保留位）、冷却 30s、Toast 失败',
     aFail2.failure === 2 && aFail2.lastErrorCode === 1001 && aFail2.state.state === 'grey' && aFail2.state.visible === true &&
       aFail2.ad === true && aFail2.slots.a.cooldownUntil === aFail2.lastAt + 30000 &&
-      aFail2.slots.a.greyUntil === aFail2.lastAt + 60000 && aFail2.cooldownUntil === aFail2.lastAt + 60000 &&
+      aFail2.slots.a.greyUntil === aFail2.lastAt + 30000 && aFail2.cooldownUntil === aFail2.lastAt + 30000 &&
       aFail2.toast && aFail2.toast.text === LABELS.toastFail && aFail2.itemsUsed === 0,
     JSON.stringify(aFail2)
   );
@@ -1122,9 +1122,9 @@ async function runAdsSuite(ctx) {
   await shiftRelativeToLastAt(60000);
   const aGrey60 = await entry('a');
   check(
-    'R-405·AD-11 A 冷却边界：30s 后仍置灰（60s 间隔未到），60s 后 active',
-    aGrey30.state === 'grey' && aGrey60.state === 'active',
-    JSON.stringify({ a30: aGrey30.state, a60: aGrey60.state })
+    'R-405·AD-11/AD-55 A 冷却边界：30s 置灰结束但 60s 间隔未到 → 回隐藏（面板 620×840 无占位），60s 后 active',
+    aGrey30.state === 'hidden' && aGrey30.reason === 'interval' && aGrey60.state === 'active',
+    JSON.stringify({ a30: aGrey30.state, a30Reason: aGrey30.reason, a60: aGrey60.state })
   );
 
   // 2004 平台频控（Android 数字）首次即置灰

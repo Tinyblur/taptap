@@ -1052,6 +1052,10 @@ __register('ads 隐私同意三态 + 撤回：未决定/拒绝/撤回隐藏；�
   st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v3', choice: 'agree', at: 1 }));
   assert.strictEqual(Ads.loadConsent(st), 'undecided');
   assert.strictEqual(Ads.needsConsentPrompt(st), true);
+  // 版本升级重弹：旧版本 decline 同样失效为未决定
+  st.setItem('ddx_privacy_consent', JSON.stringify({ version: 'v3', choice: 'decline', at: 1 }));
+  assert.strictEqual(Ads.loadConsent(st), 'undecided');
+  assert.strictEqual(Ads.needsConsentPrompt(st), true);
   st.setItem('ddx_privacy_consent', '{{{bad');
   assert.strictEqual(Ads.loadConsent(st), 'undecided');
   assert.strictEqual(Ads.needsConsentPrompt(st), true);
@@ -1118,15 +1122,16 @@ __register('ads 失败计数/冷却：连续 2 次失败置灰冷却 30s（与 6
   state = r.data; rt = r.runtime;
   assert.strictEqual(rt.failure.a, 2);
   assert.strictEqual(rt.cooldownUntil.a, t1 + Ads.COOLDOWN_MS);
-  assert.strictEqual(rt.greyUntil.a, Math.max(t1 + Ads.COOLDOWN_MS, t1 + Ads.INTERVAL_MS));
+  assert.strictEqual(rt.greyUntil.a, t1 + Ads.COOLDOWN_MS);
   // 立即：置灰态（可见、禁用、点击仅 Toast）
   let st = Ads.entryState(state, 'agreed', Object.assign({}, AD_CTX, { now: t1 + 1, runtime: rt }));
   assert.strictEqual(st.state, 'grey');
   assert.strictEqual(st.visible, true);
   assert.strictEqual(st.reason, Ads.REASONS.COOLDOWN);
-  // +30s：冷却 30s 已到但 60s 间隔未到 → 仍置灰（greyUntil 覆盖）
+  // +30s：冷却 30s 已到但 60s 间隔未到 → 回隐藏（条件 3，不置灰占位）
   st = Ads.entryState(state, 'agreed', Object.assign({}, AD_CTX, { now: t1 + 30001, runtime: rt }));
-  assert.strictEqual(st.state, 'grey');
+  assert.strictEqual(st.state, 'hidden');
+  assert.strictEqual(st.reason, Ads.REASONS.INTERVAL);
   // +60s：可重试
   st = Ads.entryState(state, 'agreed', Object.assign({}, AD_CTX, { now: t1 + 60000, runtime: rt }));
   assert.strictEqual(st.state, 'active');

@@ -2978,7 +2978,7 @@
       // 失败结算面板打开时（广告 Toast）显示于顶部安全区+140（面板上方，不遮面板按钮）；其余沿用槽位栏上方
       const y =
         ad && result && !result.win
-          ? L.safeTopL + 140
+          ? L.safeTopL + 140 + rise
           : L.slotBar.y - 70 + rise;
       ctx.save();
       ctx.globalAlpha = alpha;
