@@ -1,12 +1,15 @@
 # 《余火誓约》v1.1「爽快觉醒版」· 最终运营/变现与上线清单（Wave 3）
 
+> **Wave3 最终修复同步（d9679ee / QA 04286d7）**：本文已按最终候选包 `release/taptap-v1.1/`（**186,987 B / SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**）、H5 UED P0/P1 修复 commit `d9679ee` 与 QA 最终报告（基线 `d9679ee`，提交 `04286d7`）同步；平台侧开通/隐私声明/提审/上线**仍未执行、待 owner 授权**（本轮未操作后台/未上传/未提审/未发帖）。
+
 - 角色：资深游戏运营
 - 日期：2026-12-21
-- 状态：**最终运营文档（仅落盘；本轮不操作 TapTap 后台、不上传、不提审、不发帖、不发布）**
+- 状态：**最终运营文档 · Wave3 最终修复同步（d9679ee / QA 04286d7）（仅落盘；本轮不操作 TapTap 后台、不上传、不提审、不发帖、不发布）**
 - 适用版本：《余火誓约》v1.1「爽快觉醒版」（app 1187769，developer 590839，H5 横屏）
-- 最终基线：实现修复 commit `f0f87fc`（BUG-V11-01/02 已修），QA 修复回归报告提交 `7ad8637`；候选包 `release/taptap-v1.1/ashen-vow-h5-v1.1.zip`（**185,473 B / 21 文件 / SHA-256 `958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`**）；旧归档 `release/taptap-store/ashen-vow-h5-store.zip` 未改动（SHA-256 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`，审核中包 `908896` / version `1540802`）
-- 依据（只读）：`docs/v1.1/00-lead-plan.md`、`01-prd.md`、`02-ued-mobile-controls.md`、`03-art-vfx.md`、`04-compliance-ads.md`（唯一法务口径）、`05-ops-ads-plan.md`、`06-implementation.md`（含 §8 修复说明）、`07-qa-plan.md`、`07-qa-report.md`（f0f87fc 修复回归版）、`release/taptap-v1.1/{README.md,build-info.json}`、`release/taptap-store/{README.md,store-copy.md,receipts/rename-privacy-progress.json}`、`tests/qa/v11/*.log` 与 `tests/qa/v11/qa-regress-*`；平台参照《消消星球》r405 文档（`games/xiaoxiaoxingqiu/docs/ads-integration.md`、`docs/ops/r405-*`）。
-- 口径说明：本文所有广告数值/文案/行为均按 `src/config.js` 与 `06-implementation.md` 终稿核对；法务/商店/隐私措辞以 `04-compliance-ads.md` §4 为准，法务/UED 文档中仍保留的 2.5s/15s/3s 旧占位（BUG-V11-06）**不采用**，游戏与候选包实际为 3.0s/20s/8000ms；提审前由法务/QA 同步终稿。
+- 最终基线：H5 修复 commit **`d9679ee`**（UED P0-1/P1-1/P1-2/P1-3 及低风险 P2 修复；含 `f0f87fc` BUG-V11-01/02 修复），QA 最终回归报告提交 **`04286d7`**（`07-qa-report.md` 基线 `d9679ee`）；候选包 `release/taptap-v1.1/ashen-vow-h5-v1.1.zip`（**186,987 B / 21 文件 / zip 29 项 / SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**）；旧归档 `release/taptap-store/ashen-vow-h5-store.zip` 未改动（SHA-256 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`，审核中包 `908896` / version `1540802`）
+- 历史基线（仅作追溯，**非当前口径**）：`f0f87fc` / QA `7ad8637`（候选包 185,473 B / `95825893…6eb3a`；unit 188 / ad-flows 69 / layout 24）；`fca3e9b` / QA `7aca27b`（184,758 B / `f5fc5c61…6a1b88`）。旧结果保留于各报告 §8 历史基线记录。
+- 依据（只读）：`docs/v1.1/00-lead-plan.md`、`01-prd.md`（含 `3e1adbb` 勘误）、`02-ued-mobile-controls.md`（r2）、`03-art-vfx.md`、`04-compliance-ads.md`（r2，唯一法务口径）、`05-ops-ads-plan.md`、`06-implementation.md`（含 §8/§9）、`07-qa-plan.md`、`07-qa-report.md`（d9679ee UED 走查修复回归版，QA 提交 `04286d7`）、`08-compliance-final.md`（当前落盘 `8097f68` 基线 f0f87fc；法务正在按 d9679ee 新基线更新）、`10-ued-final.md` §6（UED 复查 9b9020c）、`release/taptap-v1.1/{README.md,build-info.json}`、`release/taptap-store/{README.md,store-copy.md,receipts/rename-privacy-progress.json}`、`tests/qa/v11/*.log` 与 `tests/qa/v11/qa-regress2-*`；平台参照《消消星球》r405 文档（`games/xiaoxiaoxingqiu/docs/ads-integration.md`、`docs/ops/r405-*`）。
+- 口径说明：本文所有广告数值/文案/行为均按 `src/config.js`（d9679ee 候选包）与 `06-implementation.md` 终稿核对；法务/商店/隐私措辞以 `04-compliance-ads.md`（r2）§4 为准。**BUG-V11-06 已关闭**：法务 `04` r2（52cd6b1）、`08-compliance-final.md`（8097f68，法务正更新 d9679ee 基线说明）、UED `02` r2 已同步，游戏/候选包实际为 3.0s/20s/8000ms、无旧时长文案，QA 复核通过；**BUG-V11-04 已关闭**（PM `3e1adbb` 修订 PRD，kills 不作硬性验收数）。
 
 ---
 
@@ -17,10 +20,11 @@
    - `drop_protect`：「观看激励视频 · 守护余火」= 仅本次携带余火 >0 时显示；携带余火全额返还且**不产生新余火堆**（旧堆保持）、回到最近祭坛并回满状态；若 Boss 战则 Boss/普通敌人重置；不占 `revive` 次数。
    - `altar_blessing`：「观看激励视频 · 焚香祝祷」= 祭坛面板内可选；获得本祭坛周期临时祝祷：**伤害 +15%、受到伤害 -10%（×0.9）**，持续到下次休息或死亡后「放弃并回祭坛」；广告复活/守护余火后保留；每祭坛周期限 1 次（仅祭坛休息/新旅程清零）；不占复活/守护次数。
 2. **最终频控（与 `config.ads` 一致）**：共用请求冷却 **20s**（`cooldownMs=20000`，发出请求即写 `lastRequestAt`；成功/失败/取消/超时均进入 20s 冷却，但失败/取消**不发奖、不扣次数、不扣余火/资源**）；**首次启动 60s 内不展示任何广告入口**（会话启动计时 + 持久化 `firstLaunchAt` 取最严：刷新页面重新计 60s；新游戏/新周目不重置）；`revive` 每局 ≤5 次、Boss 战常规 ≤2 次 + 重燃额外 ≤1 次（单场 Boss 最多 3 次成功复活）；`drop_protect` 每局 ≤2 次；`altar_blessing` 每周期 ≤1 次；`perCheckpoint=0`（不单独限次）；加载超时 8000ms、关闭兜底 120s、面板出现后 450ms 防误触、不默认聚焦、不自动播放。
-3. **无广告/拒绝/失败均可完整通关**：拒绝同意、未同意、无 `window.tap`、广告加载失败/无填充/中途关闭/超时/次数用尽/冷却中，均保留「放弃并回祭坛」；死亡不扣档、不重置成长；技能/被动/成就/淬火只由游戏内游玩解锁，广告不参与任何解锁，不卖永久数值。商店候选包不含 Mock 广告/测试开关/调试句柄。
+3. **无广告/拒绝/失败均可完整通关**：拒绝同意、未同意、无 `window.tap`、广告加载失败/无填充/中途关闭/超时/次数用尽/冷却中，均保留「放弃并回祭坛」；死亡不扣档、不重置成长；技能/被动/成就/淬火只由游戏内游玩解锁，广告不参与任何解锁，不卖永久数值。商店候选包不含 Mock 广告/测试开关/调试句柄。**UED P0/P1 修复（d9679ee）已验证关闭**：摇杆区不再遮挡左列战技（三档边界 328/239.5/532，左列真实点击可施放）、重燃态+携带余火死亡面板三按钮首屏完整可见且免费「放弃并回祭坛」≥44px 可点、次级触控目标 ≥44px、隐私政策按钮文案/aria/正文状态三处同步；这些体验修复不改变核心卖点与商店文案主口径。
 4. **文案定稿**：名称不变《余火誓约》，类型动作；主动战技为**六式**（余烬斩、炽焰回旋、贯日炎枪、影袭、归烬·天陨、终式·薪火），10 项成就、3 枚余火印记；已删除「四式战技/无广告/首版无广告/Mock/本地测试/零外网通信」旧口径；如实披露可选 TapTap 平台激励视频（主动点击、完整观看发奖、不强制、不看可通关、时长以平台为准），**不写「10 秒」及任何固定时长**，不写未验证的通关时长/帧率/留存/收益/「必过」等；法务未实现的可选 P1「余火庇护」不写入任何对外文案。
-5. **真实测试证据（仅引用已跑结果）**：本地 headless Chrome + fake `window.tap` 口径下——单测 **188/188**；无广告模拟通关 `victory=true/deaths=0/6 技能/adRevives=0/Boss phase=2`；浏览器无广告通关桌面/移动均 `verdict=true/noAdEvents=true/0 请求`；广告 E2E **69/69**；布局 **24/24**；性能 **29/29**；候选包 smoke **27/27**；旧归档 smoke **19/19**；QA 独立探针 core 102/102、browser 56/56、ad-offer 10/10、extra 8/8。**均为本地/模拟/fake 宿主口径，不等同真机/真实广告填充/平台开通**。
-6. **平台侧全部待 owner 授权、本轮未执行**：app 1187769 广告资格本机无 `taptap-cli` 未查询；广告能力开通/财务与激励计划、测试位/正式广告位、平台隐私声明由「不处理个人信息」更新、新包上传/新版本/提审、商店资料与素材更新、上线监控与回退均列出步骤与回执路径（`release/taptap-v1.1/receipts/` 规划），**不覆盖审核中的 908896/1540802**。
+5. **真实测试证据（仅引用已跑结果，基线 d9679ee / QA 04286d7）**：本地 headless Chrome + fake `window.tap` 口径下——单测 **190/190**；无广告模拟通关 `victory=true/deaths=0/6 技能/adRevives=0/Boss phase=2`；浏览器无广告通关桌面/移动均 `verdict=true/noAdEvents=true/0 请求`；广告 E2E **70/70**；布局 **88/88**；性能 **29/29**；候选包 smoke **27/27**；旧归档 smoke **19/19**；QA 独立探针 UED P0/P1 专项 **60/60**、core 102/102、browser 56/56、ad-offer 10/10、extra 8/8。**内部验收通过（P0/P1=0，BUG-V11-01/02/04/06 Closed、BUG-V11-07~10 Closed）均为本地/模拟/fake 宿主口径，不等同真机/真实广告填充/平台开通**；平台侧开通/隐私声明/提审/上线仍未执行、待 owner 授权。
+6. **平台侧全部待 owner 授权、本轮未执行**：app 1187769 广告资格本机无 `taptap-cli` 未查询；广告能力开通/财务与激励计划、测试位/正式广告位、平台隐私声明由「不处理个人信息」更新、新包上传/新版本/提审、商店资料与素材更新、上线监控与回退均列出步骤与回执路径（`release/taptap-v1.1/receipts/` 规划），**不覆盖审核中的 908896/1540802**；商店页文案/素材/隐私声明的更新步骤与回执路径不变。
+7. **内部验收结论（d9679ee）**：v1.1 代码与 `release/taptap-v1.1/` 候选包通过 UED 走查修复回归与 QA 独立内部验收（P0=0、P1=0，无阻塞缺陷）；UED 遗留 P2（OBS-V11-13：短屏正文 12.5px/844 隐私两列/同意政策链接折叠线下/设置→隐私关闭回游戏/旧 CSS/9px 标签未目视）、BUG-V11-03 旧脚本测试债、BUG-V11-05 可选 P1 未做、OBS-V11-08/09 均非阻塞；**真实 TapTap 宿主/真机/平台开通/提审/真人体验仍未验证（OBS-V11-07），不构成「可上线/可提审」结论，平台侧动作待 owner 授权**。
 
 ---
 
@@ -76,19 +80,19 @@
 4. **失败零惩罚**：失败/取消/超时不发奖、不扣次数/余火/药瓶/精力/进度；发奖幂等；死亡已在掉落前落盘存档，刷新不可绕过。
 5. **商店包纯净**：`release/taptap-v1.1/` 不含 `mock-ad.js`、`MockAdService`、`setting-ad-mode`、`window.AshenVow`、`AV_STORE_RELEASE_QA`；`window.tap` 缺失时三入口隐藏、0 请求、可完整游玩（`store-v11-smoke` 27/27）。
 6. **实测证据（本地口径，可复核）**：
-   - 单测：`tests/qa/v11/unit-v11.log` **188 tests / 188 pass / 0 fail**（含 BUG-V11-01 受击无敌 3 个新增用例）。
+   - 单测：`tests/qa/v11/unit-v11.log` **190 tests / 190 pass / 0 fail**（QA 独立复跑 `qa-regress2-unit.log` 190/190；含 BUG-V11-01 受击无敌、未觉醒首点提示/鼠标摇杆输入类型等用例）。
    - 模拟无广告通关：`tests/qa/v11/sim-v11.log` → `victory=true`、`deaths=0`、6 技能全解锁、`adRevives=0`、`boss.phase=2`、`kills=9`、`simTime=26.1s`（模拟倍速，非真人时长）。
-   - 浏览器无广告通关：`tests/qa/v11/pt-desktop.log`（1280×720 granted）与 `pt-mobile.log`（844×390 dpr2 declined）→ `verdict=true`、`skills6=true`、`noAdEvents=true`、`deathsOk=true`、`adRequests=0`、`adClicks=0`、无页面/console 错误；QA 独立复跑同样通过（`07-qa-report.md` §2）。
-   - 广告全流程 fake `window.tap`：`tests/qa/v11/ad-flows-v11.log` → **pass=69 / fail=0**（三入口、同意/拒绝/撤回/无宿主、60s 双口径、20s 冷却、450ms 防误触、无默认聚焦、isEnded=false/缺失/`"true"`/onError/loadReject/showReject 降级不扣次数资源、常规复活 60%+2s、第 3 次重燃满血+满精力+3s+清弹幕/落火/Boss 保留血量阶段+AI 停 2.0s+parryPressure 0、守护余火全额返还/旧堆保留、祭坛祝祷 +15%/×0.9/每周期 1 次/休息重置/放弃清除/复活保留、各上限原因、摇杆/触屏/无键帽）。
-   - 布局/性能/候选包：`layout-audit-v11.log` 24/24；`perf-mobile-v11.log` 29/29（Chrome headless 软件渲染，约 60fps 量级，不代表真机）；`store-v11-smoke.log` 27/27；`old-store-smoke.log` 19/19（旧归档未改）。
-   - QA 独立验收：`07-qa-report.md`（基线 f0f87fc）独立探针 core 102/102、browser 56/56、ad-offer 10/10、extra 8/8；P0=0、P1=0；BUG-V11-01/02 已关闭；剩余非阻塞项见 §5.1。
+   - 浏览器无广告通关：`tests/qa/v11/pt-desktop.log`（1280×720 granted）与 `pt-mobile.log`（844×390 dpr2 declined）→ `verdict=true`、`skills6=true`、`noAdEvents=true`、`deathsOk=true`、`adRequests=0`、`adClicks=0`、无页面/console 错误；QA 独立复跑 `qa-regress2-pt-desktop.log`/`qa-regress2-pt-mobile.log` 同样通过（`07-qa-report.md` §2；桌面 bootMs 110/fps 60、移动 bootMs 113/fps 60）。
+   - 广告全流程 fake `window.tap`：`tests/qa/v11/ad-flows-v11.log` → **pass=70 / fail=0**（QA 独立复跑 `qa-regress2-ad-flows.log` 70/70；三入口、同意/拒绝/撤回/无宿主、60s 双口径、20s 冷却、450ms 防误触、无默认聚焦、isEnded=false/缺失/`"true"`/onError/loadReject/showReject 降级不扣次数资源、常规复活 60%+2s、第 3 次重燃满血+满精力+3s+清弹幕/落火/Boss 保留血量阶段+AI 停 2.0s+parryPressure 0、守护余火全额返还/旧堆保留、祭坛祝祷 +15%/×0.9/每周期 1 次/休息重置/放弃清除/复活保留、各上限原因、摇杆/触屏/无键帽、未觉醒首点/再点提示拆分）。
+   - 布局/性能/候选包：`layout-audit-v11.log` **88/88**（三档 1280×720/844×390/667×375，含 UED P0-1/P1-1/P1-2/P1-3/P2 断言；QA 复跑 `qa-regress2-layout-audit.log` 88/88）；`perf-mobile-v11.log` 29/29（Chrome headless 软件渲染，6 场景 avg 60.1–60.6、minBucket 60，不代表真机；QA 复跑 29/29）；`store-v11-smoke.log` 27/27（QA 复跑 27/27）；`old-store-smoke.log` 19/19（旧归档未改；QA 复跑 19/19）。
+   - QA 独立验收：`07-qa-report.md`（基线 `d9679ee`，提交 `04286d7`）独立探针 UED P0/P1 专项 **60/60**、core 102/102、browser 56/56、ad-offer 10/10、extra 8/8；P0=0、P1=0；BUG-V11-07~10（UED P0-1/P1-1/P1-2/P1-3）与 BUG-V11-01/02/04/06 已关闭；剩余非阻塞项见 §5.1。
    - 以上均为**本地 headless + fake 宿主**结果；真实 TapTap 宿主/真机/真实广告填充与平台开通**未验证**（OBS-V11-07），不得写成真机或线上数据。
 
 ---
 
 ## 2. 最终商店页改版文案定稿（供后续更新 store-copy / 开发者中心，本轮不改现有文件）
 
-> 名称不变：**余火誓约（EMBER VOW）**；以下为 v1.1 定稿草稿，提审前由法务按 `04-compliance-ads.md` 最终复核、QA 对照实机核对；**当前线上/审核中的 908896 商店资料不改**，v1.1 提审时按本文更新。若 908896 无广告首版先过审上线，则在其上线期间商店页仍保持无广告口径；v1.1 广告版提审/上线前必须同步更新商店页、隐私链接与开发者中心隐私声明，避免「商店说无广告、实机有广告」。
+> 名称不变：**余火誓约（EMBER VOW）**；以下为 v1.1 定稿草稿，提审前由法务按 `04-compliance-ads.md`（r2）最终复核、QA 对照实机核对；**当前线上/审核中的 908896 商店资料不改**，v1.1 提审时按本文更新。若 908896 无广告首版先过审上线，则在其上线期间商店页仍保持无广告口径；v1.1 广告版提审/上线前必须同步更新商店页、隐私链接与开发者中心隐私声明，避免「商店说无广告、实机有广告」。**d9679ee UED P0/P1 修复（摇杆区不遮挡左列战技、重燃态+携带余火死亡面板三按钮首屏完整可见、次级触控目标 ≥44px、隐私政策按钮状态同步）不改变核心卖点与商店文案主口径（六式战技/摇杆/余火重燃/可选激励视频）；文案中不新增未验证数据或时长/数值承诺。**
 
 ### 2.1 合规口径与禁用清单
 
@@ -141,7 +145,7 @@
 **开发者中心填写要点（待 owner 授权后更新）**
 
 - 发布计划：Android + iOS；**广告服务声明需如实填写含 TapTap 平台激励视频**（核心玩法离线可玩，广告仅在同意后主动点击时由平台加载）；无应用内付费；非 IP/代理发行；非 AI 生成服务（按现有声明，隐私声明变更见 §3）。
-- 商店包：v1.1 候选包 `release/taptap-v1.1/ashen-vow-h5-v1.1.zip`（185,473 B，SHA-256 `95825893…6eb3a`，21 文件）；旧归档 908896 保持原样，不覆盖。
+- 商店包：v1.1 候选包 `release/taptap-v1.1/ashen-vow-h5-v1.1.zip`（186,987 B，SHA-256 `e2b17244…5df72`，21 文件）；旧归档 908896 保持原样，不覆盖。
 - 图标：纯像素美术图形、无任何文字（保持上次审核整改要求，不得回退）；宣传图/方图只保留标题/LOGO 与主视觉，无额外宣传文案/HUD/伤害数字。
 - 隐私说明/链接：提审前按更新后的平台隐私声明与《余火誓约》隐私政策 v1.0 同步；不得在平台声明仍为「不处理个人信息/no_processing」时提审含广告版本。
 
@@ -186,7 +190,7 @@
 | 审核中版本 | version/audit **1540802**，状态 **reviewing**；主包 package_id **908896**（无广告），过审后 immediate | `release/taptap-store/README.md` §0/§4 |
 | 当前平台隐私声明 | 「不处理个人信息」：`effective_state=no_processing`、`review_state=approved`、`audit_id 39832`、`sdk_count=0`、`personal_data_count=0` | `release/taptap-store/receipts/rename-privacy-progress.json` |
 | 1187769 广告资格 | **未核对**（本机无 `taptap-cli`，未执行只读查询；不得假设继承 1182353 的 `active`） | 参照消消星球快照 `games/xiaoxiaoxingqiu/docs/ops/r405-ad-config-2026-12-20.json` |
-| v1.1 候选包 | `release/taptap-v1.1/ashen-vow-h5-v1.1.zip` **185,473 B**，SHA-256 **`958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`**，21 文件，zip 29 项，顶层 `ashen-vow/`；`unzip -t` 无错；无 Mock/测试开关/`window.AshenVow`/`AV_STORE_RELEASE_QA` | `build-info.json`、`07-qa-report.md` §2.2 |
+| v1.1 候选包（最终） | `release/taptap-v1.1/ashen-vow-h5-v1.1.zip` **186,987 B**，SHA-256 **`e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**，21 文件，zip 29 项，顶层 `ashen-vow/`；`unzip -t` 无错；`build-info.json` 与 README 一致；无 Mock/测试开关/`window.AshenVow`/`AV_STORE_RELEASE_QA` | `build-info.json`、`07-qa-report.md` §2.2（d9679ee） |
 | 旧归档 | `release/taptap-store/ashen-vow-h5-store.zip` SHA-256 **`95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`** 未改动；旧构建脚本冻结（exit 1 预期） | `build-v11.log`、`old-store-smoke.log` |
 | 本轮平台动作 | **未执行**：未上传新包、未建版本、未绑定主包位、未保存商店资料、未改隐私声明、未提审、未发帖、未改后台 | 本轮仅落盘文档 |
 
@@ -205,7 +209,7 @@
 | 3 | 开通广告能力与财务/激励计划 | 开发者中心 app 1187769 广告变现页：完善财务主体信息（收款账户等）、按后台提示完成激励计划签约/确认（可参照已签《TapTap 游戏开发者激励协议》#38389 现金 100%，但 1187769 需单独核对/确认）、确认 H5 小游戏容器/媒体身份（如 `MINI_APP_NOT_ENABLED`/`NON_MAKER_MEDIA` 需平台确认） | **owner 授权开通并签署协议**（涉及财务/收款/合同） | 后台「服务状态/开通准备」截图、协议编号/签署时间/关键条款快照、`ad-config get` 回读 `status=active` 与可用广告位 | 待办（未核对） |
 | 4 | 测试位/正式广告位与条款/未成年人能力确认 | 向 TapTap 提交工单确认：1187769 开发版是否走测试广告库存/测试位、横屏广告位（参照 1065044）可用性与正式广告位是否需单独提审、广告服务/商用声明/数据条款、聚合广告方名单、数据出境、未成年人个性化/品类过滤能力、真机联调方式；**确认前不反复刷正式位**，不宣称正式广告位已过审 | **owner 授权提交工单/对外沟通**；法务主导口径 | 工单编号/提交时间/问题清单/答复截图（`platform-ticket-1187769-2026-12-21.md` + 截图）；广告位状态回执 | 待办（消消星球工单 #132548 仍部分未闭环，沿用其问题清单） |
 | 5 | 平台隐私声明更新 | 将开发者中心 H5 隐私声明由「不处理个人信息（no_processing, audit 39832）」更新为含 TapTap 平台激励视频说明的版本（草稿见 `04-compliance-ads.md` §4.3.5；游戏本体不采集不上传，广告由平台组件处理设备/网络/广告交互数据）；同步确认 AI 声明/适龄 12+ 是否需按后台必填项复核；确保游戏内隐私政策 v1.0、商店页、开发者中心、隐私文档四处一致 | **owner 授权修改并提交隐私声明**；法务复核终稿 | 新声明全文/版本号、提交与审核回执（`review_state`/`effective_state`/`audit_id`）、四处一致性核对记录（`privacy-update-<date>.json` + 截图） | 待办（**未更新前不得提审含广告版本**） |
-| 6 | 上传 v1.1 候选包（新包，不覆盖 908896） | 待 owner 授权且路径 A 进展到可提交阶段（或 B 获明确授权）后，上传 `release/taptap-v1.1/ashen-vow-h5-v1.1.zip` 为新 h5VersionId/package_id；核对 sha256 185,473 B/21 文件/横屏/入口 `ashen-vow/index.html`；上传后回读 908896 未被改动 | **owner 授权上传**（路径 A 默认在 908896 结果后提审；本轮不执行） | 上传任务回执、新 `package_id`/`h5VersionId`、sha256 核对、预检 `violations=[]`、908896 未被改动回读（`upload-v1.1-<date>.json`） | 待办 |
+| 6 | 上传 v1.1 候选包（新包，不覆盖 908896） | 待 owner 授权且路径 A 进展到可提交阶段（或 B 获明确授权）后，上传 `release/taptap-v1.1/ashen-vow-h5-v1.1.zip` 为新 h5VersionId/package_id；核对 sha256 186,987 B/21 文件/横屏/入口 `ashen-vow/index.html`；上传后回读 908896 未被改动 | **owner 授权上传**（路径 A 默认在 908896 结果后提审；本轮不执行） | 上传任务回执、新 `package_id`/`h5VersionId`、sha256 核对、预检 `violations=[]`、908896 未被改动回读（`upload-v1.1-<date>.json`） | 待办（候选包最终版 `e2b17244…5df72`；商店文案/素材/隐私声明更新步骤与回执路径不变） |
 | 7 | 创建 v1.1 新版本并绑定新包 | 新建版本（新 version_id，不复用 1540802），主包位绑定新包，保持横屏、Android+iOS、immediate；确认 `is_releasing=false` | **owner 授权创建版本/绑定主包位** | 版本创建回执、主包位绑定回执、`app list-versions` 回读（`version-bind-v1.1-<date>.json`） | 待办 |
 | 8 | 商店页文案/素材/隐私链接更新 | 按 §2 定稿更新简介、开发者的话、推荐语、卖点、更新日志、隐私说明/链接；用 v1.1 真实候选包重拍 6 张截图与实机录屏并上传（图标/宣传图如无变化可沿用，须保持无文字图形/只留标题 LOGO 口径）；删除「无广告」旧卖点 | **owner 授权保存商店资料/上传素材**；法务复核文案；QA 对照实机核对 | 保存字段回执与回读（revision/version）、素材上传回执（文件名/尺寸/哈希/视频 ID）、新截图/录屏为真实构建证据（`store-copy-v1.1-<date>.json`、`upload-*.json`） | 待办（本轮仅出草稿） |
 | 9 | 预检与提交审核 | 预检 `preaudit_status=passed`、`blockers=[]`；提交 v1.1 新版本审核（新 audit/version），更新日志写明「新增 TapTap 平台激励视频广告」；等待审核结果，不提前宣称通过 | **owner 授权提交审核** | 预检快照、提交回执（audit_id/version_id/时间/状态）、`readiness` 回读（`precheck-v1.1.json`、`submit-review-v1.1.json`） | 待办 |
@@ -285,14 +289,15 @@
 | U3 | **平台隐私声明仍为「不处理个人信息/no_processing」** | `rename-privacy-progress.json`：`audit_id 39832` approved，no_processing；含广告版本必须变更 | 提审前法务终审并按 §3.3 第 5 步提交获批准；四处文本一致后再提审；否则驳回/口径不一致风险 |
 | U4 | **审核中 908896/1540802 被覆盖风险** | 当前 reviewing、无广告包 | §3.2 路径 A 原则：新包新版本；每次回读 908896 原样；不撤回/不改绑除非 owner 明确授权并留回执 |
 | U5 | **真机性能/安全区/多机型未验证** | 性能为 Chrome headless + 软件渲染（`perf-mobile` 29/29，约 60fps 量级，不代表真机）；刘海安全区 `env(safe-area-inset-*)` headless 为 0 | 真机矩阵测试（至少中低端 Android/iOS + PC）；如实标注 headless 口径，不对外宣称真机帧率 |
-| U6 | **真人难度/时长/手感未验证** | 模拟 Bot `deaths=0`、`simTime=26.1s`（倍速）；浏览器脚本通关；真人 30–45 分钟/手感/挫败感无数据；PRD「11 击杀」与 sim `kills=9` 口径差为 BUG-V11-04（P3，不阻塞） | 商店/公告不写通关时长与难度保证；上线后种子玩家/真机反馈再调参；不把模拟结果当真人体验承诺 |
-| U7 | **法务/UED 文档旧占位未同步（BUG-V11-06）** | 法务 §4.4/UED 仍留 2.5s/15s/3s 占位；游戏/候选包实际 3.0s/20s/8000ms 且候选包扫描无旧时长（`07-qa-report.md` §2.2/§4） | 提审前法务/UED 同步终稿（本文按实际实现口径）；商店/公告不引用旧占位 |
+| U6 | **真人难度/时长/手感未验证**（BUG-V11-04 已关闭） | 模拟 Bot `deaths=0`、`simTime=26.1s`（倍速）；浏览器脚本通关（kills=11）；真人 30–45 分钟/手感/挫败感无数据；PRD「11 击杀」口径已由 PM `3e1adbb` 勘误（kills 不作硬性验收数，配置 8、sim 9、浏览器 11 属正常计数），QA 复核关闭 | 商店/公告不写通关时长与难度保证；上线后种子玩家/真机反馈再调参；不把模拟结果当真人体验承诺 |
+| U7 | **BUG-V11-06 文档占位已关闭** | 法务 `04-compliance-ads.md` r2（`52cd6b1`）、`08-compliance-final.md`（`8097f68`，法务正按 d9679ee 新基线更新说明）与 UED `02` r2 已同步 2.0s/3.0s/20s/8000ms/5·2+1·2·1/首启 60s 最严口径等；游戏/候选包无旧时长文案，QA 复核关闭 | 无遗留；提审前以 `04` r2 与法务 `08` 最终更新版为准，商店/公告不引用旧占位 |
 | U8 | **本地埋点统计边缘（OBS-V11-08）** | 死亡面板冷却中→到期变为可用时不补记 eligible offer（祭坛会补记）；无玩法/发奖/合规影响 | 解读漏斗时用 `ad_request`/`ad_click` 交叉核对；如需修在下个版本处理 |
 | U9 | **可选 P1「余火庇护」未实现（BUG-V11-05）** | 仅 config/存档预留 `asylum:false` 字段，无 UI/效果/残留文案；PRD 明示可选不阻塞 | 商店/公告/FAQ 不出现「余火庇护/更容易模式」；是否后续补由 owner 决定 |
-| U10 | **旧测试脚本未迁移（BUG-V11-03）**、**测试环境偶发 headless 自动暂停（OBS-V11-09）** | v1 `run-e2e.js`/旧 `qa-*` 未迁移；`pt-mobile` 曾因 visibilitychange 自动暂停重跑通过 | 非阻塞测试债；以 v1.1 新套件 + QA 独立探针为验收依据（已在 07-qa-report 记录） |
+| U10 | **旧测试脚本未迁移（BUG-V11-03）**、**测试环境偶发 headless 自动暂停（OBS-V11-09，本轮未复现）** | v1 `run-e2e.js`/旧 `qa-*` 未迁移（P2 测试债）；`pt-mobile` 曾因 visibilitychange 自动暂停，d9679ee QA 回归一次通过（60s, exit 0） | 非阻塞测试债；以 v1.1 新套件 + QA 独立探针为验收依据（已在 07-qa-report 记录） |
 | U11 | **收益/留存预期与平台规则变化** | 本地埋点非线上数据；eCPM/填充/收益不可控；平台规则/合作方/数据字段可能变化 | 不承诺收益/留存/时长；平台后台为准；规则变化重新法务评估并更新隐私政策/商店页 |
 | U12 | **名称/商标风险（沿旧档，非本次范围）** | `release/taptap-store/README.md` §6 记载名称/LOGO 未做官方商标核验；同名检索已做过（改名整改） | 非本次改动范围；如后续改名需同步全链路素材/文案/隐私文本并重走审核 |
-| U13 | **截图/视频仍为 v1 无广告商店版** | 新候选包已含 v1.1 真实 UI 但商店素材未重拍/未上传 | v1.1 提审前按 §2.3 用真实候选包重拍；禁止用 Mock/旧画面冒充 v1.1 |
+| U13 | **截图/视频仍为 v1 无广告商店版** | 新候选包（d9679ee）已含 v1.1 真实 UI 但商店素材未重拍/未上传 | v1.1 提审前按 §2.3 用真实候选包重拍；禁止用 Mock/旧画面冒充 v1.1 |
+| U14 | **UED P0/P1 已修复关闭；遗留 P2 非阻塞（OBS-V11-13 / 10-ued-final §6）** | d9679ee 修复摇杆区遮左列战技（BUG-V11-07）、重燃+携带余火死亡面板溢出/免费按钮裁切（BUG-V11-08）、次级触控目标 <44px（BUG-V11-09）、隐私政策按钮状态相反（BUG-V11-10），QA 独立探针 60/60 回归通过；P2-1/2/3/P2-7 部分已修；遗留 P2-4（短屏正文 12.5px/844 两列）、P2-5（同意政策链接折叠线下需滚动）、P2-6（设置→隐私关闭回游戏，可接受）、P2-7 余部旧 CSS、P2-8 9px 标签未目视；≤500 高死亡页隐藏 `.death-foot`，核心披露仍在按钮副文案（O-1） | 非阻塞；真实 WebKit/Android WebView 触摸/安全区/手势与截图目视仍待真机/人工确认（OBS-V11-07）；不因修复改动商店核心卖点文案 |
 
 ### 5.2 不做事项（红线）
 
@@ -309,17 +314,18 @@
 
 ### 6.1 与后续角色/阶段的接口
 
-- **法务**：`04-compliance-ads.md` §4.4/§5.2 中 2.5s/15s/3s 占位需随终稿同步为 3.0s/20s/8000ms（BUG-V11-06）；§4.3.5 平台隐私声明更新草稿与 §4.3 商店口径请按本文 §2 定稿复核；未成年人/数据条款问题沿用/参照消消星球工单口径，未确认不对外承诺。
-- **QA**：本文引用的测试结果全部来自 `tests/qa/v11/*.log` 与 `07-qa-report.md`（f0f87fc 修复回归版）；若源码/候选包再变更，测试结论与候选包哈希 `95825893…6eb3a` 需重跑复验；商店文案上架前由 QA 对照真实候选包核对技能名/解锁/按钮/隐私句。
+- **法务**：`04-compliance-ads.md` r2（`52cd6b1`）与 `08-compliance-final.md`（`8097f68`）已同步终稿数值（2.0s/3.0s/20s/8000ms 等，BUG-V11-06 关闭）；`08-compliance-final.md` 的复核基线说明正由法务按 `d9679ee` / `e2b17244…` 更新，不改变本文按最终候选包核对的广告点位/文案口径；§4.3.5 平台隐私声明更新草稿与 §4.3 商店口径请按本文 §2 定稿复核；未成年人/数据条款问题沿用/参照消消星球工单口径，未确认不对外承诺。
+- **QA**：本文引用的测试结果全部来自 `tests/qa/v11/*.log` 与 `07-qa-report.md`（基线 `d9679ee`，QA 提交 `04286d7`；历史基线见该报告 §8）；若源码/候选包再变更，测试结论与候选包哈希 `e2b17244…5df72` 需重跑复验；商店文案上架前由 QA 对照真实候选包核对技能名/解锁/按钮/隐私句。
 - **H5 研发**：若上线前要加远程降频/隐藏开关、`run_summary`/`skill_cast` 埋点或修 OBS-V11-08，均属新改动，需重新走单测/E2E/商店包重建与 QA 回归；本轮未改代码/候选包。
 - **lead / owner**：按 §3.3 逐项授权；平台侧动作与回执由 lead 归口记录；上线前把 §3.5 回退步骤写入 `release/taptap-v1.1/README.md`；商店素材重拍需美术/研发配合并在 `release/taptap-v1.1/` 产出新素材。
 
 ### 6.2 验收自查（对应 Wave 3 任务卡）
 
 - [x] 最终广告点位/玩家价值/频控与 `config`/实现一致：`revive` 常规（60%+满精力+2.0s 无敌、清弹幕/落火、Boss 保留血量阶段/AI 停 1.5s、不补药露）+ 第 3 次倒下起「余火重燃」（满血满精力+3.0s 无敌+清弹幕/落火/红圈、AI 停 2.0s、清 parryPressure）；`drop_protect`（携带余火>0、全额返还/不产生新堆/旧堆保留/回祭坛满状态/每局≤2）；`altar_blessing`（每周期≤1、伤害+15%/受伤×0.9、持续到休息或放弃回祭坛）；频控 20s/每局5/Boss 2+重燃1/守护2/祝祷1/首启60s；失败不扣次数/资源；无广告可完整通关；与 `06-implementation.md`、`src/config.js`、`07-qa-report.md` 核对一致。
-- [x] 商店页文案定稿（名称余火誓约、类型动作、推荐语候选、简介、开发者的话、更新公告/FAQ 草稿要点）：对齐实机 6 技能名与解锁（含新增成就「五连烈焰」共 10 成就/3 被动）、手游摇杆/键位、5 项爽感机制与难度调整、真实 TapTap 激励视频；删除旧「四式/无广告/首版无广告/Mock/本地测试/零外网」口径；无「10 秒」、无未验证时长/帧率/留存/收益/「必过」、无「余火庇护」；引用真实测试数据均标注日志/本地口径可复核。
+- [x] 商店页文案定稿（名称余火誓约、类型动作、推荐语候选、简介、开发者的话、更新公告/FAQ 草稿要点）：对齐实机 6 技能名与解锁（含新增成就「五连烈焰」共 10 成就/3 被动）、手游摇杆/键位、5 项爽感机制与难度调整、真实 TapTap 激励视频；删除旧「四式/无广告/首版无广告/Mock/本地测试/零外网」口径；无「10 秒」、无未验证时长/帧率/留存/收益/「必过」、无「余火庇护」；引用真实测试数据均标注日志/本地口径可复核；d9679ee UED P0/P1 修复不改变核心卖点（六式战技/摇杆/余火重燃/可选激励视频）与文案主口径。
 - [x] 平台侧开通与上线清单完整（§3）：1187769 广告能力/激励计划/财务、测试/正式广告位、隐私声明由 `no_processing` 更新、新包上传/新版本/提审（不覆盖 908896/1540802）、商店素材重拍、上线后监控与回退预案；每步列 owner 授权点与回执归档路径（`release/taptap-v1.1/receipts/` 规划）；明确本轮全部未执行。
 - [x] 上线后本地埋点观察口径（§4）：按实际实现事件 `rekindle_success`、`altar_blessing_success`/`blessing_success`、`revive_success`（含 `rekindle` 标记）、`ad_offer_show` 原因（`no_consent`/`no_host`/`first_launch_gate`/`cooldown`/`run_limit`/`boss_limit`/`drop_limit`/`blessing_limit` 等）、`ad_fail`/`ad_cancel`、`player_death`、`kill_heal` 等；仅本地、不收集个人信息；不自行估算收益；记录 OBS-V11-08 统计边缘与未实装细化事件。
-- [x] 风险/未验证项与不做事项（§5）：明确真实宿主/真机/平台开通未验证（OBS-V11-07 等）、平台隐私声明未更新、908896 不覆盖、真人难度未验证、法务/UED 占位待同步、余火庇护未实现、旧素材待重拍；不做实物/现金/抽奖、不卖永久数值、不改消消星球已发布内容。
-- [x] 仅修改 `games/ashen-vow/docs/v1.1/09-ops-final.md` 与 `games/ashen-vow/docs/v1.1/05-ops-ads-plan.md`；未改源码/候选包/旧归档/factory/根 README/平台；`05-ops-ads-plan.md` 顶部已注明「Wave3 已按最终实现修订」并同步占位数值（15s→20s、2.5s→3.0s、3s 退避→20s 冷却等）。
+- [x] 风险/未验证项与不做事项（§5）：明确真实宿主/真机/平台开通未验证（OBS-V11-07 等）、平台隐私声明未更新、908896 不覆盖、真人难度未验证、余火庇护未实现、旧素材待重拍、UED 遗留 P2 非阻塞（OBS-V11-13）；明确已关闭项：UED P0/P1（BUG-V11-07~10）、BUG-V11-01/02/04/06；不做实物/现金/抽奖、不卖永久数值、不改消消星球已发布内容。
+- [x] 已按最终候选包同步（Wave3 最终修复）：基线 `d9679ee` / QA `04286d7` / 候选包 186,987 B / SHA-256 `e2b17244…5df72` / unit 190、ad-flows 70、layout 88、perf 29、store-v11 27、old store 19；旧基线（f0f87fc、958258…、185,473 B、188/69/24）仅作历史标注保留；`05-ops-ads-plan.md` 顶部注明「Wave3 已按最终实现修订（含 d9679ee / QA 04286d7 最终修复同步）」。
+- [x] 仅修改 `games/ashen-vow/docs/v1.1/09-ops-final.md` 与 `games/ashen-vow/docs/v1.1/05-ops-ads-plan.md`；未改源码/候选包/旧归档/factory/根 README/平台。
 - [ ] git commit（前缀「运营:」）+ 本地 commit hash 回报（推送按任务卡：凭据失败至少本地 commit）。
