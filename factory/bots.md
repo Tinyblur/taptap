@@ -44,4 +44,4 @@ orca orchestration send --to bot:H5游戏研发 --type handoff \
 - 7 个 Bot 已覆盖产品/UED/美术/研发/QA/法务/运营的完整链路；《余火誓约》v1 的“战斗程序/集成复核”等一次性 worker 只作为启动期历史，不构成常设角色。未来如需独立的“数值/战斗策划”或“发行/投放”长期角色，按 `orca bot create --offer` 由 owner 接受后新增，而不是每次临时开 worker。
 - 所有 7 个 Bot 默认模型统一 **`bitto/deepseek-v4.1-flash-local`**（2026-12-21 按 owner 指示由 `bitto/deepseek-v4.1-flash` 切换并逐个 `orca bot set` 核对成功）。如需要改模型，由 owner 决定并同步更新本表。
 - 2026-12-21 owner 铁律已写入 7 个 Bot 本机 `MEMORY.md`：**永远不做实物奖励/现金红包，仅允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；产品经理与资深游戏运营不得私自制定实物奖励运营策略**；同时记录 git 安全红线（公司电脑严禁提交密钥/凭据）与验收后直接 push `origin/main`。
-- Bot 的 `SOUL.md`/`MEMORY.md` 位于本机 `~/.orca/bots/<home>/`，**不在 git 仓库内、不会自动同步到另一台 Mac**；换机时使用 `factory/bot-memory-sync.py` 与仓库快照 `factory/bot-memory/` 同步（步骤见 `factory/bot-memory/README.md`）：离开当前电脑前 `python3 factory/bot-memory-sync.py export --push`，到另一台电脑 `git pull` 后 `python3 factory/bot-memory-sync.py import`；迁移前扫描不得包含密钥/凭据。
+- Bot 的 `SOUL.md`/`MEMORY.md` 位于本机 `~/.orca/bots/<home>/`，**不在 git 仓库内、不会自动同步到另一台 Mac**；已写入项目级指引 `AGENTS.md`：**每次会话/任务开始先运行 `python3 factory/bot-memory-sync.py auto --pull`**，脚本自动判断方向并同步（in sync / import / export+push / conflict；冲突不覆盖），详见 `factory/bot-memory/README.md`。

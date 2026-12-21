@@ -4,6 +4,7 @@
 
 ## 1. 一次任务怎么走
 
+0. **同步 Bot 记忆（每次任务开始必做）**：在仓库根运行 `python3 factory/bot-memory-sync.py auto --pull`。它会根据上次同步基线与 `factory/bot-memory/` 自动判断 `in sync` / `import` / `export+push`；遇到 `conflict`（exit 2）不得覆盖，报告 owner/lead 决定。详见 `AGENTS.md`、`factory/bot-memory/README.md`。
 1. **定位项目**：读 `factory/projects.md`，确认目标项目目录（`games/<project>/`）与现有状态/负责人；绝不默认仓库根就是某个游戏。
 2. **写任务卡**：按 `factory/handoff-template.md` 写明目标、输入、输出、允许修改文件、接口依赖、验收标准、时间盒；涉及发布/外部写入必须注明 owner 授权与真实回执要求。
 3. **选持久 Bot 派工**：按角色发给 `bot:<角色名>`（`orca orchestration send --to bot:H5游戏研发 --type handoff ...`）。不要为常规任务新建一次性 worker；不要群发交接。
@@ -23,7 +24,7 @@
 ## 3. Bot 记忆与角色维护
 
 - 每个 Bot 的持久身份在 `~/.orca/bots/<home>/{SOUL.md,MEMORY.md}`；SOUL 定义角色与当前工厂使命，MEMORY 按“最新在前”记录事实与决策。备份在 `factory/archive/bots-<date>/`。
-- 注意：Bot 记忆保存在当前电脑本机，**不会随 git 仓库自动同步到另一台 Mac**；已提供 `factory/bot-memory-sync.py` + `factory/bot-memory/` 快照方案（见 `factory/bot-memory/README.md`）：离开当前电脑前 `python3 factory/bot-memory-sync.py export --push`，到另一台电脑 `git pull` 后 `python3 factory/bot-memory-sync.py import`；脚本内置密钥扫描并在覆盖前自动备份；迁移/备份前不得带出密钥与凭据。
+- 注意：Bot 记忆保存在当前电脑本机，**不会随 git 仓库自动同步到另一台 Mac**；已提供 `factory/bot-memory-sync.py` + `factory/bot-memory/` 快照方案（见 `AGENTS.md`、`factory/bot-memory/README.md`）：**每次任务开始运行 `python3 factory/bot-memory-sync.py auto --pull`** 自动判断方向（in sync / import / export+push / conflict）；离开当前电脑前也可显式 `export --push`，到另一台电脑 `git pull` 后 `import`；脚本内置密钥扫描、覆盖前自动备份、冲突保护。
 - 开始新项目时，不重写旧记忆；在 MEMORY 顶部追加一行（日期、项目、关键路径/决策/来源）。需要作废旧事实时用 `orca bot memory forget`。
 - 角色使命已统一扩展为服务整个工厂；如某角色需要新的长期专长（如战斗/数值/投放），由 owner 同意后用 `orca bot create --offer` 新建持久 Bot，并在 `factory/bots.md` 登记。不要重复创建已有角色。
 - 所有 Bot 默认模型保持一致（当前 **`bitto/deepseek-v4.1-flash-local`**，2026-12-21 按 owner 指示统一设置）；owner 改模型时同步 `factory/bots.md`。

@@ -34,7 +34,8 @@
 | 资深游戏运营 | 商店页文案与素材、上线/更新节奏、社区与活动（受 owner 红线约束）、数据复盘 |
 
 - 派工地址：`orca orchestration send --to bot:<角色名>`（例如 `bot:H5游戏研发`）；需要回复用 `--type question`，交接/派工用 `--type handoff`，普通同步可省略。
-- 每个角色开始新项目任务前必须读：根 `FACTORY.md`、`factory/projects.md`、`factory/workflow.md`，以及项目 README/docs 与自己的 MEMORY 最新条目。
+- 每个角色开始新项目任务前必须读：根 `AGENTS.md`、`FACTORY.md`、`factory/projects.md`、`factory/workflow.md`，以及项目 README/docs 与自己的 MEMORY 最新条目。
+- **每次会话/任务开始先同步 Bot 记忆**：在仓库根运行 `python3 factory/bot-memory-sync.py auto --pull`，脚本会自动判断本机 `~/.orca/bots` 与仓库快照 `factory/bot-memory/` 谁更新并自动 import/export+push；若报 conflict（exit 2）不得覆盖，报告 owner/lead 决定。
 - 角色记忆按“最新在前”写入 `MEMORY.md`；项目细节写项目 docs，不把新游戏细节混入旧游戏文档。
 - 模型统一使用 bitto **`deepseek-v4.1-flash-local`**（model id：`bitto/deepseek-v4.1-flash-local`，2026-12-21 按 owner 指示统一设置）；如果某个 Bot 被切换模型，先在 `orca bot list`/`orca bot chats` 中核实再派工，并在 `factory/bots.md` 记录。
 - Bot 记忆存于当前电脑的 `~/.orca/bots/<home>/{SOUL.md,MEMORY.md}`，**不在本 git 仓库内、不会随项目自动同步到另一台 Mac**；跨机使用需按安全方式迁移这些文件（或接入同一 Orca 运行环境），且迁移前必须检查不得包含密钥/凭据。

@@ -1,5 +1,20 @@
 # Bot 持久记忆同步（factory/bot-memory）
 
+## 每次跑之前自动判断（项目级记忆）
+
+项目根 `AGENTS.md`、`FACTORY.md`、`factory/workflow.md` 已写入规则：**每次会话/任务开始先运行**
+
+```bash
+python3 factory/bot-memory-sync.py auto --pull
+```
+
+`auto` 会自动先尝试 `git pull --ff-only`，再比较本机 `~/.orca/bots/`、仓库快照 `factory/bot-memory/` 与该机上次同步基线（`~/.orca/bots/.memory-sync-state.json`）：
+
+- 两边一致 → `AUTO: in sync`，什么都不做；
+- 仓库较新 → 自动 `import`（覆盖前备份到 `~/.orca/bot-memory-backup/<时间>/`）；
+- 本机较新 → 自动 `export` + 密钥扫描 + commit + `push origin/main`（可用 `--no-push` 只导出）；
+- 两边都改同一文件 → 报 `conflict` 并退出码 2，**不会覆盖**，需要人决定以哪边为准（`import --force` 或 `export --force --push`）。
+
 ## 为什么需要它
 
 Orca 的 Bot 身份与记忆保存在**当前电脑本机**：
