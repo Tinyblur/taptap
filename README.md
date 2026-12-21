@@ -94,7 +94,7 @@ node tests/e2e/store-v11-smoke.js                  # v1.1 候选包冒烟（27 c
 5. 一个研发 worker 同时只做一个任务，不群发 handoff；写入前读最新状态，提交后以 `git ls-remote`/回读核实；不覆盖并行 Bot 的改动。
 6. **Git 安全红线（公司电脑）**：不泄露/不提交密钥、token、账号凭据、`.env`、私钥等；commit/push 前必须检查 staged 内容并运行 `python3 factory/check-secrets.py --staged`（全仓 `--all`）；`taptap-cli` 的权限仅用于授权范围内的操作。
 7. **验收完成后直接推送到 `origin/main`**（无需额外请示 owner），但推送前必须完成安全扫描；TapTap 上传/提审/上线/发帖等对外发布仍须 owner 授权。
-8. Bot 的 SOUL/MEMORY 存于本机 `~/.orca/bots/<home>/`，**不在 git 仓库内、不会自动同步到另一台 Mac**；换机需按安全方式迁移或使用同一 Orca 环境。
+8. Bot 的 SOUL/MEMORY 存于本机 `~/.orca/bots/<home>/`，**不在 git 仓库内、不会自动同步到另一台 Mac**；已提供 `python3 factory/bot-memory-sync.py export --push` / `import` 与 `factory/bot-memory/` 仓库快照做安全同步（见 `factory/bot-memory/README.md`）。
 
 ## 当前进行中
 
