@@ -2,10 +2,11 @@
 
 - 出具：法务合规专员
 - 日期：2026-12-21（Asia/Shanghai）
-- 复核基线：**`f0f87fc`**（`研发: 修复 BUG-V11-01 受击无敌与 BUG-V11-02 广告展示重复上报，重建 v1.1 候选包`；父 `7aca27b`）
+- 复核基线（最终）：**`d9679ee`**（`研发: 修复 UED 走查 P0-1/P1-1/P1-2/P1-3 及低风险 P2，重建 v1.1 候选包`；父 `3e1adbb` PM PRD 勘误、`18b3b5f` UED 走查）；最终候选包 **`ashen-vow-h5-v1.1.zip` 186,987 B / SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**；QA 最终回归 **`04286d7`**、UED 复查 **`9b9020c`**（`10-ued-final.md` §6）。
+- 历史复核基线（保留于 §1–§7）：`f0f87fc`（`研发: 修复 BUG-V11-01 受击无敌与 BUG-V11-02 广告展示重复上报，重建 v1.1 候选包`；父 `7aca27b`），当时候选包 185,473 B / SHA-256 `958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`。
 - 复核对象：`games/ashen-vow/` 源码、候选包 `release/taptap-v1.1/ashen-vow/` 与 `ashen-vow-h5-v1.1.zip`、`release/taptap-v1.1/{README.md,build-info.json}`、旧归档 `release/taptap-store/`（只读）
-- 依据：`docs/v1.1/04-compliance-ads.md`（r2，已同步 lead 最终裁定 C1–C14）、`00-lead-plan.md`、`01-prd.md`、`02-ued-mobile-controls.md`、`06-implementation.md`、`07-qa-report.md`、`08` 任务卡（handoff `10-legal-final.md`）
-- 复核方式：只读源码/包体/文档；为不改动仓库证据文件，测试在源码逐文件一致的临时副本 `/tmp/legal-v11-check/ashen-vow` 执行；本机真实命令输出、静态扫描与逐字文本比对见 §7；**未接触真实 TapTap 宿主/真机/广告位/平台后台**。
+- 依据：`docs/v1.1/04-compliance-ads.md`（r2）、`00-lead-plan.md`、`01-prd.md`（3e1adbb）、`02-ued-mobile-controls.md`（r2 / 9b9020c）、`06-implementation.md`、`07-qa-report.md`（04286d7）、`10-ued-final.md`、`08` 任务卡（handoff `10-legal-final.md` 与最终增量复核任务卡）
+- 复核方式：只读源码/包体/文档；为不改动仓库证据文件，测试在源码逐文件一致的临时副本执行（历史基线 `/tmp/legal-v11-check/ashen-vow`；最终基线 `/tmp/legal-v11-check2/ashen-vow`）；本机真实命令输出、静态扫描与逐字文本比对见 §7 与 §8；**未接触真实 TapTap 宿主/真机/广告位/平台后台**。
 - 声明：本报告仅覆盖本轮源码与候选包在本地/fake `window.tap` 口径下的合规复核，**不代替真机联调、平台审核与 owner 授权**；未验证项与平台侧门禁在 §5/§6 如实列明，不写成已完成。
 
 ---
@@ -14,14 +15,16 @@
 
 **最终合规结论：有条件通过内部法务复核。**
 
+> **最终基线更新（d9679ee，增量复核，详见 §8）**：H5 `d9679ee`（UED P0-1/P1-1/P1-2/P1-3 修复）与最终候选包 **`e2b17244…5df72`**（186,987 B）已完成增量复核；广告核心文件（`ads.js`/`config.js`/`storage.js`/`game.js`/`revive-fsm.js`）未改动，隐私政策 v1.0 仍与 `04` §4.2 逐字一致，候选包静态门禁/无 Mock/无后门/无违禁词、旧归档 hash 均未变；QA 最终回归 `04286d7`（unit 190/190、ad-flows 70/70、layout 88/88、store-v11-smoke 27/27、P0/P1=0、BUG-V11-07~10 Closed）与本报告独立复跑一致；**原「有条件通过内部法务复核」结论保持**，最终候选包为 `d9679ee` / `e2b17244…5df72`。平台侧硬门禁 G1–G9 仍全部未执行。
+
 - 基于当前源码与 `release/taptap-v1.1/` 候选包、fake `window.tap` 与静态/文本核验：**未发现 P0/P1 合规阻断项**；`04-compliance-ads.md` §1.2 红线、§3 三入口、§4 文案、§5/§6 门禁的适用项均已落地并通过（详见 §1–§4）。
 - **就代码/候选包合规维度，具备进入「owner 授权后上传/提审」流程的条件**；但**不等于可以直接上传或提审**——提审前必须完成 §5 平台侧硬门禁（owner 授权、app 1187769 广告能力开通、隐私声明由「不处理个人信息」更新并重审、商店文案/素材更新、真机联调等），并处理下列非阻塞观察项与 QA 回归收尾。
 - **未通过项（P0/P1）：0 项。**
 - **非阻塞观察/建议项（P2/P3，不阻断内部法务复核）**：
   1. **O1（P2，建议清理）**：候选包已无 `mock-ad.js`/`MockAdService`/本地测试 UI/`setting-ad-mode`/QA 句柄，但残留**不可达的死字段/死引用** `adSimMode`（`storage.js`、`ui.js`、`game.js`）与 `devMock`/`adModeWrap`（候选包 `ui.js`），无 UI、无行为、无法切换 Mock；建议提审前顺手清干净，避免静态审计误报（详见 §4.1）。
-  2. **O2（已闭环/记录）**：本报告复核基线为 `f0f87fc`；复核期间 QA 回归 commit **`7ad8637`**（`QA: 《余火誓约》v1.1 修复回归（BUG-V11-01/02 关闭）与验收报告更新`）已落盘：`07-qa-report.md` 基线更新为 `f0f87fc`、候选包 hash 更新为 `958258…6eb3a`、单测 188/188、ad-flows 69/69、store-v11-smoke 27/27、BUG-V11-01/02 关闭，与本报告独立复跑结果一致；无遗留。
+  2. **O2（已闭环/记录）**：历史复核基线 `f0f87fc` 的 QA 回归 commit **`7ad8637`** 已落盘（`07-qa-report.md` 基线 f0f87fc、候选包 `958258…6eb3a`、188/188、69/69、BUG-V11-01/02 关闭）；最终基线 `d9679ee` 的 QA 最终回归 **`04286d7`** 亦已落盘（190/190、70/70、layout 88/88、P0/P1=0、BUG-V11-07~10 Closed，详见 §8）；无遗留。
   3. **O3（外部未覆盖，上线硬门禁）**：真实 TapTap 宿主/真机、广告填充/时长/`onClose`/`onError` 形态、宿主权限与广告标识观察、未成年人能力、平台广告能力开通、平台隐私声明变更、广告位审批、提审/上线——均未执行，不得写成已验证（详见 §5）。
-- **候选包核实值**：`ashen-vow-h5-v1.1.zip` **185,473 B**，SHA-256 **`958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`**（与 `build-info.json`/`README.md` 一致；21 文件 / 29 zip 项；`unzip -t` 无错）；旧归档 `ashen-vow-h5-store.zip` SHA-256 仍为 **`95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`**（未变）。
+- **候选包核实值（最终基线 d9679ee）**：`ashen-vow-h5-v1.1.zip` **186,987 B**，SHA-256 **`e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**（与 `build-info.json`/`README.md` 一致；21 文件 / 29 zip 项；`unzip -t` 无错）；旧归档 `ashen-vow-h5-store.zip` SHA-256 仍为 **`95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`**（未变）。历史基线 f0f87fc 候选包为 185,473 B / `958258934d…6eb3a`（保留于 §1–§7）。
 
 ### 0.1 结果统计（逐项明细见 §1–§4）
 
@@ -34,10 +37,13 @@
 | 平台侧上线硬门禁（§5） | — | — | 0（内部代码项） | 外部待办（未执行） |
 
 > 说明：平台侧门禁不参与「内部复核 PASS/FAIL」统计，单列为 §5 外部待办；本轮不执行任何平台写入。
+> 上表为历史基线 f0f87fc（§1–§7）的复核统计；最终基线 d9679ee 的增量复核结论见 §8（原适用项全部保持 PASS，新增 UED 修复合规确认 PASS，P0/P1 FAIL=0）。
 
 ---
 
 ## 1. 对照 `04-compliance-ads.md` §1.2 红线逐项复核
+
+> 历史复核记录说明：本节至 §7 为基线 `f0f87fc` 的复核记录（保留，便于追溯）；最终基线 `d9679ee` 的增量改动与复核结论见 §8。经 `git diff --name-only f0f87fc..d9679ee` 核对，广告核心文件（`src/core/ads.js`、`src/config.js`、`src/core/storage.js`、`src/game/game.js`、`src/core/revive-fsm.js`、`src/core/progression.js`）均未改动。
 
 > 行号以源码/候选包当前基线 `f0f87fc` 为准；候选包与源码逻辑一致（差异仅为构建剔除开发块，见 §4.1 S8 与 §7 E13）。测试证据为本轮在临时副本上的真实运行结果（见 §7）。
 
@@ -204,5 +210,51 @@
 | E15 | `04-compliance-ads.md` 修订检查：`grep -nE "2\.5\|15s\|15 秒\|15–30\|3–8\|建议 3\|不少于 2 秒\|≥2s\|≥15\|3 秒无\|180s"` | 仅命中首行修订说明（旧占位变更记录）与 `rekindleDesc` 最终值「3 秒」；广告占位值已更新为 2.0s/3.0s/20s/8000ms/120000ms/Boss 2+1/首启 60s 合并口径，无旧占位残留 |
 
 > 本报告与 `04-compliance-ads.md` 均为法务文档；未修改源码、候选包、旧归档、平台后台或其他角色文档。真实 TapTap 宿主/真机/平台侧验证与授权留证由 §5 责任方在 owner 授权后执行并回传法务复核。
+
+---
+
+## 8. Wave3 最终修复复核（d9679ee，最终候选包增量）
+
+- **最终基线**：H5 **`d9679ee`**（修复 UED P0-1/P1-1/P1-2/P1-3 及低风险 P2；父 `3e1adbb` PM PRD 勘误、`18b3b5f` UED 走查）；QA 最终回归 **`04286d7`**（`07-qa-report.md` 基线 d9679ee：unit 190/190、ad-flows 70/70、layout-audit 88/88、store-v11-smoke 27/27、P0/P1=0；UED P0-1~P1-3 / BUG-V11-07~10 Closed）；UED 复查 **`9b9020c`**（`10-ued-final.md` §6）；PM `3e1adbb`（BUG-V11-04 关闭）；法务 `04` r2 `52cd6b1`（BUG-V11-06 关闭）。
+- **最终候选包**：`release/taptap-v1.1/ashen-vow-h5-v1.1.zip` **186,987 B**，SHA-256 **`e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**；21 文件 / 29 zip 项；`unzip -t` 无错；`build-info.json`/`README.md` 一致；旧归档 `ashen-vow-h5-store.zip` SHA-256 仍 **`95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`**（`git diff HEAD -- release/taptap-store` 空）。
+- **增量改动范围**（`git show --stat d9679ee` / `git diff --name-only f0f87fc..d9679ee`）：源码仅 `css/style.css`、`index.html`、`src/ui/ui.js`、`src/ui/input.js`、`src/game/player.js`；候选包同步重建（另含构建标记/测试证据）。**未改** `src/core/ads.js`、`src/config.js`、`src/core/storage.js`、`src/game/game.js`、`src/core/revive-fsm.js`、`src/core/progression.js`，故广告适配/发奖/频控/同意/隐私政策正文/解锁隔离的既有合规结论不变（§1–§4）。`index.html` 唯一改动为 `#privacy-policy-body` 初始加 `is-hidden`（配合默认折叠，政策全文 2,134 字符未改）；`player.js` 为未觉醒首点提示（P2-2）；`input.js` 仅 `pointerType==='touch'||'pen'` 才切触屏（P2-3）；`ui.js`/`css` 为 P0-1 摇杆区宽度/层级、P1-1 重燃态死亡面板压缩、P1-2 次级触控目标、P1-3 隐私政策按钮状态、P2 小项。
+
+### 8.1 六项重点确认
+
+| # | 确认项 | 结论 | 证据（本轮真实命令/输出） |
+|---|---|---|---|
+| D1 | 免费「放弃并回祭坛」在 844/667/1280 重燃+携带余火时首屏完整可见（修复前被裁切，修复后更符合「免费路径始终可用」） | **PASS** | `ui.js:1044-1049`（重燃态隐藏并清空 `#death-sub`，不重复「余火不灭」）；`css/style.css:1150-1194`（`@media (max-height:500px)` 压缩死亡面板：padding/标题/stats/banner/按钮间距/副文案/AD 标）；`css:510-515` `.btn-give-up` min-height 44；`index.html:228-234` 免费按钮与说明仍保留；QA 最终回归 `04286d7` / `qa-regress2-probe-ued.log` 60/60：三档重燃+携带 12 余火，面板 `clientHeight==scrollHeight`、`scrollTop=0`，三按钮在视口内不重叠，`give-up` 底部 341/333/551（视口 390/375/720）、高 44/44/50，`#death-sub` 隐藏且「余火不灭」全屏仅 1 次；`layout-audit` 88/88；UED P1-1 / BUG-V11-08 Closed（`10-ued-final.md` §6.2） |
+| D2 | 触控命中扩展/关闭 X 不遮挡、不改变广告入口文案 | **PASS** | `css/style.css:206-217` `.icon-btn::before` 承载视觉、`::after{inset:-5px}` 提供 44×44 透明命中区，不裁剪命中区；`css:414,771,793,1158-1160` 标题次级/暂停/设置按钮 `min-height:44px`；广告按钮/免费按钮布局与 `config.ads` 文案未改（`index.html:210-238` 死亡按钮主/副文案与 `04` §4.4 一致；`player/game` 发奖逻辑未改）；QA 最终回归 `layout-audit` 88/88（HUD/关闭 X 视觉 34×34 且中心与 ±20px 命中、暂停/设置/标题按钮高 ≥44 且在视口内），`ad-flows` 70/70（全部广告/同意/重燃/祝祷断言保留通过） |
+| D3 | 隐私政策按钮「查看/收起」同步、政策全文默认折叠但可展开（仍可访问、与 `04` §4.2 一致） | **PASS** | `ui.js:70` `privacyPolicyExpanded=false`；`ui.js:1682-1696` `_syncPrivacyPolicyUi()` 同步正文 `is-hidden`、`aria-expanded`、按钮文案「查看/收起《隐私政策》全文」；`init`/`populatePrivacy`/`togglePrivacyPolicy` 统一调用；`index.html:337` 政策正文初始 `is-hidden`；本轮 Python 核对仍 **`PRIVACY_TEXT_MATCH=True`（2,134 字符）**、`CAND_PRIVACY_IDENTICAL_SRC=True`、`CAND_POLICY_DEFAULT_COLLAPSED=True`；QA `layout-audit` 88/88 三档：隐私面板与同意弹窗两处按钮 查看(false/隐藏)↔收起(true/可见) 三处同步，`privacy-status` 13px；`04` §4.2 要求「可滚动全文或查看全文折叠/弹层」满足 |
+| D4 | 摇杆区层级/宽度修复不改变广告/同意流程 | **PASS** | `ui.js:823-850` `_layoutJoystickZone()` 仅在 `#touch-controls` 可见且 `#skill-grid` 已布局时写 `--joy-zone-right = min(0.42W, grid.left-16)`，否则 `removeProperty` 回落 CSS 默认公式；`syncChrome()`/`onResize()` + rAF 重算；`css:876,882,988` 战斗按钮/战技 `z-index:26`、摇杆区 `z-index:20`；未改 `ads.js`/`config.js`/`storage.js`/`game.js`/`revive-fsm.js`；QA `layout-audit` 88/88（三档摇杆区右边界 328/239.5/532、按钮中心命中自身、摇杆与按钮零交集），`ad-flows` 70/70（同意弹窗/首启 60s/450ms/三入口/降级/重燃/祝祷/撤回全部保持）；同意弹窗/广告面板无改动 |
+| D5 | 候选包静态门禁/无 Mock/无后门/无违禁词 | **PASS（附 O1 原始观察不变）** | 本轮独立检查：`ls release/.../src/core` 仅 `ads.js/analytics.js/progression.js/revive-fsm.js/storage.js`（无 `mock-ad.js`）；候选包 `index.html` 仅 18 个本地脚本（无 `mock-ad.js`、无外链）；违禁词扫描仅命中 `index.html:358`「无广告」（隐私政策历史版本说明，合规允许）与 `player.js:670` 注释「0.10s」（非广告文案）；候选包 Mock 扫描仅命中 `ads.js:306` 注释「严禁回退 Mock」、`ui.js:1558-1559` `devMock=false`/`adModeWrap`（不可达）；**O1 死字段残留不变**（`adSimMode` 于候选包 `storage.js`/`ui.js`/`game.js`，无 UI/无行为，建议提审前清理，不阻断）；QA `qa-regress2-scan.log`：dev/candidate timing scan `NO_MATCH`、candidate forbidden scan 仅法务历史句、main.js 调试句柄 `NO_MATCH`、`build-info` 一致、旧归档/构建保护通过；QA `store-v11-smoke` 27/27 + 本轮独立复跑 `store-v11-smoke` **27/27**（候选包无 tap 入口隐藏/0 请求/可玩；fake tap `create({})` 无 adUnitId、isEnded=false 不发奖、isEnded=true 复活成功） |
+| D6 | 旧归档 SHA-256 未变 | **PASS** | 本轮 `sha256sum release/taptap-store/ashen-vow-h5-store.zip` → `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`；`git diff --stat HEAD -- release/taptap-store` 空；`build-info.json` `oldArchive.unchanged=true` |
+
+### 8.2 本轮证据（真实命令/输出）
+
+| # | 检查 | 真实结果 |
+|---|---|---|
+| F1 | `git log --oneline -8` | 最终基线 `d9679ee`；其后 `9b9020c UED`、`04286d7 QA`；法务历史提交 `52cd6b1`/`8097f68`；上游 `3e1adbb PM`、`18b3b5f UED` |
+| F2 | `sha256sum release/taptap-v1.1/ashen-vow-h5-v1.1.zip release/taptap-store/ashen-vow-h5-store.zip` | 新包 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`；旧包 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962` |
+| F3 | `unzip -t release/taptap-v1.1/ashen-vow-h5-v1.1.zip`（临时副本，独立执行） | `No errors detected in compressed data`；`build-info.json`：186,987 B / `e2b17244…5df72` / 21 文件 / 排除 `src/core/mock-ad.js` |
+| F4 | `git diff --name-only f0f87fc..d9679ee`（源码范围） | 仅 `css/style.css`、`index.html`、`src/game/player.js`、`src/ui/input.js`、`src/ui/ui.js`；**无** `ads.js`/`config.js`/`storage.js`/`game.js`/`revive-fsm.js`/`progression.js` |
+| F5 | `git diff f0f87fc..d9679ee -- ...index.html` | 唯一改动：`#privacy-policy-body` 加 `is-hidden`（默认折叠）；政策正文文本未改 |
+| F6 | `node --test tests/unit/*.test.js`（d9679ee 临时副本，独立执行） | exit 0；`tests 190 / pass 190 / fail 0`（1.23s） |
+| F7 | `node tests/e2e/store-v11-smoke.js`（d9679ee 候选包临时副本，独立执行） | exit 0；`pass=27 fail=0`（无 tap 隐藏/0 请求/可玩；fake tap `create({})` 无 adUnitId；isEnded=false 不发奖；isEnded=true 复活成功） |
+| F8 | 隐私政策逐字比对（Python，d9679ee `index.html` vs `04` §4.2） | `PRIVACY_TEXT_MATCH=True`（均 2,134 字符）；`CAND_PRIVACY_IDENTICAL_SRC=True`；`CAND_POLICY_DEFAULT_COLLAPSED=True` |
+| F9 | 候选包静态扫描（本轮） | 文件 21 个、无 `mock-ad.js`；18 个本地脚本无外链；违禁词仅 `index.html:358` 历史版本说明与 `player.js:670`「0.10s」注释；Mock 扫描仅 `ads.js:306` 注释、`ui.js:1558-1559` 不可达死引用；**O1 死字段残留不变** |
+| F10 | QA 最终回归 `04286d7` 报告与日志（`qa-regress2-*.log`） | `07-qa-report.md`：基线 d9679ee、P0/P1=0、unit 190/190、ad-flows 70/70、layout 88/88、store-v11 27/27、旧 store 19/19、UED 专项探针 60/60；BUG-V11-07~10 Closed；BUG-V11-01/02/04/06 保持 Closed；外部 OBS-V11-07 仍未覆盖 |
+
+### 8.3 观察与平台门禁（不变）
+
+1. **O1（P2，建议清理，不阻断）**：候选包仍残留不可达的 `adSimMode` 死字段/死引用（`storage.js`/`ui.js`/`game.js`）与 `devMock`/`adModeWrap`（候选包 `ui.js`）；无 UI、无行为、无法切换 Mock；建议提审前清理，并可在构建静态门禁加 `adSimMode` 检查。
+2. **O-1（UED 观察，P3，不阻断）**：`@media (max-height:500px)` 下 `.death-foot` 被隐藏（`css/style.css:1191`）；按钮副文案仍含「完整观看后发放奖励/广告时长以平台为准」与奖励说明，免费「放弃并回祭坛」按钮主文案可见且首屏完整可点，核心披露未丢；仅「不看广告不会受到额外惩罚/次数上限」等 footer 文字在 ≤500 高首屏不显示（次数上限在统计与禁用原因中仍可见）。建议后续可压缩为一行保留；不构成平台/法律硬门禁，不影响本轮结论。
+3. **O3（外部未覆盖，上线硬门禁，仍未执行）**：§5 G1–G9 全部未执行、未核实——未上传 TapTap、未提交审核、未改平台后台/隐私声明；app 1187769 广告能力开通状态未查询；真实 TapTap 宿主/真机、广告填充/时长/`onClose`/`onError` 形态、宿主权限与广告标识观察、未成年人能力、商店文案/素材/隐私链接更新、owner 授权均待办。**未闭环前不得上传/提审/对外宣称已接入真实广告或已上线。**
+
+### 8.4 最终结论（更新）
+
+> **《余火誓约》v1.1 最终基线 `d9679ee` 与最终候选包 `release/taptap-v1.1/ashen-vow-h5-v1.1.zip`（186,987 B / SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`）通过增量合规复核；UED P0/P1 修复未引入合规问题，原「有条件通过内部法务复核」结论保持；未发现新 P0/P1 合规阻断项。**
+>
+> 就代码/候选包 + fake `window.tap` 维度：**具备进入「owner 授权后上传/提审」流程的条件**；该结论不代替 §5 G1–G9 平台侧硬门禁（owner 授权、广告能力开通、隐私声明由「不处理个人信息」更新并重审、广告位审批、商店文案/素材更新、真机联调、未成年人能力确认）。G1–G9 未闭环并留真实回执前，**不得上传、不得提审、不得对外宣称已接入真实广告或已上线**。建议提审前顺手清理 O1（P2 死字段残留）；O-1 为可选优化。
 
 *（报告结束）*
