@@ -4,7 +4,7 @@
 - 日期：2026-12-21
 - 状态：**Wave 0 技术准备方案（只读代码、只写本文件；未改任何源码/测试/构建脚本）**
 - 依据：`docs/v1.1/00-lead-plan.md` + 对 `games/ashen-vow/` 当前 `main`（`9c49b8c`）源码/测试/构建脚本的实读；TapTap 激励视频实现参照 `games/xiaoxiaoxingqiu/src/js/ads.js`（已上线验证版）。
-- 重要说明：Wave1 的 `01-prd.md / 02-ued-mobile-controls.md / 03-art-vfx.md / 04-compliance-ads.md / 05-ops-ads-plan.md` 在本方案落盘时尚未产出。本文所有具体数值（血量、冷却、次数、坐标、色值、文案）均为**建议默认 / 占位**，实现时以 Wave1 文档为准；每个可能冲突点集中列在 §6，实现前先逐条对齐，不擅自定稿对外数值与文案。
+- 重要说明：本方案初稿落盘时 Wave1 文档尚未产出；随后 `01-prd.md`、`03-art-vfx.md`、`04-compliance-ads.md`、`05-ops-ads-plan.md` 已落盘（`02-ued-mobile-controls.md` 仍在产出）。前文 §1–§7 中的数值/字段/文案均为**方案占位**；**实现时以 Wave1 文档为准，§8 已把已落盘文档的定稿差异与冲突集中列出并覆盖前文占位**（尤其是 PRD 的字段名/公式/频控与法务的同意键/首启口径）。每个可能冲突点集中在 §6 与 §8.5，实现前先逐条对齐，不擅自定稿对外数值与文案。
 
 ---
 
@@ -819,3 +819,80 @@ UI 检查 consent==='granted' && 宿主能力（实时 window.tap）&& getAdStat
 ---
 
 *本文件为 Wave 0 技术准备产出，仅用于指导 Wave 2 实现；所有未验证项（真实 TapTap 宿主/真机/平台开通）已在 §4.3–4.4 如实标注，不以本机 Mock/fake 结果冒充真实广告验证。*
+
+---
+
+## 8. Wave1 文档落盘后的对齐注记（PRD / 美术 / 法务 / 运营；覆盖前文占位）
+
+> 本节写于初稿之后（同日），用于把已落盘的 Wave1 文档定稿回填到方案中。**与 §0–§7 占位冲突处，以本节与 Wave1 文档原文为准**；前文保留作设计推演、备选方案与测试影响分析。`02-ued-mobile-controls.md` 尚未落盘，其相关占位（DOM id/坐标/尺寸/隐藏禁用呈现）仍待回填（见 §8.5 C7）。
+
+### 8.1 `01-prd.md` 定稿要点（覆盖前文占位）
+
+| 主题 | 前文占位 | PRD 定稿（实现按此） |
+|---|---|---|
+| 玩家基础数值 | 建议默认 | `maxHp 120`、`maxStamina 110`、`staminaRegen 28`、`staminaRegenDelay 0.45`、`speed 104`、`flasks 4`、`flaskHeal 50`、`flaskUseTime 0.45`、`flaskMoveFactor 0.55`、`hurtInvuln 0.60`、`hitstun 0.20`、`knockback 13`、`parryWindow 0.20`、`blockDamageMul 0.15`、`blockStaminaMul 0.75`、`guardBreakStun 0.50`、`reviveInvuln 2.0`、`attackBuffer 0.25`、`crit {chance:0.18, multiplier:1.65}`；`dodge {cost:14, speed:244, duration:0.30, iframeStart:0.02, iframeEnd:0.24, cooldown:0.08, perfectRefund:8, perfectBuff:0.35, perfectBuffDuration:1.8}`；`combo.window 3.0` |
+| 击杀回复 | `killHeal` 建议结构 | 改为 `player.onKill = { normal:{hpPct:0.05,stamina:8}, elite:{hpPct:0.12,stamina:15}, boss:{hpPct:0.20,stamina:25} }`；血量回复 `Math.ceil(maxHp * hpPct)` 最小 1、经 `Player.heal(amount)` 夹取；精力上限夹取；不补药瓶/无护盾；每次击杀 1 次；燃烧/反伤击杀照常触发（§3.1） |
+| 连击增伤 | `combo.tiers` 建议值 | 3 / 5 / 10 连 → **+8% / +15% / +25%**（≥10 封顶）；每次对敌伤害实例 +1（普攻/重击/技能每段每目标/反射火弹），受击**不清零**；伤害公式统一按 PRD §3.2（`tempBonus` 加算：反击窗口 0.50 + 完美闪避 0.35 + 余温反击 0.15 + 祭坛祝祷 0.15；`breakMul 1.35`；灼烧不吃连击/破防/暴击） |
+| 破防/处决 | `execute` 建议结构 | `player.execute = { breakDamageMul:1.35, executeHpPct:0.15, executeNonBossOnly:true, executeHitstopMs:140, executeShake:0.9, executeSlowmo:0.12 }`；敌人处于破防态（`poisebreak`）时玩家直接伤害 ×1.35（含 Boss）；**非 Boss** 处于破防且 `hp/maxHp <= 0.15` 时下一次直接命中**直接击杀**（不看原始伤害、无视暴击、显示剩余生命并标注「处决」），Boss 不可处决；处决照常余火入账/击杀回复/连击 +1（§3.3） |
+| 余火余温 | 仅减伤建议 | `player.emberWarmth = { duration:2.5, damageTakenMul:0.8, counterDamageMul:0.15 }`；受实际伤害（含 `guardBroken`/格挡削血，未死亡）触发 2.5s：后续伤害 ×0.8，下一次直接命中 ×1.15 并消耗（减伤保留）；不叠加、刷新计时；死亡/休息/回祭坛/新周目清除；当次受击不享受减伤（§3.4） |
+| 6 技能配置 | 草案 | 按 PRD §2.1 定稿：`skillOrder = ['ember_slash','flame_whirl','fire_lance','shadow_raid','skyfall','finale']`；`ember_slash` 伤害 32 / 精力 18 / 冷却 5 / 范围 96 / `healStamina:6` / iframe 0.28；`flame_whirl` 2 段×20 / 精力 24 / 冷却 7 / `radius:74` / `shape:'aoe'` / iframe 0.32 / `hitInterval:0.18` / `firstHitAt:0.08` / 时长 `(hits-1)*hitInterval+0.10+recover` / 施放中不位移 / 解锁 `achievement:first_blood`；`fire_lance` 44 + 灼烧 / 精力 30 / 冷却 8 / `range:180, width:26, shape:'line'` / iframe 0.26 / `hitAt:0.10` / 时长 `0.14+recover` / 解锁 `achievement:combo_5` / `burn {tickInterval:0.5, tickDamage:3, duration:3, 不叠加重置}`；`shadow_raid` 3×14 / 精力 17 / 冷却 4.5 / 范围 108 / 突进 70 / iframe 0.42 / 末段慢动作 0.20；`skyfall` 56 / 精力 36 / 冷却 11 / 半径 88 / iframe 0.55；`finale` 4×21+54 / 精力 48 / 冷却 15 / 终段半径 102 / iframe 0.68 / 慢动作 0.26 |
+| 技能命中判定 | 前文 `front` 复用 | **`fire_lance` 必须新增 `shape:'line'`**：敌人 hitbox 与从 `player.x` 沿 `facing` 延伸 `range=180`、半宽 `width/2=13` 的矩形相交即命中，不因首个敌人中断；穿透多目标逐一结算；`burn` 每 0.5s 扣 3（优先结算）不叠加可刷新；灼烧击杀照常入账与回复（PRD §2.1） |
+| 解锁判定 | 新增 `metric` type | **无需新增 unlock type**：`flame_whirl` 走 `achievement:first_blood`，`fire_lance` 走新成就 `combo_5`（`{metric:'maxCombo', target:5, icon:'焰'}`）；`refreshUnlocks` 已有「先成就后技能」顺序，首次击杀/5 连同帧解锁；旧存档按已有 `kills/maxCombo` 下次刷新自动补发，旧 `unlockedSkills` 保留 |
+| 成就/被动/淬火 | 未量化 | 成就 9→**10**（新增 `combo_5`「五连烈焰」）；`ember_heart` maxHp **+24**（120→144）；`counter_ember` 弹反回血 **8**（精力 10 不变）；`read_eye` 弹反窗口 +25%（0.20→0.25）、完美闪避额外返还 6（基础 8+6=**14**）；`upgrade` 每级 **+10 血 / +5% 伤害**（费用/等级/成就不变） |
+| 死亡/重燃 | 建议 60%/2s、重燃 2.5s、`runDeaths` | 统计字段名 **`ads.deathsThisJourney`**（每次死亡 +1，仅新游戏 `beginJourney('new')`/新周目 `startNgPlus` 清零，死亡即 `saveProgress` 防刷新绕过）；`deathsThisJourney >= 3` 起每次复活升级为余火重燃：**回满 100% `maxHp` + 满精力 + 3.0s 无敌**；常规复活：`Math.ceil(maxHp*60%)` + 满精力 + 2.0s 无敌；两者均清敌方弹幕/落火/延迟伤害队列（`clearEnemyHazards`）、Boss 保留当前血量/阶段且 AI 停手（常规 1.5s / 重燃 2.0s 并清 `parryPressure`）、已击败小怪不重生、存活敌人重置警戒（1.5s/2.0s）、技能冷却清零、不补药瓶、余火堆回滚；重燃追加清屏火环演出 |
+| 余火堆 | 旧堆覆盖 | `handlePlayerDeath`：本次未用 `drop_protect` 时新堆金额 = 携带余火 + 旧堆余火（位置=新死亡处）；携带 0 则旧堆原地保留；`world.corpseRadius: 46`；`drop_protect` 不合并：返还携带余火、旧堆保持原样、回祭坛满状态/Boss 重置 |
+| 广告配置 | 前文建议结构/名称 | 按 PRD §5.4：`ads.cooldownMs 20000`、`firstLaunchDelayMs 60000`、`loadTimeoutMs 8000`、`armDelayMs 450`、`limits {perRun:5, perBoss:2, perCheckpoint:0(不限), perRunDropProtect:2, perCycleBlessing:1}`、`revive {hpRatio:0.6, invulnMs:2000, bossIdleMs:1500}`、`rekindle {afterDeaths:3, hpRatio:1.0, invulnMs:3000, bossIdleMs:2000, perBossExtra:1}`、`altarBlessing {damageMul:0.15, damageTakenMul:0.9, duration:'checkpointCycle'}`、`labels` 含 `noHost/cooldown/runLimit/bossLimit/dropLimit/blessingUsed` 等 |
+| 广告持久化字段 | `runDeaths/bossRevives/blessingCycleId/...` | **按 PRD §5.1.11 命名**：`lastRequestAt`、`runRevives`、`bossReviveUsed`、`bossRekindleUsed`、`runDropProtects`、`checkpointBlessingUsed`、`deathsThisJourney`（可加 `bossFightId`； blessing 增益状态持久化）；重置点：新旅程清 `runRevives/runDropProtects/deathsThisJourney/checkpointBlessingUsed`（`lastRequestAt` 永不主动清零）；进入新 Boss 战/休息清 `bossReviveUsed/bossRekindleUsed`；`checkpointBlessingUsed` 仅休息/新旅程清零；`blessing` 在休息/give_up/新旅程清除、广告复活保留、刷新保留 |
+| 广告权威判定 | 前文简化顺序 | 按 PRD §5.3：`revive` 顺序 consent→宿主/服务→首启 60s→重燃额外名额/Boss 名额→`runRevives<5`→Boss 常规 2 次（满且 `deathsThisJourney>=3 && bossRekindleUsed<perBossExtra` 放行重燃）→冷却 20s；Boss 战最多 3 次成功复活（2 常规+1 重燃）；`drop_protect`：carriedSouls>0、`runDropProtects<2`、冷却；`altar_blessing`：祭坛面板、`checkpointBlessingUsed<1`、冷却；`AdPolicy.canRequest(placement, adState, ctx)` 的 ctx 需覆盖 `{now, bossActive, carriedSouls, consent, hostAvailable, sessionUptimeMs/firstLaunchAt, deathsThisJourney, atAltarPanel, blessingActive}`（命名可调语义不可缺） |
+| 广告加载超时 | 前文 3s（沿用消消星球） | PRD 定 `loadTimeoutMs: 8000`（覆盖 create/load/show 启动阶段）；保留 120s 关闭兜底；真机联调再评估（见 §8.5 C4） |
+| 祭坛祝祷 | 仅增伤 +15% | 伤害 +15%（计入 `tempBonus` 加算）+ 受到伤害 ×0.9（-10%），持续到下次休息或死亡后放弃回祭坛；广告复活保留、刷新按存档保留；不影响永久属性/不补药瓶；`stats.adAltarBlessings+1`；不占 revive/drop 次数 |
+| 解锁审计 | 保持不变 | `progression.js` 不读 `ads/consent`；新增单测把 ads 各字段设任意值验证解锁结果只取决于游戏内进度 |
+| 验收/模拟目标 | 死亡 0–2、6 技能 | 无广告通关：人类 30–45 分钟、死亡 0–2；`sim-playthrough.js`：`victory=true`、**死亡 ≤2**、**11 击杀**、6 技能全解锁、`adRevives=0`；Boss 尝试 ≤4 次；单次无伤战斗 ≤35s；Boss 二阶段必须触发 |
+| 可选 P1 | 未列 | `player.asylum = {enabledByDefault:false, damageTakenMul:0.75, staminaCostMul:0.85}`（`settings.asylum`）；工期允许再做、不阻塞验收；若做需按 PRD §3.6 验收 |
+
+### 8.2 `03-art-vfx.md` 对齐
+
+- **FX 接口命名以美术 §3.2 为准**（前文 §1.10 的方法名为占位）：新增 `spawnWheel(x,y,opts)`（火轮：外环 R56 整圆 4 层 + 内环 R34 反向 + 4 轮辐旋转；2 段错峰 0/0.18s）、`spawnBeam(x,y,len,dir,opts)`（贯日炎枪：长 180/宽 26 三层平行光束+枪尖+流动高光，新 `beams` 数组上限 16）、`spawnScorch` 扩展 `ringOnly`（环形焦痕）/`style:'shadow'`（紫黑影痕）、`spawnScorchLine`（细长金橙直线焦痕）、`spawnPulse/spawnBurstLines`（星爆/放射线）、`spawnRebirthNova(x,y,opts)`（余火重燃清屏：3 大地环+全圆环+3 火柱+爆发粒子）、`spawnBreakBurst/spawnExecute/spawnParryFlash/spawnCritBurst`、`spawnWarmthAura`；普攻预设新增 `light1/light2`（保留旧 `light/light3/skill_*` 默认值不动，避免破坏现有 `fx.test.js` 精确断言；若改 `light3` 需同步更新测试）；`fire_lance` 直线视觉严格长 180/宽 26；音效新增 `skill_whirl/skill_lance/meteor_fall/finale_hit/finale_burst`（另按美术 §3.6 参数实现）。
+- **粒子预算与 LOD 按美术 §3.3–§4.3**：`maxParticles=480`（默认保持）；单次技能峰值预算：余烬斩 ≤34 / 炽焰回旋 ≤56 / 贯日炎枪 ≤44（多目标每多 1 个 +18，封顶 ≤80）/ 影袭 ≤30 / 天陨 ≤120 / 终式 ≤200（分 5 段，单帧新增 ≤85）；Boss 转场 ≤120、Boss 击杀 ≤220（分 3 拍单帧 ≤140）；余火重燃峰值 ≤212（单帧新增 ≤140）；`beams ≤16`、其余数组保持现有限额；新增 `fx.quality`（1.0/0.65/0.4）与 `fx.setQuality/getCounts`，按帧时间滑动窗口触发降级（档 A：粒子×0.65/max 320、层数≤3、残影≤12、重燃省聚火与弹幕火环；档 B：×0.4/max 200、残影≤8、无烟尘碎屑、重燃只保留 2 层大环+1 火柱+48 粒子），不降级 gameplay 数值/顿帧/慢动作/无敌帧/文字；`prefers-reduced-motion` 仅关缩放脉冲与闪屏强度。
+- 世界层仍在 480–600×270 低分辨率离屏画布绘制，`844×390 dpr2` 与 `1280×720` 特效预算相同，但 perf 必须两视口都验。
+- 死亡面板/重燃标识/广告标签/焚香祝祷/6 技能按钮视觉按美术 §5 实现（颜色 token 见 §0.1/§3.1；`flame_whirl` `#ff5a3c`、`fire_lance` `#fff0b3`）。
+
+### 8.3 `04-compliance-ads.md` 对齐
+
+- **同意存储键**：以独立 key **`ashen_vow_consent_v1`**（值仅 `granted` / `declined`，未决定不写入）为权威读取来源，可同步镜像进 `ashen_vow_save_v1.consent`；当前代码只在 `save.consent` 存同意，**需新增独立 key 读写与迁移兼容**（旧档缺省按未同意处理，下次启动重弹同意弹窗；见 §8.5 C6）。
+- **同意弹窗**按法务 §4.1 逐字落地：两按钮等权、无预勾选/默认聚焦/默认同意；主按钮「同意并开启激励视频」、次按钮「仅游玩（不启用广告）」、附《隐私政策》全文链接/查看；拒绝后轻提示与「撤回广告同意」入口（隐私面板实时生效、释放实例、可重新开启）。
+- **隐私与广告面板全文**用法务 §4.2《隐私政策 v1.0》全文（建议 `src/core/privacy-text.js` 单一来源，开发/商店构建共用；开发构建可角标「开发构建」但不得出现「本地测试广告占位/无广告/没有任何网络上传/纯前端单机原型」等冲突表述）；删除 `index.html`/`ui.js`/`config.credits` 中旧 Mock/无广告文案；**商店构建必须整段移除 `setting-ad-mode` 行（不是仅 CSS 隐藏）并校验不存在**（法务 §5.1/E 项）。
+- **首启 60s**：法务 F6 要求持久化 `firstLaunchAt`，且「升级后首次启动同样适用」；未同意/拒绝/撤回/无宿主/首启 60s 内 0 创建/0 load/0 show/0 入口渲染；60s 内不显示倒计时催促。与 PRD §5.1.8 的「按会话计算」存在口径差异，见 §8.5 C1。
+- **超时**：法务建议 3–8 秒无回调降级，PRD 定 `loadTimeoutMs: 8000`；按 8000 实现并配置化。
+- **发奖/错误码**：`onClose` 严格 `res && res.isEnded === true`；错误码 `Number(err.errCode ?? err.errno)` 归一；`onError`/load/show 失败/超时/中途关闭/重复回调均失败/取消且幂等；撤回同意立即释放实例并停后续请求。
+- **死亡/祭坛文案**按法务 §4.4 落地，但**数值必须与 config 同步**：法务 §4.4 重燃文案写「2.5 秒无敌」、footer 写「间隔不少于 15 秒」，而 PRD 定稿为 3.0s/20s（法务亦声明「以 PM 最终数值为准并同步改文案」）；实现按 PRD 数值并把文案改到一致后再交 QA（见 §8.5 C2/C3）。
+- **商店发布门禁**：按法务 §5.1（移除 Mock/测试开关/旧 `tt` 适配；`ashen_vow_consent_v1` 键；首启 60s；商店包静态检查）与 §7 QA checklist A–F 验收；平台侧动作（app 1187769 广告能力开通、隐私声明更新、提审）由 owner 授权，不在本轮执行。
+- 埋点/存储仅 `localStorage`（`ashen_vow_save_v1` / `ashen_vow_consent_v1` / `ashen_vow_analytics_v1` 及首启/广告计数），游戏本体 0 新增网络请求，广告请求仅由 `window.tap` 宿主组件在同意+主动点击后发起。
+
+### 8.4 `05-ops-ads-plan.md` 对齐
+
+- 运营文档只产出商店页文案/截图视频重拍建议/公告草稿/平台侧开通清单；**本轮不改已发布内容、不改 TapTap 后台、不覆盖审核中版本 908896、不上传/不提审/不发帖**；平台开通与财务/隐私声明更新为 owner 授权动作（见运营 §3）。
+- 研发侧只需保证：广告三 点位与频控/文案与运营方案一致（`config.ads` 为唯一源），本地埋点事件含 `rekindle_success`、`altar_blessing_success` 等（运营 §5.2），不新增网络请求/个人信息采集。
+
+### 8.5 与 Wave1 文档的冲突 / 需 lead 裁定（新增，实现前确认）
+
+| # | 冲突/缺口 | 现状与影响 | 建议处理 |
+|---|---|---|---|
+| C1 | **首启 60s 口径**：PRD §5.1.8「按会话从本次应用启动起算，刷新即新会话重新计 60s」 vs 法务 F6/C8「持久化 `firstLaunchAt`，升级后首次启动同样适用，60s 内不可用」 | 差异仅在首 60s 内刷新/杀进程重开；若按会话，刷新可重置静默；若按持久化，仅首次安装/升级后首次启动有 60s 静默 | 建议按**法务更严口径**：持久化 `ads.firstLaunchAt`（缺失时首次启动写 now 并静默 60s），满足「首次启动起 60s」且升级用户同样适用；请 lead/PM/法务确认；实现用可注入时钟便于测试 |
+| C2 | **重燃无敌时长**：Lead 计划 ≥2.5s、PRD/美术 3.0s、法务 §4.4 文案 2.5s | 数值与文案不一致易被 QA 判缺陷 | 按 PRD 3.0s 实现，并请法务把 §4.4 文案改为 3.0 秒（法务已声明以 PM/config 为准并同步文案） |
+| C3 | **广告冷却**：PRD 20s、法务建议默认 15s（15–30s 区间） | 文案 footer/`cooldown` 提示需与 config 一致 | 按 PRD 20s 实现；法务 footer 中「15 秒」文案同步为 20 秒（或由 config 动态生成 footer） |
+| C4 | **加载超时**：PRD `loadTimeoutMs: 8000`、消消星球验证版 3s、法务 3–8s | 超时过长会延长等待，过短可能误判慢网 | 按 PRD 8000ms 配置化实现，保留 120s close 兜底；真机联调后再评估是否调短 |
+| C5 | **上限/冷却/无宿主 UI**：PRD §5.3 给出 runLimit/bossLimit/dropLimit/blessingUsed 原因提示，法务 C3 要求达到上限按钮**禁用并显示正确原因**；首启 60s 与未同意/无宿主为隐藏/禁用并说明 | 前文 §1.12 曾建议「次数用尽隐藏」，与 PRD/法务不一致 | 改为：首启 60s 隐藏入口+无文案；未同意/无宿主隐藏或禁用并说明（按 UED 定）；冷却与次数上限**按钮置灰+原因文案**（`labels`/PRD §5.3）；具体呈现等 `02-ued` 落盘对齐 |
+| C6 | **同意存储键**：法务要求独立 `ashen_vow_consent_v1` 为权威（缺省按未同意，旧档不自动同意）；现码仅 `save.consent`（`ashen_vow_save_v1` 内） | 不实现独立键则不符合法务 A2/A3；直接以 `save.consent` 迁移会把旧档当已同意 | 新增 `ashen_vow_consent_v1` 读写：读取以该键为准，缺失视为未同意（重弹弹窗）；写入时同步 `save.consent`；测试覆盖旧档升级/隐私模式/localStorage 异常；`save.consent` 仅作镜像兼容 |
+| C7 | **UED 文档未落盘**：`02-ued-mobile-controls.md` 缺失 | 摇杆浮动/固定、DOM id、三档坐标、6 技能布局、触控目标尺寸、隐藏/禁用呈现、按钮分组与文案位置均未定稿 | 实现前先读 UED 文档并回填本方案 §1.4–1.6 的 id/坐标/尺寸/选择器；先按本文占位结构开发骨架，UED 到手后一次调整 CSS 布局与 E2E 选择器；跟进 lead 获取 UED 落盘通知 |
+| C8 | **字段/公式命名**：前文 `killHeal/execute/emberWarmth` 占位 vs PRD `player.onKill / player.execute / player.emberWarmth` 及伤害公式 §3.2 | 单测/配置命名不一致 | 以 PRD 字段名与公式为准（§8.1）；测试按 PRD §3/§6 数值断言 |
+| C9 | **解锁 type**：前文新增 `metric` vs PRD「无需新增 unlock type，走 achievement（first_blood/combo_5）」 | 虽可兼容，但 PRD 明确不改 `conditionMet` | 按 PRD：不加 `metric` type，新增成就 `combo_5`，`flame_whirl/fire_lance` 走 `achievement`；测试断言首次击杀同帧解锁 `flame_whirl`、5 连解锁 `fire_lance`、旧档补发 |
+| C10 | **`fire_lance` 判定**：前文复用 `front` vs PRD 新增 `shape:'line'`（矩形 180×26 与 hitbox 相交） | 复用 front 无法正确表达宽度/矩形判定与契约 | 实现 `resolvePlayerMelee` 的 `line` 分支并单测：多目标穿透、不因首目标中断、灼烧 tick 不吃连击/破防/暴击、不叠加重置、灼烧击杀入账与回复 |
+| C11 | **Mock 拆分与单测 require**：前文建议拆 `mock-ad.js` vs 现有 `ads.test.js` 直接 require `ads.js` | 拆分后现有用例会找不到 `AV.MockAdService` | 同步改单测 require（加载 `ads.js` 后再加载 `mock-ad.js`），或测试显式注入；商店构建排除并断言 0 Mock 命中 |
+| C12 | **Boss AI 双源参数**：PRD 要求调整 Boss 招式前摇/冷却/伤害与 `phase2CooldownScale`，并建议迁入 config；`boss-ai.js` 默认表与 `boss-ai.test.js` 硬编码默认值 | 只改 `config.enemies.boss.attacks` 或只改 `boss-ai.js` 都会漂移 | 按 §1.9 用 `config.enemies.boss.ai` 传入 BossAI，并同步更新/新增 parity 与默认表断言（PRD 明确：`boss-ai.test.js` 硬编码默认伤害/前摇/冷却断言必须随 PRD §1.4.2 更新） |
+| C13 | **旧归档/旧构建脚本**：`release/taptap-store/`（审核中 908896）与旧 `build-store-package.js` 会删归档 stage | 改完 `index.html` 后运行旧脚本会先清空归档再抛错 | 冻结旧归档与旧脚本（加保护/停用）；新脚本只写 `release/taptap-v1.1/` 并带 `--check-archive` 校验旧 zip SHA-256（前文 §2.2 仍有效） |
+| C14 | **法务文案清理 vs 开发版 Mock**：法务要求开发/商店构建都清理旧 Mock/「无广告」文案，商店构建必须整段移除设置测试行；开发构建保留 Mock 用于测试时不得让 Mock 字样进入正式文案（可由开发生成时注入/角标「开发构建」） | 若直接改源码文案可能影响旧 `store-smoke`（针对冻结归档，不受影响） | 源码文案统一为法务正式口径；开发构建如需 Mock 提示，仅由 `ui.js` 按 provider 动态角标；`store-v11-smoke` 静态断言商店包无 Mock/测试/「10 秒」/`window.AshenVow`/`AV_STORE_RELEASE_QA` |
+
+---
+
+*§8 为对已落盘 Wave1 文档的同步注记；待 `02-ued-mobile-controls.md` 落盘、以及 C1–C5/C7 经 lead/PM/法务确认后，进入 Wave 2 正式实现（按 §5 四阶段执行）。*
