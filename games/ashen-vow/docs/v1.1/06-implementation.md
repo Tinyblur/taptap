@@ -115,3 +115,58 @@
 ---
 
 *本报告所有测试结果均为本机真实运行输出；日志位于 `games/ashen-vow/tests/qa/v11/`；未验证项（真实 TapTap 宿主/真机/平台开通）已如实标注，不以 fake `window.tap` 结果冒充真机验证。*
+
+---
+
+## 8. Wave 3 缺陷修复（BUG-V11-01 / BUG-V11-02）
+
+- 基线：`7aca27b`（QA Wave3 验收报告 `07-qa-report.md` + `docs/qa-bug-list.md` BUG-V11-01/02 Open；当时候选包 hash `f5fc5c61…6a1b88`）。
+- 本轮仅修 BUG-V11-01/02、同步测试/证据并重建候选包；**未改** `release/taptap-store/**`、`docs/qa-bug-list.md`、`docs/v1.1/07-qa-report.md`、`games/xiaoxiaoxingqiu/**`、`factory/**`；未上传/未提审/未改平台后台。
+- **QA 报告结论基线提示**：本修复改动源码与候选包，QA Wave3 报告结论对应旧候选包 `f5fc…`（commit `fca3e9b`，后续 `7aca27b` 仅 QA 文档/证据）；**新候选包为 `95825893…6eb3a`（见下）**，请 QA 复跑受影响探针并更新 `07-qa-report.md` / `qa-bug-list.md` 中 BUG-V11-01/02 状态与基线 hash 后再作为最终验收依据。
+
+### 8.1 BUG-V11-01（P2）：`hurtInvuln` 0.60s 受击无敌未在受击入口生效
+
+- **根因**：`Player.receiveAttack` 入口只检查 `invuln`/`reviveInvuln`，`hurtInvuln` 仅赋值与倒计时，从未参与免伤判定。
+- **修复**（`src/game/player.js`）：
+  - `receiveAttack` 在普通受击分支前增加 `if (this.hurtInvuln > 1e-6) return { outcome: 'invulnerable', damage: 0, hurtInvuln: true };`；
+  - **优先级**：死亡 → `invuln`/`reviveInvuln` → 闪避 i 帧 → 格挡/弹反/破防 → 受击无敌 → 普通受击；闪避/格挡/弹反/死亡既有分支不被吞掉（按住格挡仍 `blocked` 削血、弹反仍 `parried`、闪避 i 帧仍 `dodged`；格挡精力不足破防仍按原逻辑且触发 hitstun/`hurtInvuln`）；
+  - `invulnerable` 返回：0 伤害、不触发/刷新余温（`warmthTimer`/`warmthCounterAvailable` 不变）、不进入/重置硬直、不击退、不刷新 `hurtInvuln` 时长、不写受击统计；
+  - 余温触发仍只发生在实际受伤（普通 `hit` 或 `guardBroken`/格挡削血）后；
+  - `Player.update` 对 `hurtInvuln` 倒计时增加 `<1e-6 → 0` 浮点残差吸附，避免 0.60s 边界后多驻留一帧；
+  - 语义说明：`hurtInvuln` 按**游戏时间**倒计时（受击 hitstop 冻结期间不扣减，与其他计时器一致）；因此浏览器墙钟上可能略长于 0.60s（多出 hitstop 时长），游戏时间窗口严格 0.60s；`blocked` 格挡削血/弹反/闪避不设置 `hurtInvuln`（保持原语义）。
+- **测试更新**：
+  - `tests/unit/combat.test.js`：余温单测改为在 0.60s 受击无敌结束后再打第二击（保持余温 2.5s 内 ×0.8 断言）；新增 3 个 BUG-V11-01 专门用例（首次命中生效+紧接第二击 invulnerable/0 伤害/不刷新余温/不硬直/不击退；0.583s 仍 invulnerable、0.617s 恢复命中及 `enemyStrike` 路径；优先级与余温隔离+全局无敌/死亡），单测总数 **185 → 188**。
+  - `tests/e2e/ad-flows.js`：新增浏览器真实路径断言——首击 10 伤害 hp 120→110、`hurtInvuln≈0.60`；立即第二击 `invulnerable` 0 伤害 hp 仍 110；等待受击无敌计时归零（>0.60s 游戏时间）后第三击恢复 `hit`、余温减伤后伤害 8、hp 110→102 并重新进入 0.60s 无敌。
+  - 兼容性：模拟通关/playthrough（无广告 0 死亡）不受影响；`resolvePlayerMelee`/AI/格挡弹反/闪避/余温/广告流程原断言全部保持通过；仅余温单测按新语义补时间推进。
+
+### 8.2 BUG-V11-02（P2）：祭坛面板 500ms ticker 重复上报 `ad_offer_show`
+
+- **根因**：`startCooldownTicker` 每 500ms 调 `populateBonfire`，而 `populateBonfire` 每次在 `overlay==='bonfire' && armed` 时都 `analytics.track('ad_offer_show', {placement:'altar_blessing'})`；`blessing_offer_show` 在请求时另记一次。
+- **修复**（`src/ui/ui.js`）：
+  - `populateBonfire(index, opts)` 增加 `opts.trackOffer`；`_preparePanel('bonfire')` 打开面板时递增 `_bonfireOfferSession`、清空 `_bonfireOfferTrackedKey`，并首次 `populateBonfire(index, {trackOffer:true})`；
+  - 埋点按 `session|状态`（`ready` 或原因）去重：仅在**面板打开时**记录一次，以及面板保持打开期间**资格由不可用（如冷却中）变为可用**时再记录一次；500ms ticker / arm 定时器 / 广告结束恢复 / 同意变更等刷新调用不再重复上报；按钮状态、冷却文案、`data-state`/`data-reason`/`data-ad-armed` 仍按每次刷新正常更新；
+  - 隐藏状态不记 `ad_offer_show`（未同意/无宿主/首启 60s/商店无 tap 不算展示）；
+  - `blessing_offer_show` 从请求时改到与 `ad_offer_show` 同一展示点，仅在资格为可用时记一次（消除请求时二次放大）；
+  - 死亡面板同步加固：`onDeath` 重置 `_deathOfferRevKey/_deathOfferDropKey`，`updateDeathScreen(trackOffer)` 对 revive/drop 各自按 `deathsThisJourney|状态` 去重，隐藏不记；ticker 仍 `trackOffer=false`。
+- **测试新增**（`tests/e2e/ad-flows.js`）：
+  - 死亡面板：armed 后静置 1.6s，`ad_offer_show` 总数与 revive/drop 分项均不增加；
+  - 祭坛面板：打开+静置 1.7s，`ad_offer_show` 总数与 `altar_blessing` 分项恰好 +1、`blessing_offer_show` +1；继续静置 1.6s 三者增量均为 0，同时按钮状态刷新为可点；
+  - 广告 E2E 检查数 **64 → 69**，全过。
+
+### 8.3 Wave 3 修复后真实测试结果（全部重新执行，日志覆盖更新于 `tests/qa/v11/`）
+
+| # | 命令 | 真实结果 | 日志 |
+|---|---|---|---|
+| 1 | `node --test tests/unit/*.test.js` | exit 0；**188 tests / 188 pass / 0 fail**（新增 3 个 BUG-V11-01 用例） | `tests/qa/v11/unit-v11.log` |
+| 2 | `node tests/qa/sim-playthrough.js` | exit 0；`victory=true`、`deaths=0`、6 技能全解锁、`adRevives=0`、`boss.phase=2`、`simTime=26.1s`、kills=9 | `tests/qa/v11/sim-v11.log` |
+| 3 | `node tests/e2e/playthrough.js 1280 720 0 granted` | exit 0；`verdict=true`、`skills6=true`、`noAdEvents=true`、`deathsOk=true`、`adRequests=0`、`adClicks=0`、`fps=58`、无页面/console 错误 | `tests/qa/v11/pt-desktop.log` |
+| 4 | `node tests/e2e/playthrough.js 844 390 1 declined` | exit 0；`verdict=true`、`skills6=true`、`noAdEvents=true`、`deathsOk=true`、`adRequests=0`、`adClicks=0`、`fps=56`、无页面/console 错误 | `tests/qa/v11/pt-mobile.log` |
+| 5 | `node tests/e2e/ad-flows.js all`（fake window.tap） | exit 0；**pass=69 / fail=0**（含 2 条 BUG-V11-01 浏览器断言 + 3 条 BUG-V11-02 去重断言） | `tests/qa/v11/ad-flows-v11.log` |
+| 6 | `node tests/e2e/layout-audit.js` | exit 0；**pass=24 / fail=0**（视觉/布局未受修复影响） | `tests/qa/v11/layout-audit-v11.log` |
+| 7 | `node tests/e2e/perf-mobile.js` | exit 0；**pass=29 / fail=0**；复跑采样：1280×720 标题 60.6 / 6 技能 60.1 / Boss P2 58.5（minBucket 60/60/49）；844×390@dpr2 待机 60.4 / 6 技能 59.3 / Boss P2 60.2（minBucket 60/60/60）；`frameMsAvg` 16.7ms。与修复前同量级（无渲染/粒子改动；偶发采样波动低于 60 仍 ≥55）；前一次全量串跑 1280 6 技能场景 avg 55.2/minBucket 38，单独复跑恢复 60.1，属 headless 环境采样波动 | `tests/qa/v11/perf-mobile-v11.log`、`tests/qa/qa-perf-mobile-results.json` |
+| 8 | `node scripts/build-taptap-v1.1-package.js --check-archive` | exit 0；候选包重建：21 文件，zip **185,473 B**，SHA-256 **`958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`**；旧归档 SHA-256 仍 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962` | `tests/qa/v11/build-v11.log` |
+| 9 | `node tests/e2e/store-v11-smoke.js` | exit 0；**pass=27 / fail=0**（针对新候选包静态门禁/无宿主/fake window.tap 复验） | `tests/qa/v11/store-v11-smoke.log` |
+| 10 | `node tests/e2e/store-smoke.js`（旧归档） | exit 0；**pass=19 / fail=0** | `tests/qa/v11/old-store-smoke.log` |
+
+- **旧归档未变证据**：`release/taptap-store/ashen-vow-h5-store.zip` SHA-256 = `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`（29 项，`--check-archive` 与 store-v11-smoke 双重校验通过）；`release/taptap-store/**` 无改动。
+- **是否影响既有断言/性能**：仅余温单测按新语义在两次受击之间推进 0.60s 受击无敌时间（其余 185 项原单测均未改断言且全过）；新增 3 单测 + 5 E2E 检查；模拟通关/playthrough/layout 全部保持通过；性能未见回退（无渲染/粒子/主循环逻辑改动，仅增加一次数值判断与埋点去重）。

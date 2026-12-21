@@ -61,6 +61,10 @@
     this.inputType = 'keyboard';
     this._bonfireArmAt = 0;
     this._bonfireArmTimer = null;
+    this._bonfireOfferSession = 0;
+    this._bonfireOfferTrackedKey = null;
+    this._deathOfferRevKey = null;
+    this._deathOfferDropKey = null;
     this._skillRefs = null;
     this._policyInitialized = false;
     this.privacyPolicyExpanded = true;
@@ -440,8 +444,10 @@
       var self = this;
       var armMs = this.cfg.ads.armDelayMs || 450;
       this._bonfireArmAt = this.clock() + armMs;
+      this._bonfireOfferSession = (this._bonfireOfferSession || 0) + 1;
+      this._bonfireOfferTrackedKey = null;
       if (this._bonfireArmTimer) { clearTimeout(this._bonfireArmTimer); this._bonfireArmTimer = null; }
-      this.populateBonfire(opts.index);
+      this.populateBonfire(opts.index, { trackOffer: true });
       this._bonfireArmTimer = setTimeout(function () {
         self._bonfireArmTimer = null;
         if (self.overlay === 'bonfire' && !self.adBusy) self.populateBonfire(self._bonfireIndex);
@@ -917,6 +923,8 @@
     this.deathArmed = false;
     this.adBusy = false;
     this._deathMsg = '';
+    this._deathOfferRevKey = null;
+    this._deathOfferDropKey = null;
     this.mode = 'dead';
     this.game.paused = true;
     this.input.releaseAll();
@@ -1050,16 +1058,29 @@
     var animating = !armed;
     this.el['death-actions'].classList.toggle('is-arming', animating);
 
+    // 展示埋点：仅真实展示/资格状态变化时记一次；500ms ticker（trackOffer=false）不重复上报
     if (trackOffer) {
-      this.analytics.track('ad_offer_show', {
-        placement: 'revive', eligible: !!rev.ok, reason: rev.ok ? null : (rev.reason || null),
-        bossActive: !!pd.bossActive, carriedSouls: pd.carriedSouls, rekindle: rekindle
-      });
+      var revKey = (ads.deathsThisJourney || 0) + '|' + (rev.hidden ? 'hidden' : (rev.ok ? 'ready' : (rev.reason || 'ineligible'))) + '|rk' + (rekindle ? '1' : '0');
+      if (this._deathOfferRevKey !== revKey) {
+        this._deathOfferRevKey = revKey;
+        if (!rev.hidden) {
+          this.analytics.track('ad_offer_show', {
+            placement: 'revive', eligible: !!rev.ok, reason: rev.ok ? null : (rev.reason || null),
+            bossActive: !!pd.bossActive, carriedSouls: pd.carriedSouls, rekindle: rekindle
+          });
+        }
+      }
       if (showDrop) {
-        this.analytics.track('ad_offer_show', {
-          placement: 'drop_protect', eligible: !!drop.ok, reason: drop.ok ? null : (drop.reason || null),
-          bossActive: !!pd.bossActive, carriedSouls: pd.carriedSouls
-        });
+        var dropKey = (ads.deathsThisJourney || 0) + '|' + (drop.hidden ? 'hidden' : (drop.ok ? 'ready' : (drop.reason || 'ineligible')));
+        if (this._deathOfferDropKey !== dropKey) {
+          this._deathOfferDropKey = dropKey;
+          if (!drop.hidden) {
+            this.analytics.track('ad_offer_show', {
+              placement: 'drop_protect', eligible: !!drop.ok, reason: drop.ok ? null : (drop.reason || null),
+              bossActive: !!pd.bossActive, carriedSouls: pd.carriedSouls
+            });
+          }
+        }
       }
     }
   };
@@ -1130,7 +1151,6 @@
       placement: placement,
       bossActive: isAltar ? false : !!(this.game.pendingDeath && this.game.pendingDeath.bossActive)
     });
-    if (isAltar) this.analytics.track('blessing_offer_show', { placement: placement, eligible: true });
     this.adBusy = true;
     this.adSettled = false;
     this.adPlacement = placement;
@@ -1640,7 +1660,9 @@
       '<div class="metrics-note">仅本机、不上传；真实留存与广告收益以平台/合规统计为准。</div>';
   };
 
-  App.prototype.populateBonfire = function (index) {
+  App.prototype.populateBonfire = function (index, opts) {
+    opts = opts || {};
+    var trackOffer = !!opts.trackOffer;
     var cps = this.cfg.world.checkpoints;
     index = clamp(index | 0, 0, cps.length - 1);
     this._bonfireIndex = index;
@@ -1684,10 +1706,23 @@
       var placement = this.cfg.ads.placements.altar_blessing;
       btn.setAttribute('aria-label', (placement.label || '观看激励视频 · 焚香祝祷') + '（激励视频广告）');
       this.el['altar-blessing-desc'].textContent = placement.desc || '';
-      if (this.overlay === 'bonfire' && armed) {
+    }
+    // 展示埋点：面板打开（trackOffer=true）或冷却结束等资格由不可用→可用时记一次；500ms ticker 不重复
+    if (!st.hidden && this.overlay === 'bonfire') {
+      var session = this._bonfireOfferSession || 0;
+      var stateKey = session + '|' + (st.ok ? 'ready' : (st.reason || 'ineligible'));
+      var prevKey = this._bonfireOfferTrackedKey;
+      var shouldTrack = false;
+      if (prevKey !== stateKey) {
+        if (trackOffer) shouldTrack = true;
+        else if (st.ok && typeof prevKey === 'string' && prevKey.indexOf(session + '|') === 0) shouldTrack = true;
+      }
+      if (shouldTrack) {
+        this._bonfireOfferTrackedKey = stateKey;
         this.analytics.track('ad_offer_show', {
           placement: 'altar_blessing', eligible: !!st.ok, reason: st.ok ? null : (st.reason || null)
         });
+        if (st.ok) this.analytics.track('blessing_offer_show', { placement: 'altar_blessing', eligible: true });
       }
     }
     var chip = this.el['blessing-chip'];

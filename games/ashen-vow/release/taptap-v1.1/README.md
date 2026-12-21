@@ -1,8 +1,8 @@
 # 《余火誓约》v1.1 TapTap 候选包（local 构建，未上传/未提审）
 
-- 生成时间：2026-12-21T08:53:12.454Z
+- 生成时间：2026-12-21T09:17:13.474Z
 - Stage：`ashen-vow/`（21 个文件）；入口 `ashen-vow/index.html`
-- Zip：`ashen-vow-h5-v1.1.zip`（184758 B，SHA-256 `f5fc5c61b21d3aec9a60a8120f737d6609d583d2b7bbccc36d2177e4967a1b88`）
+- Zip：`ashen-vow-h5-v1.1.zip`（185473 B，SHA-256 `958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`）
 - 排除：`src/core/mock-ad.js`（开发/测试广告模拟组件）
 - 模式：商店候选包（`window.AV_STORE_RELEASE=true`）——仅使用真实 `window.tap` 激励视频；保留同意弹窗/隐私面板/广告入口；无测试开关；不暴露调试句柄；无 QA 逃逸口
 - 无宿主降级：`window.tap` 缺失时三入口隐藏、0 请求、可完整无广告游玩

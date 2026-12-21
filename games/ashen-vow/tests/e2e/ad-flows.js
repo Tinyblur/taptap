@@ -213,6 +213,14 @@ async function openBonfire(cdp) {
       await installTap(cdp, 'complete');
       await bootToPlaying(cdp, 'granted');
       await bypassGate(cdp);
+      // BUG-V11-01 浏览器真实路径：0.60s 受击无敌
+      const hurt1 = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game,p=g.player; p.invuln=0;p.reviveInvuln=0;p.hurtInvuln=0;p.warmthTimer=0;p.warmthCounterAvailable=false;p.hp=120;p.state='idle';p.action=null; const src=g.enemies.list.find(e=>!e.dead&&!e.isBoss); const r1=g.enemyStrike(src,{damage:10,sourceX:src.x,parryable:false}); const hp1=p.hp; const hi=p.hurtInvuln; const r2=g.enemyStrike(src,{damage:10,sourceX:src.x,parryable:false}); return {o1:r1.outcome,hp1,hi,o2:r2.outcome,hp2:p.hp,warmth:p.warmthTimer,state:p.state};})())`));
+      check('BUG-V11-01 浏览器：首次命中 hp 120→110/hurtInvuln=0.60；紧接第二击 invulnerable 0 伤害', hurt1.o1 === 'hit' && hurt1.hp1 === 110 && near(hurt1.hi, 0.60, 0.02) && hurt1.o2 === 'invulnerable' && hurt1.hp2 === 110, hurt1);
+      // 受击 hitstop 会冻结玩家计时（游戏时间语义）：等受击无敌计时归零后再验证恢复命中
+      await cdp.waitFor('window.AshenVow.game.player.hurtInvuln === 0', 2500, 'hurtInvuln expired');
+      const hurt2 = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game,p=g.player; const src=g.enemies.list.find(e=>!e.dead&&!e.isBoss); const hp0=p.hp; const r3=g.enemyStrike(src,{damage:10,sourceX:src.x,parryable:false}); return {o3:r3.outcome,dmg:r3.damage,hp0,hp1:p.hp,hi:p.hurtInvuln};})())`));
+      check('BUG-V11-01 浏览器：受击无敌计时归零（>0.60s）后恢复命中（余温减伤后伤害 8，重新进入 0.60s 无敌）', hurt2.o3 === 'hit' && hurt2.dmg === 8 && hurt2.hp1 === hurt2.hp0 - 8 && near(hurt2.hi, 0.60, 0.02), hurt2);
+      await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; p.hurtInvuln=0;p.warmthTimer=0;p.warmthCounterAvailable=false;p.hp=120;p.state='idle';p.action=null; return true;})()`);
       const k = await killHusk(cdp);
       check('击杀烬骸获得 18 余火并解锁 flame_whirl', k.soulsAfter === 18 && await cdp.eval("AshenVow.game.hasSkill('flame_whirl')"), k);
       // 常规复活（第 1 次倒下）
@@ -220,6 +228,11 @@ async function openBonfire(cdp) {
       await waitDeadArmed(cdp, 'death1');
       const pre = await snap(cdp);
       const preCalls = await tapCalls(cdp);
+      // BUG-V11-02 死亡面板静置 ≥1.5s：ticker 不重复上报 ad_offer_show
+      const dOfferBefore = JSON.parse(await cdp.eval("JSON.stringify({total:AshenVow.analytics.count('ad_offer_show'),revive:AshenVow.analytics.count('ad_offer_show:revive'),drop:AshenVow.analytics.count('ad_offer_show:drop_protect')})"));
+      await sleep(1600);
+      const dOfferAfter = JSON.parse(await cdp.eval("JSON.stringify({total:AshenVow.analytics.count('ad_offer_show'),revive:AshenVow.analytics.count('ad_offer_show:revive'),drop:AshenVow.analytics.count('ad_offer_show:drop_protect')})"));
+      check('BUG-V11-02 死亡面板静置 ≥1.5s：ad_offer_show 不再增加（ticker 不上报）', dOfferAfter.total === dOfferBefore.total && dOfferAfter.revive === dOfferBefore.revive && dOfferAfter.drop === dOfferBefore.drop, { before: dOfferBefore, after: dOfferAfter });
       await cdp.mouseClick('#btn-revive');
       await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'revived');
       await sleep(120);
@@ -329,10 +342,16 @@ async function openBonfire(cdp) {
       await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'giveup droplimit');
       // 祭坛焚香祝祷
       await resetCooldown(cdp);
+      const bOffBefore = JSON.parse(await cdp.eval("JSON.stringify({total:AshenVow.analytics.count('ad_offer_show'),altar:AshenVow.analytics.count('ad_offer_show:altar_blessing'),blessing:AshenVow.analytics.count('blessing_offer_show')})"));
       await openBonfire(cdp);
       const armInfo = JSON.parse(await cdp.eval(`JSON.stringify({hidden:document.getElementById('btn-altar-blessing').classList.contains('is-hidden'),armed:document.getElementById('btn-altar-blessing').getAttribute('data-ad-armed'),disabled:document.getElementById('btn-altar-blessing').disabled,text:document.getElementById('btn-altar-blessing').innerText})`));
-      check('祭坛面板：祝祷按钮位于休息与淬火之间、含 AD 与「观看激励视频 · 焚香祝祷」文案，打开前 450ms 内禁用', armInfo.hidden === false && /观看激励视频 · 焚香祝祷/.test(armInfo.text) && /AD/.test(armInfo.text), armInfo);
-      await sleep(520);
+      check('祭坛面板：祝祷按钮含 AD 与「观看激励视频 · 焚香祝祷」文案、非隐藏', armInfo.hidden === false && /观看激励视频 · 焚香祝祷/.test(armInfo.text) && /AD/.test(armInfo.text), armInfo);
+      await sleep(1700);
+      const bOffAfter1 = JSON.parse(await cdp.eval("JSON.stringify({total:AshenVow.analytics.count('ad_offer_show'),altar:AshenVow.analytics.count('ad_offer_show:altar_blessing'),blessing:AshenVow.analytics.count('blessing_offer_show'),disabled:document.getElementById('btn-altar-blessing').disabled,armed:document.getElementById('btn-altar-blessing').getAttribute('data-ad-armed')})"));
+      check('BUG-V11-02 祭坛面板打开+静置 1.7s：ad_offer_show 仅 +1（面板打开记一次），不随 500ms ticker 累加', bOffAfter1.total - bOffBefore.total === 1 && bOffAfter1.altar - bOffBefore.altar === 1 && bOffAfter1.blessing - bOffBefore.blessing === 1, { before: bOffBefore, after: bOffAfter1 });
+      await sleep(1600);
+      const bOffAfter2 = JSON.parse(await cdp.eval("JSON.stringify({total:AshenVow.analytics.count('ad_offer_show'),altar:AshenVow.analytics.count('ad_offer_show:altar_blessing'),blessing:AshenVow.analytics.count('blessing_offer_show'),disabled:document.getElementById('btn-altar-blessing').disabled})"));
+      check('BUG-V11-02 祭坛面板继续静置 1.6s：ad_offer_show 增量为 0，按钮状态仍正常刷新为可点', bOffAfter2.total === bOffAfter1.total && bOffAfter2.altar === bOffAfter1.altar && bOffAfter2.blessing === bOffAfter1.blessing && bOffAfter2.disabled === false, { first: bOffAfter1, second: bOffAfter2 });
       await cdp.waitFor("document.getElementById('btn-altar-blessing').disabled === false", 2000, 'blessing armed');
       await cdp.mouseClick('#btn-altar-blessing');
       await cdp.waitFor("window.AshenVow.game.isBlessingActive() === true", 4000, 'blessing active');

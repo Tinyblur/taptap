@@ -712,6 +712,10 @@ test('余火余温：受击后 2.5s 内后续伤害 ×0.8；下一次直接命�
     assert.equal(r1.damage, 10);
     assert.equal(p.warmthTimer, 2.5);
     assert.equal(p.warmthCounterAvailable, true);
+    assert.equal(p.hurtInvuln, 0.60, '首次命中后进入 0.60s 受击无敌');
+    // 0.6s 受击无敌结束后再吃第二击（余温 2.5s 仍有效 → ×0.8）
+    advance(game, 37);
+    assert.equal(p.hurtInvuln, 0);
     const r2 = p.receiveAttack({ damage: 20, sourceX: src.x, parryable: false });
     assert.equal(r2.damage, 16);
     assert.equal(p.warmthTimer, 2.5, '刷新不叠加');
@@ -724,13 +728,111 @@ test('余火余温：受击后 2.5s 内后续伤害 ×0.8；下一次直接命�
     assert.equal(rr.hits[0].amount, 115);
     assert.equal(p.warmthCounterAvailable, false);
     assert.ok(p.warmthTimer > 0, '减伤保留到计时结束');
+    advance(game, 37); // 等本次 r2 的受击无敌结束（余温仍有效）
     const r3 = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
     assert.equal(r3.damage, 8);
-    // 超时失效
+    // 超时失效（同时清掉受击无敌以隔离余温变量）
     p.warmthTimer = 0;
+    p.hurtInvuln = 0;
     const r4 = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
     assert.equal(r4.damage, 10);
   });
+});
+
+test('BUG-V11-01 受击无敌：首次命中后 0.60s 内立即第二击返回 invulnerable（0 伤害、不触发余温/硬直/击退）', () => {
+  const { game } = newGame();
+  const p = game.player;
+  const src = game.enemies.list[0];
+  const r1 = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(r1.outcome, 'hit');
+  assert.equal(r1.damage, 10);
+  assert.equal(p.hp, 110);
+  assert.equal(p.hurtInvuln, 0.60);
+  const xAfterHit = p.x;
+  const warmthAfterFirst = p.warmthTimer;
+  const counterAfterFirst = p.warmthCounterAvailable;
+  // 立即第二击（<0.60s）：invulnerable，无伤害/无硬直/无击退/不刷新余温
+  const r2 = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(r2.outcome, 'invulnerable');
+  assert.equal(r2.damage, 0);
+  assert.equal(p.hp, 110);
+  assert.equal(p.x, xAfterHit, 'invulnerable 不应被击退');
+  assert.equal(p.hurtInvuln, 0.60, '被免伤的攻击不刷新无敌时长');
+  assert.equal(p.warmthTimer, warmthAfterFirst, 'invulnerable 不刷新余温');
+  assert.equal(p.warmthCounterAvailable, counterAfterFirst);
+  assert.equal(p.state, 'hitstun', '不叠加/不重置首次命中的硬直状态');
+});
+
+test('BUG-V11-01 受击无敌边界：0.583s 内仍 invulnerable，0.617s 后恢复命中；enemyStrike 路径同样生效', () => {
+  const { game } = newGame();
+  const p = game.player;
+  const src = game.enemies.list[0];
+  p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(p.hurtInvuln, 0.60);
+  advance(game, 35); // 35/60 ≈ 0.583s < 0.60s
+  assert.ok(p.hurtInvuln > 0 && p.hurtInvuln < 0.02, '剩余 ' + p.hurtInvuln);
+  const rEarly = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(rEarly.outcome, 'invulnerable');
+  assert.equal(p.hp, 110);
+  advance(game, 2); // 累计 37/60 ≈ 0.617s > 0.60s
+  assert.equal(p.hurtInvuln, 0);
+  // 隔离余温减伤以断言原始伤害恢复命中
+  p.warmthTimer = 0; p.warmthCounterAvailable = false; p.state = 'idle'; p.action = null;
+  const rLate = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(rLate.outcome, 'hit');
+  assert.equal(rLate.damage, 10);
+  assert.equal(p.hp, 100);
+  assert.equal(p.hurtInvuln, 0.60, '再次受伤重新进入 0.60s 无敌');
+  // game.enemyStrike 路径与 receiveAttack 一致
+  const g2 = newGame();
+  const p2 = g2.game.player;
+  const s2 = g2.game.enemies.list[0];
+  p2.invuln = 0; p2.reviveInvuln = 0;
+  const e1 = g2.game.enemyStrike(s2, { damage: 10, sourceX: s2.x, parryable: false });
+  assert.equal(e1.outcome, 'hit');
+  const hpAfter = p2.hp;
+  const e2 = g2.game.enemyStrike(s2, { damage: 10, sourceX: s2.x, parryable: false });
+  assert.equal(e2.outcome, 'invulnerable');
+  assert.equal(p2.hp, hpAfter);
+});
+
+test('BUG-V11-01 优先级与余温隔离：闪避 i 帧/弹反/格挡/死亡/全局无敌分支优先于受击无敌；invulnerable 不触发余温', () => {
+  const { game } = newGame();
+  const p = game.player;
+  const src = game.enemies.list[0];
+  p.hurtInvuln = 0.5;
+  p.warmthTimer = 0; p.warmthCounterAvailable = false;
+  // 闪避 i 帧优先
+  p._startDodge(); p.action.t = 0.05;
+  let r = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: true });
+  assert.equal(r.outcome, 'dodged');
+  p.state = 'idle'; p.action = null; p.invuln = 0; p.reviveInvuln = 0;
+  // 弹反优先
+  p._startGuard(); p.parryTimer = 0.2;
+  r = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: true });
+  assert.equal(r.outcome, 'parried');
+  // 格挡优先（按住格挡时不吞掉 blocked 分支，仅削血）
+  p.state = 'guard'; p.action = { type: 'guard', t: 0 }; p.parryTimer = 0; p.stamina = 100; p.hp = 100;
+  r = p.receiveAttack({ damage: 20, sourceX: src.x, parryable: true });
+  assert.equal(r.outcome, 'blocked');
+  assert.equal(r.damage, 3);
+  // 普通受击在受击无敌期间 → invulnerable，且不触发余温/硬直
+  p.state = 'idle'; p.action = null; p.warmthTimer = 0; p.warmthCounterAvailable = false;
+  const hp0 = p.hp; const x0 = p.x;
+  r = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(r.outcome, 'invulnerable');
+  assert.equal(p.hp, hp0);
+  assert.equal(p.x, x0);
+  assert.equal(p.warmthTimer, 0, 'invulnerable 不触发余温');
+  assert.equal(p.warmthCounterAvailable, false);
+  assert.notEqual(p.state, 'hitstun');
+  // 全局无敌 / 死亡优先
+  p.hurtInvuln = 0; p.invuln = 0.2;
+  r = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(r.outcome, 'invulnerable');
+  p.invuln = 0; p.state = 'dead';
+  r = p.receiveAttack({ damage: 10, sourceX: src.x, parryable: false });
+  assert.equal(r.outcome, 'dead');
 });
 
 test('余火堆合并与 corpseRadius=46：携带 16 + 旧堆 18 → 新堆 34；携带 0 保留旧堆；drop_protect 不合并', () => {

@@ -207,7 +207,10 @@
 
     if (this.invuln > 0) this.invuln = Math.max(0, this.invuln - dt);
     if (this.reviveInvuln > 0) this.reviveInvuln = Math.max(0, this.reviveInvuln - dt);
-    if (this.hurtInvuln > 0) this.hurtInvuln = Math.max(0, this.hurtInvuln - dt);
+    if (this.hurtInvuln > 0) {
+      this.hurtInvuln = Math.max(0, this.hurtInvuln - dt);
+      if (this.hurtInvuln < 1e-6) this.hurtInvuln = 0;
+    }
     if (this.guardFlash > 0) this.guardFlash = Math.max(0, this.guardFlash - dt);
     if (this.guardHit > 0) this.guardHit = Math.max(0, this.guardHit - dt);
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
@@ -874,6 +877,13 @@
         triggerWarmth();
         return { outcome: 'hit', damage: breakDmg, guardBroken: true };
       }
+    }
+
+    // 受击无敌 hurtInvuln（PRD 0.60s）：首次实际受伤（普通受击/破防）后的 0.60s 内，
+    // 后续普通可造成伤害的攻击返回 invulnerable（0 伤害、不刷新余温/不进入硬直/不击退）。
+    // 优先级：死亡 → invuln/reviveInvuln → 闪避 i 帧 → 格挡/弹反/破防 → hurtInvuln → 普通受击。
+    if (this.hurtInvuln > 1e-6) {
+      return { outcome: 'invulnerable', damage: 0, hurtInvuln: true };
     }
 
     // 普通受击（余温减伤只作用于本次受击之后的伤害；当次触发不给自己减伤）

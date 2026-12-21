@@ -1,0 +1,88 @@
+[0.0s real | 0.3s sim] mode=playing overlay=null x=112 hp=120/120 fl=4 kills=0 deaths=0 skills=1 boss=- fps=60
+[5.1s real | 4.8s sim] mode=playing overlay=null x=483 hp=118/120 fl=4 kills=2 deaths=0 skills=2 boss=- fps=60
+[10.2s real | 9.2s sim] mode=playing overlay=null x=529 hp=112/120 fl=4 kills=4 deaths=0 skills=3 boss=- fps=60
+[15.3s real | 14.0s sim] mode=playing overlay=null x=867 hp=112/120 fl=4 kills=7 deaths=0 skills=3 boss=- fps=60
+[20.3s real | 18.6s sim] mode=playing overlay=null x=1118 hp=120/120 fl=4 kills=9 deaths=0 skills=4 boss=- fps=58
+[25.6s real | 22.9s sim] mode=playing overlay=null x=1470 hp=120/120 fl=4 kills=10 deaths=0 skills=5 boss=242/330 p1 fps=60
+[30.7s real | 27.2s sim] mode=playing overlay=null x=1459 hp=120/120 fl=4 kills=10 deaths=0 skills=5 boss=1/330 p1 fps=60
+==== PLAYTHROUGH RESULT ====
+{
+  "ok": true,
+  "verdict": true,
+  "skills6": true,
+  "noAdEvents": true,
+  "deathsOk": true,
+  "adRequests": 0,
+  "adClicks": 0,
+  "width": 1280,
+  "height": 720,
+  "mobile": false,
+  "consent": "granted",
+  "bootMs": 114,
+  "fps": 58,
+  "rests": [
+    2,
+    3
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "progress": {
+    "bossDefeated": true,
+    "eliteDefeated": true,
+    "skills": [
+      "ember_slash",
+      "flame_whirl",
+      "fire_lance",
+      "skyfall",
+      "shadow_raid",
+      "finale"
+    ],
+    "passives": [
+      "ember_heart"
+    ],
+    "achievements": [
+      "first_blood",
+      "combo_5",
+      "first_rest",
+      "combo_10",
+      "elite_sentinel",
+      "boss_slayer"
+    ],
+    "stats": {
+      "kills": 11,
+      "deaths": 0,
+      "rests": 2,
+      "parries": 0,
+      "perfectDodges": 0,
+      "maxCombo": 14,
+      "adRevives": 0,
+      "adDropProtects": 0,
+      "adAltarBlessings": 0,
+      "rekindles": 0,
+      "executions": 0,
+      "burnKills": 0,
+      "playTimeSec": 29,
+      "bossAttempts": 1,
+      "bossDefeats": 1,
+      "quenchCount": 0,
+      "totalSoulsEarned": 376,
+      "flasksUsed": 0,
+      "hitsTaken": 3
+    }
+  },
+  "ads": {
+    "firstLaunchAt": 1797844636061,
+    "lastRequestAt": 0,
+    "runRevives": 0,
+    "bossReviveUsed": 0,
+    "bossRekindleUsed": 0,
+    "runDropProtects": 0,
+    "checkpointBlessingUsed": 0,
+    "deathsThisJourney": 0,
+    "bossFightId": 1,
+    "checkpointCycleRevives": 0,
+    "bossReviveUsedLegacy": 0
+  },
+  "errors": [],
+  "finalMode": null
+}
