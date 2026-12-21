@@ -7,6 +7,7 @@
 - 基线事实：`src/config.js`、`src/core/progression.js`、`src/core/ads.js`、`src/core/revive-fsm.js`、`src/game/player.js`、`src/game/enemies.js`、`src/game/boss-ai.js`、`docs/02-game-design.md`（v1 实现校准版）
 - 落地接口：所有数值统一写入 `src/config.js`（`player`、`attacks`、`skills`、`skillOrder`、`achievements`、`passives`、`upgrade`、`enemies`、`ads`、`tutorial`、`credits`）；解锁走 `src/core/progression.js` 的 config 驱动规则；广告规则走 `src/core/ads.js` / `revive-fsm.js`，由 H5 研发实现。
 - 范围声明：本文件只定义“做什么、数值多少、如何判定、如何验收”；摇杆/键位坐标以 UED `02-ued-mobile-controls.md` 为准，视觉/粒子/音效以美术 `03-art-vfx.md` 为准，广告/隐私文案以法务 `04-compliance-ads.md` 为准（若法务措辞更严，采用法务文本但不得改变本文件奖励/频控语义）。本轮不发布、不上传、不提交审核。
+- **2026-12-21 Wave3 勘误（修复 BUG-V11-04 文档口径）**：按实现基线 `f0f87fc`（H5 修复）与 QA 回归 `7ad8637` 核对后更新——§1.5/§6.2 明确击杀数量与验收口径（`stats.kills` 含休息重置后重复击杀，`sim=9`、浏览器双端 `=11` 属正常计数，**不作为硬性验收数**）；§5 补充首启 60s「会话计时 + 持久化 `ads.firstLaunchAt`」最严合并口径与最终字段名；§7.4 更新未决项/落地事实状态（含「受击无敌 0.60s 已在 `f0f87fc` 生效」「可选 P1 余火庇护本期未做」）。其余数值目标与实现事实不变。详见 `docs/v1.1/06-implementation.md`、`docs/v1.1/07-qa-report.md`、`docs/qa-bug-list.md` BUG-V11-04。
 
 ---
 
@@ -23,7 +24,7 @@
 
 **目标体验指标（设计目标，非线上承诺）**：
 - 普通水平新玩家首次无广告通关：**30–45 分钟**；总死亡 **0–2 次**（设计目标：0–2 次；允许 3 次以上但第 3 次起有「余火重燃」兜底）；Boss 尝试 ≤4 次。
-- 自动模拟 Bot（`tests/qa/sim-playthrough.js`）无广告：`victory=true`、**死亡 ≤2 次**（v1 为 0 次，v1.1 允许 0–2 次但不得 >2）、11 击杀、6 技能全解锁、`adRevives=0`。
+- 自动模拟 Bot（`tests/qa/sim-playthrough.js`）无广告：`victory=true`、**死亡 ≤2 次**（v1 为 0 次，v1.1 允许 0–2 次但不得 >2）、6 技能全解锁、`adRevives=0`、Boss `phase=2`（二阶段不可跳过）；击杀数 `kills` 随休息重置重复计（实测 `sim=9`、浏览器双端 `=11`，配置为 7 普通/精英 + 1 Boss = 8 个），**不作为硬性验收数**（见 §1.5、§6.2 C7）。
 - Boss 不得变成木桩：二阶段仍必须经历转场、仍有两套 P2 专属招式；模拟 Bot 需至少完成一次 P2 转场；`hitsTaken` 记录非 0 属正常。
 
 ---
@@ -45,7 +46,7 @@
 | `flaskHeal` | 40 | **50** | 一瓶约回 42% 最大生命，喝药更有价值 |
 | `flaskUseTime` | 0.5s | **0.45s** | 降低喝药被打断的挫败 |
 | `flaskMoveFactor` | 0.45 | **0.55** | 喝药时走位更从容 |
-| `hurtInvuln` | 0.42s | **0.60s** | 防止被连续锁血/多段秒杀，明显提升生存 |
+| `hurtInvuln` | 0.42s | **0.60s** | 防止被连续锁血/多段秒杀，明显提升生存。**落地确认（`f0f87fc` 修复 BUG-V11-01）**：受击无敌已在玩家受击入口真正生效（`outcome='invulnerable'`、0 伤害、不刷新余温/不重置硬直/不击退）；按**游戏时间**倒计时（hitstop 冻结期间不扣减），格挡削血/弹反/闪避不设置该无敌 |
 | `hitstun` | 0.26s | **0.20s** | 受击后更快夺回操作权 |
 | `knockback` | 18 | **13** | 被击退更短，减少被推出安全位置 |
 | `parryWindow` | 0.16s | **0.20s** | 弹反窗口接近 v1 +识破之眼水平，降低学习门槛 |
@@ -169,10 +170,11 @@
 | 前期战斗 | 灰烬回廊 350–680（CP2） | 烬骸×2、投火侍从×1 | 首次击杀→`flame_whirl`；连击 5→`fire_lance`；若 3 连击 10 提前达成则 `skyfall` | 0–1 | 6–10 分钟 |
 | 断桥与精英 | 断誓长桥 680–1210（CP3） | 烬骸×2、投火侍从×1、灰铠哨兵（x≈1130） | 击败精英→`shadow_raid` | 0–1 | 10–15 分钟 |
 | Boss 与收尾 | 王座前厅 / 雾门 1210–1770 | 无冠者两阶段 | 首杀→`finale`、`ember_heart`、`boss_slayer` | 1–2（允许用 1–2 次广告复活；第 3 次起「余火重燃」） | 15–20 分钟 |
-| 合计 | 三区域 | 11 击杀（含精英/Boss） | 6 主动 + 3 被动 + 10 成就 | **0–2 次** | **30–45 分钟** |
+| 合计 | 三区域 | **8 个配置**：普通/精英 7 个（烬骸×4、投火侍从×2、灰铠哨兵×1）+ Boss 1 个 | 6 主动 + 3 被动 + 10 成就 | **0–2 次** | **30–45 分钟** |
 
 - 「不无聊」约束：单次无伤战斗不超过 35 秒；Boss 战二阶段必须触发（血量 >50% 转 <50% 强制进入 `roar`，转场不可打断，不能一套秒杀跳过）；每 20–30 秒至少一次击杀/破防/连击里程碑/完美闪避/弹反等正反馈（见 §3.7）。
 - 若 QA 模拟 Bot 死亡 >2 次或单局 >45 分钟：优先微调 Boss `maxHp`（330→300）、`ember_rain` 间隔、玩家 `hurtInvuln`，不得靠加广告复活来掩盖难度问题（无广告必须可过）。
+- **击杀计数口径（2026-12-21 Wave3 勘误，修复 BUG-V11-04 文档口径）**：`config.world.enemySpawns` 固定为 7 个普通/精英（烬骸×4、投火侍从×2、灰铠哨兵×1）+ Boss 1 个 = **8 个配置**（不是 11 个）。`stats.kills` 按每次击杀事件累计，回祭坛休息会重置普通敌人、重复击杀照常计入，因此无广告模拟 `tests/qa/sim-playthrough.js` 实测 `kills=9`（休息 2 次）、浏览器 `tests/e2e/playthrough.js` 桌面/移动双端实测 `kills=11`（休息后重清）均属正常计数差异，**不是配置数量变化**；`kills` 不写入硬性验收数（硬性验收见 §6.2 C7），消除“配置 8 / 表格写 11”的口径矛盾。
 
 ---
 
@@ -315,7 +317,7 @@ finale:      { /* 保留 id/name/icon:'薪'/color:'#fff3c4'/key:'F'/unlock；slo
 
 ### 3.6 （可选 P1）机制六：余火庇护易玩开关
 
-- **范围**：工期允许则做，**不阻塞本轮验收**；默认关闭（标准模式）；入口放设置/暂停面板「余火庇护（更容易）」，本地存档 `settings.asylum`。
+- **范围（2026-12-21 最终状态：本期未做）**：工期允许则做，**不阻塞本轮验收**；实际 `f0f87fc` 仅预留 `config.player.asylum` 与存档 `settings.asylum` 字段，**无设置入口/UI 文案/伤害或精力消耗生效逻辑**（BUG-V11-05 判定为 P3 范围说明 Accepted，非缺陷）；默认关闭（标准模式）；入口放设置/暂停面板「余火庇护（更容易）」，本地存档 `settings.asylum`；后续由 owner 决定是否在小版本补做。
 - **效果**：开启后玩家受到伤害 ×0.75（-25%）、所有精力消耗（普攻/重击/闪避/技能/格挡）×0.85（向上取整）；不改变敌人血量、不自动弹反、不解锁/跳过任何内容、不影响成就与解锁；开启时 HUD 显示小标记「庇护」。
 - **配置**：`config.player.asylum = { enabledByDefault:false, damageTakenMul:0.75, staminaCostMul:0.85 }`。
 - **验收**（若实现）：开启后同一攻击伤害为 `round(原伤害×0.75)`，技能精力消耗 `ceil(cost×0.85)`，成就/解锁与标准模式一致。
@@ -368,7 +370,7 @@ finale:      { /* 保留 id/name/icon:'薪'/color:'#fff3c4'/key:'F'/unlock；slo
 5. **用户主动**：仅在死亡面板/祭坛面板由用户主动点击「观看激励视频 · …」按钮触发；不自动播放、不默认聚焦广告按钮、不设倒计时催促、不使用「免费领取」「点击即得」等模糊文案；按钮带「广告/视频」标识与奖励说明。
 6. **同意与隐私**：沿用 `ashen_vow_consent_v1`（`granted` / `declined`）；`consent !== 'granted'` 时不初始化广告服务、不展示任何广告入口、不发起任何广告请求；拒绝后可完整游玩；可在隐私面板随时重新开启。同意弹窗/隐私面板/商店说明的最终文案以法务 `04-compliance-ads.md` 为准。
 7. **宿主/环境可用性**：商店包只使用真实 `window.tap` 适配；`window.tap` 缺失/不可用/无填充时广告入口隐藏或禁用并说明原因（`noHost`/`ad_unavailable`），不阻断「放弃并回祭坛」「休息/淬火」等核心操作；**商店包不得包含 MockAdService 或开发测试开关**（Mock 仅开发/测试构建）。
-8. **首次启动 60s 不展示入口**：`ads.firstLaunchDelayMs = 60000`。从本次应用启动/首页可交互时刻起算（使用与 `AdPolicy` 同一可注入 `now` 时钟）；60s 内**不展示**任何广告入口（死亡面板只显示免费按钮与不涉及广告的说明；祭坛面板不显示祝祷按钮），不显示倒计时催促；60s 后按其余条件显示。该窗口按会话计算，新游戏/新周目不重置（刷新页面即新会话，重新计 60s）。测试需支持注入时钟，不得为了测试在正式包里缩短该值。
+8. **首次启动 60s 不展示入口（最终落地：会话计时 + 持久化最严合并口径，`f0f87fc`/lead C1 裁定）**：`ads.firstLaunchDelayMs = 60000`。必须**同时**满足两个门控才展示入口：①**会话门控**——从本次应用启动/首页可交互时刻 `sessionStartedAt`（`ui.startedAt`）起算满 60s（使用与 `AdPolicy` 同一可注入 `now` 时钟）；②**持久化门控**——`save.ads.firstLaunchAt` 距当前 ≥60s（缺失时由 App 首次启动写入 `now`，升级后的首次启动也适用）。任一未满 60s 时**隐藏全部广告入口**（不渲染/不占位/不显示奖励说明/不显示倒计时催促；死亡面板仅保留免费「放弃并回祭坛」，祭坛面板不显示祝祷按钮）；新游戏/新周目不重置 `firstLaunchAt`；刷新页面会话计时重计 60s（持久化项继续生效）；正式包不得提供缩短 60s 的测试开关（E2E 通过注入时钟/QA 句柄修改时间戳验证）。
 9. **冷却与持久化**：所有点位共用请求冷却 `ads.cooldownMs = 20000`（20 秒，15–30s 区间取中值）；以发出请求的时间戳 `ads.lastRequestAt` 计；冷却中入口禁用并显示剩余秒数（如「广告冷却中，还剩 MM:SS」）；失败/取消/超时/未完成同样写入 `lastRequestAt` 并进入 20s 冷却（请求已发出），但**不消耗**任何点位次数与资源；`lastRequestAt` 持久化并跨刷新/新周目保留（防刷新绕过）。
 10. **失败/取消/无广告降级**：
     - 广告过程中隐藏面板与操作按钮，禁止重复请求；结算幂等（一次请求最多发奖一次）。
@@ -377,13 +379,13 @@ finale:      { /* 保留 id/name/icon:'薪'/color:'#fff3c4'/key:'F'/unlock；slo
     - 未同意：不展示入口/禁用，提示 `noConsent`「未开启广告，可正常回祭坛继续。」
     - 无宿主（商店环境未注入 `window.tap`）：不展示入口/禁用，提示 `noHost`「当前环境未提供激励视频，可正常游玩。」
     - 防误触：面板/按钮出现后 **450ms** 内广告按钮禁用（`ads.armDelayMs:450`）；不自动聚焦。
-11. **持久化字段（`save.ads`，localStorage）**：`lastRequestAt`、`runRevives`、`bossReviveUsed`、`bossRekindleUsed`、`runDropProtects`、`checkpointBlessingUsed`、`deathsThisJourney`（可另存 `bossFightId` 用于按场重置），兼容旧存档缺失字段按 0 处理。
+11. **持久化字段（`save.ads`，localStorage；最终字段名以 `f0f87fc` 实现为准）**：`lastRequestAt`、`runRevives`、`bossReviveUsed`、`bossRekindledUsed`（PRD 草案曾写 `bossRekindleUsed`，落地字段含 d）、`runDropProtects`、`checkpointBlessingUsed`、`deathsThisJourney`、`firstLaunchAt`、`bossFightId`，兼容旧存档缺失字段按 0 处理；同意状态以独立键 `ashen_vow_consent_v1` 为权威（`save.consent` 镜像）。旧档 v1→v2 迁移并自动补发新技能。
 
 ### 5.2 三个点位总表
 
 | 点位 id | 名称/按钮文案（基线，法务可微调措辞） | 展示位置与条件 | 完成奖励（仅 `isEnded===true`） | 每局（perRun） | 每 Boss 战（perBoss） | 每祭坛周期（perCheckpoint） | 其他约束 | 免费替代 |
 |---|---|---|---|---|---|---|---|---|
-| `revive` | 常规：「观看激励视频 · 原地复活」；第 3 次倒下起：「观看激励视频 · 余火重燃」 | 死亡面板；条件：`consent==='granted'`、宿主可用、会话已满 60s、冷却满足、`runRevives < 5`、若在 Boss 战 `bossReviveUsed < 2`（或重燃额外机会可用，见 5.3） | 常规：`ceil(maxHp×60%)` 生命 + 满精力 + 2.0s 无敌 + 原地复活 + 清敌方弹幕/落火 + Boss 保留血量/阶段（AI 停 1.5s）+ 冷却清零；余火堆回滚为死亡前（携带余火返还，旧堆不变）；不补药瓶。重燃（`deathsThisJourney≥3`）：**满血 + 满精力 + 3.0s 无敌** + 清屏（弹幕/落火/红圈）+ Boss 保留血量/阶段（AI 停 2.0s、清 `parryPressure`）+ 清屏火环演出；其余同常规 | 成功复活 ≤ **5 次** | 常规 ≤ **2 次**；重燃额外机会 ≤ **1 次**（仅 `deathsThisJourney≥3`，且本场已用满 2 次常规复活时可用；每场总复活 ≤3 次） | 不单独限次（`perCheckpoint: 0` 表示不设上限；保证第 3 次倒下在 Boss 战也可触发重燃） | 冷却 20s；失败/取消不扣次数；Boss 再战/回祭坛后 `bossReviveUsed/bossRekindleUsed` 重置；新旅程重置 `runRevives` | 「放弃并回祭坛」始终可用（回祭坛满状态、余火堆保留） |
+| `revive` | 常规：「观看激励视频 · 原地复活」；第 3 次倒下起：「观看激励视频 · 余火重燃（原地复活）」 | 死亡面板；条件：`consent==='granted'`、宿主可用、会话与持久化首启均满 60s、冷却满足、`runRevives < 5`、若在 Boss 战 `bossReviveUsed < 2`（或重燃额外机会可用，见 5.3） | 常规：`ceil(maxHp×60%)` 生命 + 满精力 + 2.0s 无敌 + 原地复活 + 清敌方弹幕/落火 + Boss 保留血量/阶段（AI 停 1.5s）+ 冷却清零；余火堆回滚为死亡前（携带余火返还，旧堆不变）；不补药瓶。重燃（`deathsThisJourney≥3`）：**满血 + 满精力 + 3.0s 无敌** + 清屏（弹幕/落火/红圈）+ Boss 保留血量/阶段（AI 停 2.0s、清 `parryPressure`）+ 清屏火环演出；其余同常规 | 成功复活 ≤ **5 次** | 常规 ≤ **2 次**；重燃额外机会 ≤ **1 次**（仅 `deathsThisJourney≥3`，且本场已用满 2 次常规复活时可用；每场总复活 ≤3 次） | 不单独限次（`perCheckpoint: 0` 表示不设上限；保证第 3 次倒下在 Boss 战也可触发重燃） | 冷却 20s；失败/取消不扣次数；Boss 再战/回祭坛后 `bossReviveUsed/bossRekindledUsed` 重置；新旅程重置 `runRevives` | 「放弃并回祭坛」始终可用（回祭坛满状态、余火堆保留） |
 | `drop_protect` | 「观看激励视频 · 守护余火」 | 死亡面板；**仅当本次携带余火 `carriedSouls > 0`** 时显示；条件：同意、宿主可用、满 60s、冷却满足、`runDropProtects < 2` | 本次携带余火立即全额返还（`progress.souls` 恢复携带值），**不产生新余火堆**（旧余火堆保持原样/不回滚合并）；回到最近祭坛并回满生命/精力/4 瓶余火露；若在 Boss 战则 Boss 重置（满血回场）；普通敌人重置；`stats.adDropProtects+1`；不占 `revive` 次数 | 成功 ≤ **2 次** | 不单独限次（计入每局 2 次） | 不单独限次 | 冷却 20s；与 `revive` 共用冷却；不占用 `revive` 的 `runRevives` | 放弃并回祭坛（余火变成余火堆留在死亡处，可回去拾取） |
 | `altar_blessing` | 「观看激励视频 · 焚香祝祷」 | 祭坛交互面板（走到祭坛按交互打开的面板，CP1/CP2/CP3）；条件：同意、宿主可用、已满 60s、冷却满足、`checkpointBlessingUsed === 0`（本祭坛周期未用过） | 获得本祭坛周期临时祝祷 `blessing`：玩家伤害 **+15%**（计入 `tempBonus` 加算项）、受到伤害 **×0.9（-10%）**；持续到**下一次祭坛休息**或**死亡后放弃回祭坛**；进入新周目/新游戏/中途刷新保留状态按存档；不卖永久数值、不回复药瓶、不直接回血；不占 `revive`/`drop_protect` 次数；入账 `stats.adAltarBlessings+1` 与埋点 | 不单独限次（每周期 1 次，靠周期重置约束） | 不适用 | **1 次**（`checkpointBlessingUsed` 仅在**祭坛休息** `restAtCheckpoint` 时清零，新旅程也清零） | 冷却 20s；祝祷不叠加（重复不可点，需等下次休息重置）；广告复活后祝祷保留；放弃回祭坛后增益消失但本周期已用标记保留到下次休息，防刷 | 直接休息/淬火/继续探索（无惩罚） |
 
@@ -394,19 +396,21 @@ finale:      { /* 保留 id/name/icon:'薪'/color:'#fff3c4'/key:'F'/unlock；slo
 | `ads.lastRequestAt` | 0 | 每次发起广告请求（成功/失败/取消都写） | 永不主动清零（新旅程保留） | 是 |
 | `ads.runRevives` | 0 | `revive` 成功发奖一次 +1（含重燃） | 新旅程（新游戏/新周目） | 是 |
 | `ads.bossReviveUsed` | 0 | 在 Boss 战内常规 `revive` 成功发奖一次 +1 | 进入/开始新一场 Boss 战（进入雾门触发 `boss_start`）时清零；`restAtCheckpoint` 时清零；新旅程 | 是 |
-| `ads.bossRekindleUsed` | 0 | 在 Boss 战内使用「余火重燃」成功发奖一次 +1 | 同上（新 Boss 战/休息/新旅程） | 是 |
+| `ads.bossRekindledUsed` | 0 | 在 Boss 战内使用「余火重燃」成功发奖一次 +1 | 同上（新 Boss 战/休息/新旅程） | 是 |
 | `ads.runDropProtects` | 0 | `drop_protect` 成功发奖一次 +1 | 新旅程 | 是 |
 | `ads.checkpointBlessingUsed` | 0 | `altar_blessing` 成功发奖一次 +1 | 仅在 `restAtCheckpoint`（祭坛休息）成功时清零；新旅程 | 是 |
 | `ads.deathsThisJourney` | 0 | 每次死亡 +1 | 仅新旅程（新游戏/新周目） | 是 |
+| `ads.firstLaunchAt` | 缺失时 App 首次启动写 now | — | 永不主动清零（升级后首次启动适用；新游戏/新周目不重置） | 是 |
+| 会话 `startedAt`（`ui.startedAt`） | App 启动/首页可交互时刻 | — | 刷新页面重新计 60s | 否（会话内） |
 | `blessing` 增益状态 | 无 | 观看祝祷成功 | 祭坛休息 / 死亡后放弃回祭坛（`give_up`）/ 新旅程；广告复活保留；刷新按存档保留 | 是 |
 
 - **`revive` 权威判定顺序**（任一项不满足即返回对应 reason，并按 UI 展示）：
   1. `consent !== 'granted'` → `no_consent`（入口不展示/禁用）
   2. 宿主/广告服务不可用 → `ad_unavailable` / `no_host`
-  3. 会话未满 60s → `first_launch_gate`（**隐藏入口**，不显示倒计时）
-  4. `deathsThisJourney >= 3` 且本场 Boss 战已用 2 次常规复活：允许 1 次重燃（若 `bossRekindleUsed < 1`）；否则走常规校验
+  3. 会话未满 60s 或持久化 `firstLaunchAt` 未满 60s → `first_launch_gate`（**隐藏入口**，不显示倒计时）
+  4. `deathsThisJourney >= 3` 且本场 Boss 战已用 2 次常规复活：允许 1 次重燃（若 `bossRekindledUsed < 1`）；否则走常规校验
   5. `runRevives >= 5` → `run_limit`
-  6. `bossActive && bossReviveUsed >= 2`：若 `deathsThisJourney >= 3 && bossRekindleUsed < 1 && rekindle.perBossExtra > 0` 则放行重燃（不占常规 boss 名额，但仍占 `runRevives` 与 `lastRequestAt`）；否则 `boss_limit`
+  6. `bossActive && bossReviveUsed >= 2`：若 `deathsThisJourney >= 3 && bossRekindledUsed < 1 && rekindle.perBossExtra > 0` 则放行重燃（不占常规 boss 名额，但仍占 `runRevives` 与 `lastRequestAt`）；否则 `boss_limit`
   7. `now - lastRequestAt < 20000` → `cooldown`（显示剩余秒数）
   8. 全部通过 → 允许；请求发出即写 `lastRequestAt`；仅在 `isEnded===true` 时按档位发奖并更新计数。
   - 说明：`runRevives` 统计所有成功的 `revive`（含重燃），每局上限 5；Boss 战常规 2 次 + 重燃 1 次，故 Boss 战最多 3 次成功复活；第 1–2 次为 60% 复活，第 3 次起为余火重燃。
@@ -442,7 +446,8 @@ ads: {
 }
 ```
 
-- `AdPolicy` 构造函数默认值必须同步：`cooldownMs` 默认 20000；`limits.perRun=5`、`perBoss=2`、`perCheckpoint=0`（0=不限）；新增 `perRunDropProtect=2`、`perCycleBlessing=1`；`canRequest(placement, adState, ctx)` 按 §5.3 判定，`ctx` 需支持 `{ now, bossActive, carriedSouls, consent, hostAvailable, sessionUptimeMs, deathsThisJourney, atAltarPanel, blessingActive }`（具体命名研发可调整，但语义不得缺失）。
+- `AdPolicy` 构造函数默认值必须同步：`cooldownMs` 默认 20000；`limits.perRun=5`、`perBoss=2`、`perCheckpoint=0`（0=不限）；新增 `perRunDropProtect=2`、`perCycleBlessing=1`；`canRequest(placement, adState, ctx)` 按 §5.3 判定，`ctx` 需支持 `{ now, bossActive, carriedSouls, consent, hostAvailable, sessionUptimeMs, sessionStartedAt, deathsThisJourney, atAltarPanel, blessingActive }`，`adState` 需含 `firstLaunchAt`（`f0f87fc` 已实现为 `AdPolicy` 读取 `cfg` 与 `adState.firstLaunchAt` + `ctx.sessionUptimeMs`）。
+- **落盘核对（`f0f87fc`，与 `06-implementation.md` §6.8 一致）**：`config.ads` 实装 `cooldownMs=20000`、`firstLaunchDelayMs=60000`、`loadTimeoutMs=8000`、`closeSafetyMs=120000`、`armDelayMs=450`、`limits={perRun:5,perBoss:2,perCheckpoint:0,perRunDropProtect:2,perCycleBlessing:1}`、`revive={hpRatio:0.6,invulnMs:2000,bossIdleMs:1500}`、`rekindle={afterDeaths:3,hpRatio:1,staminaRatio:1,invulnMs:3000,bossIdleMs:2000,perBossExtra:1}`、`altarBlessing={damageMul:0.15,damageTakenMul:0.9}`；`revive.rekindleLabel` 实际文案为「观看激励视频 · 余火重燃（原地复活）」；`labels` 另有 `declinedNote`「已选择不启用广告：广告入口已隐藏，核心玩法不受影响；可随时在「隐私与广告」中重新选择。」；`save.ads` 实际字段为 `bossRekindledUsed`、`firstLaunchAt`、`bossFightId` 等（详见 §5.1 第 11 条）。
 - `revive-fsm.js` / `Game` 死亡与祭坛流程：发奖前先确认 `isEnded===true` 与幂等锁；重燃时调用统一 `clearEnemyHazards()`（清 `enemy.projectiles`、Boss `ember_rain` 落点队列与红圈判定、延迟伤害队列）并设置 `player.reviveInvuln = 3.0 / 2.0`、`player.hp = maxHp 或 ceil(maxHp*0.6)`、`player.stamina = maxStamina`；`boss.ai` 调用停手（`forceIdle`/等价）1.5s/2.0s 且保留 `phase` 与 `hp`。
 - TapTap 适配器（给研发）：`TapTapAdService` 按 `window.tap` 检测；调用 `window.tap.createRewardedVideoAd({})`（单例复用，不传 adUnitId）；绑定 `onClose(onCloseCb)`、`onError(onErrorCb)`（`onError` 可能返回或抛出，需 try/catch 与去重结算）；`ad.show()` 前如 `ad.load()` 可用则按平台推荐流程；`onClose` 回调 `res && res.isEnded === true` 才 `onSuccess`，否则 `onCancel`/`onFail`；8s 加载超时按 `TIMEOUT` 失败；同一会话/请求只结算一次；`createAdService` 在 `provider==='auto'` 时：有 `window.tap` → TapTap 适配器；无宿主 → 返回不可用服务（**严禁自动回退 Mock**）；仅当显式测试/开发模式才允许 `MockAdService`。
 - 广告进行中状态（`adBusy`）：隐藏死亡/祭坛面板按钮，忽略重复点击，`onClose`/`onError` 后按结果恢复面板或继续流程。
@@ -470,7 +475,10 @@ ads: {
 | 锁定/未解锁文案 | 4 技能 | 6 技能：未解锁按钮显示锁态与条件（`unlock.short`：`初次熄灭`/`五连烈焰`/`击败灰铠哨兵`/`十连余火`/`击败无冠者`）；触屏不显示键帽 | `ui.js`、`input.js`（键位从 config 推导，新增 `Digit1/Digit2`） |
 | 广告解锁审计 | 无广告分支 | 保持无分支；新增单测：把 `ads` 计数/`lastRequestAt`/`consent` 设为任意值，`refreshUnlocks` 结果只取决于游戏内进度 | `save-progression.test.js` / `ads.test.js` |
 | 旧存档 | `saveKey` v1 | 保持 `ashen_vow_save_v1`；`normalizeSave` 补齐新增 `ads` 字段默认 0、`settings.asylum` 默认 false；旧存档 `unlockedSkills` 保留，`refreshUnlocks` 自动补发 `flame_whirl`/`fire_lance`（若 `first_blood`/`maxCombo>=5` 已达成） | `save-progression.test.js`、`storage.js`（研发） |
-| `config.version` | 1 | 可更新为 2（仅配置标识）；`saveKey` 不变 | `config.js` |
+| `config.version` | 1 | **已实施为 2**（仅配置标识）；`saveKey` 保持 `ashen_vow_save_v1`；旧档 v1→v2 迁移自动补发新技能 | `config.js`、`storage.js` |
+| 受击无敌 `hurtInvuln` 0.60s | 仅在 config/倒计时，未在受击入口生效（BUG-V11-01） | **已在 `f0f87fc` 修复并生效**：受击入口检查 `hurtInvuln`，窗口内后续攻击 `invulnerable`/0 伤害/不刷新余温/不重置硬直/不击退；按游戏时间倒计时（hitstop 冻结期间不扣减）；格挡削血/弹反/闪避不设置；QA 回归通过（BUG-V11-01 Closed） | `player.js`、`combat.test.js`、`ad-flows.js` |
+| 首启 60s 门控 | PRD 初稿仅按会话计时 | **最终采用会话 + 持久化最严合并口径**：`sessionStartedAt` 满 60s 且 `ads.firstLaunchAt` 满 60s 才展示入口；无宿主/未同意/首启未满时隐藏入口；新游戏/新周目不重置 `firstLaunchAt`；刷新重计会话 60s | `ads.js`、`ui.js`、`storage.js`、`ad-flows.js` |
+| 可选 P1「余火庇护」 | PRD 标为可选不阻塞 | **本期未实现**：仅预留 `config.player.asylum` / 存档 `settings.asylum` 字段，无 UI/效果/文案（BUG-V11-05 Accepted，P3 范围说明，非缺陷）；后续由 owner 决定是否补做 | `config.js`、`storage.js` |
 | `tutorial`/`credits` 文案 | 键鼠 4 技能、Mock 广告说明 | 更新：普攻/重击/闪避/格挡/饮药/6 技能；触屏教学用触屏说法（`matchMedia('(pointer: coarse)')` 或触控事件分流，文案交 UED/法务）；credits 删除/改写「Mock 测试广告」表述，改为 TapTap 平台激励视频口径（商店包不得出现 Mock/本地测试字样） | `config.tutorial/credits`、`ui.js`、`index.html` |
 | 广告规则默认值 | 180000ms；1/1/2；2 点位 | 20000ms；perRun 5/perBoss 2/perCheckpoint 0（不限）；3 点位；`firstLaunchDelayMs 60000`；`rekindle.afterDeaths 3` | `config.ads`、`ads.js`、`revive-fsm.js`、`tests/unit/ads.test.js`（大量旧断言需更新）、`tests/e2e/ad-flows.js`、`tests/qa/qa-ad-policy.js` |
 | 余火堆 | 旧堆被新堆替换；拾取半径 26 | 旧堆与新堆合并；携带 0 不覆盖旧堆；`corpseRadius 46` | `game.js`、`config.world.corpseRadius`、`tests/unit/combat.test.js`、`ads.test.js` |
@@ -502,16 +510,17 @@ ads: {
 4. 余火余温：受击后 2.5s 内再次受击伤害 ×0.8；下一次直接命中 +15% 并消耗；刷新不叠加；触发受击当次不吃减伤。
 5. 闪避/弹反/格挡：标准闪避无敌 0.02–0.24s、消耗 14；标准弹反窗口 0.20s、`read_eye` 后 0.25s；完美闪避返还 8（`read_eye` 后 14）并 +35%（1.8s）；格挡削血 15%、破防硬直 0.50s。
 6. Boss 二阶段：HP ≤50% 后下一次可决策进入 `roar`（1.15s 不可打断、不进入破防）；转场后伤害 ×1.08、移速 ×1.18、冷却 ×0.86、出招间等待 0.55–0.80s；`finale` 首周目 Boss 前不可用。
-7. `node tests/qa/sim-playthrough.js`：`victory=true`、`deaths` 0–2（读 RESULT JSON 的 `stats.deaths`）、`skills` 含全部 6 个、`adRevives=0`、Boss `phase=2`、无广告事件；若 >2 次死亡按 §1.5 调参后回归（接受调参迭代，不接受放宽验收为 >2）。
+7. `node tests/qa/sim-playthrough.js`（**2026-12-21 Wave3 勘误，修复 BUG-V11-04 文档口径**）：硬性验收为 `victory=true`、`deaths` 0–2（读 RESULT JSON 的 `stats.deaths`；实测 `deaths=0`）、`skills` 含全部 6 个、`adRevives=0`、Boss `phase=2`（二阶段不可跳过）、无广告事件；**`kills` 不作为硬性验收数**——配置固定 8 个（7 普通/精英 + 1 Boss），`stats.kills` 含休息重置后重复击杀，实测 `sim=9`、浏览器双端 `=11` 均正常（详见 §1.5 口径说明）。若 >2 次死亡按 §1.5 调参后回归（接受调参迭代，不接受放宽验收为 >2）。
+8. 受击无敌 0.60s（**BUG-V11-01 修复回归**）：首次受击后 `hurtInvuln=0.60`；窗口内紧接第二击返回 `outcome='invulnerable'`、0 伤害、不刷新余温/不重置硬直/不击退；按游戏时间 0.60s 边界（0.583s 仍无敌、0.617s 恢复命中）；格挡削血/弹反/闪避不设置该无敌；`f0f87fc` 已生效，QA 独立探针与 `ad-flows.js` 浏览器路径回归通过。
 
 **D. 广告流程（单元 + 浏览器 E2E，使用 fake `window.tap`，无需真机）**
 1. **适配器**：存在 `window.tap.createRewardedVideoAd` 时调用（单例、无 adUnitId、无额外网络请求）；`onClose({isEnded:true})` 才发奖；`isEnded:false`/缺失/提前关闭/`onError`/8s 超时均不发奖、不扣次数/资源、固定提示 `notCompleted`（或 `unavailable`），可回祭坛；重复点击/重复回调只结算一次；广告进行中不重复 show。
 2. **宿主缺失与同意**：`window.tap` 缺失时三入口均不展示/禁用，不发请求，`noHost` 说明，无广告可通关；`consent='declined'` 时同（`noConsent`），重新同意后可用；`provider==='auto'` 无宿主**不回退 Mock**；商店包 `release/taptap-v1.1/` 中搜索不到 `MockAdService`/`本地测试广告`/测试开关泄漏（`store-smoke.js` 覆盖）。
-3. **首次 60s**：以可注入时钟验证：`sessionUptime=59999ms` 时三入口不展示（即使冷却/次数都满足）；`60001ms` 后按规则出现；新游戏/新周目不重置 `adsEnabledAt`；刷新后重新计 60s。
+3. **首次 60s（会话 + 持久化最严合并口径）**：以可注入时钟/QA 句柄验证：①`sessionUptime=59999ms` 时三入口不展示（即使 `firstLaunchAt` 已满、冷却/次数都满足）；②`sessionUptime≥60000ms` 但 `now - firstLaunchAt < 60000ms` 时仍不展示；③两者均满 60001ms 后按其余规则出现；④新游戏/新周目不重置 `firstLaunchAt`，刷新页面会话重计 60s；⑤正式包无缩短 60s 的测试开关。
 4. **冷却 20s**：发出请求后 `now+19999ms` 被 `cooldown` 拦截且显示剩余秒数，`now+20000ms` 放行；成功/失败/取消均写 `lastRequestAt`；失败不扣次数/资源；`lastRequestAt` 刷新/新周目保留。
 5. **`revive`**：第 1、2 次倒下成功观看 → `hp=ceil(maxHp*0.6)`、满精力、`invuln=2.0s`、原地、清弹幕/落火、Boss 保留血量阶段（AI 停 1.5s）、余火堆回滚、冷却清零、不补药瓶、`runRevives+1`；Boss 战 `bossReviveUsed+1`。
 6. **第 3 次倒下余火重燃**：`deathsThisJourney=3`（含在 Boss 战中第 3 次倒下）时面板显示「余火重燃」，成功观看 → `hp=maxHp`、`stamina=maxStamina`、`invuln=3.0s`、弹幕/落火/红圈判定全部清空、Boss 保留血量与阶段（AI 停 2.0s、`parryPressure` 0）、余火堆回滚、冷却清零、不补药瓶、`runRevives+1`；E2E 断言无残留 `projectiles`/延迟落火；第 4、5 次仍为重燃档；第 6 次被 `run_limit` 拦截；免费回祭坛路径始终可用。
-7. **Boss 次数与重燃额外机会**：同一场 Boss 战常规复活 2 次后，若 `deathsThisJourney>=3` 且重燃未用，可再用 1 次重燃（总 3 次）；否则返回 `boss_limit`；进入新 Boss 战/祭坛休息后 `bossReviveUsed/bossRekindleUsed` 清零。
+7. **Boss 次数与重燃额外机会**：同一场 Boss 战常规复活 2 次后，若 `deathsThisJourney>=3` 且重燃未用，可再用 1 次重燃（总 3 次）；否则返回 `boss_limit`；进入新 Boss 战/祭坛休息后 `bossReviveUsed/bossRekindledUsed` 清零（字段名以 `f0f87fc` 为准）。
 8. **每局 5 次**：`runRevives=5` 后 `revive` 返回 `run_limit`；新旅程（新游戏/新周目）清零；守护余火成功不占 `runRevives`。
 9. **`drop_protect`**：仅携带余火 >0 显示；奖励=携带余火全额返还、不产生新堆（旧堆保留）、回最近祭坛满状态、Boss/普通敌人重置；每局 ≤2；不占 `runRevives`；`carriedSouls=0` 时入口不显示；失败/取消不扣次数。
 10. **`altar_blessing`**：仅祭坛面板、满 60s、本周期未用、冷却满足时显示；成功 → 伤害 +15%、受伤 ×0.9，持续到下次休息或放弃回祭坛；广告复活后保留；每祭坛周期 ≤1（仅 `restAtCheckpoint` 后重置）；不占 `revive`/`drop_protect` 次数；失败/取消不扣次数；不改变永久数值/淬火/解锁。
@@ -533,7 +542,7 @@ node tests/qa/qa-ad-policy.js              # 广告策略矩阵（三入口/频�
 node scripts/build-store-package.js && node tests/e2e/store-smoke.js  # 候选包：无 Mock、无测试开关；window.tap 缺失时入口隐藏/降级
 ```
 
-> 说明：以上命令为最终验收口径；本轮 PM 只交付文档，**未执行**上述测试/构建（当前工作区只有 v1 测试与代码）。H5 研发与 QA 完成后由 lead/QA 复核并记录真实输出；文档中的目标值不冒充测试结果。
+> 说明：以上命令为最终验收口径；PM 本轮只修订文档，不重跑测试/构建。已落盘的实施与 QA 记录（`06-implementation.md` §6.8、`07-qa-report.md`、`f0f87fc`/`7ad8637`）为：unit **188/188**、`sim-playthrough` `victory=true/deaths=0/kills=9/6 技能/adRevives=0/Boss phase=2/simTime=26.1s`、`playthrough` 桌面 1280×720 granted 与移动 844×390 dpr2 declined 均 `verdict=true/skills6=true/noAdEvents=true/deathsOk=true/kills=11`（数值口径见 §1.5；headless 结果非真人体验）、`ad-flows.js all` **69/69**、`perf-mobile` 29/29（六场景 avg 60.2–60.5）、`store-v11-smoke` 27/27、`layout-audit` 24/24；旧 v1 脚本（`run-e2e.js`/`qa-ad-policy.js`）未迁移属 BUG-V11-03 测试债；候选包 `release/taptap-v1.1/`（21 文件、zip 185,473 B、SHA-256 `958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`，重建核对一致，旧 `release/taptap-store/` 未被覆盖）。上述为文档核对记录，不替代 lead/QA 最终复核；外部/真机项仍未验证（§7.4）。
 
 **F. 文案口径（配置与 UI 基线，法务 `04-compliance-ads.md` 可收紧措辞）**
 - 死亡面板：标题「余火已熄」；重燃态显示「余火重燃」标识/副标题；常规按钮「观看激励视频 · 原地复活」；重燃按钮「观看激励视频 · 余火重燃」；守护按钮「观看激励视频 · 守护余火」；免费按钮「放弃并回祭坛」。
@@ -572,8 +581,8 @@ node scripts/build-store-package.js && node tests/e2e/store-smoke.js  # 候选�
 | 1 | 真实 TapTap 宿主激励视频无法在本环境验证（`window.tap` 实际行为、`onClose` 字段、`onError` 形态、填充率、时长） | 高 | 高 | 适配器参考《消消星球》已上线实现；仅 `isEnded===true` 发奖；8s 超时与幂等结算；无宿主降级不回退 Mock；平台开通与真机联调列为上线前硬门禁（owner 授权后执行），本轮不宣称已真机验证 |
 | 2 | 数值改动多，可能导致 Boss 过弱变木桩或局部过强 | 中 | 中 | 所有数值集中 `config.js`；单测断言与模拟 Bot（deaths 0–2、Boss 必进 P2、时长监控）双回归；预留调参项（Boss 血量 330→300、落火间隔、`hurtInvuln`）；不做真人承诺 |
 | 3 | 现有 v1 单测/E2E 大量硬编码旧值（4 技能/9 成就/180s/1-1-2 次数/旧血量）导致回归面大 | 高 | 中 | §6.1 给出逐项同步清单；研发与 QA 按命令全套重跑；旧断言按语义更新而不是删除覆盖面 |
-| 4 | 第 3 次重燃与 Boss 2 次上限的边界（同一场 Boss 第 3 次倒下）易实现出错 | 中 | 中 | 显式 `deathsThisJourney`/`bossReviveUsed`/`bossRekindleUsed` 三计数与「常规 2 次 + 重燃额外 1 次」规则；单测 + E2E 覆盖第 1/2/3/4/5/6 次倒下与 Boss/非 Boss 两路 |
-| 5 | 60s 首启门控导致广告 E2E 与短会话变现受影响 | 中 | 低–中 | 可注入时钟测试；门控期间隐藏入口且不阻断；按会话计不刷冷却；上线后观察展示/成功率（本地埋点，非线上承诺） |
+| 4 | 第 3 次重燃与 Boss 2 次上限的边界（同一场 Boss 第 3 次倒下）易实现出错 | 中 | 中 | 显式 `deathsThisJourney`/`bossReviveUsed`/`bossRekindledUsed` 三计数与「常规 2 次 + 重燃额外 1 次」规则；单测 + E2E 覆盖第 1/2/3/4/5/6 次倒下与 Boss/非 Boss 两路 |
+| 5 | 60s 首启门控导致广告 E2E 与短会话变现受影响 | 中 | 低–中 | 可注入时钟/QA 句柄测试；采用会话 + 持久化 `firstLaunchAt` 最严合并口径，门控期间隐藏入口且不阻断；上线后观察展示/成功率（本地埋点，非线上承诺） |
 | 6 | 6 技能在 844×390 小屏拥挤、触控目标/不遮挡视野冲突 | 中 | 中 | 由 UED `02-ued-mobile-controls.md` 给出坐标与重叠论证；触目标 ≥44–48px；QA 布局审计复核；本 PRD 只固定顺序与逻辑 |
 | 7 | 文字/广告合规（出现「10 秒」承诺、诱导、未标注广告、商店包含 Mock） | 中 | 高 | 文案基线 §5.4 + 法务最终文本；E2E 文案扫描 + 商店包 smoke；上线前法务复核与平台隐私声明更新（owner 授权） |
 | 8 | 旧存档兼容/新技能补发遗漏 | 低–中 | 中 | `normalizeSave` 默认字段与 `refreshUnlocks` 补发测试；`saveKey` 不变 |
@@ -581,13 +590,32 @@ node scripts/build-store-package.js && node tests/e2e/store-smoke.js  # 候选�
 | 10 | 选择「余火庇护」若工期不足未做，部分轻度玩家仍觉难 | 低 | 低 | 标为 P1 可选；标准模式已显著变易；上线后按反馈决定是否下版本补 |
 | 11 | 模拟 Bot 需要学会 6 技能与新连击/破防策略，可能出现脚本笨导致数据失真 | 中 | 中 | QA/研发更新 `bot-core.js` 使用新技能（至少 `flame_whirl`/`fire_lance`）并记录；区分“逻辑回归”与“真人难度”口径 |
 
-### 7.4 未决项（如实列出，需后续确认）
+### 7.4 未决项与最终落地状态（2026-12-21 Wave3 更新，修复 BUG-V11-04 文档口径）
 
-1. **真实 TapTap 激励视频宿主行为与平台开通**：本环境无真机与真实广告填充，`window.tap.createRewardedVideoAd({})` 的实际回调差异、广告时长、无填充策略未验证；app 1187769 的小游戏广告能力开通、隐私声明由「不处理个人信息/无广告」更新、新包提审均需 owner 另行授权（本轮只产出候选包，不上传/不提审）。
-2. **6 技能桌面临时键位**：`Q/E/R/F` 保留、新增 `1`/`2` 为 PM 建议，最终以 UED `02-ued-mobile-controls.md` 与研发 `input.js` 对齐为准（触屏不显示键帽）。
-3. **法务最终文案**：`04-compliance-ads.md` 若对按钮/同意/隐私/商店措辞有更严要求，以法务文本为准；但奖励、频控、60s 门控、`isEnded===true` 发奖、不承诺 10 秒等语义不得改动。
-4. **Boss 每场复活上限与重燃额外机会**：PM 定为「常规 2 次 + 重燃额外 1 次（总 3 次）」，以便同一场 Boss 战第 3 次倒下也能触发余火重燃；若 lead/owner 更倾向严格 2 次，可把 `rekindle.perBossExtra` 设为 0，但需同步验收标准并接受 Boss 战第 3 次倒下无法重燃。
-5. **平衡数值真实验证**：本轮仅单测 + 模拟/浏览器 E2E 可验证；30–45 分钟/0–2 次死亡为设计目标，需后续种子玩家/真机测试再微调（属上线前门禁）。
-6. **余火庇护**：P1 可选，是否纳入本轮取决于研发工期；未做不影响本轮验收。
-7. **`config.version` 是否升为 2**：仅为配置标识，非阻塞；`saveKey` 必须保持 `ashen_vow_save_v1`。
-8. **`milestoneSteps` 是否新增 `combo_5` 展示步骤**：可选优化项，不影响解锁正确性。
+**A. 最终落地事实核对（实现基线 `f0f87fc`、QA 回归 `7ad8637`；详见 `docs/v1.1/06-implementation.md`、`docs/v1.1/07-qa-report.md`、`docs/qa-bug-list.md`）**
+
+| 项目 | PRD 目标/草案 | 最终落地状态（核对结果） | 状态 |
+|---|---|---|---|
+| 余火重燃（第 3 次起） | 满血 + 满精力 + 3.0s 无敌 + 清弹幕/落火/红圈；Boss 保留血量阶段、AI 停 2.0s、清 `parryPressure` | 已按 3.0s 实装；QA `ad-flows` 第 3/4/5 次重燃与第 6 次 `run_limit` 回归通过 | **已落地** |
+| 常规复活（第 1–2 次） | `ceil(maxHp×60%)` + 满精力 + 2.0s 无敌 + 清弹幕/落火 + Boss 保留阶段（AI 停 1.5s） | 已按 60% + 2.0s 实装；QA 回归通过（hp72/满精力/2s/余火回滚/不补药瓶） | **已落地** |
+| 冷却/加载超时/防误触 | 20s 冷却；加载超时 8000ms；450ms 防误触 | 实装 `cooldownMs=20000`、`loadTimeoutMs=8000`、`armDelayMs=450`、`closeSafetyMs=120000`；失败/取消/超时写 `lastRequestAt` 不扣次数资源；QA 回归通过 | **已落地** |
+| 首启 60s 不展示入口 | 会话计时满 60s；草案曾写“按会话计算” | **最终采用会话 + 持久化最严合并口径**：`sessionStartedAt` 60s 且 `save.ads.firstLaunchAt` 60s 双门控；新游戏/新周目不重置 `firstLaunchAt`；刷新页面会话重计 60s；正式包无缩短测试开关 | **已落地** |
+| Boss/局/周期限次 | 每局复活 ≤5；Boss 常规 2 + 重燃额外 1（总 3）；守护 2；祝祷 1（伤害 +15% / 受伤 ×0.9） | 已按 `limits={perRun:5,perBoss:2,perCheckpoint:0,perRunDropProtect:2,perCycleBlessing:1}`、`rekindle.perBossExtra=1`、`altarBlessing={damageMul:0.15,damageTakenMul:0.9}` 实装；QA 覆盖 | **已落地** |
+| 受击无敌 0.60s | `hurtInvuln` 0.42→0.60s，防止连续锁血 | **`f0f87fc` 修复 BUG-V11-01 后已真正生效**：受击入口检查 `hurtInvuln`，窗口内后续攻击 `invulnerable`/0 伤害/不刷新余温/不重置硬直/不击退；按游戏时间 0.60s（hitstop 冻结期间不扣减）；格挡削血/弹反/闪避不设置；QA 回归通过（Closed） | **已落地（Closed）** |
+| 可选 P1「余火庇护」 | 工期允许则做、可选不阻塞 | **本期未做**：仅预留 `config.player.asylum` 与存档 `settings.asylum` 字段，无入口/UI/效果/文案；BUG-V11-05 判定 P3 范围说明（Accepted，非缺陷）；不阻塞本轮验收，后续由 owner 决定 | **未做（范围说明）** |
+| 击杀数 `kills` 口径 | §1.5 曾写“11 击杀”，与配置 8 个矛盾 | **本次已勘误（修复 BUG-V11-04 文档口径）**：配置 7 普通/精英 + 1 Boss = 8 个；`stats.kills` 含休息重置重复击杀（sim=9、浏览器双端=11）；不作硬性验收数，硬性验收见 §6.2 C7 | **已勘误** |
+| 同意键/存档字段 | 独立同意键；字段 `bossRekindleUsed` 等 | 独立同意键 `ashen_vow_consent_v1` 为权威 + save 镜像；`save.ads` 实际字段含 `bossRekindledUsed`、`firstLaunchAt`、`bossFightId`；`config.version=2`、`saveKey` 不变、旧档 v1→v2 自动补发新技能 | **已落地** |
+| 测试与候选包 | 单测/模拟/E2E/性能/打包 | 落盘记录：unit **188/188**、sim `victory=true/deaths=0/kills=9/6 技能/adRevives=0/Boss phase=2/simTime=26.1s`、playthrough 双端 `verdict=true/skills6=true/noAdEvents=true/deathsOk=true/kills=11`、`ad-flows.js all` **69/69**、`perf-mobile` 29/29、`store-v11-smoke` 27/27、`layout-audit` 24/24；候选包 `release/taptap-v1.1/`（21 文件、zip 185,473 B、SHA-256 `958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`，重建一致；旧 `release/taptap-store/` 未覆盖） | **已落盘**（PM 文档核对，未重跑） |
+
+**B. 剩余未决/外部项（如实列出）**
+
+1. **真实 TapTap 激励视频宿主行为与平台开通（仍为外部未验证，OBS-V11-07）**：本环境无真机与真实广告填充，`window.tap.createRewardedVideoAd({})` 的实际回调差异、广告时长、无填充策略未验证；app 1187769 的小游戏广告能力开通、隐私声明由「不处理个人信息/无广告」更新、新包提审、真机矩阵与真人体验均需 owner 另行授权与外部执行（本轮只产出候选包，不上传、不提审、不改平台）。
+2. **6 技能桌面键位（已关闭）**：已按 `Q/1/2/E/R/F` 落地（`config.skills[*].key` 派生，`input.js` 实现），触屏不显示键帽；详见 `06-implementation.md`。
+3. **法务/UED 文档旧占位同步（BUG-V11-06，外部文档项）**：代码/配置/候选包已按最终值 `3.0s / 20s / 8000ms` 与法务终稿口径落地且文案一致；法务 `04-compliance-ads.md` §4.4 / UED 文档中仍留 `2.5s / 15s / 3s` 旧占位，属法务/UED 提审前终稿同步项（非本 PRD 范围，不阻塞本轮内部验收）。若法务最终文案更严，以法务文本为准，但奖励/频控/60s 双门控/`isEnded===true` 发奖/不承诺 10 秒等语义不得改动。
+4. **Boss 每场复活上限（已按 PRD 落地）**：`常规 2 次 + 重燃额外 1 次（总 3 次）` 已实装并经 QA 覆盖；如 owner 后续要求严格 2 次，可设 `rekindle.perBossExtra=0` 并同步验收标准（当前不阻塞）。
+5. **真人难度/时长验证（部分外部未验证）**：数值/逻辑已由 188 单测、模拟通关（`deaths=0`，PRD 目标 0–2）、双端 E2E 验证；`simTime=26.1s` 为模拟倍速非真人时长，30–45 分钟通关时长、手感与挫败感仍待种子玩家/真机试玩确认（上线前门禁）。
+6. **可选 P1「余火庇护」（本期未做，范围说明）**：仅预留字段，无 UI/效果/文案；BUG-V11-05 Accepted；如 owner 决定后续小版本补做，需补设置入口 + 受伤 ×0.75/精力消耗 `ceil(cost×0.85)` + HUD 标记 + 单测/E2E，且不影响成就/解锁。
+7. **`config.version`（已关闭）**：已升为 `2`，`saveKey` 保持 `ashen_vow_save_v1`。
+8. **`milestoneSteps` 是否新增 `combo_5` 展示步骤（可选优化）**：当前未单列，不影响解锁正确性。
+9. **测试债/观察项（非阻塞）**：BUG-V11-03 旧 v1 脚本（`run-e2e.js`/`qa-ad-policy.js`）未迁移（测试债，由 QA/H5 后续处理）；OBS-V11-08（死亡面板冷却到期不补记 `ad_offer_show` 的统计边缘）与 OBS-V11-09（headless 偶发 visibilitychange 自动暂停，重跑通过）为 P3 观察项。
+10. **BUG-V11-04（文档口径）**：本文件已按 Wave3 勘误修订（§1.5/§6.2/§7.4），待 QA/lead 复核后归档关闭。
