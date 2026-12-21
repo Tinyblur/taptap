@@ -30,3 +30,13 @@
 - 备案通过后：开通广告变现 → 在草稿选择小游戏广告开启（`miniapp_ad_enabled=true`）→ 更新商店 v1.1 文案/截图/视频 → 预检 → 提交版本审核（过审后立即上线）
 - 视频/截图仍为 v1 旧素材；商店简介/开发者的话/推荐语仍为 v1 口径（待与广告开关/版本提交一并更新）
 - 本轮未提交游戏版本审核；线上 `V-20261220` 保持不变。
+
+## 2026-12-21 19:2x 后续进展（已提交审核）
+
+- owner 完成激励计划签约并开通广告变现；`game-service ad-config get` 返回 `status=active`、`selected_space_id=1065044`（横屏）、`ad_spaces=[1065044,1065042]`（回执 `ad-config-enabled.json`）。
+- 草稿 `V-20261221`（version_id `1547388`）小游戏广告开关已保存为 **开启**（`miniapp_ad_enabled=true`；回执 `module-package-after-ad-switch.json`）。
+- 商店 v1.1 文案已保存并回读：游戏简介（六式战技/摇杆/5 项爽感/广告披露）、开发者的话、首页推荐语「横屏像素动作，摇杆六式战技讨伐无冠者」；回执 `save-store-copy.json`（`updated_fields` 3 项，stale=[]）。
+- `app precheck-review`：`blockers=[]`、`warnings=[]`、`preaudit_status=passed`（回执 `precheck-review.json`）。
+- **`app submit-review` 成功**：`audit_id=1547388`、`version_id=1547388`、`status=reviewing`、`release_schedule=immediate`（过审后立即上线）；回执 `submit-review.json`、`versions-after-submit.json`、`version-detail-after-submit.json`。
+- 当前线上仍为 `V-20261220`（无广告旧版），新版本 `V-20261221` 审核中；小游戏备案 `filing_id=46899` 仍 `status_pending_review`（不阻塞本次提审，继续等待平台审核）。
+- 截图/视频未重拍（沿用现有 store 素材；预检已通过）；平台隐私声明保持 `no_processing` approved（与已上线广告版《消消星球》实际口径一致）；游戏内隐私政策 v1.0 已含 TapTap 激励视频说明。

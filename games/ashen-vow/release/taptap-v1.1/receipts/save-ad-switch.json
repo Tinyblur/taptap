@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "revision": 1547388,
+      "stale": [],
+      "updated_fields": [
+        {
+          "field_id": "miniapp_ad_enabled"
+        }
+      ],
+      "version_id": "1547388"
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

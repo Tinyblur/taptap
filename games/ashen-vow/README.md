@@ -1,10 +1,10 @@
 # 余火誓约 EMBER VOW · TapTap H5 横屏像素动作（v1.1「爽快觉醒版」候选）
 
-> **v1.1「爽快觉醒版」迭代（2026-12-21，本地候选包已完成，未上传/未提审）**
+> **v1.1「爽快觉醒版」迭代（2026-12-21，已提交 TapTap 审核 `V-20261221` / version_id `1547388`，status=reviewing，过审后立即上线；线上当前为 `V-20261220`）**
 > owner 反馈驱动的完整迭代：手游**左侧虚拟摇杆 + 右侧拇指键位**（触屏无键帽、触屏/桌面教学分流）、**普攻大主键与 6 个色相化战技按钮**明显区分、**降低难度 + 5 项爽感机制**（击杀余烬回复 / 连击 3·5·10 增伤 8%/15%/25% / 破防 ×1.35 与 ≤15% 处决 / 余火余温 / 余火堆合并与拾取半径 46）、**主动技能 4→6**（新增「炽焰回旋」「贯日炎枪」与 10 项成就）、每技能独立刀光/粒子/残影/音效与强化打击反馈、**真实 TapTap H5 宿主激励视频**（`window.tap.createRewardedVideoAd({})`，死亡原地复活/第 3 次倒下「余火重燃」满血+3s 无敌+清弹幕/守护余火/祭坛焚香祝祷，每局 ≤5、Boss 常规 2+重燃 1、冷却 20s、首启 60s 门槛、失败不扣次数；无广告可完整通关）。
 > - 规划/设计/实现/验收文档：`docs/v1.1/00-lead-plan.md`、`01-prd.md`、`02-ued-mobile-controls.md`、`03-art-vfx.md`、`04-compliance-ads.md`、`05-ops-ads-plan.md`、`06-impl-plan.md`、`06-implementation.md`、`07-qa-report.md`、`08-compliance-final.md`、`09-ops-final.md`、`10-ued-final.md`、`docs/qa-bug-list.md` v1.1 段。
 > - 候选发布包（真实广告版，无 Mock/无调试后门）：`release/taptap-v1.1/ashen-vow/` 与 `ashen-vow-h5-v1.1.zip`（186,987 B，SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`，以当前 `build-info.json` 为准），构建脚本 `scripts/build-taptap-v1.1-package.js --check-archive`。
-> - **已提交审核的无广告归档 `release/taptap-store/`（package 908896）保持原样未动**，本轮未上传 TapTap、未提审、未改平台后台；真实 TapTap 宿主/真机/广告位开通/隐私声明更新/提审须 owner 另行授权并完成平台门禁（见 `docs/v1.1/08-compliance-final.md`、`09-ops-final.md`）。
+> - 已按 owner 授权上传 v1.1 新包并绑定草稿、更新商店 v1.1 文案、开启小游戏广告开关（广告变现 `status=active`、`selected_space_id=1065044`）、提交小游戏备案（`filing_id=46899` 审核中）并提交版本审核；回执归档 `release/taptap-v1.1/receipts/README.md`。旧无广告归档 `release/taptap-store/`（package 908896 / 线上 `V-20261220`）保持原样未动。
 > - 当前内部验收：单测 **190/190**、无广告模拟通关 `victory=true`/`deaths=0`/6 技能/`adRevives=0`/Boss phase 2、桌面+移动浏览器无广告通关、fake `window.tap` 广告流程 **70/70**、布局审计 88/88、性能 29/29、候选包冒烟 27/27、旧归档冒烟 19/19；P0/P1 缺陷 0（详见 `docs/v1.1/07-qa-report.md`）。
 
 > **TapTap 上架记录（2026-12-21）**：商店无广告版 H5 包已上传并提交审核（app 1187769，version/audit 1540802）；首次提交因图标含无关文字、站内已有同名《余火誓约》被驳回。已按 owner 决定改名 **余火誓约 EMBER VOW**，重做无文字纯图形图标、新标题宣传图/截图/实机视频，重建无广告 H5 包（package_id **908896**，旧包 906782 已被替换）并重新提交审核；资质 4 项全部通过，预检 passed。整改详情与回执见 [`release/taptap-store/README.md`](release/taptap-store/README.md)。商店版不包含 Mock 广告/广告 UI；开发版仍保留 Mock 测试广告用于内部验证。
@@ -168,7 +168,7 @@ games/ashen-vow/
 
 ## 7.1 发布包（release/）
 
-- **v1.1 候选包（当前）**：`release/taptap-v1.1/ashen-vow/`（21 文件，入口 `ashen-vow/index.html`，单层目录）、`ashen-vow-h5-v1.1.zip`（186,987 B，SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`）、`build-info.json`、`README.md`；构建命令 `node scripts/build-taptap-v1.1-package.js --check-archive`。**真实 TapTap 宿主广告版、无 Mock/无调试句柄/无测试开关**；`window.tap` 缺失时隐藏入口、可完整游玩。尚未上传/提审。
+- **v1.1 候选包（当前）**：`release/taptap-v1.1/ashen-vow/`（21 文件，入口 `ashen-vow/index.html`，单层目录）、`ashen-vow-h5-v1.1.zip`（186,987 B，SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`）、`build-info.json`、`README.md`；构建命令 `node scripts/build-taptap-v1.1-package.js --check-archive`。**真实 TapTap 宿主广告版、无 Mock/无调试句柄/无测试开关**；`window.tap` 缺失时隐藏入口、可完整游玩。已上传为 TapTap `h5VersionId 916318` 并绑定/提审 `V-20261221`（audit_id 1547388）。
 - **冻结的已提审无广告归档**：`release/taptap-store/ashen-vow-h5-store.zip`（package 908896，SHA-256 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`，29 项）与 `release/taptap-store/ashen-vow/` 保持原样，旧构建脚本已加冻结保护。
 - `release/taptap-mvp/ashen-vow-h5-mvp.zip`（159KB，解压约 600KB）：可部署静态站点（`index.html` + `css/` + `src/` + `README.txt`），与当前源码逐文件一致。
 - `release/taptap-mvp/screenshots/`：18 张最终验收截图；`release/README.md`：包内容、校验值、运行/部署、验证摘要与上线前硬门禁。
@@ -178,7 +178,7 @@ games/ashen-vow/
 ## 8. 已知限制
 
 - **真实 TapTap 宿主/真机未验证**：v1.1 以 fake `window.tap` 与 fake SDK 单测覆盖适配器协议、严格 `isEnded===true` 发奖、超时/失败降级、单例与幂等；真实广告填充/时长/`onClose`/`onError` 真机形态、宿主权限与广告标识观察、iOS/Android 差异尚未验证。app 1187769 的广告能力开通、财务/激励计划、测试/正式广告位、平台隐私声明由「不处理个人信息/无广告」更新、新版本提审均需 owner 授权后执行（清单见 `docs/v1.1/08-compliance-final.md`、`09-ops-final.md`）。
-- 本轮未上传 TapTap、未提审、未改平台后台；商店页 v1.1 文案、截图/视频、隐私声明尚未更新到平台。
+- 商店页 v1.1 文案（简介/开发者的话/推荐语）已保存并回读；平台隐私声明保持 `no_processing` approved（与已上线广告版《消消星球》实际口径一致）；截图/视频沿用旧素材未重拍；小游戏备案 `filing_id=46899` 审核中。
 - 性能/帧率为 headless Chrome 软件渲染实测口径，未完成真机矩阵；真机安全区（刘海/圆角）、多点触控手势冲突、长时发热待真机确认。
 - 可选 P1「余火庇护」易玩开关本期未做（config/存档已预留字段，标准模式已明显变易）；旧 v1 E2E/QA 脚本未迁移为 v1.1 测试债。
 - 美术/音效为程序化生成；名称未做正式商标检索。

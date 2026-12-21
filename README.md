@@ -11,7 +11,7 @@
 | 游戏 | 目录 | TapTap app | 状态 | 入口 / 文档 |
 |---|---|---|---|---|
 | 《消消星球》 | `games/xiaoxiaoxingqiu/` | `1182353`（已上线） | 线上版本 V-20261220（v1.1.5 广告版，H5 包体 905035）；T+1 周运营中 | `games/xiaoxiaoxingqiu/README.md`、[`docs/store-page.md`](games/xiaoxiaoxingqiu/docs/store-page.md) |
-| 《余火誓约》EMBER VOW（项目代号 ashen-vow） | `games/ashen-vow/` | `1187769`（2026-12-20 创建；**2026-12-21 审核驳回→已改名/换图标/新 H5 包并重新提交，审核中**） | 已提审无广告包 package **908896** / version 1540802 审核中；**v1.1「爽快觉醒版」本地候选包已完成（未上传/未提审）**：手游虚拟摇杆+6 战技键位、6 主动技能/10 成就、难度下调+5 项爽感机制、技能/攻击特效强化、真实 TapTap 宿主激励视频（复活/余火重燃/守护余火/祭坛祝祷）与三档测试；候选包 `release/taptap-v1.1/`（SHA-256 e2b17244…，无 Mock/无后门），旧归档 `release/taptap-store/` 保持原样 | `games/ashen-vow/README.md`、[`docs/v1.1/00-lead-plan.md`](games/ashen-vow/docs/v1.1/00-lead-plan.md)、[`release/taptap-v1.1/README.md`](games/ashen-vow/release/taptap-v1.1/README.md)、[`release/taptap-store/README.md`](games/ashen-vow/release/taptap-store/README.md) |
+| 《余火誓约》EMBER VOW（项目代号 ashen-vow） | `games/ashen-vow/` | `1187769`（2026-12-20 创建；2026-12-21 线上运行无广告首版 `V-20261220`） | 线上：`V-20261220`（package 908896，已上线）；**v1.1「爽快觉醒版」已提审 `V-20261221`（version/audit `1547388`，status=reviewing，过审后立即上线；新包 `916318` SHA-256 `e2b17244…`，小游戏广告开关=开启、商店文案已更新为六式/摇杆/激励视频披露）**；小游戏备案 `filing_id=46899` 审核中；旧归档 `release/taptap-store/` 未动 | `games/ashen-vow/README.md`、[`docs/v1.1/00-lead-plan.md`](games/ashen-vow/docs/v1.1/00-lead-plan.md)、[`release/taptap-v1.1/receipts/README.md`](games/ashen-vow/release/taptap-v1.1/receipts/README.md)、[`release/taptap-store/README.md`](games/ashen-vow/release/taptap-store/README.md) |
 
 > 最新 TapTap 状态以开发者后台与 `taptap-cli app +list --dev-id 590839` 为准；本表在发布/审核状态变化后更新。
 > 厂商账号目前为「橘星工作室」；旧《消消星球》的运营冻结、活动与广告规则继续按 `games/xiaoxiaoxingqiu/docs/ops/` 执行，不要因重组改动已发布内容。
@@ -99,4 +99,4 @@ node tests/e2e/store-v11-smoke.js                  # v1.1 候选包冒烟（27 c
 ## 当前进行中
 
 - 《余火誓约》TapTap 上架：首次提交（旧名《余火誓约》）被驳回（图标含无关文字；站内已有同名游戏）。已按 owner 决定改名《余火誓约》EMBER VOW，重做无文字图标/新标题宣传图/截图/实机视频，重建无广告 H5 包（package 908896）并替换主包位；资质 4 项全部通过，预检 passed，已于 2026-12-21 重新提交审核（app 1187769，version 1540802，过审后立即上线，审核中）。详情见 `games/ashen-vow/release/taptap-store/README.md`。
-- 《余火誓约》v1.1「爽快觉醒版」（owner 反馈：手游摇杆/键位、普攻与技能区分、降难度提爽感、增加技能与特效、接入激励视频广告）：7 个持久 Bot 协作完成规格/实现/QA/合规/运营/UED 走查；内部验收 P0/P1=0（单测 190/190、广告 E2E 70/70、布局 88/88、性能 29/29、候选包 27/27、旧归档未动；UED 走查 P0/P1 已修复并回归）；候选包 `games/ashen-vow/release/taptap-v1.1/`。**未上传 TapTap、未提审**；真机/真实广告填充、app 1187769 广告能力开通、平台隐私声明更新与提审待 owner 授权，清单见 `games/ashen-vow/docs/v1.1/08-compliance-final.md`、`09-ops-final.md`。
+- 《余火誓约》v1.1「爽快觉醒版」：7 个持久 Bot 协作完成规格/实现/QA/合规/运营/UED 走查；内部验收 P0/P1=0（单测 190/190、广告 E2E 70/70、布局 88/88、性能 29/29、候选包 27/27）。owner 签约激励计划并开通广告变现后，已上传新包 `916318`、绑定草稿、更新商店 v1.1 文案、开启小游戏广告开关、提交小游戏备案（`filing_id=46899` 审核中）；**2026-12-21 已提交版本 `V-20261221` 审核（`audit_id=1547388`，status=reviewing，过审后立即上线）**，线上仍为 `V-20261220`。回执见 `games/ashen-vow/release/taptap-v1.1/receipts/README.md`。

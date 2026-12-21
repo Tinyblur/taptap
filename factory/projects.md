@@ -8,7 +8,7 @@
 | 项目 | 目录 | 厂商/账号 | TapTap app | 当前状态 | 最近核验 |
 |---|---|---|---|---|---|
 | 消消星球 | `games/xiaoxiaoxingqiu/` | 橘星工作室 · developer `590839` | `1182353`（H5，竖屏普通游戏） | **已上线**：线上版本 `V-20261220`（v1.1.5 广告版，H5 包体 905035，2026-12-20 21:51:35）；`V-20261219-1` / 893651 为历史回退版本 | 2026-12-20 仓库归档与运营文档；2026-12-21 重组后路径更新 |
-| 余火誓约 EMBER VOW（项目代号 ashen-vow；曾用名 余火誓约） | `games/ashen-vow/` | 橘星工作室 · developer `590839` | `1187769`（H5，横屏，非关卡；2026-12-20 创建） | **已提审无广告包审核中 + v1.1 候选包本地完成（未上传/未提审）**：无广告包 package **908896**（SHA-256 95018b24…）/ version 1540802 审核中；v1.1「爽快觉醒版」由 7 Bot 完成（摇杆/6 技能/难度爽感/真实 TapTap 宿主激励视频/候选包），内部验收 P0/P1=0，候选包 `release/taptap-v1.1/`（186,987 B，SHA-256 e2b17244e2f3…，无 Mock/无后门）；旧归档 `release/taptap-store/` 未动 | 2026-12-21 v1.1 QA 报告 `games/ashen-vow/docs/v1.1/07-qa-report.md`（最终基线 d9679ee / 提交 04286d7）、合规 `08-compliance-final.md`、运营 `09-ops-final.md`；旧提审回执见 `release/taptap-store/receipts/` |
+| 余火誓约 EMBER VOW（项目代号 ashen-vow；曾用名 余火誓约） | `games/ashen-vow/` | 橘星工作室 · developer `590839` | `1187769`（H5，横屏，非关卡；2026-12-20 创建） | **线上 V-20261220（无广告）+ v1.1 V-20261221 已提审（reviewing，过审后立即上线）**：无广告包 908896 已上线（V-20261220）；v1.1「爽快觉醒版」新包 **916318**（186,987 B，SHA-256 e2b17244…）已绑定草稿、广告变现已开通（active，selected_space_id 1065044）、小游戏广告开关=开启、商店 v1.1 文案已保存、precheck passed、已提交审核（version/audit **1547388**，status=reviewing）；小游戏备案 filing_id 46899 审核中；旧归档 `release/taptap-store/` 未动 | 2026-12-21 v1.1 QA 报告 `games/ashen-vow/docs/v1.1/07-qa-report.md`（最终基线 d9679ee / 提交 04286d7）、投递/提审回执 `games/ashen-vow/release/taptap-v1.1/receipts/README.md`（提交审核回执 `submit-review.json`）；旧提审回执见 `release/taptap-store/receipts/` |
 
 ## 2. 《消消星球》详情
 
