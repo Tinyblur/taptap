@@ -1,20 +1,20 @@
 # 持久 Bot 名册（复用，不是一次性 worker）
 
 > 来源：Orca `orca bot list --json` 与 `orca bot chats --bot <name>`（2026-12-21 核对）。
-> 7 个 Bot 在本次重组前已存在（原为《消消星球》创建），保留各自的 home、SOUL、MEMORY、历史聊天；现在同时服务《消消星球》《余火誓约》及后续项目。
+> 7 个 Bot 的角色、SOUL 与 MEMORY 来自 `factory/archive/bots-2026-12-21/`；2026-12-21 在新 Orca 环境中按这些档案重建了 7 个持久 Bot（agent 统一 `dsh`，模型统一 `bitto/deepseek-v4.1-flash`）。
 > 2026-12-21 更新：SOUL 使命已改为多项目工厂角色；MEMORY 顶部追加了仓库迁移说明；默认模型已通过 `orca bot set --bot <name> --model bitto/deepseek-v4.1-flash` 设回统一值；旧文件备份在 `factory/archive/bots-2026-12-21/`。
 
 ## 1. 名册
 
 | 角色（Orca name / 派工地址） | Bot ID | home 目录 (`~/.orca/bots/`) | Orca 工作区 folder id | 默认模型 |
 |---|---|---|---|---|
-| 游戏产品经理（`bot:游戏产品经理`） | `643e5141-b685-45b2-8f0f-a34a06ec93c9` | `bot-2` | `folder:ff0d8b2a-8976-4ce1-b527-dabec82eb715` | bitto/deepseek-v4.1-flash |
-| UED交互设计师（`bot:UED交互设计师`） | `76bf2e02-9e35-4bdd-b93f-cecc8d940350` | `ued` | `folder:a2832cf7-c957-409a-89a7-2aaf4fda4000` | bitto/deepseek-v4.1-flash |
-| 游戏美术（`bot:游戏美术`） | `7f72911e-869e-4da8-bd53-dbee38322ee8` | `bot-3` | `folder:b7104191-7aa9-4079-aa98-1068e2163559` | bitto/deepseek-v4.1-flash |
-| H5游戏研发（`bot:H5游戏研发`） | `d5042d4c-781f-461e-8116-1a59342dcde8` | `h5` | `folder:03d85369-f32e-4a74-9eb8-eff32d9530a4` | bitto/deepseek-v4.1-flash |
-| QA测试工程师（`bot:QA测试工程师`） | `56bb9533-75d6-484f-b749-e4b981fb2d11` | `qa` | `folder:405232a5-45cd-4312-9be8-05638e7fbe77` | bitto/deepseek-v4.1-flash |
-| 法务合规专员（`bot:法务合规专员`） | `2e69163b-e37e-49a0-ac32-327cf9e7dda1` | `bot-4` | `folder:1960005c-f88e-4d7f-b9ee-3b7704f62a52` | bitto/deepseek-v4.1-flash |
-| 资深游戏运营（`bot:资深游戏运营`） | `b405fd8b-5d5c-48ed-bad0-64e375ab6996` | `bot` | `folder:839682b0-e64b-42eb-94f8-74723fff1db4` | bitto/deepseek-v4.1-flash |
+| 游戏产品经理（`bot:游戏产品经理`） | `c444239f-b3e1-4ace-9efe-1dc8b1db67f3` | `bot` | `folder:84377542-149b-4521-ada2-a790c02695b5` | bitto/deepseek-v4.1-flash |
+| UED交互设计师（`bot:UED交互设计师`） | `20e4ffba-10a9-453c-ab21-94a66d18e0bc` | `ued` | `folder:451093e5-8fef-4d9e-9beb-37e381898206` | bitto/deepseek-v4.1-flash |
+| 游戏美术（`bot:游戏美术`） | `e4218fea-7d4d-4bcf-bceb-8efa36a0774d` | `bot-2` | `folder:5242e4bf-125e-42d3-ac48-e669c634b793` | bitto/deepseek-v4.1-flash |
+| H5游戏研发（`bot:H5游戏研发`） | `8cf2528d-7b1e-42a3-9927-ac7f0450a73f` | `h5` | `folder:3fbf2739-97f8-4e97-adb3-e0fd59cb213a` | bitto/deepseek-v4.1-flash |
+| QA测试工程师（`bot:QA测试工程师`） | `1cda5609-3ce5-4bbc-b513-37bfc275d130` | `qa` | `folder:de1d6c78-7f00-4fc3-9826-86bfe43bbd79` | bitto/deepseek-v4.1-flash |
+| 法务合规专员（`bot:法务合规专员`） | `845ba420-43e4-419e-b8b1-69b27918abaf` | `bot-3` | `folder:b6bf484b-f421-43f9-a951-3f8c740d70e4` | bitto/deepseek-v4.1-flash |
+| 资深游戏运营（`bot:资深游戏运营`） | `964e5476-964a-4820-83d7-6edc4d7c7587` | `bot-4` | `folder:7a7024a8-b32c-42ad-b19d-96bde0333e6e` | bitto/deepseek-v4.1-flash |
 
 说明：Orca 内部用 home 目录名（`bot`、`bot-2` 等）保存每个 Bot 的 `SOUL.md`/`MEMORY.md`/`bot.json`；对外的 `orca bot list` 名称是中文角色名。不要按 home 目录名派工。
 
