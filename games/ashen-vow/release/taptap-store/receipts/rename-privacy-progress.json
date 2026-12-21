@@ -1,0 +1,36 @@
+{
+  "ok": true,
+  "data": {
+    "handoff": {
+      "stage": "mini_app_privacy_progress",
+      "userActionRequired": false,
+      "userActionSummary": "“不处理个人信息”的声明已通过审核。线上当前生效的声明为“不处理个人信息”。"
+    },
+    "result": {
+      "audit_id": 39832,
+      "confirmation_guarantee": "preflight_only_no_atomic_cas",
+      "contacts_saved": false,
+      "effective_state": "no_processing",
+      "no_processing": true,
+      "personal_data_count": 0,
+      "retention_saved": false,
+      "review_state": "approved",
+      "sdk_count": 0,
+      "snapshot": "3fee1fe2d3cd1b9aea5f5ef4ba8237d5aa1804c9e8cbd733967dfb4d845fcc6f",
+      "submit_blockers": [
+        "saved_editable_draft_required"
+      ],
+      "withdraw_blockers": [
+        "independent_review_required"
+      ]
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

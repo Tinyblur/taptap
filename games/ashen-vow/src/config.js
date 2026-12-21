@@ -1,5 +1,5 @@
 /*
- * 《烬誓 ASHEN VOW》— 单一数据源配置
+ * 《余火誓约 EMBER VOW》— 单一数据源配置
  * 所有数值以“低分辨率世界像素 / 秒”为单位；世界层按 480×270~600×270 渲染后最近邻放大。
  * 浏览器 classic script + Node require 均可加载。
  */
@@ -9,8 +9,8 @@
 
   var CONFIG = {
     version: 1,
-    title: '烬誓',
-    titleEn: 'ASHEN VOW',
+    title: '余火誓约',
+    titleEn: 'EMBER VOW',
     tagline: '余火将熄，誓约未冷。',
     saveKey: 'ashen_vow_save_v1',
     analyticsKey: 'ashen_vow_analytics_v1',
@@ -337,7 +337,7 @@
     credits: {
       title: '制作信息',
       lines: [
-        '《烬誓 ASHEN VOW》— TapTap H5 像素动作游戏 MVP',
+        '《余火誓约 EMBER VOW》— TapTap H5 像素动作游戏 MVP',
         '程序、像素美术、音效占位、策划与测试均由项目内 AI Bot 协作产出。',
         '所有美术与音效为自制程序化资源，不含付费或第三方版权素材。',
         '当前广告为本地测试占位（Mock），未接入真实广告 SDK；不产生任何真实收益。'

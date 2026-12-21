@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "data": {
+    "assetId": "1555133",
+    "height": 1440,
+    "info": {
+      "format": "png",
+      "height": 1440,
+      "image_ave": {
+        "rgb": "0x000000"
+      },
+      "size": 1154952,
+      "width": 1440
+    },
+    "url": "https://img-tc.tapimg.com/market/images/9cbe883f05fd85de6a5b8a3ddcb7ad11.png",
+    "width": 1440
+  }
+}

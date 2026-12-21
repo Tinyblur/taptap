@@ -40,5 +40,5 @@
 - [ ] 上线后：商店页回读、真实包体验证、公告/更新说明（如需要）与回退包/回退步骤就绪；监控与问题响应人明确。
 
 ## 发布回执记录位置
-- 各项目 `games/<project>/docs/` 或 `release/`（例如《烬誓》`release/taptap-store/README.md`；《消消星球》`docs/ops/README.md`）。
+- 各项目 `games/<project>/docs/` 或 `release/`（例如《余火誓约》`release/taptap-store/README.md`；《消消星球》`docs/ops/README.md`）。
 - 任何未通过/未完成项如实列为待办，不写成通过。

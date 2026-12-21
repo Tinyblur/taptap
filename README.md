@@ -1,6 +1,6 @@
 # 橘星工作室 · TapTap H5 游戏工厂
 
-一个仓库、多个游戏、同一批持久 Bot。这里同时维护《消消星球》和《烬誓》两款 TapTap H5 游戏，并通过 `factory/` 共享 Bot 角色、项目登记、协作流程与发布门禁。
+一个仓库、多个游戏、同一批持久 Bot。这里同时维护《消消星球》和《余火誓约》两款 TapTap H5 游戏，并通过 `factory/` 共享 Bot 角色、项目登记、协作流程与发布门禁。
 
 > 厂商：橘星工作室（TapTap developer_id **590839**）
 > 仓库：`https://github.com/Tinyblur/taptap`（工作树：`/Users/tinyblur/orca/projects/taptap`）
@@ -11,7 +11,7 @@
 | 游戏 | 目录 | TapTap app | 状态 | 入口 / 文档 |
 |---|---|---|---|---|
 | 《消消星球》 | `games/xiaoxiaoxingqiu/` | `1182353`（已上线） | 线上版本 V-20261220（v1.1.5 广告版，H5 包体 905035）；T+1 周运营中 | `games/xiaoxiaoxingqiu/README.md`、[`docs/store-page.md`](games/xiaoxiaoxingqiu/docs/store-page.md) |
-| 《烬誓》ASHEN VOW（暂定名，待改名） | `games/ashen-vow/` | `1187769`（2026-12-20 创建；**2026-12-21 审核未通过，待整改重提**） | 第一版 H5 MVP 完成；无广告商店版已上传（package 906782）；审核被驳回：图标含无关文字、站内已有同名《烬誓》需改名及素材；资质 4 项已通过。待 owner 确认新名（候选：余火誓约 / 无冠之烬）后整改重提 | `games/ashen-vow/README.md`、[`release/taptap-store/README.md`](games/ashen-vow/release/taptap-store/README.md) |
+| 《余火誓约》EMBER VOW（项目代号 ashen-vow） | `games/ashen-vow/` | `1187769`（2026-12-20 创建；**2026-12-21 审核驳回→已改名/换图标/新 H5 包并重新提交，审核中**） | 第一版 H5 MVP 完成；曾用名《余火誓约》因 TapTap 同名冲突按 owner 决定改名；新无广告 H5 包 package **908896**（SHA-256 95018b24…）已绑定；图标改为无文字纯图形，宣传图/截图/视频全部换新；资质 4 项全部通过；预检 passed，已重新提交审核（version 1540802，过审后立即上线） | `games/ashen-vow/README.md`、[`release/taptap-store/README.md`](games/ashen-vow/release/taptap-store/README.md) |
 
 > 最新 TapTap 状态以开发者后台与 `taptap-cli app +list --dev-id 590839` 为准；本表在发布/审核状态变化后更新。
 > 厂商账号目前为「橘星工作室」；旧《消消星球》的运营冻结、活动与广告规则继续按 `games/xiaoxiaoxingqiu/docs/ops/` 执行，不要因重组改动已发布内容。
@@ -30,10 +30,10 @@
 │   ├── release-gate.md       # 通用上架门禁清单（含 H5/隐私/广告/虚拟奖励红线）
 │   ├── handoff-template.md   # 任务卡/交接模板
 │   ├── archive/              # Bot SOUL/MEMORY 备份等
-│   └── history/              # 旧 FACTORY.md、烬誓 v1 的一次性 worker 规格/回执归档
+│   └── history/              # 旧 FACTORY.md、余火誓约 v1 的一次性 worker 规格/回执归档
 ├── games/
 │   ├── xiaoxiaoxingqiu/      # 《消消星球》：assets/docs/release/src/tests/README
-│   └── ashen-vow/            # 《烬誓》：index.html/css/src/tests/docs/release/README
+│   └── ashen-vow/            # 《余火誓约》：index.html/css/src/tests/docs/release/README
 └── .gitignore
 ```
 
@@ -51,7 +51,7 @@ node tests/e2e/run-e2e.js         # 无头 Chrome E2E（需本机 Chrome + pytho
 
 详见 `games/xiaoxiaoxingqiu/README.md`。
 
-### 《烬誓》ASHEN VOW（横屏像素魂类动作）
+### 《余火誓约》EMBER VOW（横屏像素魂类动作）
 
 ```bash
 cd games/ashen-vow
@@ -79,17 +79,17 @@ node tests/e2e/playthrough.js 1280 720 0 granted   # 浏览器 Bot 通关（需�
 | 资深游戏运营 | 商店页、上线节奏、社区/活动、数据复盘 | bitto / deepseek-v4.1-flash |
 
 完整地址、ID、home 与调用方式见 **[`factory/bots.md`](factory/bots.md)**；协作约定见 **[`factory/workflow.md`](factory/workflow.md)**。
-> 2026-12-21 已把 7 个 Bot 的 SOUL 使命更新为“服务整个 TapTap H5 游戏工厂（消消星球 + 烬誓 + 后续项目）”，在 MEMORY 顶部记录了迁移，并把默认模型统一设回 `bitto/deepseek-v4.1-flash`；旧 SOUL/MEMORY 备份在 `factory/archive/bots-2026-12-21/`。
+> 2026-12-21 已把 7 个 Bot 的 SOUL 使命更新为“服务整个 TapTap H5 游戏工厂（消消星球 + 余火誓约 + 后续项目）”，在 MEMORY 顶部记录了迁移，并把默认模型统一设回 `bitto/deepseek-v4.1-flash`；旧 SOUL/MEMORY 备份在 `factory/archive/bots-2026-12-21/`。
 
 ## 工厂红线（两个游戏都适用）
 
 1. **不做实物奖品、不做现金红包**；运营/活动奖励仅限游戏内虚拟奖励（皮肤、技能特效、称号、体验/加强等）。任何发钱/发东西/抽奖方案必须先经 owner 审核；已冻结的旧活动不擅自发布或改稿。
 2. 广告只做**用户主动点击**的激励视频；不自动播放、不强制观看、不阻断核心流程；不出售永久技能或永久数值；所有技能/成就只走游戏内解锁。
-3. **未接入真实 SDK 的 Mock 广告不得进入商店包**；《烬誓》首发商店包采用无广告版本（Mock 仅用于开发验证，见 `games/ashen-vow/release/taptap-store/`）。
+3. **未接入真实 SDK 的 Mock 广告不得进入商店包**；《余火誓约》首发商店包采用无广告版本（Mock 仅用于开发验证，见 `games/ashen-vow/release/taptap-store/`）。
 4. 对外发布（TapTap 提审/上线/发帖/改商店页）由 owner 授权，按 `factory/release-gate.md` 核对，保存真实回执/截图；不虚构已通过或已上线。
 5. 一个研发 worker 同时只做一个任务，不群发 handoff；写入前读最新状态，提交后以 `git ls-remote`/回读核实；不覆盖并行 Bot 的改动。
 6. 不泄露密钥/token/账号凭据；`taptap-cli` 的权限仅用于授权范围内的操作。
 
 ## 当前进行中
 
-- 《烬誓》TapTap 上架：2026-12-21 提交审核后被驳回（app `1187769`，V-20261220 / 1540802）：①图标含无关文字；②站内已有同名游戏《烬誓》，需修改游戏标题及相关素材。资质 4 项已全部通过。当前待 owner 确认新名称（候选：余火誓约 / 无冠之烬）后，修改标题/简介/图标/宣传图/游戏内 LOGO/视频等，重建 H5 包并重新提交；详见 `games/ashen-vow/release/taptap-store/README.md` §7 与 `receipts/rejection-feedback-and-name-search.md`。
+- 《余火誓约》TapTap 上架：首次提交（旧名《余火誓约》）被驳回（图标含无关文字；站内已有同名游戏）。已按 owner 决定改名《余火誓约》EMBER VOW，重做无文字图标/新标题宣传图/截图/实机视频，重建无广告 H5 包（package 908896）并替换主包位；资质 4 项全部通过，预检 passed，已于 2026-12-21 重新提交审核（app 1187769，version 1540802，过审后立即上线，审核中）。详情见 `games/ashen-vow/release/taptap-store/README.md`。

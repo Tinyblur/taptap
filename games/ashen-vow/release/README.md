@@ -1,4 +1,4 @@
-# release/ · 《烬誓 ASHEN VOW》TapTap H5 MVP 交付包
+# release/ · 《余火誓约 EMBER VOW》TapTap H5 MVP 交付包
 
 > 说明：本目录/本 README 归档的是开发版（含本地 Mock 广告）与第一版验收；**TapTap 商店无广告上架包、素材、资质与提审回执在 [`taptap-store/README.md`](taptap-store/README.md)**。商店包不包含 Mock 广告与 QA 句柄。
 

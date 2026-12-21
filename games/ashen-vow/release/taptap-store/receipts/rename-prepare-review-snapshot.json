@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "changes": [],
+      "revision": 1540802,
+      "status": "ready",
+      "version_id": "1540802",
+      "warnings": [
+        {
+          "code": "AUDIT_REJECTED",
+          "field_ids": [],
+          "message": "审核未通过：1. 游戏图标请勿添加与游戏内容无关文字，请删除多余文字。\n2. 站内已有同名游戏【烬誓】，请修改游戏标题以及相关素材后重新提交审核。"
+        }
+      ]
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

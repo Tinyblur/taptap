@@ -1,6 +1,6 @@
-# 烬誓 ASHEN VOW · TapTap H5 像素魂类动作 MVP
+# 余火誓约 EMBER VOW（曾用工作名：余火誓约 EMBER VOW）· TapTap H5 像素魂类动作 MVP
 
-> **TapTap 上架记录（2026-12-21）**：商店无广告版 H5 包已上传（package_id 906782）并提交审核（app 1187769，version/audit 1540802）；**审核未通过**：图标含无关文字、站内已有同名游戏《烬誓》需改名及素材；资质 4 项已通过。整改与候选新名（余火誓约 / 无冠之烬）见 [`release/taptap-store/README.md`](release/taptap-store/README.md) §7。商店版不包含 Mock 广告/广告 UI；开发版仍保留 Mock 测试广告用于内部验证。
+> **TapTap 上架记录（2026-12-21）**：商店无广告版 H5 包已上传并提交审核（app 1187769，version/audit 1540802）；首次提交因图标含无关文字、站内已有同名《余火誓约》被驳回。已按 owner 决定改名 **余火誓约 EMBER VOW**，重做无文字纯图形图标、新标题宣传图/截图/实机视频，重建无广告 H5 包（package_id **908896**，旧包 906782 已被替换）并重新提交审核；资质 4 项全部通过，预检 passed。整改详情与回执见 [`release/taptap-store/README.md`](release/taptap-store/README.md)。商店版不包含 Mock 广告/广告 UI；开发版仍保留 Mock 测试广告用于内部验证。
 
 
 > 「余火将熄，誓约未冷。」

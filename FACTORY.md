@@ -13,7 +13,7 @@
 | 路径 | 内容 |
 |---|---|
 | `games/xiaoxiaoxingqiu/` | 《消消星球》全部内容（已上线 app 1182353） |
-| `games/ashen-vow/` | 《烬誓》ASHEN VOW 全部内容（TapTap app 1187769，首发推进中） |
+| `games/ashen-vow/` | 《余火誓约》EMBER VOW（曾用名 烬誓；项目代号 ashen-vow）全部内容（TapTap app 1187769，已改名整改并重新提交审核） |
 | `factory/` | 跨项目共享：Bot 名册、项目登记、流程、发布门禁、模板、存档 |
 | `factory/bots.md` | 7 个 Bot 的 ID/home/职责/地址/模型与调用方式 |
 | `factory/projects.md` | 项目登记表：目录、TapTap app、状态、入口、当前负责人 |

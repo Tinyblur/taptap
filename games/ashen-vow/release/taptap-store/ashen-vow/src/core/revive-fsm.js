@@ -1,5 +1,5 @@
 /*!
- * 《烬誓 ASHEN VOW》复活状态机（经典脚本，无 import/export，统一挂载到 globalThis.AV）
+ * 《余火誓约 EMBER VOW》复活状态机（经典脚本，无 import/export，统一挂载到 globalThis.AV）
  *
  * 状态：
  *   ALIVE ──die()──▶ DEAD ──(自动)──▶ OFFER_REVIVE

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   《烬誓 ASHEN VOW》— UI 样式
+   《余火誓约 EMBER VOW》— UI 样式
    暗黑奇幻像素风：墨蓝底、余烬金橙、血红与魂青点缀；硬边像素按钮 + 宋体标题。
    横屏移动端优先，桌面端同样可用键鼠操作屏幕按钮或键盘。
    ========================================================================== */
@@ -398,7 +398,7 @@ button:disabled { cursor: not-allowed; }
 }
 .logo { margin: 0 0 4px; display: flex; flex-direction: column; align-items: flex-start; line-height: 0.92; }
 .logo-cn {
-  font-family: var(--font-display); font-weight: 900; font-size: clamp(56px, 15.5vh, 112px); letter-spacing: 0.04em;
+  font-family: var(--font-display); font-weight: 900; font-size: clamp(46px, 10.4vh, 94px); letter-spacing: 0.015em;
   color: #fff3d6;
   background: linear-gradient(180deg, #fff8e4 0%, #ffe0a1 42%, #f09a4a 74%, #bd532c 100%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
@@ -762,7 +762,7 @@ kbd {
 @media (max-height: 500px) {
   .title-side { display: none; }
   .title-copy { width: min(600px, 70vw); padding-top: calc(10px + var(--safe-t)); padding-bottom: calc(26px + var(--safe-b)); justify-content: center; }
-  .logo-cn { font-size: clamp(50px, 14.5vh, 76px); }
+  .logo-cn { font-size: clamp(36px, 11.2vh, 56px); }
   .tagline { margin: 5px 0 4px; }
   .lede { margin-bottom: 9px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .btn-xl { min-height: 48px; padding: 7px 22px; }
@@ -801,7 +801,7 @@ kbd {
   .toast-stack { top: calc(52px + var(--safe-t)); }
 }
 @media (max-height: 370px) {
-  .logo-cn { font-size: 46px; }
+  .logo-cn { font-size: 42px; }
   .lede { display: none; }
   .tagline { font-size: 14px; }
   .title-footer span { display: none; }

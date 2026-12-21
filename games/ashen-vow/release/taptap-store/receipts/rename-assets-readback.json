@@ -1,0 +1,259 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "fields": {
+        "banner_4": {
+          "current_value": {
+            "info": {
+              "format": "png",
+              "height": 1080,
+              "image_ave": {
+                "rgb": "0x000000"
+              },
+              "size": 1196552,
+              "width": 1920
+            },
+            "url": "https://img-tc.tapimg.com/market/images/a535bc0ee444128bece696fce0d453a5.png"
+          },
+          "field_id": "banner_4",
+          "filled": true,
+          "image_spec": {
+            "aspect_ratio": "16:9",
+            "content_note": "横版宣传图",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "max_file_size_mb": 4,
+            "min_height": 1080,
+            "min_width": 1920
+          },
+          "input_type": "image",
+          "label": "宣传图",
+          "state": "required"
+        },
+        "banner_4_ios": {
+          "field_id": "banner_4_ios",
+          "filled": false,
+          "image_spec": {
+            "aspect_ratio": "16:9",
+            "content_note": "横版宣传图",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "max_file_size_mb": 4,
+            "min_height": 1080,
+            "min_width": 1920
+          },
+          "input_type": "image",
+          "label": "宣传图(iOS)",
+          "state": "optional"
+        },
+        "gameplay_demo_video": {
+          "current_value": 6299798,
+          "field_id": "gameplay_demo_video",
+          "filled": true,
+          "input_type": "video",
+          "label": "实机录屏",
+          "state": "required",
+          "video_spec": {
+            "aspect_ratio": "9:21 ~ 21:9",
+            "formats": [
+              "mp4",
+              "mov"
+            ],
+            "label": "实机录屏",
+            "max_seconds": 1800,
+            "min_height": 540,
+            "min_seconds": 15,
+            "min_width": 540,
+            "requirements": [
+              "需充分演示核心玩法",
+              "前 5 秒内展示核心玩法，核心玩法展示至少持续 10 秒",
+              "请勿使用额外人声配音及字幕",
+              "请勿使用画中画或露出手机等设备 UI"
+            ],
+            "scene": "gameplay_demo_video"
+          }
+        },
+        "screenshots": {
+          "collection_spec": {
+            "current_count": 6,
+            "max_items": 10,
+            "min_items": 3,
+            "missing_count": 0
+          },
+          "current_value": [
+            {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0x000000"
+                },
+                "size": 778349,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/4d7656fd382369f82764dcd9d41a5cb1.png"
+            },
+            {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0x000000"
+                },
+                "size": 259699,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/a4a4a3f6cee3759a7cc8d9a9141337ab.png"
+            },
+            {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0x000000"
+                },
+                "size": 312145,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/a3dedf313625660ab0acef279962c1c7.png"
+            },
+            {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0x000000"
+                },
+                "size": 405922,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/ceccbd8e7401002fc0f653e1e4a95d99.png"
+            },
+            {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0x000000"
+                },
+                "size": 331387,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/75e0d09f044598e364944a8e68ef08de.png"
+            },
+            {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0x000000"
+                },
+                "size": 496961,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/dbacfc377bc128eb2f7c3149745de26a.png"
+            }
+          ],
+          "field_id": "screenshots",
+          "filled": true,
+          "input_type": "image_array",
+          "label": "游戏截图",
+          "state": "required"
+        },
+        "screenshots_ios": {
+          "field_id": "screenshots_ios",
+          "filled": false,
+          "input_type": "image_array",
+          "label": "游戏截图(iOS)",
+          "state": "optional"
+        },
+        "square_promo_image": {
+          "current_value": {
+            "info": {
+              "format": "png",
+              "height": 1440,
+              "image_ave": {
+                "rgb": "0x000000"
+              },
+              "size": 1154952,
+              "width": 1440
+            },
+            "url": "https://img-tc.tapimg.com/market/images/9cbe883f05fd85de6a5b8a3ddcb7ad11.png"
+          },
+          "field_id": "square_promo_image",
+          "filled": true,
+          "image_spec": {
+            "aspect_ratio": "1:1",
+            "content_note": "方图宣传图",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "max_file_size_mb": 4,
+            "min_height": 1440,
+            "min_width": 1440
+          },
+          "input_type": "image",
+          "label": "1:1 宣传图",
+          "state": "optional"
+        },
+        "square_promo_image_ios": {
+          "field_id": "square_promo_image_ios",
+          "filled": false,
+          "image_spec": {
+            "aspect_ratio": "1:1",
+            "content_note": "方图宣传图",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "max_file_size_mb": 4,
+            "min_height": 1440,
+            "min_width": 1440
+          },
+          "input_type": "image",
+          "label": "1:1 宣传图(iOS)",
+          "state": "optional"
+        },
+        "trailer": {
+          "field_id": "trailer",
+          "filled": false,
+          "input_type": "video",
+          "label": "宣传片",
+          "state": "optional",
+          "video_spec": {
+            "aspect_ratio": "16:9",
+            "formats": [
+              "mp4",
+              "mov"
+            ],
+            "label": "宣传片",
+            "min_height": 720,
+            "min_seconds": 15,
+            "min_width": 1280,
+            "requirements": [
+              "仅支持横屏视频",
+              "用于首页推荐及游戏详情页展示"
+            ],
+            "scene": "trailer"
+          }
+        }
+      },
+      "module_id": "assets-upload",
+      "revision": 1540802
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.115",
+      "digest": "sha256:7ef73748538e3d6d05f31ab6d58b776b113f87a77699c22179ccc5beeac1c32d",
+      "loaded_from": "embedded"
+    }
+  }
+}

@@ -29,26 +29,23 @@ const FONT_SANS = "'PingFang SC','Hiragino Sans GB','Helvetica Neue',sans-serif"
 
 const iconHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 html,body{margin:0;padding:0;width:512px;height:512px;overflow:hidden;background:#070812}
-.icon{position:relative;width:512px;height:512px;overflow:hidden;font-family:${FONT_CN};}
-.bg{position:absolute;inset:0;background:url("${bg}") center/cover no-repeat;filter:saturate(1.12) contrast(1.06) brightness(.72);}
-.veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 36%, rgba(255,150,60,.20), transparent 56%), linear-gradient(180deg, rgba(7,8,18,.18) 0%, rgba(7,8,18,.72) 64%, rgba(7,8,18,.94) 100%);}
-.frame{position:absolute;inset:15px;border:2px solid rgba(255,209,102,.62);box-shadow:inset 0 0 0 2px rgba(7,8,18,.62), inset 0 0 30px rgba(0,0,0,.55);}
-.spark{position:absolute;border-radius:50%;background:#ffb347;box-shadow:0 0 14px 4px rgba(255,150,60,.55);opacity:.85;}
-.glyph{position:absolute;left:0;right:0;top:142px;text-align:center;font-size:170px;font-weight:900;letter-spacing:10px;line-height:1;color:#ffd166;background:linear-gradient(180deg,#fff6d6 0%,#ffc35c 45%,#ff7a33 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 5px 0 #3a1208) drop-shadow(0 0 20px rgba(255,125,55,.6));}
-.en{position:absolute;left:0;right:0;top:348px;text-align:center;font-family:Georgia,'Times New Roman',serif;font-size:27px;letter-spacing:6px;color:#f7e7ca;text-shadow:0 2px 0 #1a0d0a,0 0 12px rgba(255,180,80,.45);}
-.tag{position:absolute;left:0;right:0;top:397px;text-align:center;font-family:${FONT_SANS};font-size:15px;letter-spacing:5px;color:#c7bdd3;text-shadow:0 1px 2px #000;}
-.line{position:absolute;left:154px;right:154px;bottom:66px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,209,102,.7),transparent);}
-.studio{position:absolute;left:0;right:0;bottom:38px;text-align:center;font-family:${FONT_SANS};font-size:12px;letter-spacing:4px;color:#9d93ab;}
+.icon{position:relative;width:512px;height:512px;overflow:hidden;}
+.bg{position:absolute;inset:0;background:url("${artBanner}") 54% 52%/cover no-repeat;filter:saturate(1.18) contrast(1.08) brightness(.92);}
+.veil{position:absolute;inset:0;background:radial-gradient(circle at 56% 46%, rgba(255,150,60,.10), transparent 48%), radial-gradient(ellipse at 50% 50%, transparent 46%, rgba(5,6,14,.68) 100%);}
+.ring{position:absolute;left:34px;top:34px;width:444px;height:444px;border-radius:50%;border:2px solid rgba(255,196,104,.34);box-shadow:0 0 26px rgba(255,120,45,.25), inset 0 0 26px rgba(255,120,45,.18);}
+.frame{position:absolute;inset:12px;border:3px solid rgba(255,209,102,.76);box-shadow:inset 0 0 0 3px rgba(7,8,18,.72), inset 0 0 34px rgba(0,0,0,.58);}
+.spark{position:absolute;border-radius:50%;background:#ffcf7a;box-shadow:0 0 12px 4px rgba(255,150,60,.6);opacity:.9;}
+.corner{position:absolute;width:34px;height:34px;border-color:rgba(255,209,102,.9);border-style:solid;}
+.c1{left:12px;top:12px;border-width:5px 0 0 5px;} .c2{right:12px;top:12px;border-width:5px 5px 0 0;}
+.c3{left:12px;bottom:12px;border-width:0 0 5px 5px;} .c4{right:12px;bottom:12px;border-width:0 5px 5px 0;}
 </style></head><body><div class="icon">
-<div class="bg"></div><div class="veil"></div><div class="frame"></div>
-<div class="spark" style="left:96px;top:118px;width:5px;height:5px"></div>
-<div class="spark" style="left:410px;top:160px;width:4px;height:4px"></div>
-<div class="spark" style="left:128px;top:336px;width:3px;height:3px;opacity:.6"></div>
-<div class="spark" style="left:382px;top:322px;width:3px;height:3px;opacity:.6"></div>
-<div class="glyph">烬誓</div>
-<div class="en">ASHEN VOW</div>
-<div class="tag">余火将熄 · 誓约未冷</div>
-<div class="line"></div><div class="studio">橘星工作室 · TAPTAP H5</div>
+<div class="bg"></div><div class="veil"></div><div class="ring"></div><div class="frame"></div>
+<div class="spark" style="left:92px;top:104px;width:6px;height:6px"></div>
+<div class="spark" style="left:408px;top:150px;width:4px;height:4px"></div>
+<div class="spark" style="left:118px;top:360px;width:4px;height:4px;opacity:.7"></div>
+<div class="spark" style="left:396px;top:380px;width:5px;height:5px;opacity:.75"></div>
+<div class="spark" style="left:250px;top:62px;width:4px;height:4px;opacity:.65"></div>
+<div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
 </div></body></html>`;
 
 const bannerHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
@@ -67,11 +64,11 @@ html,body{margin:0;padding:0;width:1920px;height:1080px;overflow:hidden;backgrou
  radial-gradient(circle at 34% 44%, rgba(255,190,100,.55) 0 1.5px, transparent 3px),
  radial-gradient(circle at 17% 86%, rgba(255,140,60,.55) 0 2px, transparent 4px),
  radial-gradient(circle at 47% 66%, rgba(255,190,100,.45) 0 1.5px, transparent 3px);}
-.copy{position:absolute;left:126px;top:292px;color:#fff;}
-.logo{font-size:238px;font-weight:900;letter-spacing:16px;line-height:1;color:#ffd166;background:linear-gradient(180deg,#fff6d6 0%,#ffc35c 46%,#ff7a33 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 9px 0 #33110a) drop-shadow(0 0 38px rgba(255,120,45,.6));}
-.en{font-family:Georgia,'Times New Roman',serif;font-size:60px;letter-spacing:22px;color:#f7e7ca;margin-top:36px;text-shadow:0 3px 0 #1a0d0a,0 0 18px rgba(255,180,80,.4);}
-.rule{width:600px;height:2px;margin-top:48px;background:linear-gradient(90deg,rgba(255,209,102,.9),rgba(255,209,102,.22),rgba(255,209,102,0));}
-.diamond{position:absolute;left:660px;top:456px;width:16px;height:16px;background:#ffcf7a;transform:rotate(45deg);box-shadow:0 0 18px rgba(255,180,80,.7);}
+.copy{position:absolute;left:126px;top:306px;color:#fff;}
+.logo{font-size:150px;font-weight:900;letter-spacing:10px;line-height:1;color:#ffd166;background:linear-gradient(180deg,#fff6d6 0%,#ffc35c 46%,#ff7a33 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 9px 0 #33110a) drop-shadow(0 0 38px rgba(255,120,45,.6));}
+.en{font-family:Georgia,'Times New Roman',serif;font-size:48px;letter-spacing:18px;color:#f7e7ca;margin-top:32px;text-shadow:0 3px 0 #1a0d0a,0 0 18px rgba(255,180,80,.4);}
+.rule{width:620px;height:2px;margin-top:44px;background:linear-gradient(90deg,rgba(255,209,102,.9),rgba(255,209,102,.22),rgba(255,209,102,0));}
+.diamond{position:absolute;left:748px;top:500px;width:14px;height:14px;background:#ffcf7a;transform:rotate(45deg);box-shadow:0 0 18px rgba(255,180,80,.7);}
 .frame{position:absolute;inset:24px;border:1px solid rgba(255,209,102,.26);pointer-events:none;}
 .corner{position:absolute;width:74px;height:74px;border-color:rgba(255,209,102,.65);border-style:solid;}
 .c1{left:24px;top:24px;border-width:3px 0 0 3px;}
@@ -81,7 +78,7 @@ html,body{margin:0;padding:0;width:1920px;height:1080px;overflow:hidden;backgrou
 </style></head><body><div class="banner">
 <div class="bg"></div><div class="shade"></div><div class="vignette"></div>
 <div class="ring"></div><div class="ring2"></div><div class="embers"></div>
-<div class="copy"><div class="logo">烬誓</div><div class="en">ASHEN VOW</div><div class="rule"></div></div>
+<div class="copy"><div class="logo">余火誓约</div><div class="en">EMBER VOW</div><div class="rule"></div></div>
 <div class="diamond"></div>
 <div class="frame"></div><div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
 </div></body></html>`;
@@ -92,13 +89,13 @@ html,body{margin:0;padding:0;width:1440px;height:1440px;overflow:hidden;backgrou
 .bg{position:absolute;inset:0;background:url("${artSquare}") center/cover no-repeat;filter:saturate(1.08) contrast(1.05) brightness(.8);}
 .veil{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%, rgba(255,140,55,.18), transparent 55%), linear-gradient(180deg, rgba(6,7,16,.42) 0%, rgba(6,7,16,.76) 58%, rgba(6,7,16,.96) 100%);}
 .frame{position:absolute;inset:34px;border:2px solid rgba(255,209,102,.42);}
-.copy{position:absolute;left:0;right:0;top:500px;text-align:center;color:#fff;}
-.logo{font-size:330px;font-weight:900;letter-spacing:22px;line-height:1;color:#ffd166;background:linear-gradient(180deg,#fff6d6 0%,#ffc35c 46%,#ff7a33 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 10px 0 #33110a) drop-shadow(0 0 46px rgba(255,120,45,.55));}
-.en{font-family:Georgia,serif;font-size:64px;letter-spacing:22px;color:#f7e7ca;margin-top:36px;text-shadow:0 3px 0 #1a0d0a,0 0 18px rgba(255,180,80,.35);}
-.rule{width:520px;height:2px;margin:52px auto 0;background:linear-gradient(90deg,transparent,rgba(255,209,102,.85),transparent);}
+.copy{position:absolute;left:0;right:0;top:520px;text-align:center;color:#fff;}
+.logo{font-size:205px;font-weight:900;letter-spacing:10px;line-height:1;color:#ffd166;background:linear-gradient(180deg,#fff6d6 0%,#ffc35c 46%,#ff7a33 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 10px 0 #33110a) drop-shadow(0 0 46px rgba(255,120,45,.55));}
+.en{font-family:Georgia,serif;font-size:50px;letter-spacing:18px;color:#f7e7ca;margin-top:34px;text-shadow:0 3px 0 #1a0d0a,0 0 18px rgba(255,180,80,.35);}
+.rule{width:560px;height:2px;margin:48px auto 0;background:linear-gradient(90deg,transparent,rgba(255,209,102,.85),transparent);}
 </style></head><body><div class="square">
 <div class="bg"></div><div class="veil"></div><div class="frame"></div>
-<div class="copy"><div class="logo">烬誓</div><div class="en">ASHEN VOW</div><div class="rule"></div></div>
+<div class="copy"><div class="logo">余火誓约</div><div class="en">EMBER VOW</div><div class="rule"></div></div>
 </div></body></html>`;
 
 function render(html, width, height, outName) {

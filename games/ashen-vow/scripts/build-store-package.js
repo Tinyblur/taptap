@@ -43,7 +43,7 @@ fs.copyFileSync(path.join(ROOT, 'index.html'), path.join(STAGE, 'index.html'));
 copyDir(path.join(ROOT, 'css'), path.join(STAGE, 'css'));
 copyDir(path.join(ROOT, 'src'), path.join(STAGE, 'src'));
 fs.writeFileSync(path.join(STAGE, 'README.txt'), [
-  '烬誓 ASHEN VOW — TapTap 商店版（无广告）',
+  '余火誓约 EMBER VOW — TapTap 商店版（无广告）',
   '',
   '本目录为 TapTap H5 商店发布包：单机离线、无广告、无内购、无账号、无联网请求、不收集个人信息。',
   '入口：index.html（横屏）。进度与设置仅保存在本机浏览器 localStorage。',
@@ -90,7 +90,7 @@ html = html.replace(/aria-label="本地测试广告模拟模式"/g, 'aria-label=
   const newBlock = `    <div class="privacy-grid">
       <div class="privacy-copy">
         <h3>我们收集什么？</h3>
-        <p>《烬誓》是纯前端单机离线游戏：<b>没有账号、没有后端、没有任何网络上传，也不接入广告或统计 SDK</b>。游戏进度与设置只保存在当前浏览器的 localStorage 中。</p>
+        <p>《余火誓约》是纯前端单机离线游戏：<b>没有账号、没有后端、没有任何网络上传，也不接入广告或统计 SDK</b>。游戏进度与设置只保存在当前浏览器的 localStorage 中。</p>
         <h3>数据与权限</h3>
         <ul>
           <li>不收集姓名、手机号、设备标识、位置等个人信息，也不需要输入任何账号信息。</li>

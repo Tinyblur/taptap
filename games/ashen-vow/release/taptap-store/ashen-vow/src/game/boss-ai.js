@@ -1,5 +1,5 @@
 /*
- * 《烬誓 ASHEN VOW》 - final boss "The Uncrowned - Erebus" decision module.
+ * 《余火誓约 EMBER VOW》 - final boss "The Uncrowned - Erebus" decision module.
  *
  * Pure logic: no DOM / Canvas / config dependency, no timers, no unseeded randomness.
  * Classic script (IIFE) that attaches AV.BossAI / AV.BOSS_CHALLENGE to globalThis

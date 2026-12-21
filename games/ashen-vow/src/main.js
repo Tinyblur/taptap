@@ -8,7 +8,7 @@
     var errText = document.getElementById('fatal-error-text');
     function fatal(err) {
       try {
-        if (global.console && console.error) console.error('[烬誓] 启动失败', err);
+        if (global.console && console.error) console.error('[余火誓约] 启动失败', err);
         if (errText) errText.textContent = '游戏启动失败：' + ((err && err.message) || err) + '。请刷新重试，或确认通过静态服务器打开。';
         if (errEl) errEl.classList.remove('is-hidden');
         global.__ASHEN_BOOT_ERROR__ = String((err && err.stack) || err);

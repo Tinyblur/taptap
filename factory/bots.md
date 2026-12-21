@@ -1,7 +1,7 @@
 # 持久 Bot 名册（复用，不是一次性 worker）
 
 > 来源：Orca `orca bot list --json` 与 `orca bot chats --bot <name>`（2026-12-21 核对）。
-> 7 个 Bot 在本次重组前已存在（原为《消消星球》创建），保留各自的 home、SOUL、MEMORY、历史聊天；现在同时服务《消消星球》《烬誓》及后续项目。
+> 7 个 Bot 在本次重组前已存在（原为《消消星球》创建），保留各自的 home、SOUL、MEMORY、历史聊天；现在同时服务《消消星球》《余火誓约》及后续项目。
 > 2026-12-21 更新：SOUL 使命已改为多项目工厂角色；MEMORY 顶部追加了仓库迁移说明；默认模型已通过 `orca bot set --bot <name> --model bitto/deepseek-v4.1-flash` 设回统一值；旧文件备份在 `factory/archive/bots-2026-12-21/`。
 
 ## 1. 名册
@@ -27,7 +27,7 @@ orca bot chats --bot H5游戏研发 --json
 
 # 向某个持久 Bot 交接任务（推荐用任务模板；不要群发）
 orca orchestration send --to bot:H5游戏研发 --type handoff \
-  --subject '【烬誓】商店版无广告改造' \
+  --subject '【余火誓约】商店版无广告改造' \
   --body '<按 factory/handoff-template.md 写清项目/文件范围/验收标准/时间盒>'
 ```
 
@@ -40,5 +40,5 @@ orca orchestration send --to bot:H5游戏研发 --type handoff \
 ## 3. 使用边界
 
 - 每个 Bot 的 `SOUL.md` 以 “## Never: Change anything ... until my owner says I can. I start by reading and reporting only.” 结尾；持续有效。对外发帖、发布、改线上资料、资金/奖品相关动作必须由 owner 明确授权。
-- 7 个 Bot 已覆盖产品/UED/美术/研发/QA/法务/运营的完整链路；《烬誓》v1 的“战斗程序/集成复核”等一次性 worker 只作为启动期历史，不构成常设角色。未来如需独立的“数值/战斗策划”或“发行/投放”长期角色，按 `orca bot create --offer` 由 owner 接受后新增，而不是每次临时开 worker。
+- 7 个 Bot 已覆盖产品/UED/美术/研发/QA/法务/运营的完整链路；《余火誓约》v1 的“战斗程序/集成复核”等一次性 worker 只作为启动期历史，不构成常设角色。未来如需独立的“数值/战斗策划”或“发行/投放”长期角色，按 `orca bot create --offer` 由 owner 接受后新增，而不是每次临时开 worker。
 - 所有 7 个 Bot 默认模型统一 `bitto/deepseek-v4.1-flash`（2026-12-21 重新设置并核对成功）。如需要改模型，由 owner 决定并同步更新本表。

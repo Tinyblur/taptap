@@ -1,5 +1,5 @@
 /*!
- * 《烬誓 ASHEN VOW》成长/解锁纯逻辑（经典脚本，无 import/export，统一挂载到 globalThis.AV）
+ * 《余火誓约 EMBER VOW》成长/解锁纯逻辑（经典脚本，无 import/export，统一挂载到 globalThis.AV）
  *
  * 导出 AV.Progression：
  *   - createProgress(overrides)        新的 progress 结构（不共享默认引用）

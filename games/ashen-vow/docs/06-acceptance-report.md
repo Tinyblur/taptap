@@ -1,9 +1,9 @@
 # 06 · 验收清单与验收报告
 
-> 项目：《烬誓》ASHEN VOW — TapTap H5 像素魂类动作 MVP
+> 项目：《余火誓约》EMBER VOW — TapTap H5 像素魂类动作 MVP
 > 验收日期：2026-12-20（Asia/Shanghai）
 > 验收环境：macOS 27.2.1（Apple M5 Max）· Node v24.22.0 · Python 3.12.15 · Google Chrome 158.0.8127.110（headless=new，CDP，无 npm 依赖）
-> 后续发布进展（2026-12-21）：无广告商店版已上传 TapTap（app `1187769`，package 906782）并提交审核（version/audit 1540802，过审后立即上线）；商店包、素材、资质与回执见 [`release/taptap-store/README.md`](../release/taptap-store/README.md)。本验收报告记录的是开发版（含 Mock 测试广告）的验收口径；商店版为无广告构建，另经 `tests/e2e/store-smoke.js` 19/19 验证。
+> 后续发布进展（2026-12-21）：无广告商店版已上传 TapTap（app `1187769`，新 H5 包 package **908896**）并提交审核；首次提交因图标无关文字/站内同名《烬誓》被驳回，已按 owner 决定改名 **余火誓约 EMBER VOW** 并更换图标、宣传图、截图、实机视频与新 H5 包后重新提交（version/audit 1540802，预检 passed、资质 4 项全部通过，过审后立即上线，当前审核中）。商店包、素材、资质、驳回与整改回执见 [`release/taptap-store/README.md`](../release/taptap-store/README.md)。本验收报告记录的是开发版（含 Mock 测试广告）的验收口径；商店版为无广告构建，另经 `tests/e2e/store-smoke.js` 验证。
 >
 > 结论口径：**MVP 内部验收通过（有条件）**——在“当前环境、Mock 测试广告、headless Chrome”口径下，可运行性、核心玩法、技能解锁、Boss 两阶段、本地存档、移动端横屏布局/触屏、死亡广告复活、频次/冷却、失败降级、无广告通关、合规按钮与埋点均有真实执行证据；**真实 TapTap SDK、真机、真人体验、法务隐私与商标检索尚未完成**，不得把本报告当作“可带 Mock 上线”的结论。未验证项见 §7。
 

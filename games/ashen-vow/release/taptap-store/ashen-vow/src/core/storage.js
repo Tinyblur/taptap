@@ -1,5 +1,5 @@
 /*!
- * 《烬誓 ASHEN VOW》本地存档模块（经典脚本，无 import/export，统一挂载到 globalThis.AV）
+ * 《余火誓约 EMBER VOW》本地存档模块（经典脚本，无 import/export，统一挂载到 globalThis.AV）
  *
  * 导出：
  *   - AV.defaultSave(now)        返回全新默认存档对象（深拷贝，不共享引用）

@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "data": {
+    "handoff": {
+      "stage": "material_uploaded",
+      "completed": [
+        "video uploaded",
+        "video ID returned"
+      ],
+      "pending": [
+        "videoId still needs to be written to app-edit field \"gameplay_demo_video\""
+      ],
+      "targetField": "gameplay_demo_video",
+      "userActionRequired": true,
+      "userActionSummary": "请确认是否将已上传的视频设为游戏的实机录屏。",
+      "nextActions": [
+        {
+          "id": "save_video_field",
+          "label": "确认后将视频设为游戏的实机录屏",
+          "requiresConfirmation": true
+        }
+      ],
+      "links": [
+        {
+          "kind": "admin",
+          "label": "开发者后台资料页",
+          "url": "https://developer.taptap.cn/v3/590839/app/1187769/store/update",
+          "available": true,
+          "source": "derived_from_ids"
+        }
+      ]
+    },
+    "nextStep": "video upload is complete; after confirmation, write videoId to app-edit field \"gameplay_demo_video\" while transcoding continues independently",
+    "targetField": "gameplay_demo_video",
+    "uploadStatus": "uploaded",
+    "validationWarnings": [
+      "实机录屏的时长、分辨率、宽高比、编码和内容仍需平台审核。"
+    ],
+    "videoId": 6299798
+  }
+}

@@ -1,5 +1,5 @@
 /*!
- * 《烬誓 ASHEN VOW》广告/变现模块（经典脚本，无 import/export，统一挂载到 globalThis.AV）
+ * 《余火誓约 EMBER VOW》广告/变现模块（经典脚本，无 import/export，统一挂载到 globalThis.AV）
  *
  * 包含：
  *   - AV.AdService        广告服务抽象基类（hooks + 结算回调约定）
