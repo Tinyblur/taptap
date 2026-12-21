@@ -8,7 +8,7 @@
 | 项目 | 目录 | 厂商/账号 | TapTap app | 当前状态 | 最近核验 |
 |---|---|---|---|---|---|
 | 消消星球 | `games/xiaoxiaoxingqiu/` | 橘星工作室 · developer `590839` | `1182353`（H5，竖屏普通游戏） | **已上线**：线上版本 `V-20261220`（v1.1.5 广告版，H5 包体 905035，2026-12-20 21:51:35）；`V-20261219-1` / 893651 为历史回退版本 | 2026-12-20 仓库归档与运营文档；2026-12-21 重组后路径更新 |
-| 余火誓约 EMBER VOW（项目代号 ashen-vow；曾用名 余火誓约） | `games/ashen-vow/` | 橘星工作室 · developer `590839` | `1187769`（H5，横屏，非关卡；2026-12-20 创建） | **审核中（已整改重提）**：首次提交因图标无关文字+同名《余火誓约》被驳回；owner 定名《余火誓约》后，游戏内标题/LOGO、无文字纯图形图标、宣传图/方图、6 张截图、实机视频全部换新；新 H5 商店包 package **908896**（SHA-256 95018b24…）已替换旧包 906782；资质 4 项全部通过；预检 passed，已重新提交审核（version 1540802，过审后立即上线，Android/iOS 正式上线） | 2026-12-21 重新提交回执 `games/ashen-vow/release/taptap-store/receipts/rename-submit-review.json`；改名/驳回记录见同目录 README |
+| 余火誓约 EMBER VOW（项目代号 ashen-vow；曾用名 余火誓约） | `games/ashen-vow/` | 橘星工作室 · developer `590839` | `1187769`（H5，横屏，非关卡；2026-12-20 创建） | **已提审无广告包审核中 + v1.1 候选包本地完成（未上传/未提审）**：无广告包 package **908896**（SHA-256 95018b24…）/ version 1540802 审核中；v1.1「爽快觉醒版」由 7 Bot 完成（摇杆/6 技能/难度爽感/真实 TapTap 宿主激励视频/候选包），内部验收 P0/P1=0，候选包 `release/taptap-v1.1/`（186,987 B，SHA-256 e2b17244e2f3…，无 Mock/无后门）；旧归档 `release/taptap-store/` 未动 | 2026-12-21 v1.1 QA 报告 `games/ashen-vow/docs/v1.1/07-qa-report.md`（最终基线 d9679ee / 提交 04286d7）、合规 `08-compliance-final.md`、运营 `09-ops-final.md`；旧提审回执见 `release/taptap-store/receipts/` |
 
 ## 2. 《消消星球》详情
 
@@ -26,7 +26,9 @@
 - 商店发布包（无广告、单层游戏目录）：`games/ashen-vow/release/taptap-store/`（说明/校验见该目录 README；状态随发布进度更新）。
 - 测试命令：`cd games/ashen-vow && node --test tests/unit/*.test.js`（183 用例）、`node tests/qa/sim-playthrough.js`、`node tests/e2e/playthrough.js 1280 720 0 granted`、`node tests/e2e/ad-flows.js all`（仅开发版 Mock 广告；商店版不适用）。
 - 当前 TapTap 资料：app `1187769`，名称 **余火誓约** EMBER VOW（曾用名 余火誓约），版本 V-20261220 / 1540802 已整改重提、审核中；新 H5 包 908896 已绑定；资质 4 项全部通过；Android+iOS 正式上线、过审后立即发布。发布包/素材/驳回与整改/回执以 `games/ashen-vow/release/taptap-store/README.md` 为准。
-- 商店版构建：`cd games/ashen-vow && node scripts/build-store-package.js`；商店冒烟：`node tests/e2e/store-smoke.js`（19/19）；宣传素材/视频生成脚本见 `games/ashen-vow/scripts/`。真实 SDK 广告不在首版商店包内，后续版本另行接入/提审。
+- 已提审无广告归档：`release/taptap-store/`（冻结，旧 `scripts/build-store-package.js` 已加保护拒绝运行，未改动）；冒烟 `node tests/e2e/store-smoke.js`（19/19）。
+- v1.1 候选包构建：`cd games/ashen-vow && node scripts/build-taptap-v1.1-package.js --check-archive`（输出 `release/taptap-v1.1/`，真实 TapTap 宿主激励视频、无 Mock/无调试句柄）；冒烟 `node tests/e2e/store-v11-smoke.js`（27/27）；测试命令与结果见 `games/ashen-vow/README.md`、`docs/v1.1/07-qa-report.md`。
+- v1.1 广告与合规口径：广告仅 TapTap H5 宿主 `window.tap.createRewardedVideoAd({})` 激励视频（三入口 revive/drop_protect/altar_blessing，第 3 次倒下「余火重燃」），无自动/强制广告、不卖永久技能数值、不承诺固定 10 秒；无广告可完整通关。真实宿主/真机/平台广告能力开通/隐私声明更新/提审均未执行，需 owner 授权后按 `docs/v1.1/08-compliance-final.md`、`09-ops-final.md` 门禁推进。
 - 广告与商店口径：MVP 开发环境有 Mock 激励广告（仅内部测试），**首发商店包不包含广告**、不展示 Mock 广告、不请求真实广告；真实 TapTap 广告 SDK 接入与开启需后续独立版本、法务/QA/owner 门禁。所有技能/成就仍只走游戏内解锁；不做实物/现金奖励。
 
 ## 4. 新增项目登记模板

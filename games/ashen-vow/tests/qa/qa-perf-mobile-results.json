@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T09:56:03.111Z",
+  "generatedAt": "2026-12-21T10:14:08.658Z",
   "checks": [
     {
       "name": "1280×720：控件全部在视口内",
@@ -64,9 +64,9 @@
       "name": "1280×720：标题/6 技能/Boss P2 采样平均 FPS ≥ 55 且帧数充足",
       "ok": true,
       "extra": {
-        "title": 59.2,
+        "title": 60.5,
         "play": 60.2,
-        "boss": 60.2
+        "boss": 60.3
       }
     },
     {
@@ -81,7 +81,7 @@
       "name": "844×390：页面就绪 bootMs < 3000",
       "ok": true,
       "extra": {
-        "bootMs": 103
+        "bootMs": 118
       }
     },
     {
@@ -203,9 +203,9 @@
       "name": "844×390 dpr2：待机/6 技能/Boss P2 平均 FPS ≥ 55 且无页面错误",
       "ok": true,
       "extra": {
-        "idle": 60.5,
+        "idle": 60.6,
         "play": 60.2,
-        "boss": 60.2,
+        "boss": 60.3,
         "pe": []
       }
     },
@@ -274,11 +274,11 @@
       "viewport": "1280x720 dpr1",
       "scene": "标题画面（静态渲染）",
       "label": "标题",
-      "frames": 89,
-      "ms": 1504,
-      "avgFps": 59.2,
-      "minBucketFps": 56,
-      "maxFrameMs": 33.4,
+      "frames": 91,
+      "ms": 1503,
+      "avgFps": 60.5,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
       "appFps": 60,
       "frameMsAvg": 16.7,
       "tickAvgMs": 0,
@@ -290,7 +290,7 @@
       "scene": "游玩（6 技能连发 + 多段/火线/清屏特效）",
       "label": "游玩-6技能特效",
       "frames": 157,
-      "ms": 2609,
+      "ms": 2607,
       "avgFps": 60.2,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
@@ -305,8 +305,8 @@
       "scene": "Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效）",
       "label": "Boss P2",
       "frames": 145,
-      "ms": 2408,
-      "avgFps": 60.2,
+      "ms": 2403,
+      "avgFps": 60.3,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
       "appFps": 60,
@@ -320,8 +320,8 @@
       "scene": "游玩待机",
       "label": "移动端待机",
       "frames": 85,
-      "ms": 1406,
-      "avgFps": 60.5,
+      "ms": 1401,
+      "avgFps": 60.6,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
       "appFps": 60,
@@ -335,7 +335,7 @@
       "scene": "游玩（6 技能特效连发）",
       "label": "移动端6技能",
       "frames": 145,
-      "ms": 2407,
+      "ms": 2408,
       "avgFps": 60.2,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
@@ -350,8 +350,8 @@
       "scene": "Boss 战第二阶段（粒子/技能特效）",
       "label": "移动端BossP2",
       "frames": 145,
-      "ms": 2409,
-      "avgFps": 60.2,
+      "ms": 2404,
+      "avgFps": 60.3,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
       "appFps": 60,
@@ -366,19 +366,19 @@
       "viewport": "1280x720",
       "mobile": false,
       "dpr": 1,
-      "bootMs": 134
+      "bootMs": 157
     },
     {
       "viewport": "844x390",
       "mobile": true,
       "dpr": 2,
-      "bootMs": 103
+      "bootMs": 118
     },
     {
       "viewport": "667x375",
       "mobile": true,
       "dpr": 2,
-      "bootMs": 107
+      "bootMs": 132
     }
   ],
   "cleanup": [
@@ -398,5 +398,5 @@
   "pass": 29,
   "fail": 0,
   "serverStopped": true,
-  "finishedAt": "2026-12-21T09:56:27.580Z"
+  "finishedAt": "2026-12-21T10:14:33.335Z"
 }

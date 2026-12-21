@@ -1,3 +1,5 @@
+仓库工作树：/Users/tinyblur/orca/projects/taptap（先 cd 到该目录；文档路径相对仓库根）。若本机 git push 因凭据失败，至少完成本地 commit 并回报 hash，不要 force push。
+
 【任务卡】《余火誓约》v1.1「爽快觉醒版」· 法务合规专员
 - 目标项目：余火誓约，目录：games/ashen-vow/
 - 发起人 / 验收人：lead（owner 已明确指示「所有人，开干」，并明确要求把广告做进游戏）
