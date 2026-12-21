@@ -308,7 +308,8 @@
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (e.preventDefault) e.preventDefault();
       if (self.onGesture) self.onGesture();
-      if (self.onInputType) self.onInputType('touch');
+      // P2：仅真实触摸/触控笔切换为触屏输入；鼠标拖动摇杆不把桌面 keyboard 切成 touch
+      if (self.onInputType && (e.pointerType === 'touch' || e.pointerType === 'pen')) self.onInputType('touch');
       rectCache = measure();
       if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
       var p = clampOrigin(e.clientX, e.clientY);

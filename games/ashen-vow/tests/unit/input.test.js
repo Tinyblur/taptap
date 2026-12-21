@@ -331,6 +331,22 @@ test('摇杆与键盘/虚拟轴合成：键盘优先；setVirtualAxis 提供连�
   assert.equal(input.axis(), 0);
 });
 
+test('P2 鼠标拖动摇杆不触发 onInputType("touch")；真实触摸/触控笔仍切换触屏输入', () => {
+  const { input, zone } = setupJoystick();
+  const types = [];
+  input.onInputType = (t) => types.push(t);
+  zone.dispatch('pointerdown', ptr(150, 200, 1, 'mouse'));
+  zone.dispatch('pointermove', ptr(190, 200, 1, 'mouse'));
+  assert.equal(types.length, 0, '鼠标操作摇杆不应切 touch');
+  zone.dispatch('pointerup', ptr(190, 200, 1, 'mouse'));
+  zone.dispatch('pointerdown', ptr(150, 200, 2, 'touch'));
+  assert.deepEqual(types, ['touch']);
+  zone.dispatch('pointerup', ptr(150, 200, 2, 'touch'));
+  zone.dispatch('pointerdown', ptr(150, 200, 3, 'pen'));
+  assert.deepEqual(types, ['touch', 'touch']);
+  zone.dispatch('pointerup', ptr(150, 200, 3, 'pen'));
+});
+
 test('pressVirtual/consume 与 data-action 按钮映射（dodge/heavy/heal/interact）', () => {
   const { input } = makeEnv();
   input.pressVirtual('dodge');

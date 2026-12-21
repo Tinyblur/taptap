@@ -1,11 +1,11 @@
-[0.0s real | 0.3s sim] mode=playing overlay=null x=112 hp=120/120 fl=4 kills=0 deaths=0 skills=1 boss=- fps=50
-[5.1s real | 4.8s sim] mode=playing overlay=null x=483 hp=118/120 fl=4 kills=2 deaths=0 skills=2 boss=- fps=60
-[10.2s real | 9.0s sim] mode=playing overlay=null x=556 hp=112/120 fl=4 kills=4 deaths=0 skills=3 boss=- fps=60
-[15.3s real | 13.7s sim] mode=playing overlay=null x=732 hp=120/120 fl=4 kills=6 deaths=0 skills=3 boss=- fps=60
+[0.0s real | 0.3s sim] mode=playing overlay=null x=112 hp=120/120 fl=4 kills=0 deaths=0 skills=1 boss=- fps=52
+[5.1s real | 4.8s sim] mode=playing overlay=null x=485 hp=118/120 fl=4 kills=2 deaths=0 skills=2 boss=- fps=60
+[10.2s real | 9.1s sim] mode=playing overlay=null x=556 hp=112/120 fl=4 kills=4 deaths=0 skills=3 boss=- fps=60
+[15.3s real | 13.7s sim] mode=playing overlay=null x=729 hp=120/120 fl=4 kills=6 deaths=0 skills=3 boss=- fps=60
 [20.4s real | 18.1s sim] mode=playing overlay=null x=917 hp=120/120 fl=4 kills=9 deaths=0 skills=3 boss=- fps=60
-[25.5s real | 22.5s sim] mode=playing overlay=null x=1150 hp=120/120 fl=4 kills=10 deaths=0 skills=4 boss=- fps=60
-[30.5s real | 26.4s sim] mode=playing overlay=null x=1399 hp=120/120 fl=4 kills=10 deaths=0 skills=4 boss=175/330 p1 fps=60
-[35.7s real | 30.4s sim] mode=victory overlay=victory x=1455 hp=144/144 fl=4 kills=11 deaths=0 skills=6 boss=- fps=58
+[25.4s real | 22.6s sim] mode=playing overlay=null x=1154 hp=120/120 fl=4 kills=10 deaths=0 skills=4 boss=- fps=60
+[30.7s real | 26.7s sim] mode=playing overlay=null x=1400 hp=120/120 fl=4 kills=10 deaths=0 skills=4 boss=175/330 p1 fps=60
+[35.8s real | 30.4s sim] mode=victory overlay=victory x=1455 hp=144/144 fl=4 kills=11 deaths=0 skills=6 boss=- fps=60
 ==== PLAYTHROUGH RESULT ====
 {
   "ok": true,
@@ -19,8 +19,8 @@
   "height": 390,
   "mobile": true,
   "consent": "declined",
-  "bootMs": 108,
-  "fps": 56,
+  "bootMs": 120,
+  "fps": 50,
   "rests": [
     2,
     3
@@ -73,7 +73,7 @@
     }
   },
   "ads": {
-    "firstLaunchAt": 1797844695030,
+    "firstLaunchAt": 1797846797544,
     "lastRequestAt": 0,
     "runRevives": 0,
     "bossReviveUsed": 0,

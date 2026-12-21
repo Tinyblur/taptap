@@ -36,6 +36,7 @@
     this.perfectBuffTimer = 0;
     this.cooldowns = {};
     this.mods = { maxHp: 0, damageMul: 0, parryWindowMul: 0, parryStamina: 0, parryHeal: 0, perfectDodgeRefund: 0 };
+    this._unlockHintSeen = {};
     this.attackMul = 1;
     this.parryDuration = this.cfg.parryWindow;
     this.parryTimer = 0;
@@ -517,7 +518,13 @@
   Player.prototype._startSkill = function (id) {
     var def = AV.CONFIG.skills[id];
     if (!def) return;
-    if (!this.game.hasSkill(id)) { this._deny('技能尚未觉醒'); return; }
+    if (!this.game.hasSkill(id)) {
+      var short = (def.unlock && def.unlock.short) ? def.unlock.short : '';
+      var firstHint = !this._unlockHintSeen[id];
+      this._unlockHintSeen[id] = true;
+      this._deny(firstHint && short ? ('技能尚未觉醒：' + short) : '技能尚未觉醒');
+      return;
+    }
     if ((this.cooldowns[id] || 0) > 0) { this._deny('技能冷却中'); return; }
     if (this.stamina < def.stamina) { this._deny('精力不足'); return; }
     var axis = this.input && this.input.axis() !== 0 ? (this.input.axis() > 0 ? 1 : -1) : 0;

@@ -389,6 +389,23 @@ test('Boss 挑战/被动：单场 Boss 战弹反 2 次解锁 counter_ember（回
 });
 
 /* ================= 技能 ================= */
+test('未觉醒战技拒绝：首次飘字含 unlock.short，再次简化为「技能尚未觉醒」，不耗精力/不进技能态', () => {
+  const { game } = newGame();
+  const p = game.player;
+  const msgs = [];
+  game.emitDeny = (text) => msgs.push(text);
+  p.stamina = 110; p.state = 'idle'; p.action = null;
+  p._startSkill('finale');
+  p._startSkill('finale');
+  assert.equal(msgs.length, 2);
+  assert.equal(msgs[0], '技能尚未觉醒：击败无冠者');
+  assert.equal(msgs[1], '技能尚未觉醒');
+  assert.equal(p.stamina, 110);
+  assert.equal(p.state, 'idle');
+  assert.equal(p.cooldowns.finale, 0);
+  assert.equal(p.action, null);
+});
+
 test('技能通用规则：未解锁拒绝不扣精力/CD；ember_slash 命中 32 伤害+回 6 精力、耗 18/CD 5/无敌 0.28', () => {
   noCrit(() => {
     const { game, input } = newGame();

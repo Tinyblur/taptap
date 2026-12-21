@@ -6,9 +6,9 @@
   ok  1280×720：无 .keycap 键帽、触屏按钮文案不含字母键帽
   ok  1280×720：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）
   ok  1280×720：战技 6 键顺序与图标字正确（烬旋枪影陨薪）
-  · 1280x720 dpr1 | 标题画面（静态渲染） | avgFps=60.6 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
-  · 1280x720 dpr1 | 游玩（6 技能连发 + 多段/火线/清屏特效） | avgFps=60.1 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
-  · 1280x720 dpr1 | Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效） | avgFps=58.5 minBucket=49 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 1280x720 dpr1 | 标题画面（静态渲染） | avgFps=59.2 minBucket=56 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 1280x720 dpr1 | 游玩（6 技能连发 + 多段/火线/清屏特效） | avgFps=60.2 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 1280x720 dpr1 | Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效） | avgFps=60.2 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
   ok  1280×720：标题/6 技能/Boss P2 采样平均 FPS ≥ 55 且帧数充足
   ok  1280×720：Boss 进入 phase 2 且无页面/console 错误
 
@@ -27,8 +27,8 @@
   ok  844×390 多点触控：摇杆 axis=1 同时按普攻触发攻击
   ok  844×390 抬起右指后摇杆保持 axis=1、普攻释放
   ok  844×390 松手回中：axis=0、active=false、transform 复位、状态 returning/idle
-  · 844x390 dpr2 | 游玩待机 | avgFps=60.4 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
-  · 844x390 dpr2 | 游玩（6 技能特效连发） | avgFps=59.3 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 844x390 dpr2 | 游玩待机 | avgFps=60.5 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 844x390 dpr2 | 游玩（6 技能特效连发） | avgFps=60.2 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
   · 844x390 dpr2 | Boss 战第二阶段（粒子/技能特效） | avgFps=60.2 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
   ok  844×390 dpr2：待机/6 技能/Boss P2 平均 FPS ≥ 55 且无页面错误
 

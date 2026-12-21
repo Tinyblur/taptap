@@ -170,3 +170,84 @@
 
 - **旧归档未变证据**：`release/taptap-store/ashen-vow-h5-store.zip` SHA-256 = `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`（29 项，`--check-archive` 与 store-v11-smoke 双重校验通过）；`release/taptap-store/**` 无改动。
 - **是否影响既有断言/性能**：仅余温单测按新语义在两次受击之间推进 0.60s 受击无敌时间（其余 185 项原单测均未改断言且全过）；新增 3 单测 + 5 E2E 检查；模拟通关/playthrough/layout 全部保持通过；性能未见回退（无渲染/粒子/主循环逻辑改动，仅增加一次数值判断与埋点去重）。
+
+---
+
+## 9. UED 走查 P0/P1 修复（10-ued-final.md）
+
+- 基线：`18b3b5f`（含 UED 走查报告 `10-ued-final.md`；UED 走查源码/候选包基线 `f0f87fc` / `95825893…6eb3a`）；依据 `10-ued-final.md` §1/§2 与 §3 玩家视角复盘，修复 P0-1 与 P1-1/P1-2/P1-3，并顺手完成低风险 P2-1/P2-2/P2-3 与 P2-7 部分。
+- 仅改允许范围：`index.html`、`css/style.css`、`src/game/player.js`、`src/ui/ui.js`、`src/ui/input.js`、`tests/unit/combat.test.js`、`tests/unit/input.test.js`、`tests/e2e/layout-audit.js`、`tests/e2e/ad-flows.js`、`tests/qa/v11/` 研发日志（未动 `qa-*`）、`release/taptap-v1.1/**`、本文件；未改 `release/taptap-store/**`、`docs/qa-bug-list.md`、`07-qa-report.md`、`10-ued-final.md`、`08/09` 文档、其他项目或根 README。未上传/未提审/未改平台后台。
+- **QA/UED 基线提示**：上一轮候选包 `95825893…6eb3a`（`f0f87fc`）被新候选包 `e2b17244…5df72` 取代；`10-ued-final.md` 的 P0-1/P1-1/P1-2/P1-3 走查结论需按本提交复测更新；QA 已关闭的 BUG-V11-01/02 行为未回退（ad-flows 含原断言且 70/70 通过）。
+
+### 9.1 P0-1（必须）摇杆区宽度回退值过大覆盖左列战技
+
+- **根因**：`ui.js` 在 `#touch-controls` 尚隐藏时计算 `skillGrid.left=0`，把 `--joy-zone-right` 写成 `0.42*window.innerWidth`（844=354 应 328；667=280 应 239.5；1280=538 应 532）；且 `#joystick-zone` z-index 25 高于无 z-index 的战斗按钮，667 左列余烬斩/影袭中心被摇杆区接管。
+- **修复**：
+  - `src/ui/ui.js`：新增 `App.prototype._layoutJoystickZone()`：仅当 `#touch-controls` 可见（非 `.is-hidden` 且有 client rects）且 `#skill-grid` 有布局（width>0、left>0）时写 `--joy-zone-right = min(0.42*W, skillGrid.left - 16)`；否则 `removeProperty('--joy-zone-right')`，回落 CSS 默认公式（不再写回退值）；写入后调用 `input._measureJoystick()` 同步摇杆缓存。`syncChrome()`（隐藏→显示/进入游戏/关闭面板）与 `onResize()` 均重算，并在 `onResize` 追加一次 rAF 兜底；`onResize` 不再使用旧回退逻辑。
+  - `css/style.css`：`#joystick-zone` z-index 25→20；`#touch-controls .ctrl-btn` 与 `#skill-grid` z-index 26，`.interact-wrap` z-index 31；几何相邻/贴边时按钮优先命中；CSS 默认公式保持 `min(42vw, calc(50vw - (3*--ctl-btn + 2*--ctl-gap)/2 - 16px))`。
+  - 修复后实测：844`--joy-zone-right`/右边界 = **328px**，667 = **239.5px**，1280 = **532px**（均等于 `min(0.42W, skillGrid.left-16)`）；浮动底座拖到摇杆区最右缘时底座右缘仍 ≤ `zoneRight-8` 且不进入战技栏；摇杆区与 6 战技+普攻/闪避/格挡/重击/饮药/交互 AABB 交集 = 0；摇杆区最右缘 `elementFromPoint` 不命中战技/饮药。
+- **回归断言**（`tests/e2e/layout-audit.js`，3 分辨率）：上述 3 处右边界精确值；`elementFromPoint` 对 6 个 `.skill-btn` 中心与 `#btn-attack/#btn-dodge/#btn-guard/#btn-heavy/#btn-heal/#btn-interact` 中心均命中按钮自身或后代（非 `joystick-zone`）；667 左列余烬斩/影袭中心真实鼠标点击均实际进入技能冷却并扣精力；`#joystick-zone` 与常驻控件 AABB 零交集；浮动底座最右拖动不压战技栏。
+
+### 9.2 P1-1（必须）重燃态+携带余火死亡面板溢出/免费按钮被裁切
+
+- **修复**：
+  - `src/ui/ui.js`：重燃态下给 `#death-sub` 加 `.is-hidden` 并清空文本（文案不再与横幅重复「第 N 次倒下 · 余火不灭」）；非重燃态恢复原副文案。
+  - `css/style.css`：`@media (max-height: 500px)` 下压缩死亡面板（screen/panel 上下 padding 5px、kicker 9.5px、标题 clamp(24px,6.2vh,34px)、stats 与 refire banner padding/margin/字号收紧、动作组 gap 3px、按钮主/副文案 12.5/10px、ad-tag 20px 高、footer 隐藏），同时保持 `revive/drop_protect/give-up` 高度均 ≥44px（give-up≥44）；1280×720 桌面保持原尺寸与 footer。
+- **回归断言**（`tests/e2e/layout-audit.js`，3 分辨率；构造 `deathsThisJourney=2` 再死 + `souls=12`）：
+  - 重燃态 `refire=true`、横幅可见且含「第 3 次倒下 · 余火不灭」、`#death-sub` display:none/文本为空、整屏「余火不灭」仅出现 1 次（无重复）；
+  - 三按钮均在视口内、两两重叠面积=0、高≥44、give-up 完整可见且可点；
+  - 面板与死亡屏 `scrollTop=0` 且 `scrollHeight <= clientHeight+1`（844×390 / 667×375 / 1280×720 均首屏无需滚动即见三按钮）。
+
+### 9.3 P1-2（必须）次级触控目标 <44px
+
+- **修复**：
+  - `css/style.css`：`.icon-btn`（HUD 音效/殿堂/暂停、所有 `.close-x`、`#btn-consent-close`）保留 34×34 视觉，但通过 `::after{inset:-5px}` 扩展到 44×44 命中区；因原 `clip-path` 会裁剪命中区，改为按钮本体透明无 clip-path + `isolation:isolate`，视觉底/边/切角由 `::before` 承载（34×34 与切角视觉不变）；`.hud-right` gap 5→10px 使三个 44px 命中区互不重叠（否则相邻图标 ±20px 会命中邻居；HUD 右侧总宽 +10px，无溢出）。
+  - 暂停菜单按钮（`.panel-actions.vertical .btn`）、标题次级按钮（`.title-row .btn`）、设置清除/完成（`#panel-settings .panel-actions .btn`）最小高度提升至 44px；矮屏下压缩暂停面板间距/内边距（gap 3px、panel 上下 7px），确保 667×375 5 个按钮仍在视口内且 ≥44px。
+- **回归断言**（`tests/e2e/layout-audit.js`，3 分辨率）：
+  - `#btn-consent-close`、`#btn-sound/#btn-codex-hud/#btn-pause`、`#panel-codex/#panel-settings/#panel-privacy .close-x`：视觉仍 34×34，中心与 ±20px（上下左右）`elementFromPoint` 全部命中按钮自身；HUD 音效中心 ±20px 真实点击可切换状态并恢复；隐私关闭 X 中心 +20px 真实点击可关闭面板；
+  - 暂停 5 按钮、标题次级全部按钮、设置隐私/清除/完成按钮高度均 ≥44px 且在视口内。
+
+### 9.4 P1-3（必须）隐私面板政策按钮文案/状态一致
+
+- **修复**：
+  - `src/ui/ui.js`：`privacyPolicyExpanded` 默认值 `true`→`false`；新增 `_syncPrivacyPolicyUi()` 同步三处：`#privacy-policy-body` 的 `.is-hidden`、`#btn-privacy-policy` 的 `aria-expanded`、按钮文案（收起时「查看《隐私政策》全文」/aria=false，展开时「收起《隐私政策》全文」/aria=true）；`init`、`populatePrivacy`、`togglePrivacyPolicy` 统一调用；同意弹窗内 `#btn-consent-policy` 原有切换逻辑保持并纳入回归（默认折叠、文案/aria/正文同步）。
+  - `index.html`：`#privacy-policy-body` 初始加 `is-hidden`（默认折叠）。
+  - `css/style.css`：旧 `.privacy-status { font-size: 12px !important }` 改为 `13px !important`，实测 `#privacy-status` 计算字号 13px。
+- **回归断言**（`tests/e2e/layout-audit.js`，3 分辨率）：
+  - 隐私面板初始：文案「查看《隐私政策》全文」、aria-expanded=false、正文 display:none；点击展开：文案「收起《隐私政策》全文」、aria=true、正文可见、可滚动、面板 overflow-y auto；再点恢复「查看…」/false/隐藏（三者同步）；`#privacy-status` 字号 ≥13px；
+  - 同意弹窗：初始折叠「查看」/false → 展开「收起」/true/正文 2266+ 字 → 再点恢复（因政策按钮在折叠线下方，测试显式滚入视口后真实点击；见遗留 P2-5）。
+
+### 9.5 顺手修复的 P2（低风险）
+
+- **P2-1**：`#app[data-input="touch"] .codex-key { display:none; }`；触屏余火殿堂隐藏键位 chip，桌面保留（layout-audit 断言语义）。
+- **P2-2**：`Player._startSkill` 未觉醒时首次 `_deny('技能尚未觉醒：' + unlock.short)`（如「技能尚未觉醒：击败无冠者」），记录 `_unlockHintSeen[id]` 后再次点击简化为「技能尚未觉醒」；不扣精力/不进技能态。单测 + ad-flows 断言覆盖。
+- **P2-3**：`input.js` 摇杆 `onDown` 仅 `pointerType==='touch' || 'pen'` 时调用 `onInputType('touch')`；鼠标拖动摇杆不再把桌面 `data-input` 从 keyboard 切为 touch（单测 + desktop layout-audit 断言）。
+- **P2-7（部分）**：`.interact-wrap` 底部改为 `calc(var(--safe-b) + var(--ctl-bm) + (2*var(--ctl-btn) + var(--ctl-gap)) + var(--interact-gap))`，`--interact-gap` 矮屏 8px / 桌面 12px，几何与旧值一致；旧 `.move-pad/.skill-bar` 废弃规则未删除（不影响生效样式，保留降低回归风险）。
+- **P2-4（部分）**：修正 `privacy-status` 12px !important → 13px；短屏隐私正文仍为 12.5px、844 隐私仍两列（单列仅 ≤700px 生效），未改两列布局。
+
+### 9.6 修复后真实测试结果（全部重新执行；研发日志已更新 `tests/qa/v11/`，未覆盖 `qa-*`）
+
+| # | 命令 | 真实结果 | 日志 |
+|---|---|---|---|
+| 1 | `node --test tests/unit/*.test.js` | exit 0；**190 tests / 190 pass / 0 fail**（原 188 + 未觉醒提示 1 + 鼠标摇杆输入类型 1） | `tests/qa/v11/unit-v11.log` |
+| 2 | `node tests/qa/sim-playthrough.js` | exit 0；`victory=true`、`deaths=0`、6 技能全解锁、`adRevives=0`、`boss.phase=2`、`simTime=26.1s`、kills=9 | `tests/qa/v11/sim-v11.log` |
+| 3 | `node tests/e2e/playthrough.js 1280 720 0 granted` | exit 0；`verdict=true`、`skills6=true`、`noAdEvents=true`、`deathsOk=true`、`adRequests=0`、`adClicks=0`、`fps=60`、无页面/console 错误 | `tests/qa/v11/pt-desktop.log` |
+| 4 | `node tests/e2e/playthrough.js 844 390 1 declined` | exit 0；`verdict=true`、`skills6=true`、`noAdEvents=true`、`deathsOk=true`、`adRequests=0`、`adClicks=0`、采样 `fps=50`（胜利时瞬时采样，低于此前 56–60；专用 perf-mobile 移动端各场景 60.2–60.5，见下）、无页面/console 错误 | `tests/qa/v11/pt-mobile.log` |
+| 5 | `node tests/e2e/ad-flows.js all`（fake window.tap） | exit 0；**pass=70 / fail=0**（原 69 + 未觉醒首点/再点拆成 2 条；含 BUG-V11-01/02 全部原断言与广告/同意/重燃/祝祷/无广告入口回归） | `tests/qa/v11/ad-flows-v11.log` |
+| 6 | `node tests/e2e/layout-audit.js` | exit 0；**pass=88 / fail=0**（原 24 + P0-1/P1-1/P1-2/P1-3/P2 共 64 项/三分辨率断言） | `tests/qa/v11/layout-audit-v11.log` |
+| 7 | `node tests/e2e/perf-mobile.js` | exit 0；**pass=29 / fail=0**；采样：1280×720 标题 59.2 / 6 技能 60.2 / Boss P2 60.2 fps（minBucket 56/60/60）；844×390@dpr2 待机 60.5 / 6 技能 60.2 / Boss P2 60.2 fps（minBucket 均 60）；`frameMsAvg` 16.7ms；与修复前同量级，无渲染/粒子逻辑改动 | `tests/qa/v11/perf-mobile-v11.log`、`tests/qa/qa-perf-mobile-results.json` |
+| 8 | `node scripts/build-taptap-v1.1-package.js --check-archive` | exit 0；候选包重建：21 文件，zip **186,987 B**，SHA-256 **`e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**；旧归档 SHA-256 仍 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962` | `tests/qa/v11/build-v11.log` |
+| 9 | `node tests/e2e/store-v11-smoke.js` | exit 0；**pass=27 / fail=0**（新候选包静态门禁/无宿主/fake tap 流程复验） | `tests/qa/v11/store-v11-smoke.log` |
+| 10 | `node tests/e2e/store-smoke.js`（旧归档） | exit 0；**pass=19 / fail=0** | `tests/qa/v11/old-store-smoke.log` |
+
+- **旧归档未变证据**：`release/taptap-store/ashen-vow-h5-store.zip` SHA-256 仍 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`（29 项）；`release/taptap-store/**` 无改动。
+- **是否影响既有断言/性能**：原有断言仅更新 2 处预期（余温单测已在 §8 适配；ad-flows 重燃态断言适配 P1-1 隐藏 `#death-sub`，改断言横幅含「余火不灭」且全屏仅出现 1 次）；QA 已关闭的 BUG-V11-01/02 断言保持不变并全部通过；无广告通关/deaths 0/6 技能/广告入口/同意/重燃/祝祷全部回归通过；性能在 headless 软件渲染波动范围内（专用 perf-mobile 全场景 avg ≥59.2，6 技能/Boss P2 60.2；playthrough 移动端瞬时 fps 50 属单点采样波动，无渲染改动）。
+
+### 9.7 遗留 P2 清单（未阻塞，供后续排期）
+
+1. **P2-5**：同意弹窗「查看《隐私政策》全文」仍在折叠线下方（844/667 需面板内滚动）；测试中已验证可滚动后真实点击；主选择按钮 sticky 首屏可见。可后续把链接并入 sticky 操作区。
+2. **P2-4 余部**：≤500 高隐私/同意正文仍 12.5px；844×390 隐私面板仍两列（政策列宽约 401px、滚动较长）；未改单列布局。
+3. **P2-6**：从设置进入隐私后关闭仍回游戏而非返回设置（当前为 UED 规范「二选一」可接受实现）。
+4. **P2-7 余部**：旧 `.move-pad/.skill-bar/.action-pad` 等废弃 CSS 规则仍在（未生效、未清理）。
+5. **P2-8**：普攻/动作/战技第二行标签仍 9px（未目视截图，保留给 lead/owner/QA 截图确认）。
+6. **外部未覆盖项（同 §6/§8/OBS-V11-07）**：真实 TapTap 宿主/真机安全区/广告填充/平台开通/提审/真人试玩未验证；headless 截图未做人工目视美学评价。

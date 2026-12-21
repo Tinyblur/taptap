@@ -202,9 +202,9 @@ button:disabled { cursor: not-allowed; }
 .boss-sub { display: flex; justify-content: space-between; margin-top: 2px; font-size: 10px; color: #bda995; font-family: var(--font-mono); letter-spacing: 0.03em; }
 .boss-sub #boss-parry.is-ready { color: var(--cyan); }
 
-.hud-right { display: flex; gap: 5px; pointer-events: auto; }
+.hud-right { display: flex; gap: 10px; pointer-events: auto; }
 .icon-btn {
-  width: 34px; height: 34px; display: grid; place-items: center;
+  position: relative; width: 34px; height: 34px; display: grid; place-items: center;
   background: rgba(12, 13, 25, 0.82); border: 1px solid rgba(255, 233, 196, 0.22);
   color: #e9dfc8; font-weight: 700; font-size: 15px; font-family: var(--font-mono);
   transition: background 0.12s, border-color 0.12s, transform 0.08s;
@@ -214,6 +214,7 @@ button:disabled { cursor: not-allowed; }
 .icon-btn:hover { background: rgba(36, 34, 54, 0.95); border-color: var(--gold); }
 .icon-btn:active { transform: translateY(1px); }
 .icon-btn.is-off { color: #79748a; border-color: rgba(160, 155, 178, 0.2); }
+.icon-btn::after { content: ""; position: absolute; inset: -5px; }
 
 /* 连击 */
 .combo {
@@ -410,7 +411,7 @@ button:disabled { cursor: not-allowed; }
 .lede { margin: 0 0 clamp(12px, 2.4vh, 22px); max-width: 33em; font-size: clamp(11.5px, 1.65vh, 13.5px); line-height: 1.72; color: #bdb5aa; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
 .title-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; }
 .title-row { display: flex; flex-wrap: wrap; gap: 7px; }
-.title-row .btn { min-height: 36px; padding: 6px 13px; font-size: 12.5px; font-weight: 700; color: #e9e0ce; }
+.title-row .btn { min-height: 44px; padding: 6px 13px; font-size: 12.5px; font-weight: 700; color: #e9e0ce; }
 .save-summary { margin: 10px 0 0; font-size: 11px; color: #9a948c; letter-spacing: 0.02em; min-height: 16px; text-shadow: 0 1px 0 #000; }
 .save-summary b { color: var(--gold); font-weight: 700; }
 .title-side {
@@ -507,7 +508,7 @@ button:disabled { cursor: not-allowed; }
 .btn-ad:disabled .btn-main, .btn-ad-secondary:disabled .btn-main { color: #d9d6ce; }
 .btn-ad:disabled .ad-tag, .btn-ad-secondary:disabled .ad-tag { background: #8d8678; border-color: #b7af9e; color: #1c1712; }
 .btn-give-up {
-  flex-direction: row; justify-content: center; align-items: center; width: 100%; min-height: 42px; padding: 7px 14px;
+  flex-direction: row; justify-content: center; align-items: center; width: 100%; min-height: 44px; padding: 7px 14px;
   background: rgba(22, 22, 36, 0.86); border: 1px solid rgba(214, 205, 188, 0.32); color: #f1e8d8;
 }
 .btn-give-up .btn-copy { align-items: center; text-align: center; }
@@ -548,7 +549,7 @@ button:disabled { cursor: not-allowed; }
 .privacy-copy ul { margin: 0 0 6px; padding-left: 17px; }
 .privacy-copy li { font-size: 11.5px; line-height: 1.62; color: #bdb6aa; margin-bottom: 3px; }
 .privacy-copy b { color: #f3e6cf; }
-.privacy-status { padding: 6px 9px; background: rgba(74, 214, 200, 0.08); border-left: 2px solid var(--teal); color: #c8f5f0 !important; font-size: 12px !important; }
+.privacy-status { padding: 6px 9px; background: rgba(74, 214, 200, 0.08); border-left: 2px solid var(--teal); color: #c8f5f0 !important; font-size: 13px !important; }
 .privacy-copy .panel-actions { justify-content: flex-start; margin-top: 9px; gap: 7px; }
 .privacy-copy .panel-actions .btn { min-height: 34px; padding: 6px 11px; font-size: 11.5px; }
 .metrics-card { background: rgba(7, 8, 16, 0.66); border: 1px solid var(--line); padding: 11px; }
@@ -767,7 +768,7 @@ kbd {
   .lede { margin-bottom: 9px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .btn-xl { min-height: 48px; padding: 7px 22px; }
   .btn-xl .btn-main { font-size: 17px; }
-  .title-row .btn { min-height: 32px; padding: 4px 11px; font-size: 11.5px; }
+  .title-row .btn { min-height: 44px; padding: 4px 11px; font-size: 11.5px; }
   .save-summary { margin-top: 5px; font-size: 10px; }
   .title-footer { font-size: 9px; padding-top: 4px; padding-bottom: calc(4px + var(--safe-b)); }
   .death-title { font-size: clamp(27px, 6.4vh, 38px); }
@@ -789,7 +790,7 @@ kbd {
   .unlock-dots { margin-bottom: 6px; }
   .panel-actions { margin-top: 8px; }
   .panel-actions.vertical { gap: 4px; }
-  .panel-actions.vertical .btn { min-height: 34px; padding: 5px 12px; }
+  .panel-actions.vertical .btn { min-height: 44px; padding: 4px 12px; }
   .panel-actions.vertical .btn .btn-main { font-size: 13px; }
   .panel-actions.vertical .btn .btn-sub { font-size: 10px; line-height: 1.3; }
   .pause-stats { margin: 2px 0 4px; }
@@ -854,6 +855,7 @@ kbd {
   --ctl-btn: 48px; --ctl-atk: 72px; --ctl-gap: 6px;
   --ctl-m: 12px; --ctl-bm: 10px;
   --gap-atk-dodge: 8px; --gap-dodge-heavy: 6px; --gap-atk-guard: 6px; --gap-dodge-heal: 10px;
+  --interact-gap: 8px;
   --joy: 112px; --joy-half: 56px; --joy-r: 40px;
   position: absolute; inset: 0; z-index: 30; pointer-events: none; touch-action: none;
   -webkit-user-select: none; user-select: none;
@@ -863,6 +865,7 @@ kbd {
     --ctl-btn: 56px; --ctl-atk: 84px; --ctl-gap: 8px;
     --ctl-m: 16px; --ctl-bm: 16px;
     --gap-atk-dodge: 10px; --gap-dodge-heavy: 8px; --gap-atk-guard: 8px; --gap-dodge-heal: 12px;
+    --interact-gap: 12px;
     --joy: 128px; --joy-half: 64px; --joy-r: 46px;
   }
 }
@@ -870,13 +873,13 @@ kbd {
   pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-#touch-controls .ctrl-btn { position: absolute; }
+#touch-controls .ctrl-btn { position: absolute; z-index: 26; }
 
 /* 摇杆区（左半屏，HUD 下方；右沿由 JS 写入 --joy-zone-right） */
 #joystick-zone {
   position: absolute; left: 0; top: calc(var(--safe-t) + 64px); bottom: 0;
   width: var(--joy-zone-right, min(42vw, calc(50vw - (3 * var(--ctl-btn) + 2 * var(--ctl-gap)) / 2 - 16px)));
-  background: transparent; z-index: 25; touch-action: none;
+  background: transparent; z-index: 20; touch-action: none;
 }
 #joystick-zone[aria-disabled="true"] { pointer-events: none; }
 #joystick-base {
@@ -985,7 +988,7 @@ kbd {
 /* ---- 战技组 2×3 + 饮药 ---- */
 #skill-cluster { position: static; }
 #skill-grid {
-  position: absolute; left: 50%; transform: translateX(-50%);
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 26;
   bottom: calc(var(--safe-b) + var(--ctl-bm));
   display: grid; grid-template-columns: repeat(3, var(--ctl-btn)); grid-auto-rows: var(--ctl-btn);
   gap: var(--ctl-gap); width: calc(3 * var(--ctl-btn) + 2 * var(--ctl-gap));
@@ -1050,10 +1053,7 @@ kbd {
 /* 交互胶囊：居中悬浮在战技栏上方 */
 .interact-wrap {
   position: absolute; left: 50%; transform: translateX(-50%); z-index: 31;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px + (2 * 48px + 6px) + 8px);
-}
-@media (min-height: 600px) {
-  .interact-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + (2 * 56px + 8px) + 12px); }
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + (2 * var(--ctl-btn) + var(--ctl-gap)) + var(--interact-gap));
 }
 .btn-interact { min-height: 48px; min-width: 160px; padding: 6px 14px; }
 .btn-interact .interact-icon { font-size: 16px; color: var(--gold-hi); font-weight: 800; }
@@ -1145,3 +1145,68 @@ kbd {
 
 /* v1.1 可点目标兜底：教学面板主按钮高度 ≥44 */
 #btn-tutorial-close, #btn-lore-close { min-height: 46px; }
+
+
+/* ==========================================================================
+   UED 走查 P0-1 / P1-1 / P1-2 / P1-3 / P2 修复
+   ========================================================================== */
+/* 触屏控件层级高于摇杆区（#joystick-zone z-index:20）；几何相邻/贴边时按钮优先命中 */
+#touch-controls .ctrl-btn { z-index: 26; }
+#skill-grid { z-index: 26; }
+/* 次级按钮目标高度 ≥44 */
+.title-row .btn { min-height: 44px; }
+.panel-actions.vertical .btn { min-height: 44px; }
+#panel-settings .panel-actions .btn { min-height: 44px; }
+/* 触屏隐藏余火殿堂键位 chip（键位仅桌面有意义） */
+#app[data-input="touch"] .codex-key { display: none; }
+
+@media (max-height: 500px) {
+  .title-row .btn { min-height: 44px; padding: 4px 11px; font-size: 11.5px; }
+  .panel-actions.vertical { gap: 3px; }
+  .panel-actions.vertical .btn { min-height: 44px; padding: 4px 12px; }
+  #screen-pause .panel { padding-top: 7px; padding-bottom: 7px; }
+  #screen-pause .panel-desc { margin-bottom: 4px; font-size: 11.5px; line-height: 1.4; }
+  #screen-pause .kicker { margin-bottom: 0; }
+
+  /* 重燃态 + 携带余火：压缩死亡面板，保证三按钮（含免费放弃）首屏完整可见 */
+  .death-screen { padding-top: calc(5px + var(--safe-t)); padding-bottom: calc(5px + var(--safe-b)); }
+  .death-panel { padding-top: 5px; padding-bottom: 5px; }
+  .death-screen .kicker { margin-bottom: 0; font-size: 9.5px; }
+  .death-title { font-size: clamp(24px, 6.2vh, 34px); margin-bottom: 1px; }
+  .death-sub { margin-bottom: 4px; font-size: 11px; line-height: 1.3; }
+  .death-stats { margin-bottom: 4px; }
+  .death-stats > div { padding: 3px 6px; }
+  .death-refire-banner { gap: 0; margin-bottom: 4px; padding: 3px 10px; }
+  .refire-badge { font-size: 14px; line-height: 1.15; }
+  .refire-text { font-size: 10px; line-height: 1.25; }
+  .death-refire-banner small { font-size: 9px; line-height: 1.25; }
+  .death-actions { gap: 3px; }
+  .btn-ad, .btn-ad-secondary { padding: 4px 10px; }
+  .death-actions .btn-ad { min-height: 46px; }
+  .death-actions .btn-ad-secondary { min-height: 44px; }
+  .death-actions .btn-give-up { min-height: 44px; padding: 4px 10px; }
+  .death-panel .btn-ad .btn-sub, .death-panel .btn-ad-secondary .btn-sub { font-size: 10px; line-height: 1.25; }
+  .btn-ad .btn-main, .btn-ad-secondary .btn-main, .btn-give-up .btn-main { font-size: 12.5px; line-height: 1.2; }
+  .btn-ad .ad-tag, .btn-ad-secondary .ad-tag { height: 20px; min-width: 28px; font-size: 9.5px; }
+  .death-foot { display: none; }
+}
+
+
+/* P1-2：.icon-btn 视觉保留 34×34 切角但不再用 clip-path 裁剪自身命中区；
+ * 视觉底/边改由 ::before 承载，::after inset:-5px 提供 44×44 透明命中区（不改变布局）。 */
+.icon-btn {
+  background: transparent !important;
+  border: 0 !important;
+  clip-path: none !important;
+  isolation: isolate;
+}
+.icon-btn::before {
+  content: ""; position: absolute; inset: 0;
+  background: rgba(12, 13, 25, 0.82);
+  border: 1px solid rgba(255, 233, 196, 0.22);
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+  pointer-events: none; z-index: -1;
+  transition: background 0.12s, border-color 0.12s;
+}
+.icon-btn:hover::before { background: rgba(36, 34, 54, 0.95); border-color: var(--gold); }
+.icon-btn.is-off::before { border-color: rgba(160, 155, 178, 0.2); }

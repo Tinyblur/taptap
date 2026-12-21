@@ -280,8 +280,8 @@ async function openBonfire(cdp) {
       await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; g.startBossEncounter(); g.bossActive=true; const b=g.enemies.getBoss(); b.hp=160; b.phase=2; b.broken=true; p.x=1420; p.flasks=1; p.stamina=10; g.projectiles.push({x:1,y:1,vx:0,vy:0,faction:'enemy',radius:5,life:3}); g.delayedAoes.push({x:1,y:1,radius:30,delay:1}); return true;})()`);
       await forceDeath(cdp, true);
       await waitDeadArmed(cdp, 'death-rekindle');
-      const ref = JSON.parse(await cdp.eval(`JSON.stringify({refire:document.getElementById('screen-death').dataset.refire,bannerVisible:!document.getElementById('death-refire-banner').classList.contains('is-hidden'),banner:document.getElementById('death-refire-banner').innerText,btnClass:document.getElementById('btn-revive').className,btnText:document.getElementById('btn-revive').innerText,desc:document.getElementById('revive-desc').textContent,sub:document.getElementById('death-sub').textContent})`));
-      check('第 3 次倒下：死亡面板显示余火重燃徽标/文案（第 3 次倒下·余火不灭，满血/满精力/3 秒/清屏）', ref.refire === 'true' && ref.bannerVisible && /余火重燃/.test(ref.banner) && /第 3 次倒下/.test(ref.banner) && /余火重燃（原地复活）/.test(ref.btnText) && /is-refire/.test(ref.btnClass) && /3 秒/.test(ref.desc) && /余火不灭/.test(ref.sub), ref);
+      const ref = JSON.parse(await cdp.eval(`JSON.stringify({refire:document.getElementById('screen-death').dataset.refire,bannerVisible:!document.getElementById('death-refire-banner').classList.contains('is-hidden'),banner:document.getElementById('death-refire-banner').innerText,btnClass:document.getElementById('btn-revive').className,btnText:document.getElementById('btn-revive').innerText,desc:document.getElementById('revive-desc').textContent,sub:document.getElementById('death-sub').textContent,subHidden:document.getElementById('death-sub').classList.contains('is-hidden'),subDisplay:getComputedStyle(document.getElementById('death-sub')).display,screenText:document.getElementById('screen-death').innerText})`));
+      check('第 3 次倒下：死亡面板显示余火重燃徽标/文案（第 3 次倒下·余火不灭，满血/满精力/3 秒/清屏）；#death-sub 隐藏且无重复文案', ref.refire === 'true' && ref.bannerVisible && /余火重燃/.test(ref.banner) && /第 3 次倒下/.test(ref.banner) && /余火不灭/.test(ref.banner) && /余火重燃（原地复活）/.test(ref.btnText) && /is-refire/.test(ref.btnClass) && /3 秒/.test(ref.desc) && ref.sub === '' && ref.subHidden === true && ref.subDisplay === 'none' && (ref.screenText.match(/余火不灭/g) || []).length === 1, ref);
       await cdp.screenshot(path.join(SHOTS, 'ad11-02-rekindle.png'));
       await cdp.mouseClick('#btn-revive');
       await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'rekindled');
@@ -490,7 +490,13 @@ async function openBonfire(cdp) {
       await cdp.touchTap('[data-skill-id="finale"]');
       await sleep(160);
       const lockDeny = await cdp.eval("document.getElementById('announce').textContent");
-      check('点击未觉醒战技：不耗精力不进攻击态，飘字提示解锁条件', /击败无冠者|技能尚未觉醒/.test(lockDeny) && await cdp.eval("AshenVow.game.player.stamina >= 109"), lockDeny);
+      const lockState1 = JSON.parse(await cdp.eval("JSON.stringify({stamina:AshenVow.game.player.stamina,state:AshenVow.game.player.state,cd:AshenVow.game.player.cooldowns.finale||0})"));
+      check('点击未觉醒战技（首次）：不耗精力不进攻击态，飘字显示解锁条件「技能尚未觉醒：击败无冠者」', lockDeny.indexOf('技能尚未觉醒：击败无冠者') >= 0 && lockState1.stamina >= 109 && lockState1.state !== 'skill' && lockState1.cd === 0, { lockDeny, lockState1 });
+      await sleep(260);
+      await cdp.touchTap('[data-skill-id="finale"]');
+      await sleep(160);
+      const lockDeny2 = await cdp.eval("document.getElementById('announce').textContent");
+      check('点击未觉醒战技（再次）：简化为「技能尚未觉醒」，仍不施放', lockDeny2.trim() === '技能尚未觉醒' && await cdp.eval("AshenVow.game.player.stamina >= 109 && AshenVow.game.player.state !== 'skill'"), lockDeny2);
       await sleep(600);
       await cdp.touchTap('[data-skill-id="ember_slash"]');
       await sleep(140);

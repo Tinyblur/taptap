@@ -67,7 +67,7 @@
     this._deathOfferDropKey = null;
     this._skillRefs = null;
     this._policyInitialized = false;
-    this.privacyPolicyExpanded = true;
+    this.privacyPolicyExpanded = false;
 
     this.fsm = new AV.ReviveFSM({});
     this.adBusy = false;
@@ -159,6 +159,7 @@
 
     this._lastSession();
     this._syncPolicyCopy();
+    this._syncPrivacyPolicyUi();
     this.applyAdModeToService();
     this.syncChrome();
     this.refreshTitle();
@@ -388,6 +389,7 @@
     this.el['touch-controls'].classList.toggle('is-hidden', !playing);
     var hasTarget = !!(this.game && this.game.interactTarget);
     this.el['interact-wrap'].classList.toggle('is-hidden', !(playing && hasTarget));
+    this._layoutJoystickZone();
     this.el.combo.classList.toggle('is-hidden', !(playing && this.game && this.game.combo.count >= 2));
     if (!playing) {
       this.el['zone-banner'].classList.add('is-hidden');
@@ -815,6 +817,35 @@
     document.addEventListener('pointerdown', function () { if (self.audio) self.audio.unlock(); }, { passive: true });
   };
 
+  /* P0-1：--joy-zone-right = min(0.42*W, skillGrid.left - 16)（UED §4.3 公式）。
+   * 仅当 #touch-controls 可见且 #skill-grid 已有布局（left>0）时写内联值；隐藏/未布局时移除内联值，
+   * 回落到 CSS 默认公式，避免隐藏时 getBoundingClientRect().left=0 写入过大的 0.42*W 覆盖左列战技。 */
+  App.prototype._layoutJoystickZone = function () {
+    if (!this.document || typeof window === 'undefined') return;
+    var tc = this.el && this.el['touch-controls'];
+    var sg = this.document.getElementById('skill-grid');
+    if (!tc || !sg) return;
+    var visible = !tc.classList.contains('is-hidden') && !!(tc.getClientRects && tc.getClientRects().length);
+    let left = 0, width = 0;
+    if (sg.getBoundingClientRect) {
+      const r = sg.getBoundingClientRect();
+      left = r.left; width = r.width;
+    }
+    if (visible && width > 0 && left > 0) {
+      const zoneRight = Math.min(0.42 * window.innerWidth, left - 16);
+      if (zoneRight > 0) {
+        tc.style.setProperty('--joy-zone-right', (Math.round(zoneRight * 100) / 100) + 'px');
+      } else {
+        tc.style.removeProperty('--joy-zone-right');
+      }
+    } else {
+      tc.style.removeProperty('--joy-zone-right');
+    }
+    if (this.input && typeof this.input._measureJoystick === 'function') {
+      try { this.input._measureJoystick(); } catch (e) { /* ignore */ }
+    }
+  };
+
   App.prototype.onResize = function () {
     if (!this.renderer) return;
     this.renderer.resize();
@@ -822,17 +853,12 @@
       this.game.setViewWidth(this.renderer.lowW);
       this.game.clampCamera();
     }
-    var tc = this.el['touch-controls'];
-    var sg = this.document.getElementById('skill-grid');
-    if (tc && sg && typeof window !== 'undefined') {
-      var sgLeft = sg.getBoundingClientRect ? sg.getBoundingClientRect().left : 0;
-      var maxR = Math.min(0.42 * window.innerWidth, (sgLeft > 0 ? sgLeft - 16 : 0.42 * window.innerWidth));
-      if (maxR > 0) tc.style.setProperty('--joy-zone-right', Math.round(maxR) + 'px');
-    }
-    if (this.input && typeof this.input._measureJoystick === 'function') {
-      try { this.input._measureJoystick(); } catch (e) {}
-    }
     this.syncChrome();
+    this._layoutJoystickZone();
+    var self = this;
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () { self._layoutJoystickZone(); });
+    }
   };
 
   /* ======================================================================
@@ -1015,9 +1041,13 @@
     this.el['death-souls'].textContent = pd.carriedSouls + ' 余火';
     this.el['death-place'].textContent = (pd.zone || '灰烬回廊') + (pd.bossActive ? ' · Boss 战' : '');
     this.el['death-revives'].textContent = (ads.runRevives || 0) + ' / ' + this.cfg.ads.limits.perRun;
-    this.el['death-sub'].textContent = rekindle
-      ? ('第 ' + (pd.deathCount || ads.deathsThisJourney || 3) + ' 次倒下 · 余火不灭。')
-      : '余火从指缝滑落，散在倒下的地方。';
+    if (rekindle) {
+      this.el['death-sub'].classList.add('is-hidden');
+      this.el['death-sub'].textContent = '';
+    } else {
+      this.el['death-sub'].classList.remove('is-hidden');
+      this.el['death-sub'].textContent = '余火从指缝滑落，散在倒下的地方。';
+    }
     var banner = this.el['death-refire-banner'];
     banner.classList.toggle('is-hidden', !rekindle);
     if (rekindle) this.el['death-refire-text'].textContent = '第 ' + (pd.deathCount || ads.deathsThisJourney || 3) + ' 次倒下 · 余火不灭';
@@ -1633,9 +1663,7 @@
     if (this.adService && typeof this.adService.isAvailable === 'function' && c === 'granted') {
       this.el['privacy-status'].textContent += this._hostAvailable() ? '；当前环境已检测到 TapTap 激励视频能力。' : '；当前环境未检测到 TapTap 激励视频能力，广告入口将隐藏。';
     }
-    var policyBtn = this.el['btn-privacy-policy'];
-    if (policyBtn) policyBtn.setAttribute('aria-expanded', this.privacyPolicyExpanded ? 'true' : 'false');
-    this.el['privacy-policy-body'].classList.toggle('is-hidden', !this.privacyPolicyExpanded);
+    this._syncPrivacyPolicyUi();
     this.el['ad-metrics'].innerHTML = this.buildAdMetricsHtml();
   };
 
@@ -1651,10 +1679,20 @@
     this.audio.sfx('ui');
   };
 
+  App.prototype._syncPrivacyPolicyUi = function () {
+    var expanded = !!this.privacyPolicyExpanded;
+    var body = this.el && this.el['privacy-policy-body'];
+    var btn = this.el && this.el['btn-privacy-policy'];
+    if (body) body.classList.toggle('is-hidden', !expanded);
+    if (btn) {
+      btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      btn.textContent = expanded ? '收起《隐私政策》全文' : '查看《隐私政策》全文';
+    }
+  };
+
   App.prototype.togglePrivacyPolicy = function () {
     this.privacyPolicyExpanded = !this.privacyPolicyExpanded;
-    this.el['privacy-policy-body'].classList.toggle('is-hidden', !this.privacyPolicyExpanded);
-    this.el['btn-privacy-policy'].setAttribute('aria-expanded', this.privacyPolicyExpanded ? 'true' : 'false');
+    this._syncPrivacyPolicyUi();
   };
 
   App.prototype.buildAdMetricsHtml = function () {
