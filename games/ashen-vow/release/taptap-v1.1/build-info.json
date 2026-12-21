@@ -1,0 +1,44 @@
+{
+  "generatedAt": "2026-12-21T08:53:12.454Z",
+  "version": "v1.1",
+  "mode": "store-candidate-real-ads",
+  "stage": "release/taptap-v1.1/ashen-vow",
+  "fileCount": 21,
+  "files": [
+    "README.txt",
+    "css/style.css",
+    "index.html",
+    "src/audio/audio.js",
+    "src/config.js",
+    "src/core/ads.js",
+    "src/core/analytics.js",
+    "src/core/progression.js",
+    "src/core/revive-fsm.js",
+    "src/core/storage.js",
+    "src/game/boss-ai.js",
+    "src/game/enemies.js",
+    "src/game/fx.js",
+    "src/game/game.js",
+    "src/game/player.js",
+    "src/main.js",
+    "src/render/pixel-art.js",
+    "src/render/pixel-font.js",
+    "src/render/renderer.js",
+    "src/ui/input.js",
+    "src/ui/ui.js"
+  ],
+  "excluded": [
+    "src/core/mock-ad.js"
+  ],
+  "zip": {
+    "file": "release/taptap-v1.1/ashen-vow-h5-v1.1.zip",
+    "bytes": 184758,
+    "sha256": "f5fc5c61b21d3aec9a60a8120f737d6609d583d2b7bbccc36d2177e4967a1b88"
+  },
+  "oldArchive": {
+    "path": "release/taptap-store/ashen-vow-h5-store.zip",
+    "sha256": "95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962",
+    "unchanged": true
+  },
+  "entry": "ashen-vow/index.html"
+}
