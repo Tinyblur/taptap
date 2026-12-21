@@ -1,0 +1,81 @@
+
+== 场景 1：无宿主 + 60s 门控 + 同意门禁 + 无自动播放 ==
+  ok  未安装宿主时 tap 调用为 0
+  ok  首次进入弹出同意弹窗（未决定）
+  ok  同意按钮未默认聚焦
+  ok  同意弹窗文案含法务必要披露点且无违禁词
+  ok  同意弹窗可展开隐私政策全文
+  ok  同意写入独立键 ashen_vow_consent_v1=granted
+  ok  无 window.tap：复活/守护按钮隐藏，放弃按钮可用
+  ok  无宿主回祭坛正常且 tap 调用仍为 0
+  ok  未点击广告入口前：0 创建 / 0 load / 0 show（无自动播放）
+  ok  首启 60s 内：死亡面板隐藏广告按钮与奖励说明（仅免费路径）
+  ok  持久化 firstLaunchAt 未满 60s：即使会话已满仍隐藏入口
+  ok  满 60s 后：复活按钮出现且可点（armed）
+  ok  死亡后 450ms 内：按钮禁用、data-ad-state=arming、未默认聚焦、点击不产生请求
+  ok  防误触期内点击复活不发起广告请求
+
+== 场景 2：常规复活 + 失败降级 + 冷却 + 第 3 次重燃 + 守护余火 ==
+  ok  BUG-V11-01 浏览器：首次命中 hp 120→110/hurtInvuln=0.60；紧接第二击 invulnerable 0 伤害
+  ok  BUG-V11-01 浏览器：受击无敌计时归零（>0.60s）后恢复命中（余温减伤后伤害 8，重新进入 0.60s 无敌）
+  ok  击杀烬骸获得 18 余火并解锁 flame_whirl
+  ok  BUG-V11-02 死亡面板静置 ≥1.5s：ad_offer_show 不再增加（ticker 不上报）
+  ok  点击复活：create({}) 一次、无 adUnitId、load/show 各一次
+  ok  常规复活奖励：60% 血(ceil 72) + 满精力 + 2.0s 无敌 + 原地 + 不补药瓶
+  ok  常规复活：余火返还、余火堆回滚、runRevives+1、Boss 未激活
+  ok  复活成功 toast 文案（无 10 秒/固定时长承诺）
+  ok  立即再死：冷却中按钮禁用并显示「广告冷却中，还剩 00:1x」
+  ok  降级[isEnded=false]：不发奖不扣次数/资源，提示「广告未完成，可回祭坛继续。」，写 20s 冷却
+  ok  降级[isEnded 缺失]：不发奖不扣次数/资源，提示「广告未完成，可回祭坛继续。」，写 20s 冷却
+  ok  降级[isEnded 字符串 "true"]：不发奖不扣次数/资源，提示「广告未完成，可回祭坛继续。」，写 20s 冷却
+  ok  降级[onError(2004)]：不发奖不扣次数/资源，提示「广告当前不可用，可正常回祭坛继续。」，写 20s 冷却
+  ok  降级[loadReject(2004)]：不发奖不扣次数/资源，提示「广告当前不可用，可正常回祭坛继续。」，写 20s 冷却
+  ok  降级[showReject(2005)]：不发奖不扣次数/资源，提示「广告当前不可用，可正常回祭坛继续。」，写 20s 冷却
+  ok  第 3 次倒下：死亡面板显示余火重燃徽标/文案（第 3 次倒下·余火不灭，满血/满精力/3 秒/清屏）
+  ok  重燃奖励：满血 120 + 满精力 + 3.0s 无敌 + 清弹幕/落火 + 药瓶不补
+  ok  重燃：Boss 保留血量 160/阶段 2、AI 停手 2.0s、parryPressure 清 0、runRevives=3、bossRekindleUsed=1
+  ok  重燃成功 toast 文案正确
+  ok  携带余火时显示守护余火按钮（含具体余火数与每局上限）
+  ok  守护余火：携带 17 全额返还、旧堆保留 18、不产生新合并堆、回祭坛满状态、runDropProtects=1、runRevives 不变
+  ok  守护余火成功 toast
+
+== 场景 3：次数上限（run_limit / boss_limit / drop_limit）+ 祝祷 + 撤回同意 ==
+  ok  每局 5 次用尽：按钮禁用 + data-reason=run_limit + 正确原因文案
+  ok  Boss 常规 2 次用尽（非重燃）：按钮禁用 + data-reason=boss_limit + 文案
+  ok  守护余火 2 次用尽：按钮显示但禁用 + drop_limit 文案
+  ok  祭坛面板：祝祷按钮含 AD 与「观看激励视频 · 焚香祝祷」文案、非隐藏
+  ok  BUG-V11-02 祭坛面板打开+静置 1.7s：ad_offer_show 仅 +1（面板打开记一次），不随 500ms ticker 累加
+  ok  BUG-V11-02 祭坛面板继续静置 1.6s：ad_offer_show 增量为 0，按钮状态仍正常刷新为可点
+  ok  祝祷生效：伤害 +15%、受伤 ×0.9、本周期已用、chip 可见、不占复活/守护次数
+  ok  祝祷已用：按钮禁用 + data-state=used + 「本祭坛周期已使用祝祷…」+ 成功 toast
+  ok  祭坛休息：清除临时祝祷增益并重置本周期已用标记（可再次祈愿）
+  ok  设置面板：开发构建仅在 mock provider 下显示本地测试模拟（taptap 时不显示）
+  ok  隐私面板：状态可见、含《隐私政策 v1.0》全文、按钮为「撤回广告同意（关闭广告）」、无冲突旧表述
+  ok  撤回同意：写入 declined、释放广告实例(provider=none)、状态变未同意、可重新开启
+  ok  重新同意：写入 granted、恢复 TapTap 广告服务、无需重启
+  ok  拒绝同意：写入 declined、弹窗关闭、toast 说明、不初始化广告服务、0 请求
+  ok  已拒绝：死亡面板复活/守护按钮隐藏，0 create/load/show，可免费回祭坛
+
+== 场景 4：移动端 844×390 摇杆/布局/无键帽/教学分流/触屏广告流 ==
+  ok  移动端检测为触屏输入 #app[data-input=touch]
+  ok  触屏/交互按钮内无 .keycap 键帽
+  ok  触屏教学文案：含摇杆/战技/互动，不含键盘键位/空格/Esc，.key-grid 隐藏
+  ok  844×390 布局：常驻控件均在视口内
+  ok  844×390 布局：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠
+  ok  844×390 控件尺寸：普攻 72≥1.4×战技 48，其余 ≥44；摇杆底座 112；无键帽/字母键名
+  ok  844×390 核心视野：普攻主键与摇杆常驻底座均不侵入中央 55% 矩形
+  ok  战技顺序固定 skillOrder 且短名/图标正确
+  ok  摇杆死区：拖动 5px（<15%×40=6px）→ axis=0、不移动
+  ok  摇杆拖动 40px：axis=1、满推/full、角色向右移动、knob 平移 40px、浮动底座在摇杆区内
+  ok  多点触控：摇杆保持 axis=1 时第二指点击普攻触发攻击，互不干扰
+  ok  抬起右指后：普攻释放，左摇杆仍保持 axis=1
+  ok  松手回中：axis=0、active=false、knob/base transform 清空、摇杆状态 returning→idle
+  ok  未觉醒战技按钮：.is-locked + aria-disabled + 未觉醒标签 + 点击提示条件
+  ok  点击未觉醒战技：不耗精力不进攻击态，飘字提示解锁条件
+  ok  已觉醒战技点击：进入技能态、冷却中 .is-cooling、整数秒显示、aria 含冷却秒数
+  ok  移动端死亡面板：复活按钮可见、450ms 防误触后可用、免费按钮可用
+  ok  移动端触屏观看广告复活成功
+
+==== AD-FLOWS v1.1 RESULTS ====
+pass=69 fail=0
+EXIT=0 DURATION=63s CMD=node tests/e2e/ad-flows.js all

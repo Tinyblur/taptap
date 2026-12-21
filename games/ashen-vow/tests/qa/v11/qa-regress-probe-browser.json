@@ -1,0 +1,955 @@
+{
+  "summary": {
+    "total": 56,
+    "passed": 56,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "old save consent=granted without ashen_vow_consent_v1 → re-prompts consent (save.consent null)",
+      "ok": true,
+      "detail": {
+        "consentOpen": true,
+        "consentKey": null,
+        "saveConsent": null,
+        "modalVisible": true
+      }
+    },
+    {
+      "name": "consent buttons equal-ish & height≥48; ad buttons not default focus",
+      "ok": true,
+      "detail": {
+        "y": {
+          "w": 285,
+          "h": 55
+        },
+        "n": {
+          "w": 285,
+          "h": 55
+        },
+        "active": "BODY"
+      }
+    },
+    {
+      "name": "decline: key=declined, provider none, no ad service, 0 tap calls",
+      "ok": true,
+      "detail": {
+        "key": "declined",
+        "provider": "none",
+        "svc": null,
+        "log": {
+          "create": 0,
+          "args": [],
+          "loads": 0,
+          "shows": 0,
+          "closes": 0,
+          "errors": 0,
+          "destroyed": 0
+        }
+      }
+    },
+    {
+      "name": "grant with fake window.tap: key=granted, provider=taptap, no eager create/load/show",
+      "ok": true,
+      "detail": {
+        "key": "granted",
+        "provider": "taptap",
+        "svc": true,
+        "log": {
+          "create": 0,
+          "args": [],
+          "loads": 0,
+          "shows": 0,
+          "closes": 0,
+          "errors": 0,
+          "destroyed": 0
+        }
+      }
+    },
+    {
+      "name": "death arming: immediately disabled, focus not on ad buttons, no auto request",
+      "ok": true,
+      "detail": {
+        "disabled": true,
+        "hidden": true,
+        "hideDrop": true,
+        "active": "BODY",
+        "armed": false,
+        "adState": "arming",
+        "req": 0,
+        "click": 0,
+        "txt": "YOU HAVE FALLEN\n\n余火已熄\n\n余火从指缝滑落，散在倒下的地方。\n\n携带余火\n0 余火\n掉落位置\n灰烬回廊\n本次旅程复活\n0 / 5\n放弃并回祭坛\n余火留在倒下处，可再次前往回收；不扣档、不重置成长\n\n不看广告不会受到额外惩罚，可免费回祭坛继续 · 余火留在倒下处，可再次前往回收。"
+      }
+    },
+    {
+      "name": "first-launch <60s: ad entries hidden, no reward copy, only free path visible",
+      "ok": true,
+      "detail": "YOU HAVE FALLEN\n\n余火已熄\n\n余火从指缝滑落，散在倒下的地方。\n\n携带余火\n0 余火\n掉落位置\n灰烬回廊\n本次旅程复活\n0 / 5\n放弃并回祭坛\n余火留在倒下处，可再次前往回收；不扣档、不重置成长\n\n不看广告不会受到额外惩罚，可免费回祭坛继续 · 余火留在倒下处，可再次前往回收。"
+    },
+    {
+      "name": "persisted firstLaunchAt <60s: still hidden even when session uptime ≥60s",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "after 60s + 450ms arm: revive visible, enabled, copy \"观看激励视频\" / reward desc, no 10秒",
+      "ok": true,
+      "detail": {
+        "hidden": false,
+        "disabled": false,
+        "text": "AD\n观看激励视频 · 原地复活\n完整观看后原地复活：恢复 60% 生命与全部精力，获得 2 秒无敌；本场 Boss 保留当前血量与阶段；不补余火露。广告时长以平台为准。",
+        "adState": "armed",
+        "dropHidden": true
+      }
+    },
+    {
+      "name": "revive isEnded=true: 60% hp ceil 72, stamina 110, invuln≈2s, runRevives=1, no mock overlay",
+      "ok": true,
+      "detail": {
+        "hp": 72,
+        "maxHp": 120,
+        "sta": 110,
+        "inv": 1.93332,
+        "flasks": 4,
+        "run": 1,
+        "provider": "taptap",
+        "toast": "AD\n已原地复活 · 已原地复活：恢复 60% 生命与满精力，获得 2 秒无敌；Boss 保留当前血量与阶段。"
+      }
+    },
+    {
+      "name": "fake tap call: create once with {} (no adUnitId), load=1, show=1, singleton",
+      "ok": true,
+      "detail": {
+        "create": 1,
+        "args": [
+          {}
+        ],
+        "loads": 1,
+        "shows": 1,
+        "closes": 1,
+        "errors": 0,
+        "destroyed": 0
+      }
+    },
+    {
+      "name": "20s cooldown active right after request: button disabled with cooldown reason/remaining",
+      "ok": true,
+      "detail": {
+        "hidden": false,
+        "disabled": true,
+        "reason": "cooldown",
+        "msg": "广告冷却中，还剩 00:20"
+      }
+    },
+    {
+      "name": "cancel (onClose isEnded=false): no reward, counts/resources unchanged, stays dead, fixed notCompleted message, lastRequestAt written",
+      "ok": true,
+      "detail": {
+        "beforeCancel": {
+          "run": 1,
+          "drop": 0,
+          "last": 0,
+          "disabled": false
+        },
+        "afterCancel": {
+          "run": 1,
+          "drop": 0,
+          "hp": 0,
+          "mode": "dead",
+          "msg": "广告未完成，可回祭坛继续。",
+          "last": 1797845592435,
+          "toast": "AD\n已原地复活 · 已原地复活：恢复 60% 生命与满精力，获得 2 秒无敌；Boss 保留当前血量与阶段。"
+        },
+        "log2": {
+          "create": 1,
+          "args": [
+            {}
+          ],
+          "loads": 2,
+          "shows": 2,
+          "closes": 2,
+          "errors": 0,
+          "destroyed": 0
+        }
+      }
+    },
+    {
+      "name": "onError (no fill): no reward, stays dead, unavailable message, cooldown timestamp written",
+      "ok": true,
+      "detail": {
+        "run": 1,
+        "msg": "广告当前不可用，可正常回祭坛继续。",
+        "mode": "dead",
+        "last": 1797845593351
+      }
+    },
+    {
+      "name": "onClose missing arg: no reward, stays dead, notCompleted message",
+      "ok": true,
+      "detail": {
+        "run": 1,
+        "mode": "dead",
+        "msg": "广告未完成，可回祭坛继续。"
+      }
+    },
+    {
+      "name": "onClose isEnded string \"true\": no reward, stays dead, notCompleted message",
+      "ok": true,
+      "detail": {
+        "run": 1,
+        "mode": "dead",
+        "msg": "广告未完成，可回祭坛继续。"
+      }
+    },
+    {
+      "name": "give up to checkpoint: playing, full hp, runRevives unchanged",
+      "ok": true,
+      "detail": {
+        "mode": "playing",
+        "hp": 120,
+        "max": 120,
+        "run": 1,
+        "x": 112
+      }
+    },
+    {
+      "name": "3rd death: refire banner visible, button \"余火重燃\", description full/3s/clear hazards",
+      "ok": true,
+      "detail": {
+        "refire": "true",
+        "bannerHidden": false,
+        "refireText": "第 3 次倒下 · 余火不灭",
+        "btn": "AD\n观看激励视频 · 余火重燃（原地复活）\n完整观看后原地复活，回满生命与精力，获得 3 秒无敌，清除敌方弹幕、落火与红圈判定；本场 Boss 保留当前血量与阶段；不补余火露。广告时长以平台为准。",
+        "btnClass": "btn btn-ad btn-revive is-refire",
+        "disabled": false
+      }
+    },
+    {
+      "name": "rekindle reward: full hp/stamina, 3.0s invuln, clears projectiles/delayedAoEs, no flask refill, stats.rekindles=1, toast",
+      "ok": true,
+      "detail": {
+        "hp": 120,
+        "max": 120,
+        "sta": 110,
+        "inv": 2.9475000000000007,
+        "flasks": 2,
+        "run": 2,
+        "rekindles": 1,
+        "projectiles": 0,
+        "delayed": 0,
+        "stats": {
+          "kills": 0,
+          "deaths": 3,
+          "rests": 0,
+          "parries": 0,
+          "perfectDodges": 0,
+          "maxCombo": 0,
+          "adRevives": 2,
+          "adDropProtects": 0,
+          "adAltarBlessings": 0,
+          "rekindles": 1,
+          "executions": 0,
+          "burnKills": 0,
+          "playTimeSec": 0,
+          "bossAttempts": 0,
+          "bossDefeats": 0,
+          "quenchCount": 0,
+          "totalSoulsEarned": 0,
+          "flasksUsed": 0,
+          "hitsTaken": 3
+        },
+        "toast": "火\n已回到祭坛 · 余火堆留在倒下的地方，可再次前往回收；本次旅程的广告复活次数未被扣除。\nAD\n余火重燃 · 余火重燃！回满生命与精力，获得 3 秒无敌，并清除敌方弹幕、落火与红圈。Boss 保留当前血量与阶段。"
+      }
+    },
+    {
+      "name": "drop_protect visible when carried souls >0 (16) and armed",
+      "ok": true,
+      "detail": {
+        "dropHidden": false,
+        "dropDisabled": false,
+        "desc": "完整观看后：本次携带的 16 余火全额返还且不产生余火堆，回到最近祭坛并回满状态（每局最多 2 次）。广告时长以平台为准。"
+      }
+    },
+    {
+      "name": "drop_protect reward: 16 souls returned, no corpse created, runDropProtects=1, runRevives unchanged, at checkpoint full hp",
+      "ok": true,
+      "detail": {
+        "souls": 16,
+        "corpse": null,
+        "runDrop": 1,
+        "runRev": 2,
+        "hp": 120,
+        "max": 120,
+        "x": 112,
+        "corpseRadius": 46
+      }
+    },
+    {
+      "name": "drop_protect hidden when carriedSouls=0",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "altar blessing: button ready/armed in bonfire; success sets blessing (+15% dmg, ×0.9 taken), used=1, chip visible, button used/disabled",
+      "ok": true,
+      "detail": {
+        "bonfire1": {
+          "btnHidden": false,
+          "disabled": false,
+          "text": "AD\n观看激励视频 · 焚香祝祷\n完整观看后获得本祭坛周期临时祝祷：伤害 +15%、受到伤害 -10%，持续至下次休息或放弃回祭坛（每周期限 1 次）。广告时长以平台为准。",
+          "state": "ready",
+          "armed": "true"
+        },
+        "bless": {
+          "active": true,
+          "dmg": 0.15,
+          "taken": 0.9,
+          "used": 1,
+          "chipHidden": false,
+          "state": "used",
+          "disabled": true,
+          "reason": "本祭坛周期已使用祝祷，休息后可再次祈愿。",
+          "stats": 1,
+          "toast": "AD\n余火重燃 · 余火重燃！回满生命与精力，获得 3 秒无敌，并清除敌方弹幕、落火与红圈。Boss 保留当前血量与阶段。\nAD\n余火已守护 · 余火已守护。本次掉落的 16 余火已全额返还，并已回到最近祭坛。\n火\n已回到祭坛 · 余火堆留在倒下的地方，可再次前往回收；本次旅程的广告复活次数未被扣除。\nAD\n祝祷生效 · 伤害 +15%、受到伤害 -10%，持续至下次休息或放弃回祭坛。"
+        }
+      }
+    },
+    {
+      "name": "rest clears blessing and resets checkpointBlessingUsed=0",
+      "ok": true,
+      "detail": {
+        "overlay": null,
+        "active": false,
+        "used": 0,
+        "mode": "playing"
+      }
+    },
+    {
+      "name": "after rest, blessing available again (data-state=ready, enabled)",
+      "ok": true,
+      "detail": {
+        "state": "ready",
+        "disabled": false
+      }
+    },
+    {
+      "name": "withdraw consent via privacy UI: key=declined, provider none, ad service released/destroyed, status updated",
+      "ok": true,
+      "detail": {
+        "beforeW": {
+          "key": "granted",
+          "provider": "taptap",
+          "svc": true,
+          "toggle": "撤回广告同意（关闭广告）"
+        },
+        "afterW": {
+          "key": "declined",
+          "provider": "none",
+          "svc": null,
+          "status": "当前状态：未同意（已拒绝，广告入口隐藏；核心玩法完整可玩）",
+          "toggle": "同意并开启激励视频"
+        }
+      }
+    },
+    {
+      "name": "re-enable consent via privacy UI: granted, provider taptap, service recreated",
+      "ok": true,
+      "detail": {
+        "key": "granted",
+        "provider": "taptap",
+        "svc": true
+      }
+    },
+    {
+      "name": "844x390 consent buttons in viewport & height≥48 (touch)",
+      "ok": true,
+      "detail": {
+        "#btn-consent-yes": {
+          "l": 128,
+          "t": 305,
+          "r": 418,
+          "b": 359,
+          "w": 290,
+          "h": 55
+        },
+        "#btn-consent-no": {
+          "l": 426,
+          "t": 305,
+          "r": 716,
+          "b": 359,
+          "w": 290,
+          "h": 55
+        }
+      }
+    },
+    {
+      "name": "844x390 touch tutorial copy: 摇杆/普攻/战技/互动, no keyboard keys (A/D, Q/E/R/F, 空格, Esc)",
+      "ok": true,
+      "detail": "FIELD NOTES\n\n余火笔记\n\n余火将熄。记住这些，然后去把王冠熄灭。\n\n左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。\n右下大剑「斩」是普攻（可三连）；左侧弧线是闪避、格挡、重击——按住格挡，在敌人攻击命中前一瞬按下即可弹反。\n底部六个战技：亮起=已觉醒，灰色带「未觉醒」=尚未解锁；冷却时显示金色环与剩余秒数，精力不足会抖动提示。\n绿色「露」= 饮用余火露"
+    },
+    {
+      "name": "844x390 layout: all controls visible, no overflow/overlap, no center-55% intrusion",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "outside": [],
+        "ov": [],
+        "docW": 844,
+        "vw": 844,
+        "centerHit": []
+      }
+    },
+    {
+      "name": "844x390 touch sizes: attack≥72 & ≥1.4× skill, others/swords ≥44, joystick 112, order 6",
+      "ok": true,
+      "detail": {
+        "atk": {
+          "l": 760,
+          "t": 308,
+          "r": 832,
+          "b": 380,
+          "w": 72,
+          "h": 72
+        },
+        "ratio": 1.5,
+        "sk": {
+          "l": 344,
+          "t": 278,
+          "r": 392,
+          "b": 326,
+          "w": 48,
+          "h": 48
+        },
+        "skills": [
+          [
+            "ember_slash",
+            48,
+            48
+          ],
+          [
+            "flame_whirl",
+            48,
+            48
+          ],
+          [
+            "fire_lance",
+            48,
+            48
+          ],
+          [
+            "shadow_raid",
+            48,
+            48
+          ],
+          [
+            "skyfall",
+            48,
+            48
+          ],
+          [
+            "finale",
+            48,
+            48
+          ]
+        ],
+        "others": [
+          [
+            "#btn-dodge",
+            48,
+            48
+          ],
+          [
+            "#btn-guard",
+            48,
+            48
+          ],
+          [
+            "#btn-heavy",
+            48,
+            48
+          ],
+          [
+            "#btn-heal",
+            48,
+            48
+          ]
+        ]
+      }
+    },
+    {
+      "name": "844x390 no .keycap / no letter keycaps in touch controls",
+      "ok": true,
+      "detail": {
+        "keycaps": 0,
+        "touchText": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒"
+      }
+    },
+    {
+      "name": "844x390 touch input detected (#app[data-input=touch])",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "844x390 joystick: deadzone 5px → axis 0; 20px → 0.55<axis<1; 40px → axis=1, runs right; release → axis 0/knob reset/idle",
+      "ok": true,
+      "detail": {
+        "s0": {
+          "axis": 0,
+          "state": "active",
+          "x": 112,
+          "pstate": "idle",
+          "knob": "translate3d(0px, 0px, 0px)"
+        },
+        "s5": {
+          "axis": 0,
+          "state": "active",
+          "x": 112,
+          "pstate": "idle",
+          "knob": "translate3d(5px, 0px, 0px)"
+        },
+        "s20": {
+          "axis": 0.7352941176470589,
+          "state": "active",
+          "x": 117.10058823529414,
+          "pstate": "run",
+          "knob": "translate3d(20px, 0px, 0px)"
+        },
+        "s40": {
+          "axis": 1,
+          "state": "full",
+          "x": 145.64705882352936,
+          "pstate": "run",
+          "knob": "translate3d(40px, 0px, 0px)"
+        },
+        "sEnd": {
+          "axis": 0,
+          "state": "returning",
+          "x": 149.12065882352937,
+          "pstate": "idle",
+          "knob": ""
+        },
+        "sIdle": {
+          "axis": 0,
+          "state": "idle",
+          "x": 149.12065882352937,
+          "pstate": "idle",
+          "knob": ""
+        }
+      }
+    },
+    {
+      "name": "844x390 multi-touch: joystick axis=1 + second finger attack triggers, right release keeps axis, joystick release zeroes axis",
+      "ok": true,
+      "detail": {
+        "axisWhile": 1,
+        "attackDown": true,
+        "axisDuring": 1,
+        "lightAfterUp": false,
+        "axisAfterBtn": 1,
+        "axisAfterUp": 0
+      }
+    },
+    {
+      "name": "844x390 joystick abnormal release: pointercancel zeroes axis; window blur zeroes axis & state idle",
+      "ok": true,
+      "detail": {
+        "active": 1,
+        "afterCancel": 0,
+        "active2": 1,
+        "afterBlur": 0,
+        "state": "idle"
+      }
+    },
+    {
+      "name": "844x390 death panel (declined): give-up available, in viewport; height check recorded",
+      "ok": true,
+      "detail": {
+        "gu": {
+          "l": 132,
+          "t": 225,
+          "r": 712,
+          "b": 269,
+          "w": 580,
+          "h": 44
+        },
+        "reviveHidden": true,
+        "dropHidden": true
+      }
+    },
+    {
+      "name": "844x390 INFO give-up height",
+      "ok": true,
+      "detail": {
+        "l": 132,
+        "t": 225,
+        "r": 712,
+        "b": 269,
+        "w": 580,
+        "h": 44
+      }
+    },
+    {
+      "name": "667x375 consent buttons in viewport & height≥48 (touch)",
+      "ok": true,
+      "detail": {
+        "#btn-consent-yes": {
+          "l": 35,
+          "t": 290,
+          "r": 330,
+          "b": 345,
+          "w": 295,
+          "h": 55
+        },
+        "#btn-consent-no": {
+          "l": 338,
+          "t": 290,
+          "r": 633,
+          "b": 345,
+          "w": 295,
+          "h": 55
+        }
+      }
+    },
+    {
+      "name": "667x375 touch tutorial copy: 摇杆/普攻/战技/互动, no keyboard keys (A/D, Q/E/R/F, 空格, Esc)",
+      "ok": true,
+      "detail": "FIELD NOTES\n\n余火笔记\n\n余火将熄。记住这些，然后去把王冠熄灭。\n\n左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。\n右下大剑「斩」是普攻（可三连）；左侧弧线是闪避、格挡、重击——按住格挡，在敌人攻击命中前一瞬按下即可弹反。\n底部六个战技：亮起=已觉醒，灰色带「未觉醒」=尚未解锁；冷却时显示金色环与剩余秒数，精力不足会抖动提示。\n绿色「露」= 饮用余火露"
+    },
+    {
+      "name": "667x375 layout: all controls visible, no overflow/overlap, no center-55% intrusion",
+      "ok": true,
+      "detail": {
+        "missing": [],
+        "outside": [],
+        "ov": [],
+        "docW": 667,
+        "vw": 667,
+        "centerHit": []
+      }
+    },
+    {
+      "name": "667x375 touch sizes: attack≥72 & ≥1.4× skill, others/swords ≥44, joystick 112, order 6",
+      "ok": true,
+      "detail": {
+        "atk": {
+          "l": 583,
+          "t": 293,
+          "r": 655,
+          "b": 365,
+          "w": 72,
+          "h": 72
+        },
+        "ratio": 1.5,
+        "sk": {
+          "l": 256,
+          "t": 263,
+          "r": 304,
+          "b": 311,
+          "w": 48,
+          "h": 48
+        },
+        "skills": [
+          [
+            "ember_slash",
+            48,
+            48
+          ],
+          [
+            "flame_whirl",
+            48,
+            48
+          ],
+          [
+            "fire_lance",
+            48,
+            48
+          ],
+          [
+            "shadow_raid",
+            48,
+            48
+          ],
+          [
+            "skyfall",
+            48,
+            48
+          ],
+          [
+            "finale",
+            48,
+            48
+          ]
+        ],
+        "others": [
+          [
+            "#btn-dodge",
+            48,
+            48
+          ],
+          [
+            "#btn-guard",
+            48,
+            48
+          ],
+          [
+            "#btn-heavy",
+            48,
+            48
+          ],
+          [
+            "#btn-heal",
+            48,
+            48
+          ]
+        ]
+      }
+    },
+    {
+      "name": "667x375 no .keycap / no letter keycaps in touch controls",
+      "ok": true,
+      "detail": {
+        "keycaps": 0,
+        "touchText": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒"
+      }
+    },
+    {
+      "name": "667x375 touch input detected (#app[data-input=touch])",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "667x375 joystick: deadzone 5px → axis 0; 20px → 0.55<axis<1; 40px → axis=1, runs right; release → axis 0/knob reset/idle",
+      "ok": true,
+      "detail": {
+        "s0": {
+          "axis": 0,
+          "state": "active",
+          "x": 112,
+          "pstate": "idle",
+          "knob": "translate3d(0px, 0px, 0px)"
+        },
+        "s5": {
+          "axis": 0,
+          "state": "active",
+          "x": 112,
+          "pstate": "idle",
+          "knob": "translate3d(5px, 0px, 0px)"
+        },
+        "s20": {
+          "axis": 0.7352941176470589,
+          "state": "active",
+          "x": 117.10058823529411,
+          "pstate": "run",
+          "knob": "translate3d(20px, 0px, 0px)"
+        },
+        "s40": {
+          "axis": 1,
+          "state": "full",
+          "x": 145.64705882352936,
+          "pstate": "run",
+          "knob": "translate3d(40px, 0px, 0px)"
+        },
+        "sEnd": {
+          "axis": 0,
+          "state": "returning",
+          "x": 149.12065882352934,
+          "pstate": "idle",
+          "knob": ""
+        },
+        "sIdle": {
+          "axis": 0,
+          "state": "idle",
+          "x": 149.12065882352934,
+          "pstate": "idle",
+          "knob": ""
+        }
+      }
+    },
+    {
+      "name": "667x375 multi-touch: joystick axis=1 + second finger attack triggers, right release keeps axis, joystick release zeroes axis",
+      "ok": true,
+      "detail": {
+        "axisWhile": 1,
+        "attackDown": true,
+        "axisDuring": 1,
+        "lightAfterUp": false,
+        "axisAfterBtn": 1,
+        "axisAfterUp": 0
+      }
+    },
+    {
+      "name": "667x375 joystick abnormal release: pointercancel zeroes axis; window blur zeroes axis & state idle",
+      "ok": true,
+      "detail": {
+        "active": 1,
+        "afterCancel": 0,
+        "active2": 1,
+        "afterBlur": 0,
+        "state": "idle"
+      }
+    },
+    {
+      "name": "667x375 death panel (declined): give-up available, in viewport; height check recorded",
+      "ok": true,
+      "detail": {
+        "gu": {
+          "l": 44,
+          "t": 218,
+          "r": 624,
+          "b": 262,
+          "w": 580,
+          "h": 44
+        },
+        "reviveHidden": true,
+        "dropHidden": true
+      }
+    },
+    {
+      "name": "667x375 INFO give-up height",
+      "ok": true,
+      "detail": {
+        "l": 44,
+        "t": 218,
+        "r": 624,
+        "b": 262,
+        "w": 580,
+        "h": 44
+      }
+    },
+    {
+      "name": "store package boots without QA handle, no Mock component/script, consent modal shown, store flag, no test setting row",
+      "ok": true,
+      "detail": {
+        "ready": true,
+        "hasQA": false,
+        "hasMock": false,
+        "mockScript": false,
+        "consentShown": true,
+        "storeFlag": true,
+        "settingRow": false
+      }
+    },
+    {
+      "name": "store real package: declined → touch enter game, no keycaps, ad entries hidden, no QA handle, no Mock/10秒 copy",
+      "ok": true,
+      "detail": {
+        "entered": {
+          "tut": true,
+          "scene": "game",
+          "keycaps": 0,
+          "consentKey": "declined",
+          "touchInput": "touch"
+        },
+        "play": {
+          "hud": true,
+          "mode": "playing",
+          "hasQA": false,
+          "rh": false,
+          "dh": false,
+          "revR": false,
+          "dropR": false,
+          "ds": false
+        }
+      }
+    },
+    {
+      "name": "store real package: no external network requests, no page errors",
+      "ok": true,
+      "detail": {
+        "extReq": [],
+        "pe": []
+      }
+    },
+    {
+      "name": "store temp+QA+fake tap: storeRelease=true, provider=taptap, no Mock component, 0 eager tap calls",
+      "ok": true,
+      "detail": {
+        "store": true,
+        "provider": "taptap",
+        "key": "granted",
+        "hasMock": false,
+        "log": {
+          "create": 0,
+          "args": [],
+          "loads": 0,
+          "shows": 0,
+          "closes": 0,
+          "errors": 0,
+          "destroyed": 0
+        },
+        "settingRowVisible": "block"
+      }
+    },
+    {
+      "name": "store temp+fake tap: alive host + consent + 60s → revive visible and armed (no Mock overlay)",
+      "ok": true,
+      "detail": {
+        "hidden": false,
+        "disabled": false,
+        "text": "AD\n观看激励视频 · 原地复活\n完整观看后原地复活：恢复 60% 生命与全部精力，获得 2 秒无敌；本场 Boss 保留当前血量与阶段；不补余火露。广告时长以平台为准。",
+        "toast": ""
+      }
+    },
+    {
+      "name": "store temp+fake tap: isEnded=false → no reward, stays dead, notCompleted message",
+      "ok": true,
+      "detail": {
+        "run": 0,
+        "mode": "dead",
+        "msg": "广告未完成，可回祭坛继续。",
+        "log": {
+          "create": 1,
+          "args": [
+            {}
+          ],
+          "loads": 1,
+          "shows": 1,
+          "closes": 1,
+          "errors": 0,
+          "destroyed": 0
+        }
+      }
+    },
+    {
+      "name": "store temp+fake tap: isEnded=true revive 60% hp 72, runRevives=1, singleton create=1/load=show=2, create arg {}",
+      "ok": true,
+      "detail": {
+        "hp": 72,
+        "run": 1,
+        "log": {
+          "create": 1,
+          "args": [
+            {}
+          ],
+          "loads": 2,
+          "shows": 2,
+          "closes": 2,
+          "errors": 0,
+          "destroyed": 0
+        },
+        "toast": "AD\n已原地复活 · 已原地复活：恢复 60% 生命与满精力，获得 2 秒无敌；Boss 保留当前血量与阶段。"
+      }
+    },
+    {
+      "name": "store temp consented but no window.tap: entries hidden, give-up usable, host=false, never mock",
+      "ok": true,
+      "detail": {
+        "st": {
+          "store": true,
+          "provider": "taptap",
+          "host": false,
+          "svc": true
+        },
+        "noHost": {
+          "hidden": true,
+          "hiddenDrop": true,
+          "giveDisabled": false,
+          "provider": "taptap",
+          "host": false,
+          "txt": "YOU HAVE FALLEN\n\n余火已熄\n\n余火从指缝滑落，散在倒下的地方。\n\n携带余火\n0 余火\n掉落位置\n灰烬回廊\n本次旅程复活\n0 / 5\n放弃并回祭坛\n余火留在倒下处，可再次前往回收；不扣档、不重置成长\n\n不看广告不会受到额外惩罚，可免费回祭坛继续 · 余火留在倒下处，可再次前往回收。"
+        }
+      }
+    }
+  ],
+  "failedNames": []
+}

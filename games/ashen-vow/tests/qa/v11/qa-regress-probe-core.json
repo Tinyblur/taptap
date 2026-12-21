@@ -1,0 +1,1884 @@
+{
+  "summary": {
+    "total": 102,
+    "passed": 102,
+    "failed": 0
+  },
+  "failedNames": [],
+  "checks": [
+    {
+      "name": "config.player key values (PRD)",
+      "ok": true,
+      "detail": {
+        "maxHp": 120,
+        "maxStamina": 110,
+        "staminaRegen": 28,
+        "staminaRegenDelay": 0.45,
+        "speed": 104,
+        "flasks": 4,
+        "flaskHeal": 50,
+        "flaskUseTime": 0.45,
+        "flaskMoveFactor": 0.55,
+        "hurtInvuln": 0.6,
+        "hitstun": 0.2,
+        "knockback": 13,
+        "parryWindow": 0.2,
+        "blockDamageMul": 0.15,
+        "blockStaminaMul": 0.75,
+        "guardBreakStun": 0.5,
+        "reviveInvuln": 2,
+        "attackBuffer": 0.25,
+        "bodyHalf": 8,
+        "combo": {
+          "window": 3,
+          "tiers": [
+            {
+              "count": 3,
+              "damageMul": 0.08,
+              "text": "余火渐盛"
+            },
+            {
+              "count": 5,
+              "damageMul": 0.15,
+              "text": "烈焰缠身"
+            },
+            {
+              "count": 10,
+              "damageMul": 0.25,
+              "text": "不熄之怒"
+            }
+          ],
+          "milestones": [
+            {
+              "count": 3,
+              "text": "余火渐盛",
+              "damageMul": 0.08
+            },
+            {
+              "count": 5,
+              "text": "烈焰缠身",
+              "damageMul": 0.15
+            },
+            {
+              "count": 10,
+              "text": "不熄之怒",
+              "damageMul": 0.25
+            }
+          ]
+        },
+        "crit": {
+          "chance": 0.18,
+          "multiplier": 1.65
+        },
+        "dodge": {
+          "cost": 14,
+          "speed": 244,
+          "duration": 0.3,
+          "iframeStart": 0.02,
+          "iframeEnd": 0.24,
+          "cooldown": 0.08,
+          "afterimages": 5,
+          "perfectRefund": 8,
+          "perfectBuff": 0.35,
+          "perfectBuffDuration": 1.8
+        },
+        "onKill": {
+          "normal": {
+            "hpPct": 0.05,
+            "stamina": 8
+          },
+          "elite": {
+            "hpPct": 0.12,
+            "stamina": 15
+          },
+          "boss": {
+            "hpPct": 0.2,
+            "stamina": 25
+          }
+        },
+        "execute": {
+          "breakDamageMul": 1.35,
+          "executeHpPct": 0.15,
+          "executeNonBossOnly": true,
+          "executeHitstopMs": 140,
+          "executeShake": 0.9,
+          "executeSlowmo": 0.12
+        },
+        "emberWarmth": {
+          "duration": 2.5,
+          "damageTakenMul": 0.8,
+          "counterDamageMul": 0.15
+        },
+        "asylum": {
+          "enabledByDefault": false,
+          "damageTakenMul": 0.75,
+          "staminaCostMul": 0.85
+        }
+      }
+    },
+    {
+      "name": "config.dodge/crit/combo",
+      "ok": true,
+      "detail": {
+        "dodge": {
+          "cost": 14,
+          "speed": 244,
+          "duration": 0.3,
+          "iframeStart": 0.02,
+          "iframeEnd": 0.24,
+          "cooldown": 0.08,
+          "afterimages": 5,
+          "perfectRefund": 8,
+          "perfectBuff": 0.35,
+          "perfectBuffDuration": 1.8
+        },
+        "combo": {
+          "window": 3,
+          "tiers": [
+            {
+              "count": 3,
+              "damageMul": 0.08,
+              "text": "余火渐盛"
+            },
+            {
+              "count": 5,
+              "damageMul": 0.15,
+              "text": "烈焰缠身"
+            },
+            {
+              "count": 10,
+              "damageMul": 0.25,
+              "text": "不熄之怒"
+            }
+          ],
+          "milestones": [
+            {
+              "count": 3,
+              "text": "余火渐盛",
+              "damageMul": 0.08
+            },
+            {
+              "count": 5,
+              "text": "烈焰缠身",
+              "damageMul": 0.15
+            },
+            {
+              "count": 10,
+              "text": "不熄之怒",
+              "damageMul": 0.25
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "config.onKill/execute/emberWarmth/corpseRadius",
+      "ok": true,
+      "detail": {
+        "onKill": {
+          "normal": {
+            "hpPct": 0.05,
+            "stamina": 8
+          },
+          "elite": {
+            "hpPct": 0.12,
+            "stamina": 15
+          },
+          "boss": {
+            "hpPct": 0.2,
+            "stamina": 25
+          }
+        },
+        "execute": {
+          "breakDamageMul": 1.35,
+          "executeHpPct": 0.15,
+          "executeNonBossOnly": true,
+          "executeHitstopMs": 140,
+          "executeShake": 0.9,
+          "executeSlowmo": 0.12
+        },
+        "warmth": {
+          "duration": 2.5,
+          "damageTakenMul": 0.8,
+          "counterDamageMul": 0.15
+        },
+        "corpse": 46
+      }
+    },
+    {
+      "name": "config attacks (light1/2/3, heavy)",
+      "ok": true,
+      "detail": {
+        "light1": {
+          "id": "light1",
+          "label": "轻击·一",
+          "startup": 0.1,
+          "active": 0.09,
+          "recovery": 0.24,
+          "damage": 15,
+          "stamina": 8,
+          "reach": 46,
+          "lunge": 8,
+          "poise": 10,
+          "knockback": 16,
+          "hitstop": 50,
+          "shake": 0.2,
+          "hitstun": 0.24,
+          "slashStyle": "light1",
+          "slashRadius": 42,
+          "next": "light2"
+        },
+        "light2": {
+          "id": "light2",
+          "label": "轻击·二",
+          "startup": 0.11,
+          "active": 0.09,
+          "recovery": 0.25,
+          "damage": 18,
+          "stamina": 8,
+          "reach": 48,
+          "lunge": 10,
+          "poise": 12,
+          "knockback": 18,
+          "hitstop": 55,
+          "shake": 0.24,
+          "hitstun": 0.25,
+          "slashStyle": "light2",
+          "slashRadius": 44,
+          "next": "light3"
+        },
+        "light3": {
+          "id": "light3",
+          "label": "轻击·三",
+          "startup": 0.16,
+          "active": 0.11,
+          "recovery": 0.36,
+          "damage": 26,
+          "stamina": 11,
+          "reach": 54,
+          "lunge": 16,
+          "poise": 22,
+          "knockback": 34,
+          "hitstop": 85,
+          "shake": 0.4,
+          "hitstun": 0.38,
+          "slashStyle": "light3",
+          "slashRadius": 52,
+          "next": null
+        },
+        "heavy": {
+          "id": "heavy",
+          "label": "重击·破",
+          "startup": 0.34,
+          "active": 0.13,
+          "recovery": 0.4,
+          "damage": 40,
+          "stamina": 18,
+          "reach": 60,
+          "lunge": 18,
+          "poise": 32,
+          "knockback": 44,
+          "hitstop": 110,
+          "shake": 0.55,
+          "hitstun": 0.45,
+          "slashStyle": "heavy",
+          "slashRadius": 58,
+          "next": null,
+          "critBonus": 0.05
+        }
+      }
+    },
+    {
+      "name": "config skills 6 order/keys/unlock",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "config skills values",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "config achievements 10 incl combo_5; passives 3 updated",
+      "ok": true,
+      "detail": {
+        "ach": [
+          "first_blood",
+          "combo_5",
+          "first_rest",
+          "perfect_dodge_1",
+          "combo_10",
+          "parry_3",
+          "elite_sentinel",
+          "boss_slayer",
+          "lore_3",
+          "quench_3"
+        ]
+      }
+    },
+    {
+      "name": "config ads frozen values",
+      "ok": true,
+      "detail": {
+        "placements": {
+          "revive": {
+            "id": "revive",
+            "label": "观看激励视频 · 原地复活",
+            "short": "原地复活",
+            "rekindleLabel": "观看激励视频 · 余火重燃（原地复活）",
+            "desc": "完整观看后原地复活：恢复 60% 生命与全部精力，获得 2 秒无敌；本场 Boss 保留当前血量与阶段；不补余火露。广告时长以平台为准。",
+            "rekindleDesc": "完整观看后原地复活，回满生命与精力，获得 3 秒无敌，清除敌方弹幕、落火与红圈判定；本场 Boss 保留当前血量与阶段；不补余火露。广告时长以平台为准。"
+          },
+          "drop_protect": {
+            "id": "drop_protect",
+            "label": "观看激励视频 · 守护余火",
+            "short": "守护余火",
+            "desc": "完整观看后本次携带的余火全额返还且不产生余火堆，并回到最近的余火祭坛并回满状态（每局最多 2 次）。广告时长以平台为准。"
+          },
+          "altar_blessing": {
+            "id": "altar_blessing",
+            "label": "观看激励视频 · 焚香祝祷",
+            "short": "焚香祝祷",
+            "desc": "完整观看后获得本祭坛周期临时祝祷：伤害 +15%、受到伤害 -10%，持续至下次休息或放弃回祭坛（每周期限 1 次）。广告时长以平台为准。"
+          }
+        },
+        "supportedPlacements": [
+          "revive",
+          "drop_protect",
+          "altar_blessing"
+        ],
+        "provider": "auto",
+        "cooldownMs": 20000,
+        "firstLaunchDelayMs": 60000,
+        "loadTimeoutMs": 8000,
+        "closeSafetyMs": 120000,
+        "armDelayMs": 450,
+        "limits": {
+          "perRun": 5,
+          "perBoss": 2,
+          "perCheckpoint": 0,
+          "perRunDropProtect": 2,
+          "perCycleBlessing": 1
+        },
+        "revive": {
+          "hpRatio": 0.6,
+          "invulnMs": 2000,
+          "clearHazards": true,
+          "bossIdleMs": 1500
+        },
+        "rekindle": {
+          "afterDeaths": 3,
+          "hpRatio": 1,
+          "staminaRatio": 1,
+          "invulnMs": 3000,
+          "clearHazards": true,
+          "bossIdleMs": 2000,
+          "perBossExtra": 1
+        },
+        "altarBlessing": {
+          "damageMul": 0.15,
+          "damageTakenMul": 0.9,
+          "duration": "checkpointCycle"
+        },
+        "labels": {
+          "notCompleted": "广告未完成，可回祭坛继续。",
+          "unavailable": "广告当前不可用，可正常回祭坛继续。",
+          "noConsent": "未开启广告，可正常回祭坛继续。",
+          "noHost": "当前环境未提供激励视频，可正常游玩。",
+          "cooldown": "广告冷却中，还剩 {time}",
+          "runLimit": "本次旅程的复活次数已用尽，可回祭坛继续。",
+          "bossLimit": "本场 Boss 战的复活次数已用尽，可回祭坛继续。",
+          "dropLimit": "本次旅程的守护余火次数已用尽。",
+          "blessingUsed": "本祭坛周期已使用祝祷，休息后可再次祈愿。",
+          "declinedNote": "已选择不启用广告：广告入口已隐藏，核心玩法不受影响；可随时在「隐私与广告」中重新选择。"
+        },
+        "mockDurationMs": 3000
+      }
+    },
+    {
+      "name": "config enemies/boss values & NG+",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "v1→v2 migration keeps skills/stats/ads, version=2",
+      "ok": true,
+      "detail": {
+        "firstLaunchAt": 0,
+        "lastRequestAt": 999,
+        "runRevives": 2,
+        "bossReviveUsed": 1,
+        "bossRekindleUsed": 0,
+        "runDropProtects": 0,
+        "checkpointBlessingUsed": 0,
+        "deathsThisJourney": 0,
+        "bossFightId": 0,
+        "checkpointCycleRevives": 1,
+        "bossReviveUsedLegacy": 1
+      }
+    },
+    {
+      "name": "v1 save auto-grants flame_whirl+fire_lance+combo_5",
+      "ok": true,
+      "detail": {
+        "newSkills": [
+          "flame_whirl",
+          "fire_lance"
+        ],
+        "newPassives": [],
+        "newAchievements": [
+          "combo_5"
+        ],
+        "newMilestones": [],
+        "newChallenges": []
+      }
+    },
+    {
+      "name": "v1 save maxCombo=2 grants only flame_whirl",
+      "ok": true,
+      "detail": {
+        "newSkills": [
+          "flame_whirl"
+        ],
+        "newPassives": [],
+        "newAchievements": [
+          "first_blood"
+        ],
+        "newMilestones": [],
+        "newChallenges": []
+      }
+    },
+    {
+      "name": "first kill+5combo unlock chain; ads counters do not unlock finale/boss",
+      "ok": true,
+      "detail": {
+        "skills": [
+          "ember_slash",
+          "flame_whirl",
+          "fire_lance"
+        ],
+        "r": [
+          "flame_whirl",
+          "fire_lance"
+        ]
+      }
+    },
+    {
+      "name": "full game unlock chain → 6 skills/3 passives/10 achievements",
+      "ok": true,
+      "detail": {
+        "s": [
+          "ember_slash",
+          "flame_whirl",
+          "fire_lance",
+          "shadow_raid",
+          "skyfall",
+          "finale"
+        ],
+        "p": [
+          "ember_heart",
+          "counter_ember",
+          "read_eye"
+        ],
+        "a": [
+          "first_blood",
+          "combo_5",
+          "first_rest",
+          "perfect_dodge_1",
+          "combo_10",
+          "parry_3",
+          "elite_sentinel",
+          "boss_slayer",
+          "lore_3",
+          "quench_3"
+        ]
+      }
+    },
+    {
+      "name": "combo damage 0/3/5/10 = 100/108/115/125",
+      "ok": true,
+      "detail": [
+        100,
+        108,
+        115,
+        125
+      ]
+    },
+    {
+      "name": "combo window 3.0s (not expired at 2.99, clears after 3.0)",
+      "ok": true,
+      "detail": {
+        "kept": true,
+        "cleared": true
+      }
+    },
+    {
+      "name": "broken enemy direct damage ×1.35 (100→135)",
+      "ok": true,
+      "detail": [
+        {
+          "uid": "e_husk_1",
+          "type": "husk",
+          "amount": 135,
+          "crit": false,
+          "killed": false,
+          "brokePoise": false,
+          "executed": false,
+          "broken": true,
+          "comboBonus": 0
+        }
+      ]
+    },
+    {
+      "name": "non-boss broken hp<=15% next direct hit executes (amount=hp, killed, executed)",
+      "ok": true,
+      "detail": [
+        {
+          "uid": "e_husk_1",
+          "type": "husk",
+          "amount": 50,
+          "crit": false,
+          "killed": true,
+          "brokePoise": false,
+          "executed": true,
+          "broken": true,
+          "comboBonus": 0
+        }
+      ]
+    },
+    {
+      "name": "boss hp<=15% broken cannot be executed; ×1.35 direct (10→14)",
+      "ok": true,
+      "detail": [
+        {
+          "uid": "e_boss_1",
+          "type": "boss",
+          "amount": 14,
+          "crit": false,
+          "killed": false,
+          "brokePoise": false,
+          "executed": false,
+          "broken": true,
+          "comboBonus": 0
+        }
+      ]
+    },
+    {
+      "name": "warmth: first hit no reduction; after 0.60s hurtInvuln next hit ×0.8; next direct hit +15% consumed; reduction persists >0.60s",
+      "ok": true,
+      "detail": {
+        "w1": {
+          "dmg": 10,
+          "timer": 2.5,
+          "counter": true,
+          "hurtInvuln": 0.6
+        },
+        "r2": 16,
+        "r3": 115,
+        "r4": 8
+      }
+    },
+    {
+      "name": "BUG-V11-01: first hit 10 dmg hp 120→110, hurtInvuln=0.60, warmth=2.5s/counter available, hitstun entered",
+      "ok": true,
+      "detail": {
+        "outcome": "hit",
+        "dmg": 10,
+        "hp": 110,
+        "hurtInvuln": 0.6,
+        "warmth": 2.5,
+        "counter": true,
+        "state": "hitstun",
+        "actionT": 0,
+        "x": 99,
+        "hitsTaken": 1
+      }
+    },
+    {
+      "name": "BUG-V11-01: immediate 2nd attack within 0.60s → invulnerable / 0 dmg / hp unchanged / no warmth refresh / no hitstun reset / no knockback / hitsTaken unchanged",
+      "ok": true,
+      "detail": {
+        "outcome": "invulnerable",
+        "dmg": 0,
+        "hurtFlag": true,
+        "hp": 110,
+        "hurtInvuln": 0.6,
+        "warmth": 2.5,
+        "counter": true,
+        "state": "hitstun",
+        "actionT": 0,
+        "actionSame": true,
+        "x": 99,
+        "hitsTaken": 1
+      }
+    },
+    {
+      "name": "BUG-V11-01: at 0.583s (<0.60s game time) still invulnerable 0 dmg, hp 110",
+      "ok": true,
+      "detail": {
+        "mid": {
+          "hurtInvuln": 0.017000000000000015,
+          "warmth": 1.917
+        },
+        "rMid": {
+          "outcome": "invulnerable",
+          "damage": 0,
+          "hurtInvuln": true
+        }
+      }
+    },
+    {
+      "name": "BUG-V11-01: >0.60s recovered hit: damage 8 (warmth ×0.8), hp 110→102, new hurtInvuln=0.60, warmth refreshed 2.5s",
+      "ok": true,
+      "detail": {
+        "post": {
+          "hurtInvuln": 0,
+          "warmth": 1.877
+        },
+        "afterRecover": {
+          "outcome": "hit",
+          "dmg": 8,
+          "hp": 102,
+          "hurtInvuln": 0.6,
+          "warmth": 2.5,
+          "counter": true
+        }
+      }
+    },
+    {
+      "name": "BUG-V11-01: 60fps boundary: after 35 frames still invulnerable; after 36 frames (float snap) hurtInvuln=0 and hit lands (×0.8)",
+      "ok": true,
+      "detail": {
+        "b35": {
+          "hurtInvuln": 0.016666666666666493,
+          "r": {
+            "outcome": "invulnerable",
+            "damage": 0,
+            "hurtInvuln": true
+          }
+        },
+        "b36": {
+          "hurtInvuln": 0,
+          "hpBefore": 110
+        },
+        "r36": {
+          "outcome": "hit",
+          "damage": 8
+        }
+      }
+    },
+    {
+      "name": "BUG-V11-01 enemyStrike path exact: final hp 102, third hit outcome hit damage 8",
+      "ok": true,
+      "detail": {
+        "s1": {
+          "outcome": "hit",
+          "damage": 10
+        },
+        "s2": {
+          "outcome": "invulnerable",
+          "damage": 0,
+          "hurtInvuln": true
+        },
+        "s3": {
+          "outcome": "hit",
+          "damage": 8
+        },
+        "hp": 102
+      }
+    },
+    {
+      "name": "BUG-V11-01 priority: dead state returns dead (not invulnerable) even with hurtInvuln",
+      "ok": true,
+      "detail": {
+        "outcome": "dead",
+        "damage": 0
+      }
+    },
+    {
+      "name": "BUG-V11-01 priority: global invuln returns invulnerable 0 dmg",
+      "ok": true,
+      "detail": {
+        "outcome": "invulnerable",
+        "damage": 0
+      }
+    },
+    {
+      "name": "BUG-V11-01 priority: dodge i-frames return dodged 0 dmg even with hurtInvuln",
+      "ok": true,
+      "detail": {
+        "outcome": "dodged",
+        "damage": 0,
+        "perfectDodge": true,
+        "refund": 8
+      }
+    },
+    {
+      "name": "BUG-V11-01 priority: parry window returns parried 0 dmg even with hurtInvuln",
+      "ok": true,
+      "detail": {
+        "outcome": "parried",
+        "damage": 0,
+        "staminaRestored": 8,
+        "healed": 0
+      }
+    },
+    {
+      "name": "BUG-V11-01 priority: blocking returns blocked with chip 3 (floor 20×0.15), stamina cost 15, hp 117",
+      "ok": true,
+      "detail": {
+        "rBlk": {
+          "outcome": "blocked",
+          "damage": 3,
+          "staminaCost": 15
+        },
+        "hp": 117,
+        "sta": 85
+      }
+    },
+    {
+      "name": "BUG-V11-01 priority: guard-break still applies damage 13 + hitstun + hurtInvuln; immediate follow-up invulnerable 0",
+      "ok": true,
+      "detail": {
+        "rGB": {
+          "outcome": "hit",
+          "damage": 13,
+          "guardBroken": true
+        },
+        "rAfter": {
+          "outcome": "invulnerable",
+          "damage": 0,
+          "hurtInvuln": true
+        },
+        "hp": 107
+      }
+    },
+    {
+      "name": "kill heal normal husk: +ceil(120*5%)=6 hp, +8 stamina",
+      "ok": true,
+      "detail": {
+        "hp": 56,
+        "sta": 58
+      }
+    },
+    {
+      "name": "kill heal elite sentinel: +ceil(120*12%)=15 hp, +15 stamina",
+      "ok": true,
+      "detail": {
+        "hp": 65,
+        "sta": 65
+      }
+    },
+    {
+      "name": "kill heal boss: +ceil(120*20%)=24 hp, +25 stamina; boss defeated",
+      "ok": true,
+      "detail": {
+        "r": [
+          {
+            "uid": "e_boss_1",
+            "type": "boss",
+            "amount": 1000,
+            "crit": false,
+            "killed": true,
+            "brokePoise": false,
+            "executed": false,
+            "broken": false,
+            "comboBonus": 0
+          }
+        ],
+        "hp": 88,
+        "sta": 75,
+        "bossDead": true,
+        "killHeals": [
+          {
+            "hp": 24,
+            "stamina": 25
+          }
+        ]
+      }
+    },
+    {
+      "name": "corpse merge: carried 16 + old 18 → new corpse 34 at death x, carried 0, pending kept",
+      "ok": true,
+      "detail": {
+        "state": "dead",
+        "corpse": {
+          "x": 287,
+          "souls": 34,
+          "zone": "灰烬回廊"
+        },
+        "souls": 0,
+        "pd": {
+          "carried": 16,
+          "old": 18
+        }
+      }
+    },
+    {
+      "name": "revive normal: 60% hp ceil(72), stamina 110, invuln 2.0s, souls returned 16, old corpse restored 18, runRevives+1",
+      "ok": true,
+      "detail": {
+        "hp": 72,
+        "sta": 110,
+        "inv": 2,
+        "souls": 16,
+        "corpse": {
+          "x": 500,
+          "souls": 18,
+          "zone": "灰烬回廊"
+        },
+        "ads": {
+          "firstLaunchAt": 0,
+          "lastRequestAt": 0,
+          "runRevives": 1,
+          "bossReviveUsed": 0,
+          "bossRekindleUsed": 0,
+          "runDropProtects": 0,
+          "checkpointBlessingUsed": 0,
+          "deathsThisJourney": 1,
+          "bossFightId": 0,
+          "checkpointCycleRevives": 0,
+          "bossReviveUsedLegacy": 0
+        }
+      }
+    },
+    {
+      "name": "drop_protect: carried souls returned 16, old corpse 18 kept, runDropProtects=1, runRevives unchanged, at checkpoint full state",
+      "ok": true,
+      "detail": {
+        "souls": 16,
+        "corpse": {
+          "x": 500,
+          "souls": 18,
+          "zone": "灰烬回廊"
+        },
+        "ads": {
+          "firstLaunchAt": 0,
+          "lastRequestAt": 0,
+          "runRevives": 0,
+          "bossReviveUsed": 0,
+          "bossRekindleUsed": 0,
+          "runDropProtects": 1,
+          "checkpointBlessingUsed": 0,
+          "deathsThisJourney": 1,
+          "bossFightId": 0,
+          "checkpointCycleRevives": 0,
+          "bossReviveUsedLegacy": 0
+        },
+        "stats": {
+          "kills": 0,
+          "deaths": 1,
+          "rests": 0,
+          "parries": 0,
+          "perfectDodges": 0,
+          "maxCombo": 0,
+          "adRevives": 0,
+          "adDropProtects": 1,
+          "adAltarBlessings": 0,
+          "rekindles": 0,
+          "executions": 0,
+          "burnKills": 0,
+          "playTimeSec": 0,
+          "bossAttempts": 0,
+          "bossDefeats": 0,
+          "quenchCount": 0,
+          "totalSoulsEarned": 0,
+          "flasksUsed": 0,
+          "hitsTaken": 1
+        }
+      }
+    },
+    {
+      "name": "carried 0 death: old corpse stays at 400/25, no new pile",
+      "ok": true,
+      "detail": {
+        "corpse": {
+          "x": 400,
+          "souls": 25,
+          "zone": "x"
+        }
+      }
+    },
+    {
+      "name": "corpseRadius 46: distance 40 auto-pickup, distance 47 not",
+      "ok": true,
+      "detail": {
+        "picked": true,
+        "notPicked": true
+      }
+    },
+    {
+      "name": "blessing: +15% damage (100→115) and ×0.9 damage taken (10→9); active flag; stats adAltarBlessings=1",
+      "ok": true,
+      "detail": {
+        "amount": 115,
+        "taken": 9,
+        "ads": {
+          "firstLaunchAt": 0,
+          "lastRequestAt": 0,
+          "runRevives": 0,
+          "bossReviveUsed": 0,
+          "bossRekindleUsed": 0,
+          "runDropProtects": 0,
+          "checkpointBlessingUsed": 1,
+          "deathsThisJourney": 1,
+          "bossFightId": 0,
+          "checkpointCycleRevives": 0,
+          "bossReviveUsedLegacy": 0
+        }
+      }
+    },
+    {
+      "name": "blessing: once per cycle; rest clears blessing and resets used; can re-apply",
+      "ok": true,
+      "detail": {
+        "again": false,
+        "afterRest": {
+          "active": false,
+          "used": 0
+        },
+        "regrant": true
+      }
+    },
+    {
+      "name": "blessing: give_up clears active buff but keeps cycle-used (no re-buy before rest)",
+      "ok": true,
+      "detail": {
+        "active": false,
+        "used": 1
+      }
+    },
+    {
+      "name": "blessing: ad revive preserves active blessing",
+      "ok": true,
+      "detail": {
+        "active": true
+      }
+    },
+    {
+      "name": "rekindle death#3: full hp/stamina 3.0s invuln, runRevives=3",
+      "ok": true,
+      "detail": {
+        "elig": {
+          "ok": true,
+          "reason": null,
+          "remainingMs": 0,
+          "message": ""
+        },
+        "st": {
+          "death": 3,
+          "rekindle": true,
+          "ok": true,
+          "hp": 120,
+          "maxHp": 120,
+          "sta": 110,
+          "inv": 3,
+          "runRevives": 3
+        }
+      }
+    },
+    {
+      "name": "rekindle death#4: full hp/stamina 3.0s invuln, runRevives=4",
+      "ok": true,
+      "detail": {
+        "elig": {
+          "ok": true,
+          "reason": null,
+          "remainingMs": 0,
+          "message": ""
+        },
+        "st": {
+          "death": 4,
+          "rekindle": true,
+          "ok": true,
+          "hp": 120,
+          "maxHp": 120,
+          "sta": 110,
+          "inv": 3,
+          "runRevives": 4
+        }
+      }
+    },
+    {
+      "name": "rekindle death#5: full hp/stamina 3.0s invuln, runRevives=5",
+      "ok": true,
+      "detail": {
+        "elig": {
+          "ok": true,
+          "reason": null,
+          "remainingMs": 0,
+          "message": ""
+        },
+        "st": {
+          "death": 5,
+          "rekindle": true,
+          "ok": true,
+          "hp": 120,
+          "maxHp": 120,
+          "sta": 110,
+          "inv": 3,
+          "runRevives": 5
+        }
+      }
+    },
+    {
+      "name": "death#6 denied run_limit (5 revives max)",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "run_limit",
+        "remainingMs": 0,
+        "message": "本次旅程的复活次数已用尽，可回祭坛继续。"
+      }
+    },
+    {
+      "name": "boss revives: total cap 3 (2 regular + 1 rekindle/extra), 4th denied boss_limit; Boss HP/phase preserved",
+      "ok": true,
+      "detail": [
+        {
+          "ok": true,
+          "reason": null,
+          "rekindle": true,
+          "used": 0,
+          "rek": 0,
+          "run": 0
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "rekindle": true,
+          "used": 0,
+          "rek": 1,
+          "run": 1
+        },
+        {
+          "ok": true,
+          "reason": null,
+          "rekindle": true,
+          "used": 0,
+          "rek": 2,
+          "run": 2
+        },
+        {
+          "ok": false,
+          "reason": "boss_limit",
+          "rekindle": true,
+          "used": 0,
+          "rek": 3,
+          "run": 3
+        }
+      ]
+    },
+    {
+      "name": "boss natural: death1/2 regular revive (60%/2.0s), death3 rekindle (full/3.0s), death4 denied boss_limit; max 3",
+      "ok": true,
+      "detail": [
+        {
+          "death": 1,
+          "rekindle": false,
+          "ok": true,
+          "reason": null,
+          "bossUsed": 0,
+          "rekUsed": 0,
+          "run": 0
+        },
+        {
+          "death": 2,
+          "rekindle": false,
+          "ok": true,
+          "reason": null,
+          "bossUsed": 1,
+          "rekUsed": 0,
+          "run": 1
+        },
+        {
+          "death": 3,
+          "rekindle": true,
+          "ok": true,
+          "reason": null,
+          "bossUsed": 2,
+          "rekUsed": 0,
+          "run": 2
+        },
+        {
+          "death": 4,
+          "rekindle": true,
+          "ok": false,
+          "reason": "boss_limit",
+          "bossUsed": 2,
+          "rekUsed": 1,
+          "run": 3
+        }
+      ]
+    },
+    {
+      "name": "deathsThisJourney/run counters persist in save and reset on beginJourney(new)",
+      "ok": true,
+      "detail": {
+        "reNorm": {
+          "firstLaunchAt": 0,
+          "lastRequestAt": 0,
+          "runRevives": 2,
+          "bossReviveUsed": 0,
+          "bossRekindleUsed": 0,
+          "runDropProtects": 1,
+          "checkpointBlessingUsed": 1,
+          "deathsThisJourney": 2,
+          "bossFightId": 0,
+          "checkpointCycleRevives": 0,
+          "bossReviveUsedLegacy": 0
+        },
+        "after": {
+          "firstLaunchAt": 0,
+          "lastRequestAt": 0,
+          "runRevives": 0,
+          "bossReviveUsed": 0,
+          "bossRekindleUsed": 0,
+          "runDropProtects": 0,
+          "checkpointBlessingUsed": 0,
+          "deathsThisJourney": 0,
+          "bossFightId": 0,
+          "checkpointCycleRevives": 0,
+          "bossReviveUsedLegacy": 0
+        }
+      }
+    },
+    {
+      "name": "AdPolicy first-launch session 59999ms denied first_launch_gate (message empty)",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "first_launch_gate",
+        "remainingMs": 1,
+        "message": ""
+      }
+    },
+    {
+      "name": "AdPolicy session 60000ms allowed",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reason": null,
+        "remainingMs": 0,
+        "message": ""
+      }
+    },
+    {
+      "name": "AdPolicy persisted firstLaunchAt 59999ms old denied",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "first_launch_gate",
+        "remainingMs": 1,
+        "message": ""
+      }
+    },
+    {
+      "name": "AdPolicy persisted firstLaunchAt 60000ms old allowed",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reason": null,
+        "remainingMs": 0,
+        "message": ""
+      }
+    },
+    {
+      "name": "AdPolicy cooldown 19999ms old denied with remainingMs≈1",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "cooldown",
+        "remainingMs": 1,
+        "message": "广告冷却中，还剩 00:01"
+      }
+    },
+    {
+      "name": "AdPolicy cooldown 20000ms old allowed",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reason": null,
+        "remainingMs": 0,
+        "message": ""
+      }
+    },
+    {
+      "name": "AdPolicy beginRequest writes lastRequestAt and does not increment counts",
+      "ok": true,
+      "detail": {
+        "br": {
+          "ok": true,
+          "reason": null,
+          "remainingMs": 0,
+          "message": "",
+          "requestAt": 1000000
+        },
+        "st": {
+          "firstLaunchAt": 0,
+          "lastRequestAt": 1000000,
+          "runRevives": 0,
+          "bossReviveUsed": 0,
+          "bossRekindleUsed": 0,
+          "runDropProtects": 0,
+          "checkpointBlessingUsed": 0,
+          "deathsThisJourney": 0
+        }
+      }
+    },
+    {
+      "name": "AdPolicy declined → no_consent",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "no_consent",
+        "remainingMs": 0,
+        "message": "未开启广告，可正常回祭坛继续。"
+      }
+    },
+    {
+      "name": "AdPolicy no host → no_host",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "no_host",
+        "remainingMs": 0,
+        "message": "当前环境未提供激励视频，可正常游玩。"
+      }
+    },
+    {
+      "name": "AdPolicy runRevives=5 → run_limit",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "run_limit",
+        "remainingMs": 0,
+        "message": "本次旅程的复活次数已用尽，可回祭坛继续。"
+      }
+    },
+    {
+      "name": "AdPolicy boss deaths<3 used=2 → boss_limit",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "boss_limit",
+        "remainingMs": 0,
+        "message": "本场 Boss 战的复活次数已用尽，可回祭坛继续。"
+      }
+    },
+    {
+      "name": "AdPolicy boss used=2 deaths>=3 rek=0 → extra rekindle allowed",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "reason": null,
+        "remainingMs": 0,
+        "message": ""
+      }
+    },
+    {
+      "name": "AdPolicy boss used=2 rek=1 → boss_limit (total 3)",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "boss_limit",
+        "remainingMs": 0,
+        "message": "本场 Boss 战的复活次数已用尽，可回祭坛继续。"
+      }
+    },
+    {
+      "name": "AdPolicy applyReviveSuccess increments run/regular/rekindle correctly",
+      "ok": true,
+      "detail": {
+        "firstLaunchAt": 0,
+        "lastRequestAt": 0,
+        "runRevives": 2,
+        "bossReviveUsed": 1,
+        "bossRekindleUsed": 1,
+        "runDropProtects": 0,
+        "checkpointBlessingUsed": 0,
+        "deathsThisJourney": 0
+      }
+    },
+    {
+      "name": "AdPolicy drop_protect carried 0 → no_souls",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "no_souls",
+        "remainingMs": 0,
+        "message": "当前没有可守护的余火"
+      }
+    },
+    {
+      "name": "AdPolicy drop_protect 2 used → drop_limit",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "drop_limit",
+        "remainingMs": 0,
+        "message": "本次旅程的守护余火次数已用尽。"
+      }
+    },
+    {
+      "name": "AdPolicy drop_protect success increments runDropProtects only, not runRevives",
+      "ok": true,
+      "detail": {
+        "firstLaunchAt": 0,
+        "lastRequestAt": 0,
+        "runRevives": 0,
+        "bossReviveUsed": 0,
+        "bossRekindleUsed": 0,
+        "runDropProtects": 1,
+        "checkpointBlessingUsed": 0,
+        "deathsThisJourney": 0
+      }
+    },
+    {
+      "name": "AdPolicy blessing not at altar → not_at_altar",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "not_at_altar",
+        "remainingMs": 0,
+        "message": "请在祭坛面板使用"
+      }
+    },
+    {
+      "name": "AdPolicy blessing used → blessing_limit",
+      "ok": true,
+      "detail": {
+        "ok": false,
+        "reason": "blessing_limit",
+        "remainingMs": 0,
+        "message": "本祭坛周期已使用祝祷，休息后可再次祈愿。"
+      }
+    },
+    {
+      "name": "AdPolicy blessing allowed then apply sets checkpointBlessingUsed=1 (no revive counters)",
+      "ok": true,
+      "detail": {
+        "firstLaunchAt": 0,
+        "lastRequestAt": 0,
+        "runRevives": 0,
+        "bossReviveUsed": 0,
+        "bossRekindleUsed": 0,
+        "runDropProtects": 0,
+        "checkpointBlessingUsed": 1,
+        "deathsThisJourney": 0
+      }
+    },
+    {
+      "name": "AdPolicy countdownText rounds up MM:SS",
+      "ok": true,
+      "detail": [
+        "00:20",
+        "01:01"
+      ]
+    },
+    {
+      "name": "TapTap isAvailable true with host; create({}) called with empty args",
+      "ok": true,
+      "detail": {
+        "create": [
+          {}
+        ],
+        "load": 2,
+        "show": 2,
+        "closeCbs": [
+          null
+        ],
+        "errCbs": [
+          null
+        ]
+      }
+    },
+    {
+      "name": "TapTap isEnded===true → success once; singleton create=1 across 2 requests (load/show=2)",
+      "ok": true,
+      "detail": {
+        "res1": {
+          "status": "completed",
+          "placement": "revive",
+          "provider": "taptap"
+        },
+        "res2": {
+          "status": "completed",
+          "placement": "revive",
+          "provider": "taptap"
+        },
+        "calls": {
+          "create": 1,
+          "load": 2,
+          "show": 2
+        },
+        "cbs": 1
+      }
+    },
+    {
+      "name": "TapTap isEnded=false → cancel, no success",
+      "ok": true,
+      "detail": {
+        "res": {
+          "status": "cancelled",
+          "placement": "revive",
+          "provider": "taptap",
+          "error": {
+            "code": "USER_CANCELLED",
+            "message": "用户未看完广告，未领取奖励"
+          }
+        },
+        "h": {
+          "s": 0,
+          "c": 1,
+          "f": 0
+        }
+      }
+    },
+    {
+      "name": "TapTap missing arg → cancel, no success",
+      "ok": true,
+      "detail": {
+        "res": {
+          "status": "cancelled",
+          "placement": "revive",
+          "provider": "taptap",
+          "error": {
+            "code": "USER_CANCELLED",
+            "message": "用户未看完广告，未领取奖励"
+          }
+        },
+        "h": {
+          "s": 0,
+          "c": 1,
+          "f": 0
+        }
+      }
+    },
+    {
+      "name": "TapTap isEnded=\"true\" string → cancel, no success",
+      "ok": true,
+      "detail": {
+        "res": {
+          "status": "cancelled",
+          "placement": "revive",
+          "provider": "taptap",
+          "error": {
+            "code": "USER_CANCELLED",
+            "message": "用户未看完广告，未领取奖励"
+          }
+        },
+        "h": {
+          "s": 0,
+          "c": 1,
+          "f": 0
+        }
+      }
+    },
+    {
+      "name": "TapTap onError → fail with normalized code; no reward",
+      "ok": true,
+      "detail": {
+        "res": {
+          "status": "failed",
+          "placement": "revive",
+          "provider": "taptap",
+          "error": {
+            "code": "1004",
+            "message": "no fill"
+          },
+          "raw": {
+            "errCode": "1004",
+            "errMsg": "no fill"
+          }
+        },
+        "h": {
+          "f": 1
+        }
+      }
+    },
+    {
+      "name": "TapTap onError errno 40005 → code \"40005\"",
+      "ok": true,
+      "detail": {
+        "code": "40005",
+        "message": "广告当前不可用，可正常回祭坛继续。"
+      }
+    },
+    {
+      "name": "TapTap load reject → fail, no success",
+      "ok": true,
+      "detail": {
+        "res": {
+          "status": "failed",
+          "placement": "revive",
+          "provider": "taptap",
+          "error": {
+            "code": "LOAD_ERR",
+            "message": "广告加载失败"
+          },
+          "raw": {
+            "errCode": "LOAD_ERR"
+          }
+        },
+        "h": {
+          "f": 1
+        }
+      }
+    },
+    {
+      "name": "TapTap show reject → fail, no success",
+      "ok": true,
+      "detail": {
+        "res": {
+          "status": "failed",
+          "placement": "revive",
+          "provider": "taptap",
+          "error": {
+            "code": "SHOW_ERR",
+            "message": "广告展示失败"
+          },
+          "raw": {
+            "errCode": "SHOW_ERR"
+          }
+        },
+        "h": {
+          "f": 1
+        }
+      }
+    },
+    {
+      "name": "TapTap startup timeout (injected 40ms) → fail TIMEOUT once",
+      "ok": true,
+      "detail": {
+        "status": "failed",
+        "placement": "revive",
+        "provider": "taptap",
+        "error": {
+          "code": "TIMEOUT",
+          "message": "广告当前不可用，可正常回祭坛继续。"
+        },
+        "raw": null
+      }
+    },
+    {
+      "name": "TapTap no close callback → fail NO_CLOSE after closeSafetyMs",
+      "ok": true,
+      "detail": {
+        "status": "failed",
+        "placement": "revive",
+        "provider": "taptap",
+        "error": {
+          "code": "NO_CLOSE",
+          "message": "广告当前不可用，可正常回祭坛继续。"
+        },
+        "raw": null
+      }
+    },
+    {
+      "name": "TapTap duplicate onClose settles exactly once",
+      "ok": true,
+      "detail": {
+        "s": 1,
+        "f": 0,
+        "c": 0
+      }
+    },
+    {
+      "name": "TapTap concurrent request → BUSY without extra load/show, no success",
+      "ok": true,
+      "detail": {
+        "resB": {
+          "status": "failed",
+          "placement": "revive",
+          "provider": "taptap",
+          "error": {
+            "code": "BUSY",
+            "message": "广告正在播放中"
+          },
+          "raw": null
+        },
+        "calls2": {
+          "load": 1,
+          "show": 0
+        }
+      }
+    },
+    {
+      "name": "TapTap pending request completes after BUSY rejection",
+      "ok": true,
+      "detail": {
+        "status": "completed",
+        "placement": "revive",
+        "provider": "taptap"
+      }
+    },
+    {
+      "name": "TapTap destroy during pending → cancel DESTROYED, no success",
+      "ok": true,
+      "detail": {
+        "status": "cancelled",
+        "placement": "revive",
+        "provider": "taptap",
+        "error": {
+          "code": "DESTROYED",
+          "message": "广告服务已销毁"
+        }
+      }
+    },
+    {
+      "name": "createAdService auto without host → NullAdService (provider none), never Mock",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "createAdService auto with host → TapTap",
+      "ok": true,
+      "detail": "taptap"
+    },
+    {
+      "name": "createAdService mock in store release → Null (Mock disabled)",
+      "ok": true,
+      "detail": "none"
+    },
+    {
+      "name": "Boss parity: config attacks ↔ BossAI default attacks (ids/damage/windup/recovery/cooldown/range/phases)",
+      "ok": true,
+      "detail": {
+        "ids": "double_slash,lunge_slash,ground_slam,crown_breaker,ember_rain",
+        "sameIds": true,
+        "sameParams": true,
+        "n": 5
+      }
+    },
+    {
+      "name": "Boss parity: config ai ↔ BOSS_AI_DEFAULTS (threshold/speed/cooldown/roar/idle/maxHp)",
+      "ok": true,
+      "detail": {
+        "aiCfg": {
+          "th": 0.5,
+          "sp": 1.18,
+          "cd": 0.86,
+          "roar": 1.15,
+          "p1": [
+            0.85,
+            1.1
+          ],
+          "p2": [
+            0.55,
+            0.8
+          ]
+        },
+        "D": {
+          "maxHp": 330,
+          "phase2Threshold": 0.5,
+          "idleP1": [
+            0.85,
+            1.1
+          ],
+          "idleP2": [
+            0.55,
+            0.8
+          ],
+          "phase2SpeedScale": 1.18,
+          "phase2CooldownScale": 0.86,
+          "roarDuration": 1.15,
+          "openingDuration": 0.6,
+          "moveSpeed": 46
+        }
+      }
+    },
+    {
+      "name": "Boss P1 lethal hit cannot kill/skip P2 (hp clamped to 1, alive)",
+      "ok": true,
+      "detail": {
+        "hp": 1,
+        "dead": false,
+        "phase": 1,
+        "state": "idle",
+        "hit": {
+          "uid": "e_boss_1",
+          "type": "boss",
+          "amount": 9999,
+          "crit": false,
+          "killed": false,
+          "brokePoise": false,
+          "executed": false,
+          "broken": false,
+          "comboBonus": 0
+        }
+      }
+    },
+    {
+      "name": "Boss transitions to phase 2 after P1 hp<=50% (roar 1.15s, cannot be skipped)",
+      "ok": true,
+      "detail": {
+        "phase": 2,
+        "state": "chase",
+        "hp": 1
+      }
+    },
+    {
+      "name": "Boss can be killed in phase 2 (boss_defeated / progress)",
+      "ok": true,
+      "detail": {
+        "dead": true,
+        "prog": true,
+        "hit": {
+          "uid": "e_boss_1",
+          "type": "boss",
+          "amount": 9999,
+          "crit": false,
+          "killed": true,
+          "brokePoise": false,
+          "executed": false,
+          "broken": false,
+          "comboBonus": 0
+        }
+      }
+    },
+    {
+      "name": "flame_whirl: cost 24, cd 7, iframe>=0.32, no displacement, 2 hits on both sides (360° AOE)",
+      "ok": true,
+      "detail": {
+        "started": {
+          "state": "skill",
+          "id": "flame_whirl",
+          "stamina": 86,
+          "cd": 7,
+          "invuln": 0.32
+        },
+        "ax": 4947,
+        "bx": 4960,
+        "px": 112,
+        "xBefore": 112,
+        "endState": "idle",
+        "endCd": 7
+      }
+    },
+    {
+      "name": "fire_lance: line 180 pierces 3 enemies ahead, does not hit behind (-25), applies burn",
+      "ok": true,
+      "detail": [
+        {
+          "dx": 40,
+          "hp": 4927,
+          "burn": true
+        },
+        {
+          "dx": 100,
+          "hp": 4956,
+          "burn": true
+        },
+        {
+          "dx": 170,
+          "hp": 4956,
+          "burn": true
+        },
+        {
+          "dx": -25,
+          "hp": 5000,
+          "burn": false
+        }
+      ]
+    },
+    {
+      "name": "fire_lance burn: 6 ticks ×3 = 18 total over 3s, burn cleared",
+      "ok": true,
+      "detail": {
+        "beforeBurn": 4956,
+        "after": 4938,
+        "diff": 18
+      }
+    },
+    {
+      "name": "locked finale refused (no stamina/CD consume); ember_slash cost 18 / cd 5; cooldown blocks recast without resource cost",
+      "ok": true,
+      "detail": {
+        "lockedRefused": true,
+        "afterFirst": {
+          "state": "skill",
+          "stamina": 92,
+          "cd": 5
+        },
+        "afterSecond": {
+          "state": "idle",
+          "stamina": 92,
+          "cd": 5
+        }
+      }
+    },
+    {
+      "name": "FXSystem has v1.1 methods (wheel/beam/rekindle/execute/break/crit/killheal/warmth/quality)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "FX spawn wheel/beam/rekindle counts within limits; quality 1/0.65/0.4 accepted; update(5) clears all",
+      "ok": true,
+      "detail": {
+        "before": {
+          "particles": 7,
+          "slashes": 6,
+          "texts": 0,
+          "afterimages": 0,
+          "shockwaves": 0,
+          "pillars": 0,
+          "decals": 0,
+          "meteors": 0,
+          "beams": 1,
+          "totalParticles": 7,
+          "total": 14
+        },
+        "after": {
+          "particles": 151,
+          "slashes": 6,
+          "texts": 1,
+          "afterimages": 0,
+          "shockwaves": 6,
+          "pillars": 6,
+          "decals": 0,
+          "meteors": 0,
+          "beams": 1,
+          "totalParticles": 151,
+          "total": 171
+        },
+        "q": [
+          0.65,
+          0.4,
+          1
+        ],
+        "cleaned": {
+          "particles": 0,
+          "slashes": 0,
+          "texts": 0,
+          "afterimages": 0,
+          "shockwaves": 0,
+          "pillars": 0,
+          "decals": 0,
+          "meteors": 0,
+          "beams": 0,
+          "totalParticles": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "name": "FX slash presets for attack vs 6 skills spawn without error (9 distinct styles)",
+      "ok": true,
+      "detail": {
+        "particles": 111,
+        "slashes": 12,
+        "texts": 0,
+        "afterimages": 0,
+        "shockwaves": 0,
+        "pillars": 0,
+        "decals": 0,
+        "meteors": 0,
+        "beams": 0,
+        "totalParticles": 111,
+        "total": 123
+      }
+    }
+  ]
+}

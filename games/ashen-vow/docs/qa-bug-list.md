@@ -114,26 +114,32 @@
 
 ---
 
-# v1.1 缺陷 / 观察项（QA 测试工程师 · Wave 3 独立验收，2026-12-21）
+# v1.1 缺陷 / 观察项（QA 测试工程师 · Wave 3 独立验收 + 修复回归，2026-12-21）
 
-- 验收基线：`fca3e9b2cb28e6955d609c4382caa6653e365ba5`（`games/ashen-vow/`）；报告：`docs/v1.1/07-qa-report.md`；证据：`tests/qa/v11/qa-*`
-- 范围：仅列 v1.1 独立验收发现；旧 v1 记录（BUG-QA-01~04 等）保持原样不删。
-- **结论：未发现 P0/P1 产品缺陷；P0=0、P1=0。以下 P2 为非阻塞观察（建议修复/排期），P3 为口径/范围说明，外部未覆盖项见报告 §5。**
+> **修复回归更新（2026-12-21，H5 commit `f0f87fc`）**：BUG-V11-01、BUG-V11-02 已由 H5 修复并经 QA 独立回归通过（**Closed**）；验收基线更新为 `f0f87fc`，候选包更新为 185,473 B / SHA-256 `958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`。原 Wave3 基线 `fca3e9b`/`7aca27b` 与旧候选包 `f5fc5c61…` 的历史记录保留于本段文末与 `docs/v1.1/07-qa-report.md §8`。
+
+- 验收基线（修复回归）：`f0f87fc22647261ef6cd5b0a80127d429550b432`（父 `7aca27b`；原 Wave3 基线 `fca3e9b2cb28e6955d609c4382caa6653e365ba5`）；报告：`docs/v1.1/07-qa-report.md`；本次证据：`tests/qa/v11/qa-regress-*`（旧 `qa-*` 保留未覆盖）
+- 范围：仅列 v1.1 独立验收/修复回归发现；旧 v1 记录（BUG-QA-01~04 等）保持原样不删。
+- **结论（f0f87fc）：未发现 P0/P1 产品缺陷；P0=0、P1=0。BUG-V11-01/02 已修复关闭；剩余 P2 为 BUG-V11-03（测试债）/BUG-V11-06（文档同步），P3 为 BUG-V11-04/05，观察/外部项 OBS-V11-07/08/09（见文末修复回归复核与报告 §5）。**
 - 全部结论有真实命令/输出支撑；本 Bot 未修改游戏源码/测试脚本/构建脚本/候选包，仅写报告、本段与 `tests/qa/v11/qa-*` 证据。
 
 ## 速览
 
 | 编号 | 严重级别 | 标题 | 是否阻塞本轮验收 | 状态 |
 |---|---|---|---|---|
-| BUG-V11-01 | P2（非阻塞观察，建议提审前修复/明确口径） | `hurtInvuln` 0.60s 受击无敌未在受击入口生效 | 否（不影响必跑套件/无广告通关；但 PRD 行为未达字面） | Open |
-| BUG-V11-02 | P2（非阻塞观察，统计准确性） | 祭坛面板 500ms ticker 重复上报 `ad_offer_show`，本地广告展示数虚高 | 否（不涉及玩法/发奖/合规） | Open |
+| BUG-V11-01 | P2（已关闭） | `hurtInvuln` 0.60s 受击无敌未在受击入口生效 | 否（已修复） | **Closed（H5 已修复 f0f87fc；QA 回归通过）** |
+| BUG-V11-02 | P2（已关闭） | 祭坛面板 500ms ticker 重复上报 `ad_offer_show`，本地广告展示数虚高 | 否（已修复） | **Closed（H5 已修复 f0f87fc；QA 回归通过）** |
 | BUG-V11-03 | P2（测试债，非产品缺陷） | 旧 v1 `run-e2e.js`/`qa-ad-policy.js` 未迁移，对 v1.1 失败；部分旧 UI 回归自动覆盖缺失 | 否（新 v1.1 套件 + QA 独立探针已覆盖关键路径） | Open（测试债） |
 | BUG-V11-04 | P3（口径/文档） | 模拟通关 `kills=9` 与 PRD §1.5「11 击杀」不一致，PRD 表构成自身合计 8 | 否 | Open（PM 澄清） |
 | BUG-V11-05 | P3（范围说明，非缺陷） | 可选 P1「余火庇护（asylum）」未实现，仅预留 config/存档字段、无入口/文案 | 否（PRD 明示可选不阻塞） | Accepted（范围说明） |
 | BUG-V11-06 | P2（外部/文档同步） | 法务 §4.4/UED 文档仍留 2.5s/15s/3s 旧占位；代码/候选包实际 3.0s/20s/8000ms 且文案一致 | 否（提审前法务/UED 终稿需同步） | Open（文档） |
 | OBS-V11-07 | P3（外部未覆盖） | 真实 TapTap 宿主/真机/广告填充/平台开通/隐私声明/广告位审批/提审/真人体验未验证 | 不阻塞本轮内部验收；**上线/提审外部门禁** | 外部未覆盖项 |
+| OBS-V11-08 | P3（新观察，统计口径边缘） | 死亡面板冷却中打开后，等冷却到期按钮变可用时不补记 `ad_offer_show`（祭坛会补记 1 次 eligible=true；无重复/无玩法影响） | 否 | Open（P3 非阻塞观察） |
+| OBS-V11-09 | P3（测试环境观察，非产品缺陷） | 首次独立跑 headless `playthrough.js 844 390 1 declined` 时页面因 `visibilitychange` 自动暂停、脚本未处理 pause 覆盖层而超时；清理后重跑 exit 0/verdict=true | 否 | Open（测试脚本健壮性建议） |
 
-> 本轮必跑命令全部通过：unit 185/185、sim `victory=true/deaths=0/6技能`、playthrough 桌面/移动 `verdict=true`、ad-flows 64/64、layout-audit 24/24、perf-mobile 29/29、store-v11-smoke 27/27、旧 store-smoke 19/19；旧构建脚本冻结 exit 1（预期）。QA 独立探针：core 90/91（唯一失败 BUG-V11-01）、browser 56/56、extra 8/8。
+> 本轮（f0f87fc 修复回归）必跑命令全部通过：unit **188/188**、sim `victory=true/deaths=0/kills=9/6技能`、playthrough 桌面/移动 `verdict=true`（kills=11/deaths=0；移动首次 flake 后重跑通过）、ad-flows **69/69**、layout-audit 24/24、perf-mobile 29/29（六场景 avg 60.2–60.5）、store-v11-smoke 27/27、旧 store-smoke 19/19；旧构建脚本冻结 exit 1（预期）；`build --check-archive`（临时副本）exit 0 且重建内容一致。QA 独立探针：core **102/102**（含 BUG-V11-01 专项 12 项）、browser 56/56（祭坛静置 1.7s offer delta 0）、ad-offer **10/10**、extra 8/8。
+>
+> Wave3 历史（fca3e9b/7aca27b，旧候选包 f5fc…）：unit 185/185、ad-flows 64/64、core 90/91（唯一失败 BUG-V11-01）、browser 56/56、extra 8/8；当时 BUG-V11-01/02 Open，其余记录保留于下文与报告 §8。
 
 ---
 
@@ -151,7 +157,7 @@
 - **影响**：Boss 多段招式（如 double_slash 两击间隔 0.36s）与多敌夹击可直接连续命中，PRD 预期的 0.60s 受击无敌生存收益实际不存在；不影响必跑套件、无广告通关（sim deaths=0）、发奖/合规/存档。此行为在 v1（0.42s）即已如此，非 v1.1 新引入的回归；v1.1 PRD 提高该值并明确理由后应视为未落地项。
 - **证据**：`tests/qa/v11/qa-probe-core.log`（INFO hurtInvuln probe 与 FAIL 行）、`qa-probe-core.json`；`src/game/player.js:210,798,865,882`；`docs/v1.1/01-prd.md` §1.1/§6.2 A。
 - **建议修复方向**：在 `Player.receiveAttack` 入口增加 `this.hurtInvuln > 0` 免伤分支（明确对格挡削血/破防分支的语义）；同步 `tests/unit/combat.test.js` 的余温测试（若第二击需在 0.6s 后触发则显式清零 `hurtInvuln` 或推进时间）与 `01-prd.md` 口径后回归；若产品确认该值仅作视觉/其他用途，则修改 PRD 措辞消除误导。
-- **状态**：**Open（P2 非阻塞观察，已记录；QA 未改源码）**。
+- **状态**：**Closed —— H5 已修复（`f0f87fc`）；QA 回归通过（2026-12-21）**。原 Open 记录保留；修复回归验证见文末《v1.1 修复回归复核（f0f87fc）》。
 
 ---
 
@@ -168,7 +174,7 @@
 - **影响**：本地 analytics `ad_offer_show` 与 `#ad-metrics` 展示数/成功率口径对祭坛祝祷虚高，可能误导运营/复盘指标；不影响发奖逻辑、按钮状态、合规或玩家可玩性。EA 测试中死亡页 `updateDeathScreen(false)` 已避免同类问题，祭坛面板遗漏。
 - **证据**：`tests/qa/v11/qa-probe-browser.log`（`INFO ad_offer_show during 1.7s bonfire panel: {"offersBefore":12,"offersAfter":15,"delta":3}`）、`qa-probe-browser.json`；`src/ui/ui.js:1080,1684-1715`。
 - **建议修复方向**：`populateBonfire(index, opts)` 增加 `trackOffer` 参数：仅面板打开/状态从隐藏到显示/资格变化时上报一次；ticker 调用传 `false`（类似 `updateDeathScreen(false)`）；`blessing_offer_show` 合并/保留单一口径；回归本地统计与 `#ad-metrics` 断言。
-- **状态**：**Open（P2 非阻塞观察）**。
+- **状态**：**Closed —— H5 已修复（`f0f87fc`）；QA 回归通过（2026-12-21）**。原 Open 记录保留；修复回归验证见文末《v1.1 修复回归复核（f0f87fc）》；新观察 OBS-V11-08 见文末。
 
 ---
 
@@ -229,3 +235,36 @@
 ---
 
 *以上为 v1.1 QA 独立验收追加记录；旧 v1（BUG-QA-01~04）记录保持原样。*
+
+---
+
+## v1.1 修复回归复核（H5 commit `f0f87fc`，2026-12-21）
+
+- 基线：`f0f87fc22647261ef6cd5b0a80127d429550b432`（父 `7aca27b` = QA Wave3 报告基线）；本轮 QA 只读源码/候选包，在源码一致的临时副本 `/tmp/qa-v11-regress` 独立复跑（`diff -qr` 0 差异），证据 `tests/qa/v11/qa-regress-*`。
+- 新候选包：`release/taptap-v1.1/ashen-vow-h5-v1.1.zip` **185,473 B**，SHA-256 **`958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`**；`unzip -t` 无错；29 zip 项 / 21 文件；无 `mock-ad.js`/Mock/本地测试/测试开关/`window.AshenVow`/`AV_STORE_RELEASE_QA`/「10 秒」；唯一「无广告」为法务历史说明句；`build-info.json` 一致；旧归档 SHA-256 `95018b24…f962` 未变、`git diff` 为空；旧 build 冻结 exit 1。
+- 必跑回归实测：`node --test tests/unit/*.test.js` **188/188 pass** exit 0；`sim-playthrough.js` exit 0（victory=true/deaths=0/kills=9/6 技能/adRevives=0/Boss phase=2/simTime=26.1）；`playthrough.js` 1280 granted 与 844 declined 均 exit 0/verdict=true（bootMs 124/105、fps 60/56、kills=11、deaths=0、0 广告事件）；`ad-flows.js all` **69/69** exit 0；`layout-audit.js` 24/24；`perf-mobile.js` 29/29（avg 60.2–60.5、bootMs 100–120ms）；`store-v11-smoke.js` 27/27；旧 `store-smoke.js` 19/19；`build-taptap-v1.1-package.js --check-archive`（临时副本）exit 0（重建 zip 仅时间戳元数据哈希不同，解压内容与仓库候选包 `diff -qr` 完全一致）。
+
+### BUG-V11-01 回归验证（H5 修复 f0f87fc；QA 回归通过 → Closed）
+
+- **修复确认**：`src/game/player.js` `receiveAttack` 在普通受击分支前增加 `hurtInvuln > 1e-6` 免伤返回（`invulnerable`），`Player.update` 对倒计时做 `<1e-6 → 0` 吸附；优先级为死亡→全局无敌/复活无敌→闪避 i 帧→格挡/弹反/破防→受击无敌→普通受击。
+- **QA 独立 core 探针（12 项专项全过）**：首击 10 伤害 hp 120→110、`hurtInvuln=0.60`、warmth 2.5/counter true、进入 hitstun；0.60s 内紧接第二击 `outcome='invulnerable'`/0 伤害/hp 110/**不刷新或触发余温**/不重置硬直（action 对象与 t 不变）/不击退（x 不变）/hitsTaken 不变/`hurtInvuln` 仍 0.60；0.583s 仍 invulnerable；0.617s 恢复命中，余温 ×0.8 伤害 8、hp 110→102、重新 0.60s 无敌+余温刷新 2.5s；35/60 帧仍无敌、36/60 帧 float-snap 后命中；`enemyStrike` 路径一致；死亡/全局无敌/闪避 i 帧/弹反/格挡（blocked 削血 3、耗精力 15、hp 117）/破防（hit 13+hitstun+设置 hurtInvuln，随后立刻 invulnerable）优先级正确。原 Wave3 失败项转 PASS（`qa-regress-probe-core.log`/`.json` 102/102；`qa-regress-ad-flows.log` 2 条浏览器断言通过）。
+- **状态**：**Closed（H5 已修复 f0f87fc；QA 回归通过）**。
+
+### BUG-V11-02 回归验证（H5 修复 f0f87fc；QA 回归通过 → Closed）
+
+- **修复确认**：`populateBonfire(index, opts)` 增加 `trackOffer`/session+状态去重；`_preparePanel('bonfire')` 递增 session 并首次 track；`blessing_offer_show` 改到展示点仅 eligible 时记录；死亡面板 `onDeath` 重置 key，`updateDeathScreen(trackOffer)` 按 `deathsThisJourney|状态` 去重，隐藏不记，ticker 仍 `trackOffer=false`。
+- **QA 独立 ad-offer 探针（10/10 通过）**：死亡面板正常打开：revive+drop 各 +1（delta 2，eligible=true），静置 1.7s 增量 0；死亡面板冷却中打开：仅记录 1 次 revive eligible=false，静置 0.6s 增量 0，冷却清零后按钮 enabled；祭坛打开+静置 1.7s：`ad_offer_show`/altar_blessing 各 +1、`blessing_offer_show:altar_blessing` +1、eligible +1，继续静置 1.7s 增量 0，按钮 ready/armed；关闭重开每次 +1、静置 1.2s 0；祭坛冷却中打开：记录 1 次 eligible=false（不记 blessing_offer_show），静置 1.2s 0；冷却→可用资格变化：恰好再 +1 offer（eligible=true）+1 blessing_offer_show，静置 1.3s 0；拒绝同意隐藏状态增量为 0；无页面异常。另 QA 浏览器主探针旧区间（祭坛面板静置 1.7s）由 Wave3 的 +3 变为 **+0**（`qa-regress-probe-browser.log` INFO `offersBefore=6, offersAfter=6, delta=0`）；`qa-regress-ad-flows.log` 3 条去重断言通过。
+- **状态**：**Closed（H5 已修复 f0f87fc；QA 回归通过）**。
+
+### 本次新增观察（非阻塞）
+
+- **OBS-V11-08 [P3 统计口径边缘]**：死亡面板在冷却中打开后，仅等待冷却到期（不重新死亡/不重开面板）时按钮会变为 enabled，但 `ad_offer_show` 不补记（QA 探针实录 `deltaReady=0`）；祭坛面板同场景会补记 1 次 eligible=true（`deltaReady=+1`，`ad_offer_eligible:altar_blessing +1`、`blessing_offer_show +1`）。无重复上报、无玩法/发奖/合规影响；仅死亡面板「冷却→可用」资格变化少记 1 次 eligible offer。建议若需完全对称，可在死亡面板 ticker 检测资格由非 ready→ready 时补记一次（沿用现有 deaths|状态 key 去重）。证据：`qa-regress-probe-ad-offer.log`/`.json`（INFO death eligibility transition `deltaReady:0`）。
+- **OBS-V11-09 [P3 测试环境/脚本健壮性，非产品缺陷]**：本 Bot 首次独立跑 `tests/e2e/playthrough.js 844 390 1 declined` 时，约 25s（x=1052、kills=9）页面进入 `mode=paused overlay=pause` 并停住，脚本未处理 `pause` 覆盖层而等到超时（`pageErrors` 无产品异常）；清理进程后单独重跑同一命令 exit 0、verdict=true（bootMs=105、fps=56、kills=11、deaths=0）。归因 headless 页面 `visibilitychange` 触发 UI 自动暂停（`ui.js:810-813`），属测试环境/脚本覆盖缺口；建议后续在 headless 流程处理 pause 覆盖层或明确禁用自动暂停，避免误判产品回归。证据：`qa-regress-pt-mobile.log`（重跑通过）与 QA 运行记录。
+
+### 其余项状态（本轮不变）
+
+- **BUG-V11-03 [P2 测试债]**：旧 v1 `run-e2e.js`/`qa-ad-policy.js` 未迁移，保持 Open（非阻塞；QA extra 探针 8/8 已验证殿堂/设置/存档刷新/清档/旧档迁移功能正常）。
+- **BUG-V11-04 [P3 口径/文档]**：sim kills=9 vs PRD §1.5「11 击杀」保持 Open（PM 澄清；PRD 表构成 3+4+1=8 自身不一致）。
+- **BUG-V11-05 [P3 范围说明]**：可选 P1 余火庇护未做，Accepted（PRD 明示可选不阻塞）。
+- **BUG-V11-06 [P2 文档同步]**：法务/UED 2.5s/15s/3s 旧占位保持 Open；游戏/候选包实际 3.0s/20s/8000ms 且扫描无旧时长文案；提审前法务/UED 终稿同步。
+- **OBS-V11-07 [P3 外部未覆盖]**：真实 TapTap 宿主/真机/广告填充/平台开通/隐私声明/广告位审批/提审/真人体验仍未验证（外部门禁；不纳入本轮通过范围）。

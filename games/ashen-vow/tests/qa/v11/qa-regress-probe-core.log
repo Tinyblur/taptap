@@ -1,0 +1,104 @@
+ok   config.player key values (PRD)
+ok   config.dodge/crit/combo
+ok   config.onKill/execute/emberWarmth/corpseRadius
+ok   config attacks (light1/2/3, heavy)
+ok   config skills 6 order/keys/unlock
+ok   config skills values
+ok   config achievements 10 incl combo_5; passives 3 updated
+ok   config ads frozen values
+ok   config enemies/boss values & NG+
+ok   v1→v2 migration keeps skills/stats/ads, version=2
+ok   v1 save auto-grants flame_whirl+fire_lance+combo_5
+ok   v1 save maxCombo=2 grants only flame_whirl
+ok   first kill+5combo unlock chain; ads counters do not unlock finale/boss
+ok   full game unlock chain → 6 skills/3 passives/10 achievements
+ok   combo damage 0/3/5/10 = 100/108/115/125
+ok   combo window 3.0s (not expired at 2.99, clears after 3.0)
+ok   broken enemy direct damage ×1.35 (100→135)
+ok   non-boss broken hp<=15% next direct hit executes (amount=hp, killed, executed)
+ok   boss hp<=15% broken cannot be executed; ×1.35 direct (10→14)
+ok   warmth: first hit no reduction; after 0.60s hurtInvuln next hit ×0.8; next direct hit +15% consumed; reduction persists >0.60s
+ok   BUG-V11-01: first hit 10 dmg hp 120→110, hurtInvuln=0.60, warmth=2.5s/counter available, hitstun entered
+ok   BUG-V11-01: immediate 2nd attack within 0.60s → invulnerable / 0 dmg / hp unchanged / no warmth refresh / no hitstun reset / no knockback / hitsTaken unchanged
+ok   BUG-V11-01: at 0.583s (<0.60s game time) still invulnerable 0 dmg, hp 110
+ok   BUG-V11-01: >0.60s recovered hit: damage 8 (warmth ×0.8), hp 110→102, new hurtInvuln=0.60, warmth refreshed 2.5s
+ok   BUG-V11-01: 60fps boundary: after 35 frames still invulnerable; after 36 frames (float snap) hurtInvuln=0 and hit lands (×0.8)
+ok   BUG-V11-01 enemyStrike path exact: final hp 102, third hit outcome hit damage 8
+ok   BUG-V11-01 priority: dead state returns dead (not invulnerable) even with hurtInvuln
+ok   BUG-V11-01 priority: global invuln returns invulnerable 0 dmg
+ok   BUG-V11-01 priority: dodge i-frames return dodged 0 dmg even with hurtInvuln
+ok   BUG-V11-01 priority: parry window returns parried 0 dmg even with hurtInvuln
+ok   BUG-V11-01 priority: blocking returns blocked with chip 3 (floor 20×0.15), stamina cost 15, hp 117
+ok   BUG-V11-01 priority: guard-break still applies damage 13 + hitstun + hurtInvuln; immediate follow-up invulnerable 0
+ok   kill heal normal husk: +ceil(120*5%)=6 hp, +8 stamina
+ok   kill heal elite sentinel: +ceil(120*12%)=15 hp, +15 stamina
+ok   kill heal boss: +ceil(120*20%)=24 hp, +25 stamina; boss defeated
+ok   corpse merge: carried 16 + old 18 → new corpse 34 at death x, carried 0, pending kept
+ok   revive normal: 60% hp ceil(72), stamina 110, invuln 2.0s, souls returned 16, old corpse restored 18, runRevives+1
+ok   drop_protect: carried souls returned 16, old corpse 18 kept, runDropProtects=1, runRevives unchanged, at checkpoint full state
+ok   carried 0 death: old corpse stays at 400/25, no new pile
+ok   corpseRadius 46: distance 40 auto-pickup, distance 47 not
+ok   blessing: +15% damage (100→115) and ×0.9 damage taken (10→9); active flag; stats adAltarBlessings=1
+ok   blessing: once per cycle; rest clears blessing and resets used; can re-apply
+ok   blessing: give_up clears active buff but keeps cycle-used (no re-buy before rest)
+ok   blessing: ad revive preserves active blessing
+ok   rekindle death#3: full hp/stamina 3.0s invuln, runRevives=3
+ok   rekindle death#4: full hp/stamina 3.0s invuln, runRevives=4
+ok   rekindle death#5: full hp/stamina 3.0s invuln, runRevives=5
+ok   death#6 denied run_limit (5 revives max)
+ok   boss revives: total cap 3 (2 regular + 1 rekindle/extra), 4th denied boss_limit; Boss HP/phase preserved
+ok   boss natural: death1/2 regular revive (60%/2.0s), death3 rekindle (full/3.0s), death4 denied boss_limit; max 3
+ok   deathsThisJourney/run counters persist in save and reset on beginJourney(new)
+ok   AdPolicy first-launch session 59999ms denied first_launch_gate (message empty)
+ok   AdPolicy session 60000ms allowed
+ok   AdPolicy persisted firstLaunchAt 59999ms old denied
+ok   AdPolicy persisted firstLaunchAt 60000ms old allowed
+ok   AdPolicy cooldown 19999ms old denied with remainingMs≈1
+ok   AdPolicy cooldown 20000ms old allowed
+ok   AdPolicy beginRequest writes lastRequestAt and does not increment counts
+ok   AdPolicy declined → no_consent
+ok   AdPolicy no host → no_host
+ok   AdPolicy runRevives=5 → run_limit
+ok   AdPolicy boss deaths<3 used=2 → boss_limit
+ok   AdPolicy boss used=2 deaths>=3 rek=0 → extra rekindle allowed
+ok   AdPolicy boss used=2 rek=1 → boss_limit (total 3)
+ok   AdPolicy applyReviveSuccess increments run/regular/rekindle correctly
+ok   AdPolicy drop_protect carried 0 → no_souls
+ok   AdPolicy drop_protect 2 used → drop_limit
+ok   AdPolicy drop_protect success increments runDropProtects only, not runRevives
+ok   AdPolicy blessing not at altar → not_at_altar
+ok   AdPolicy blessing used → blessing_limit
+ok   AdPolicy blessing allowed then apply sets checkpointBlessingUsed=1 (no revive counters)
+ok   AdPolicy countdownText rounds up MM:SS
+ok   TapTap isAvailable true with host; create({}) called with empty args
+ok   TapTap isEnded===true → success once; singleton create=1 across 2 requests (load/show=2)
+ok   TapTap isEnded=false → cancel, no success
+ok   TapTap missing arg → cancel, no success
+ok   TapTap isEnded="true" string → cancel, no success
+ok   TapTap onError → fail with normalized code; no reward
+ok   TapTap onError errno 40005 → code "40005"
+ok   TapTap load reject → fail, no success
+ok   TapTap show reject → fail, no success
+ok   TapTap startup timeout (injected 40ms) → fail TIMEOUT once
+ok   TapTap no close callback → fail NO_CLOSE after closeSafetyMs
+ok   TapTap duplicate onClose settles exactly once
+ok   TapTap concurrent request → BUSY without extra load/show, no success
+ok   TapTap pending request completes after BUSY rejection
+ok   TapTap destroy during pending → cancel DESTROYED, no success
+ok   createAdService auto without host → NullAdService (provider none), never Mock
+ok   createAdService auto with host → TapTap
+ok   createAdService mock in store release → Null (Mock disabled)
+ok   Boss parity: config attacks ↔ BossAI default attacks (ids/damage/windup/recovery/cooldown/range/phases)
+ok   Boss parity: config ai ↔ BOSS_AI_DEFAULTS (threshold/speed/cooldown/roar/idle/maxHp)
+ok   Boss P1 lethal hit cannot kill/skip P2 (hp clamped to 1, alive)
+ok   Boss transitions to phase 2 after P1 hp<=50% (roar 1.15s, cannot be skipped)
+ok   Boss can be killed in phase 2 (boss_defeated / progress)
+ok   flame_whirl: cost 24, cd 7, iframe>=0.32, no displacement, 2 hits on both sides (360° AOE)
+ok   fire_lance: line 180 pierces 3 enemies ahead, does not hit behind (-25), applies burn
+ok   fire_lance burn: 6 ticks ×3 = 18 total over 3s, burn cleared
+ok   locked finale refused (no stamina/CD consume); ember_slash cost 18 / cd 5; cooldown blocks recast without resource cost
+ok   FXSystem has v1.1 methods (wheel/beam/rekindle/execute/break/crit/killheal/warmth/quality)
+ok   FX spawn wheel/beam/rekindle counts within limits; quality 1/0.65/0.4 accepted; update(5) clears all
+ok   FX slash presets for attack vs 6 skills spawn without error (9 distinct styles)
+
+PROBE-CORE SUMMARY: {"total":102,"passed":102,"failed":0}

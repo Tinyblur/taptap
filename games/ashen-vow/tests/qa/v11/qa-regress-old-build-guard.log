@@ -1,0 +1,3 @@
+已冻结：scripts/build-store-package.js 仅用于历史归档参考，禁止重建 release/taptap-store/。
+v1.1 候选包请使用：node scripts/build-taptap-v1.1-package.js（输出 release/taptap-v1.1/）。
+EXIT=1 DURATION=0s CMD=node scripts/build-store-package.js

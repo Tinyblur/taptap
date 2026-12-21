@@ -1,0 +1,53 @@
+== QA regression scan / package evidence 2026-12-21T09:33:18Z ==
+-- environment --
+v25.9.0
+Python 3.12.4
+Google Chrome 159.0.8154.112 
+-- repo HEAD --
+f0f87fc22647261ef6cd5b0a80127d429550b432 研发: 修复 BUG-V11-01 受击无敌与 BUG-V11-02 广告展示重复上报，重建 v1.1 候选包
+-- source parity temp copy /tmp/qa-v11-regress vs repo --
+(no diff lines above = identical)
+-- candidate package (new) --
+        0  12-21-2026 17:17   ashen-vow/src/audio/
+     9874  12-21-2026 17:17   ashen-vow/src/audio/audio.js
+---------                     -------
+   703930                     29 files
+      29
+      21
+958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a  release/taptap-v1.1/ashen-vow-h5-v1.1.zip
+95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962  release/taptap-store/ashen-vow-h5-store.zip
+No errors detected in compressed data of release/taptap-v1.1/ashen-vow-h5-v1.1.zip.
+{"zip":{"file":"release/taptap-v1.1/ashen-vow-h5-v1.1.zip","bytes":185473,"sha256":"958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a"},"fileCount":21,"excluded":["src/core/mock-ad.js"],"oldArchive":{"path":"release/taptap-store/ashen-vow-h5-store.zip","sha256":"95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962","unchanged":true},"entry":"ashen-vow/index.html"}
+-- old archive git diff (expected empty) --
+-- old build guard (expected exit 1) --
+已冻结：scripts/build-store-package.js 仅用于历史归档参考，禁止重建 release/taptap-store/。
+v1.1 候选包请使用：node scripts/build-taptap-v1.1-package.js（输出 release/taptap-v1.1/）。
+guard_exit=1
+-- dev index/src forbidden ad copy (exclude mock-ad.js; expected NO_MATCH) --
+NO_MATCH
+-- candidate stage forbidden scan (only legal history sentence allowed) --
+release/taptap-v1.1/ashen-vow/index.html:358:            <p>本政策版本为 v1.0。如发生重大变更（新增广告服务、第三方 SDK、信息类型或用途变化），我们将通过游戏内弹窗/公告、商店页更新说明等方式提前告知，并在必要时重新征得你的同意；你不同意变更的，可撤回同意并停止使用相关服务，核心玩法不受影响。历史版本 v1（无广告版）在含广告版本生效后由本版本替代。</p>
+-- candidate timing scan (expected NO_MATCH) --
+NO_MATCH
+-- candidate main.js debug handle check --
+NO_MATCH
+-- temp build check summary (/tmp/qa-v11-build) --
+{
+  "stage": "release/taptap-v1.1/ashen-vow",
+  "fileCount": 21,
+  "excluded": [
+    "src/core/mock-ad.js"
+  ],
+  "zip": {
+    "file": "release/taptap-v1.1/ashen-vow-h5-v1.1.zip",
+    "bytes": 185473,
+    "sha256": "7f0a8491aafa2d61a8b6e06de13c5427ac5ab97e7d4ca12ae2650925dce5df86"
+  },
+  "oldArchive": {
+    "path": "release/taptap-store/ashen-vow-h5-store.zip",
+    "sha256": "95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962",
+    "unchanged": true
+  }
+}
+-- rebuilt zip unzip content diff vs committed zip (expected identical) --
+ZIP_CONTENT_IDENTICAL
