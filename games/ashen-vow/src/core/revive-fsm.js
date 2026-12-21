@@ -24,7 +24,8 @@
     OFFER_REVIVE: 'OFFER_REVIVE',
     AD_PLAYING: 'AD_PLAYING',
     REVIVE: 'REVIVE',
-    CHECKPOINT: 'CHECKPOINT'
+    CHECKPOINT: 'CHECKPOINT',
+    AD_BLESSING: 'AD_BLESSING'
   };
 
   function hasOwn(obj, key) {
@@ -167,6 +168,53 @@
     this._commit(REVIVE_STATES.ALIVE, 'respawnComplete');
     return this.state;
   };
+
+
+  // 8. 祭坛祝祷：仅 ALIVE → AD_BLESSING，成功/失败/取消都回到 ALIVE。
+  ReviveFSM.prototype.beginBlessing = function () {
+    if (this.state !== REVIVE_STATES.ALIVE) {
+      this._illegal('beginBlessing', REVIVE_STATES.AD_BLESSING);
+    }
+    this.context.ad = { placement: 'altar_blessing' };
+    this.context.error = null;
+    this.context.result = null;
+    this._commit(REVIVE_STATES.AD_BLESSING, 'beginBlessing');
+    return this.state;
+  };
+  ReviveFSM.prototype.blessingSuccess = function (result) {
+    if (this.state !== REVIVE_STATES.AD_BLESSING) {
+      this._illegal('blessingSuccess', REVIVE_STATES.ALIVE);
+    }
+    var out = { outcome: 'blessing', placement: 'altar_blessing', reason: 'ad' };
+    if (result && typeof result === 'object') {
+      for (var key in result) {
+        if (hasOwn(result, key)) out[key] = result[key];
+      }
+    }
+    this.context.result = out;
+    this.context.ad = null;
+    this._commit(REVIVE_STATES.ALIVE, 'blessingSuccess');
+    return this.state;
+  };
+  function makeBlessingErrorHandler(kind, event) {
+    return function (result) {
+      if (this.state !== REVIVE_STATES.AD_BLESSING) {
+        this._illegal(event, REVIVE_STATES.ALIVE);
+      }
+      var error = { kind: kind };
+      if (result && typeof result === 'object') {
+        for (var key in result) {
+          if (hasOwn(result, key)) error[key] = result[key];
+        }
+      }
+      this.context.error = error;
+      this.context.ad = null;
+      this._commit(REVIVE_STATES.ALIVE, event);
+      return this.state;
+    };
+  }
+  ReviveFSM.prototype.blessingFail = makeBlessingErrorHandler('fail', 'blessingFail');
+  ReviveFSM.prototype.blessingCancel = makeBlessingErrorHandler('cancel', 'blessingCancel');
 
   // 7. 重置：任意状态 → ALIVE，清空 context（history 记录 event='reset'）。
   ReviveFSM.prototype.reset = function () {

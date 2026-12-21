@@ -22,6 +22,10 @@
     this.adPolicy = opts.adPolicy || (AV.AdPolicy ? new AV.AdPolicy({
       cooldownMs: AV.CONFIG.ads.cooldownMs, limits: AV.CONFIG.ads.limits, now: this.clock
     }) : null);
+    this.sessionStartedAt = opts.sessionStartedAt !== undefined ? opts.sessionStartedAt : null;
+    this.consentValue = opts.consentValue !== undefined ? opts.consentValue : undefined;
+    this.hostAvailable = opts.hostAvailable !== undefined ? opts.hostAvailable : undefined;
+    this.blessing = { active: false, cycleId: 0 };
 
     this.save = null;
     this.progress = null;
@@ -68,15 +72,10 @@
   }
 
   Game.prototype._fallbackSave = function () {
-    var base = { lastRequestAt: 0, runRevives: 0, checkpointCycleRevives: 0, bossReviveUsed: 0 };
     var now = this.clock();
-    if (AV.defaultSave) {
-      var s = AV.defaultSave(now);
-      s.ads = base;
-      return s;
-    }
+    if (AV.defaultSave) return AV.defaultSave(now);
     return {
-      version: 1, createdAt: now, updatedAt: now, consent: null,
+      version: 2, createdAt: now, updatedAt: now, consent: null,
       progress: {
         started: false, tutorialSeen: false, checkpointIndex: 0, checkpointCycleId: 1,
         bossDefeated: false, ngPlus: 0, eliteDefeated: false, souls: 0, quenchLevel: 0,
@@ -84,12 +83,18 @@
         lore: [], corpse: null,
         stats: {
           kills: 0, deaths: 0, rests: 0, parries: 0, perfectDodges: 0, maxCombo: 0, adRevives: 0,
-          adDropProtects: 0, playTimeSec: 0, bossAttempts: 0, bossDefeats: 0, quenchCount: 0,
+          adDropProtects: 0, adAltarBlessings: 0, rekindles: 0, executions: 0, burnKills: 0,
+          playTimeSec: 0, bossAttempts: 0, bossDefeats: 0, quenchCount: 0,
           totalSoulsEarned: 0, flasksUsed: 0, hitsTaken: 0
         }
       },
-      ads: base,
-      settings: { sound: true, haptics: true, adSimMode: 'complete' },
+      ads: {
+        firstLaunchAt: 0, lastRequestAt: 0, runRevives: 0, bossReviveUsed: 0, bossRekindleUsed: 0,
+        runDropProtects: 0, checkpointBlessingUsed: 0, deathsThisJourney: 0, bossFightId: 0,
+        checkpointCycleRevives: 0, bossReviveUsedLegacy: 0
+      },
+      blessing: { active: false, cycleId: 0 },
+      settings: { sound: true, haptics: true, adSimMode: 'complete', asylum: false },
       meta: { sessions: 0, lastSessionAt: 0 }
     };
   };
@@ -98,8 +103,63 @@
     this.save = save;
     this.progress = save.progress;
     this.ads = save.ads;
+    this.blessing = save.blessing || (save.blessing = { active: false, cycleId: 0 });
     this.settings = save.settings || this.settings;
     if (this.player) this._syncPlayerMods(false);
+  };
+
+  /* ---------- 爽感机制/祝福辅助 ---------- */
+  Game.prototype.isBlessingActive = function () {
+    return !!(this.blessing && this.blessing.active && this.blessing.cycleId === this.progress.checkpointCycleId);
+  };
+  Game.prototype.getBlessingBonus = function () {
+    if (!this.isBlessingActive()) return 0;
+    var b = AV.CONFIG.ads.altarBlessing || {};
+    return b.damageMul !== undefined ? b.damageMul : 0.15;
+  };
+  Game.prototype.getBlessingDamageTakenMul = function () {
+    if (!this.isBlessingActive()) return 1;
+    var b = AV.CONFIG.ads.altarBlessing || {};
+    return b.damageTakenMul !== undefined ? b.damageTakenMul : 0.9;
+  };
+  Game.prototype.getComboDamageMul = function () {
+    var c = this.combo;
+    var ms = (AV.CONFIG.player.combo && AV.CONFIG.player.combo.milestones) || [];
+    var mul = 0;
+    for (var i = 0; i < ms.length; i++) {
+      if (ms[i] && c.count >= ms[i].count) {
+        var m = ms[i].damageMul !== undefined ? ms[i].damageMul : 0;
+        if (m > mul) mul = m;
+      }
+    }
+    return mul;
+  };
+  Game.prototype.clearEnemyHazards = function () {
+    this.projectiles = [];
+    this.delayedAoes = [];
+  };
+  Game.prototype.applyBurn = function (en, burn) {
+    if (!en || en.dead || !burn) return;
+    if (typeof en.applyBurn === 'function') en.applyBurn(this, burn, this.player);
+  };
+  Game.prototype.applyBlessingReward = function () {
+    if (!this.progress || !this.ads) return false;
+    var perCycle = (AV.CONFIG.ads.limits && AV.CONFIG.ads.limits.perCycleBlessing !== undefined) ? AV.CONFIG.ads.limits.perCycleBlessing : 1;
+    if ((this.ads.checkpointBlessingUsed || 0) >= perCycle) return false;
+    if (this.adPolicy) this.adPolicy.applyBlessingSuccess(this.ads);
+    this.blessing = { active: true, cycleId: this.progress.checkpointCycleId };
+    this.save.blessing = this.blessing;
+    this.progress.stats.adAltarBlessings = (this.progress.stats.adAltarBlessings || 0) + 1;
+    this.sfx('blessing');
+    if (this.fx) {
+      this.fx.spawnPillar(this.player.x, this.world.groundY, { height: 120, width: 26, life: 0.55, colors: ['#fff3c4', '#ffd166', '#ff8a3d'] });
+      this.fx.spawnShockwave(this.player.x, this.world.groundY - 2, { radius: 70, life: 0.45, color: '#ffd166', width: 3, flattened: 0.32 });
+      this.fx.spawnEmbers(this.player.x, this.world.groundY - 24, 16, { colors: ['#fff3c4', '#ffd166', '#ff8a3d'], spread: 26, rise: 46, life: 0.8, size: 2 });
+    }
+    this.track('altar_blessing_success', { cycleId: this.progress.checkpointCycleId });
+    this.emit('blessing_granted', { damageMul: this.getBlessingBonus(), damageTakenMul: this.getBlessingDamageTakenMul() });
+    this.saveProgress('blessing');
+    return true;
   };
 
   /* ---------- 事件 ---------- */
@@ -265,17 +325,22 @@
     mode = mode || 'continue';
     this.progress.started = true;
     if (mode === 'new') {
-      // 新旅程：只重置复活计数，保留真实时间冷却（防止通过重开绕过 180 秒）
-      var keepLast = this.ads.lastRequestAt || 0;
-      this.ads.lastRequestAt = keepLast;
+      // 新旅程：重置本次旅程广告计数与倒下次数；保留真实时间冷却与首启时间（防刷新绕过）
       this.ads.runRevives = 0;
-      this.ads.checkpointCycleRevives = 0;
       this.ads.bossReviveUsed = 0;
+      this.ads.bossRekindleUsed = 0;
+      this.ads.runDropProtects = 0;
+      this.ads.checkpointBlessingUsed = 0;
+      this.ads.deathsThisJourney = 0;
+      this.blessing = { active: false, cycleId: this.progress.checkpointCycleId };
+      this.save.blessing = this.blessing;
     }
     this.ads.bossReviveUsed = 0;
+    this.ads.bossRekindleUsed = 0;
     this.pendingVictory = false;
     this._placeAtCheckpoint(this.progress.checkpointIndex, { invuln: 0.8 });
     this.track('game_start', { mode: mode, ngPlus: this.progress.ngPlus || 0 });
+    this._checkProgress();
     this.saveProgress('begin');
     return this;
   };
@@ -289,12 +354,18 @@
     this.progress.souls = 0;
     this.progress.corpse = null;
     this.ads.runRevives = 0;
-    this.ads.checkpointCycleRevives = 0;
     this.ads.bossReviveUsed = 0;
+    this.ads.bossRekindleUsed = 0;
+    this.ads.runDropProtects = 0;
+    this.ads.checkpointBlessingUsed = 0;
+    this.ads.deathsThisJourney = 0;
+    this.blessing = { active: false, cycleId: this.progress.checkpointCycleId };
+    this.save.blessing = this.blessing;
     this.pendingVictory = false;
     this._placeAtCheckpoint(0, { invuln: 0.8 });
     this.track('game_start', { mode: 'ngplus', ngPlus: this.progress.ngPlus });
     this.emit('ngplus_start', { ngPlus: this.progress.ngPlus });
+    this._checkProgress();
     this.saveProgress('ngplus');
     return this;
   };
@@ -392,8 +463,11 @@
     var cp = cps[index];
     this.progress.checkpointIndex = index;
     this.progress.checkpointCycleId = (this.progress.checkpointCycleId || 1) + 1;
-    this.ads.checkpointCycleRevives = 0;
     this.ads.bossReviveUsed = 0;
+    this.ads.bossRekindleUsed = 0;
+    this.ads.checkpointBlessingUsed = 0;
+    this.blessing = { active: false, cycleId: this.progress.checkpointCycleId };
+    this.save.blessing = this.blessing;
     this.progress.stats.rests = (this.progress.stats.rests || 0) + 1;
     this.pendingVictory = false;
     this._syncPlayerMods(false);
@@ -449,12 +523,19 @@
     params = params || {};
     var player = this.player;
     var hits = [];
-    if (this.state !== 'playing' || player.isDead()) return { hits: hits };
+    if (this.state !== 'playing' || player.isDead()) return { hits: hits, executed: false };
+    var cfg = AV.CONFIG.player;
+    var exe = cfg.execute || {};
     var base = params.baseDamage || 0;
-    var bonus = params.bonusMul || 0;
-    var critChance = params.critChance !== undefined ? params.critChance : AV.CONFIG.player.crit.chance;
-    var critMul = params.critMul || AV.CONFIG.player.crit.multiplier;
+    var critChance = params.critChance !== undefined ? params.critChance : cfg.crit.chance;
+    var critMul = params.critMul || cfg.crit.multiplier;
     var list = this.enemies.list;
+    var warmthBonus = player.warmthCounterAvailable ? ((cfg.emberWarmth && cfg.emberWarmth.counterDamageMul) || 0.15) : 0;
+    var blessingBonus = this.getBlessingBonus();
+    var comboBonus = this.getComboDamageMul();
+    var tempBonus = (params.bonusMul || 0) + warmthBonus + blessingBonus;
+    var consumedWarmth = false;
+    var executedAny = false;
     for (var i = 0; i < list.length; i++) {
       var en = list[i];
       if (en.dead) continue;
@@ -464,41 +545,86 @@
       if (params.shape === 'aoe') {
         var cx = params.centerX !== undefined ? params.centerX : player.x;
         inRange = Math.abs(en.x - cx) <= (params.radius || 60) + half;
+      } else if (params.shape === 'line') {
+        var reachLine = params.reach || params.range || 180;
+        var x1 = player.x;
+        var x2 = player.x + player.facing * reachLine;
+        var left = Math.min(x1, x2);
+        var right = Math.max(x1, x2);
+        inRange = (en.x + half >= left) && (en.x - half <= right);
       } else {
         if (player.facing >= 0) inRange = (en.x + half >= player.x - 4) && (en.x - half <= player.x + (params.reach || 44));
         else inRange = (en.x - half <= player.x + 4) && (en.x + half >= player.x - (params.reach || 44));
       }
       if (!inRange) continue;
-      var crit = this._critRoll() < critChance;
-      var amount = Math.max(1, Math.round(base * player.attackMul * (1 + bonus) * (crit ? critMul : 1)));
-      var res = en.takeHit(this, amount, {
-        poise: params.poise || 0, knockback: params.knockback || 0, hitstun: params.hitstun || 0.24,
+      var broken = !!(en.broken || en.state === 'poisebreak');
+      var canExecute = exe.executeNonBossOnly !== false ? (!en.isBoss) : true;
+      var willExecute = !!(exe.executeHpPct && broken && canExecute && en.hp / en.maxHp <= exe.executeHpPct);
+      var breakMul = 1;
+      if (broken) {
+        if (willExecute) breakMul = 1;
+        else breakMul = exe.breakDamageMul !== undefined ? exe.breakDamageMul : 1.35;
+      }
+      var crit = false;
+      var amount;
+      var hitstopMs = params.hitstop || 45;
+      var shakeAmt = params.shake || 0.2;
+      if (willExecute) {
+        amount = en.hp;
+        executedAny = true;
+        hitstopMs = exe.executeHitstopMs !== undefined ? exe.executeHitstopMs : 140;
+        shakeAmt = exe.executeShake !== undefined ? exe.executeShake : 0.9;
+        if (exe.executeSlowmo) this.triggerSlowmo(exe.executeSlowmo, 0.35);
+      } else {
+        crit = this._critRoll() < critChance;
+        amount = Math.max(1, Math.round(base * player.attackMul * (1 + tempBonus) * (1 + comboBonus) * breakMul * (crit ? critMul : 1)));
+      }
+      var takeOpts = {
+        poise: (params.poise || 0) + (broken && exe.extraPoise ? exe.extraPoise : 0),
+        knockback: params.knockback || 0,
+        hitstun: params.hitstun || 0.24,
         fromX: params.shape === 'aoe' ? (params.centerX !== undefined ? params.centerX : player.x) : player.x
-      });
+      };
+      var res = en.takeHit(this, amount, takeOpts);
       if (res.alreadyDead) continue;
-      hits.push({ uid: en.uid, type: en.type, amount: amount, crit: crit, killed: !!res.killed, brokePoise: !!res.brokePoise });
+      if (res.brokePoise) {
+        if (this.fx) this.fx.spawnText(en.x, en.getCenterY() - 42, '破防', { color: '#fff3c4', scale: 1, life: 0.8, vy: -26 });
+        this.emit('poise_break', { enemy: en, reason: 'hit' });
+      }
+      if (params.burn && !res.killed && typeof en.applyBurn === 'function') en.applyBurn(this, params.burn, player);
+      hits.push({
+        uid: en.uid, type: en.type, amount: amount, crit: crit, killed: !!res.killed,
+        brokePoise: !!res.brokePoise, executed: willExecute, broken: broken, comboBonus: comboBonus
+      });
+      if (consumedWarmth === false) { consumedWarmth = true; }
       var cy = en.getCenterY();
-      var heavy = (params.hitstop || 0) >= 70 || !!params.isSkill;
+      var heavy = (params.hitstop || 0) >= 70 || !!params.isSkill || willExecute;
       if (this.fx) {
+        if (willExecute && this.fx.spawnExecute) this.fx.spawnExecute(en.x, cy, player.facing);
+        else if (crit && this.fx.spawnCritBurst) this.fx.spawnCritBurst(en.x, cy, player.facing);
         this.fx.spawnHitSpark(en.x, cy, player.facing, { heavy: heavy, crit: crit });
-        this.fx.spawnDamageText(en.x, cy - 14, String(amount) + (crit ? '!' : ''), { crit: crit, life: crit ? 0.9 : 0.68 });
-        if (crit) this.fx.spawnText(en.x, cy - 34, 'CRIT', { color: '#ffd166', scale: 1, life: 0.55 });
+        this.fx.spawnDamageText(en.x, cy - 14, String(amount) + (willExecute ? '' : (crit ? '!' : '')), { crit: crit || willExecute, color: willExecute ? '#fff3c4' : undefined, life: willExecute ? 0.95 : (crit ? 0.9 : 0.68) });
+        if (willExecute) this.fx.spawnText(en.x, cy - 34, '处决', { color: '#ffd166', scale: 1.2, life: 0.9 });
+        else if (crit) this.fx.spawnText(en.x, cy - 34, 'CRIT', { color: '#ffd166', scale: 1, life: 0.55 });
         if (en.isBoss || en.isElite) this.fx.spawnEmbers(en.x, cy, crit ? 10 : 5, { colors: ['#ffd166', '#ff8a3d', '#fff3c4'], spread: 20, rise: 24, life: 0.45, size: 1 });
       }
-      this.sfx(crit ? 'crit' : (heavy ? 'hitHeavy' : 'hit'));
-      this.hitstop((params.hitstop || 45) + (crit ? 28 : 0));
-      this.shake((params.shake || 0.22) + (crit ? 0.1 : 0));
+      this.sfx(willExecute ? 'exec' : (crit ? 'crit' : (heavy ? 'hitHeavy' : 'hit')));
+      this.hitstop(hitstopMs + (crit && !willExecute ? 28 : 0));
+      this.shake(shakeAmt + (crit && !willExecute ? 0.1 : 0));
       this.zoomPulse(heavy ? 0.028 : 0.012);
-      if (res.brokePoise) {
-        if (this.fx) this.fx.spawnText(en.x, cy - 40, 'BREAK', { color: '#fff3c4', scale: 1, life: 0.7 });
-      }
+      if (willExecute) this.flashScreen('#ffb347', 0.35, 0.18);
       this._addCombo();
       if (res.killed) this.handleEnemyKilled(en);
+    }
+    if (hits.length > 0 && player.counterTimer > 0) player.counterTimer = 0;
+    if (consumedWarmth && player.warmthCounterAvailable) {
+      player.warmthCounterAvailable = false;
+      if (this.fx) this.fx.spawnText(player.x, player.y - 58, '余温反击', { color: '#ffd166', scale: 1, life: 0.6, vy: -24 });
     }
     if (hits.length > 0) {
       this._checkProgress();
     }
-    return { hits: hits };
+    return { hits: hits, executed: executedAny, comboBonus: comboBonus };
   };
 
   Game.prototype._addCombo = function () {
@@ -507,10 +633,10 @@
     c.timer = c.window;
     c.pulse = 0.16;
     if (c.count > (this.progress.stats.maxCombo || 0)) this.progress.stats.maxCombo = c.count;
-    var ms = AV.CONFIG.player.combo.milestones;
+    var ms = AV.CONFIG.player.combo.milestones || [];
     for (var i = 0; i < ms.length; i++) {
       if (c.count === ms[i].count) {
-        this.emit('combo_milestone', { count: c.count, text: ms[i].text });
+        this.emit('combo_milestone', { count: c.count, text: ms[i].text, damageMul: ms[i].damageMul || 0 });
         this.sfx(c.count >= 10 ? 'unlock' : 'pickup');
       }
     }
@@ -539,6 +665,25 @@
       this.fx.spawnShockwave(en.x, this.world.groundY - 2, { radius: en.isElite ? 62 : 30, life: 0.3, color: '#ffd166', width: 2, flattened: 0.3 });
     }
     this.sfx('soul');
+    // 击杀余烬回复（Ember Siphon）：按敌人类型回复 ceil(maxHp*hpPct) 生命与精力
+    if (this.player && !this.player.isDead() && this.state === 'playing') {
+      var onk = (AV.CONFIG.player && AV.CONFIG.player.onKill) || null;
+      if (onk) {
+        var tier = en.isBoss ? onk.boss : (en.isElite ? onk.elite : onk.normal);
+        if (tier) {
+          var healAmt = Math.max(1, Math.ceil(this.player.maxHp * (tier.hpPct || 0)));
+          var healed = this.player.heal(healAmt);
+          this.player.stamina = Math.min(this.player.maxStamina, this.player.stamina + (tier.stamina || 0));
+          if (this.fx) {
+            if (this.fx.spawnKillHeal) this.fx.spawnKillHeal(en.x, cy, this.player.x, this.player.y - 24, { heal: healed, count: en.isElite || en.isBoss ? 8 : 5 });
+            else this.fx.spawnSouls(en.x, cy, 5, { targetX: this.player.x, targetY: this.player.y - 24, colors: ['#8ef0a4', '#ffd166', '#fff3c4'], spread: 18, rise: 24, life: 0.55 });
+            this.fx.spawnText(this.player.x, this.player.y - 54, '+' + healed, { color: '#8ef0a4', scale: 1, life: 0.7, vy: -26 });
+          }
+          this.track('kill_heal', { type: en.type, hp: healed, stamina: tier.stamina || 0 });
+          this.emit('kill_heal', { hp: healed, stamina: tier.stamina || 0 });
+        }
+      }
+    }
     this.emit('enemy_killed', { enemy: en, souls: val });
     this.track('enemy_kill', { type: en.type, souls: val, boss: !!en.isBoss, elite: !!en.isElite });
 
@@ -691,7 +836,8 @@
     this.sfx('crit');
     if (this.fx) {
       this.fx.spawnShockwave(enemy.x, enemy.getCenterY(), { radius: 44, life: 0.28, color: '#fff3c4', width: 3, flattened: 0.8 });
-      this.fx.spawnText(enemy.x, enemy.getCenterY() - 42, 'BREAK', { color: '#fff3c4', scale: 1, life: 0.72, vy: -26 });
+      this.fx.spawnText(enemy.x, enemy.getCenterY() - 42, '破防', { color: '#fff3c4', scale: 1, life: 0.8, vy: -26 });
+      if (this.fx.spawnBreakBurst) this.fx.spawnBreakBurst(enemy.x, enemy.getCenterY());
     }
     this.emit('poise_break', { enemy: enemy, reason: reason });
   };
@@ -902,24 +1048,33 @@
     if (this.state === 'dead') return;
     if (this.player.state !== 'dead') { this.player.state = 'dead'; this.player.action = null; this.player.hp = 0; }
     this.state = 'dead';
-    this.bossParryCount = this.bossParryCount; // 保留到本次死亡结算（同一场 Boss 挑战可继续累计）
     var stats = this.progress.stats;
     stats.deaths = (stats.deaths || 0) + 1;
+    this.ads.deathsThisJourney = (this.ads.deathsThisJourney || 0) + 1;
+    var deathsJourney = this.ads.deathsThisJourney;
+    var rekindleCfg = AV.CONFIG.ads.rekindle || { afterDeaths: 3 };
+    var rekindle = deathsJourney >= (rekindleCfg.afterDeaths || 3);
     this.combo.count = 0;
     this.combo.timer = 0;
     var deathX = clamp(this.player.x, 28, this.world.width - 28);
     var carried = this.progress.souls || 0;
     var oldCorpse = this.progress.corpse ? { x: this.progress.corpse.x, souls: this.progress.corpse.souls, zone: this.progress.corpse.zone } : null;
-    var newCorpse = carried > 0 ? { x: deathX, souls: carried, zone: this.currentZone ? this.currentZone.name : '' } : null;
-    // 先落盘死亡掉落，刷新页面也无法绕过（回祭坛/读档后余火堆仍在死亡处）
+    // 余火堆合并：携带 >0 时新堆 = 携带 + 旧堆；携带 0 时旧堆原地保留
+    var newCorpse;
+    if (carried > 0) {
+      var mergedSouls = carried + (oldCorpse ? oldCorpse.souls : 0);
+      newCorpse = { x: deathX, souls: mergedSouls, zone: this.currentZone ? this.currentZone.name : '' };
+    } else {
+      newCorpse = oldCorpse ? { x: oldCorpse.x, souls: oldCorpse.souls, zone: oldCorpse.zone } : null;
+    }
     this.progress.corpse = newCorpse;
     this.progress.souls = 0;
     this.pendingDeath = {
       x: deathX, carriedSouls: carried, oldCorpse: oldCorpse, newCorpse: newCorpse,
-      bossActive: this.bossActive, zone: this.currentZone ? this.currentZone.name : ''
+      bossActive: this.bossActive, zone: this.currentZone ? this.currentZone.name : '',
+      rekindle: rekindle, deathCount: deathsJourney
     };
-    this.projectiles = [];
-    this.delayedAoes = [];
+    this.clearEnemyHazards();
     this.hitstopMs = 0;
     this.slowmo = { t: 0.8, dur: 0.8, scale: 0.25 };
     this.shake(0.8);
@@ -929,7 +1084,11 @@
       this.fx.spawnEmbers(deathX, this.world.groundY - 24, 26, { colors: ['#ff7b3a', '#e5484d', '#ffd166'], spread: 34, rise: 60, life: 1.2, size: 2 });
       this.fx.spawnShockwave(deathX, this.world.groundY - 2, { radius: 56, life: 0.6, color: '#b3152b', width: 4, flattened: 0.32 });
     }
-    this.track('player_death', { bossActive: this.pendingDeath.bossActive, carriedSouls: carried, checkpointIndex: this.progress.checkpointIndex, runRevives: this.ads.runRevives || 0 });
+    this.track('player_death', {
+      bossActive: this.pendingDeath.bossActive, carriedSouls: carried,
+      checkpointIndex: this.progress.checkpointIndex, runRevives: this.ads.runRevives || 0,
+      deathsThisJourney: deathsJourney, rekindle: rekindle
+    });
     this.emit('death', { pendingDeath: this.pendingDeath });
     this.saveProgress('death');
   };
@@ -938,27 +1097,44 @@
     // 占位：保持结构清晰，无实际操作
   };
 
+  Game.prototype._adContext = function (extra) {
+    var pd = this.pendingDeath;
+    var ctx = {
+      bossActive: extra && extra.bossActive !== undefined ? extra.bossActive : (pd ? !!pd.bossActive : this.bossActive),
+      carriedSouls: extra && extra.carriedSouls !== undefined ? extra.carriedSouls : (pd ? pd.carriedSouls : 0),
+      deathsThisJourney: this.ads.deathsThisJourney || 0,
+      checkpointCycleId: this.progress.checkpointCycleId,
+      atAltarPanel: extra && extra.atAltarPanel !== undefined ? extra.atAltarPanel : false
+    };
+    if (this.sessionStartedAt !== null) ctx.sessionStartedAt = this.sessionStartedAt;
+    if (this.consentValue !== undefined) ctx.consent = this.consentValue;
+    if (this.hostAvailable !== undefined) ctx.hostAvailable = this.hostAvailable;
+    return ctx;
+  };
   Game.prototype.getReviveEligibility = function () {
     if (!this.adPolicy || !this.pendingDeath) return { ok: false, reason: 'no_death', remainingMs: 0, message: '当前无法复活' };
-    return this.adPolicy.canRequest('revive', this.ads, {
-      bossActive: !!this.pendingDeath.bossActive,
-      carriedSouls: this.pendingDeath.carriedSouls
-    });
+    return this.adPolicy.canRequest('revive', this.ads, this._adContext());
   };
   Game.prototype.getDropProtectEligibility = function () {
     if (!this.adPolicy || !this.pendingDeath) return { ok: false, reason: 'no_death', remainingMs: 0, message: '当前无法守护余火' };
-    return this.adPolicy.canRequest('drop_protect', this.ads, {
-      bossActive: !!this.pendingDeath.bossActive,
-      carriedSouls: this.pendingDeath.carriedSouls
-    });
+    return this.adPolicy.canRequest('drop_protect', this.ads, this._adContext());
   };
-  Game.prototype._adContext = function () {
-    var pd = this.pendingDeath;
-    return { bossActive: pd ? !!pd.bossActive : this.bossActive, carriedSouls: pd ? pd.carriedSouls : 0 };
+  Game.prototype.getBlessingEligibility = function () {
+    if (!this.adPolicy) return { ok: false, reason: 'unavailable', remainingMs: 0, message: AV.CONFIG.ads.labels.unavailable };
+    return this.adPolicy.canRequest('altar_blessing', this.ads, this._adContext({ atAltarPanel: true }));
   };
-  /* 请求广告前调用：校验并立即记录请求时间戳（失败/取消也计入 180s 冷却，但不扣复活/守护次数） */
+  /* 请求广告前调用：校验并立即记录请求时间戳（失败/取消也计入 20s 冷却，但不扣次数/资源） */
   Game.prototype.beginAdRequest = function (placement) {
-    if (!this.adPolicy || !this.pendingDeath) return { ok: false, reason: 'no_death', remainingMs: 0, message: '当前无法请求广告' };
+    if (!this.adPolicy) return { ok: false, reason: 'unavailable', remainingMs: 0, message: AV.CONFIG.ads.labels.unavailable };
+    if (placement === 'altar_blessing') {
+      var resA = this.adPolicy.beginRequest(placement, this.ads, this._adContext({ atAltarPanel: true }));
+      if (resA.ok) {
+        this.saveProgress('ad_request');
+        this.emit('ads_changed', { placement: placement, phase: 'requested' });
+      }
+      return resA;
+    }
+    if (!this.pendingDeath) return { ok: false, reason: 'no_death', remainingMs: 0, message: '当前无法请求广告' };
     var res = this.adPolicy.beginRequest(placement, this.ads, this._adContext());
     if (res.ok) {
       this.saveProgress('ad_request');
@@ -967,49 +1143,53 @@
     return res;
   };
 
-  /* 激励视频完成 → 原地复活：50% 生命 + 满精力 + 1.5s 无敌；Boss 保留血量；普通战已击败小怪不清空，附近存活敌人重置警戒 */
+  /* 激励视频完成 → 原地复活 / 余火重燃；Boss 保留血量阶段并停手 1.5s/2.0s；余火堆回滚；不补药瓶 */
   Game.prototype.reviveFromDeath = function () {
     var pd = this.pendingDeath;
     if (!pd || this.state !== 'dead') return false;
     var p = this.player;
-    // 恢复死亡时掉落的余火与旧余火堆；本次复活视为“没有真正掉落”
+    var revCfg = AV.CONFIG.ads.revive;
+    var rekCfg = AV.CONFIG.ads.rekindle;
+    var rekindle = !!pd.rekindle;
     this.progress.souls = (this.progress.souls || 0) + pd.carriedSouls;
     this.progress.corpse = pd.oldCorpse;
+    if (rekindle) this.progress.stats.rekindles = (this.progress.stats.rekindles || 0) + 1;
     this.progress.stats.adRevives = (this.progress.stats.adRevives || 0) + 1;
-    if (this.adPolicy) this.adPolicy.applyReviveSuccess(this.ads, { bossActive: !!pd.bossActive });
+    if (this.adPolicy) this.adPolicy.applyReviveSuccess(this.ads, { bossActive: !!pd.bossActive, rekindle: rekindle });
     this.pendingDeath = null;
     this._syncPlayerMods(false);
-    p.reviveAt(pd.x, AV.CONFIG.ads.revive.invulnMs / 1000);
+    var invulnMs = rekindle ? rekCfg.invulnMs : revCfg.invulnMs;
+    p.reviveAt(pd.x, invulnMs / 1000, { hpRatio: rekindle ? rekCfg.hpRatio : revCfg.hpRatio, full: rekindle });
     p.x = clamp(p.x, this.getPlayerBounds().left, this.getPlayerBounds().right);
     this.state = 'playing';
     this.hitstopMs = 0;
-    this.slowmo = { t: 0.55, dur: 0.55, scale: 0.4 };
+    this.slowmo = rekindle ? { t: 0.7, dur: 0.7, scale: 0.35 } : { t: 0.55, dur: 0.55, scale: 0.4 };
     this.trauma = 0;
     this.zoom = 1;
     this.combo.count = 0;
     this.combo.timer = 0;
     this.flash = null;
-    // 清场：子弹与延迟落火失效；存活敌人重置警戒；Boss 保留当前血量/阶段
-    this.projectiles = [];
-    this.delayedAoes = [];
-    this.enemies.resetAlert(this);
-    // 重新贴地并限制在竞技场/世界内
+    this.clearEnemyHazards();
+    var bossIdleMs = rekindle ? (rekCfg.bossIdleMs || 2000) : (revCfg.bossIdleMs || 1500);
+    this.enemies.resetAlert(this, { bossIdleMs: bossIdleMs, graceMs: bossIdleMs });
     p.x = clamp(p.x, this.getPlayerBounds().left, this.getPlayerBounds().right);
-    this.sfx('revive');
-    this.flashScreen('#ffd166', 0.55, 0.4);
-    this.shake(0.35);
-    this.zoomPulse(0.04);
+    this.sfx(rekindle ? 'rekindle' : 'revive');
+    this.flashScreen(rekindle ? '#fff3c4' : '#ffd166', rekindle ? 0.75 : 0.55, rekindle ? 0.5 : 0.4);
+    this.shake(rekindle ? 0.6 : 0.35);
+    this.zoomPulse(rekindle ? 0.06 : 0.04);
     if (this.fx) {
-      this.fx.spawnReviveBurst(p.x, p.y, {});
+      if (rekindle && this.fx.spawnRebirthNova) this.fx.spawnRebirthNova(p.x, p.y, {});
+      else this.fx.spawnReviveBurst(p.x, p.y, {});
       this.fx.spawnPillar(p.x, p.y, { height: 130, width: 30, life: 0.6, colors: ['#fff3c4', '#ffd166', '#ff8a3d'] });
-      this.fx.spawnShockwave(p.x, p.y - 2, { radius: 74, life: 0.5, color: '#ffd166', width: 3, flattened: 0.32 });
-      this.fx.spawnText(p.x, p.y - 60, 'REVIVE', { color: '#ffd166', scale: 1, life: 0.9, vy: -24 });
+      this.fx.spawnShockwave(p.x, p.y - 2, { radius: rekindle ? 120 : 74, life: rekindle ? 0.6 : 0.5, color: rekindle ? '#fff3c4' : '#ffd166', width: rekindle ? 4 : 3, flattened: 0.32 });
+      this.fx.spawnText(p.x, p.y - 60, rekindle ? '余火重燃' : 'REVIVE', { color: '#ffd166', scale: 1, life: 0.95, vy: -24 });
     }
     this.track('revive_success', {
       bossActive: !!pd.bossActive, hp: p.hp, maxHp: p.maxHp, carriedSouls: pd.carriedSouls,
-      runRevives: this.ads.runRevives, checkpointCycleRevives: this.ads.checkpointCycleRevives
+      runRevives: this.ads.runRevives, deathsThisJourney: this.ads.deathsThisJourney, rekindle: rekindle
     });
-    this.emit('revived', { pendingDeath: pd, bossActive: !!pd.bossActive });
+    if (rekindle) this.track('rekindle_success', { bossActive: !!pd.bossActive, deathsThisJourney: this.ads.deathsThisJourney });
+    this.emit('revived', { pendingDeath: pd, bossActive: !!pd.bossActive, rekindle: rekindle });
     this.saveProgress('revive');
     return true;
   };
@@ -1022,6 +1202,10 @@
     var pd = this.pendingDeath;
     this.pendingDeath = null;
     this.ads.bossReviveUsed = 0;
+    this.ads.bossRekindleUsed = 0;
+    // 放弃回祭坛：临时祝祷增益消失，但本周期已用标记保留到下次休息
+    this.blessing = { active: false, cycleId: this.progress.checkpointCycleId };
+    this.save.blessing = this.blessing;
     this.track('checkpoint_return', {
       reason: reason || 'give_up', afterDeath: !!pd,
       carriedSouls: pd ? pd.carriedSouls : 0, bossActive: pd ? !!pd.bossActive : false
@@ -1045,9 +1229,11 @@
     if (this.adPolicy) this.adPolicy.applyDropProtectSuccess(this.ads);
     var protectedSouls = pd.carriedSouls;
     this.pendingDeath = null;
+    this.ads.bossReviveUsed = 0;
+    this.ads.bossRekindleUsed = 0;
+    // 守护余火返回祭坛不视为休息/放弃：祭坛祝祷增益保留到下次休息或放弃回祭坛（PRD §5.2）
     this.track('drop_protect_success', { souls: protectedSouls, bossActive: !!pd.bossActive });
     this.track('checkpoint_return', { reason: 'drop_protect', afterDeath: true, carriedSouls: protectedSouls, bossActive: !!pd.bossActive });
-    this.ads.bossReviveUsed = 0;
     this._placeAtCheckpoint(this.progress.checkpointIndex, { invuln: 0.8 });
     this.emit('drop_protected', { souls: protectedSouls });
     this.emit('checkpoint_returned', { reason: 'drop_protect' });
@@ -1072,6 +1258,8 @@
     this.bossActive = true;
     this.bossParryCount = 0;
     this.ads.bossReviveUsed = 0;
+    this.ads.bossRekindleUsed = 0;
+    this.ads.bossFightId = (this.ads.bossFightId || 0) + 1;
     this.progress.stats.bossAttempts = (this.progress.stats.bossAttempts || 0) + 1;
     boss.beginBossEncounter(this);
     this.player.x = clamp(this.player.x, arena.left + 8, arena.right - 8);
@@ -1190,6 +1378,31 @@
     if (!this.fx || !this.fx.spawnPillar) return;
     this.fx.spawnPillar(x, y, { height: 112, width: 28, life: 0.5, colors: [color || '#fff3c4', '#ffd166', '#ff7b3a'] });
   };
+  Game.prototype.spawnWhirlFx = function (x, y, idx, def) {
+    if (!this.fx) return;
+    var fx = this.fx;
+    var color = (def && def.color) || '#ff5a3c';
+    if (fx.spawnWheel) fx.spawnWheel(x, y - 24, { radius: def && def.radius || 74, pulseIndex: idx, colors: ['#7a1020', '#b3121f', '#ff5a3c', '#ff8a3d', '#fff8e0'] });
+    else fx.spawnSlash(x, y - 24, { style: 'skill_whirl', facing: idx % 2 === 0 ? 1 : -1, radius: (def && def.radius) || 74, color: color });
+    fx.spawnShockwave(x, y - 2, { radius: (def && def.radius) || 74, life: 0.28, color: idx === 1 ? '#ff8a3d' : '#ff5a3c', width: 4, flattened: 0.5, fill: 0.1 });
+    fx.spawnEmbers(x, y - 20, idx === 1 ? 10 : 6, { colors: ['#fff8e0', '#ffd166', '#ff8a3d', '#ff5a3c'], spread: 44, rise: 40, life: 0.6, size: 2 });
+    this.shake(idx === 1 ? 0.5 : 0.42);
+    this.zoomPulse(0.03);
+  };
+  Game.prototype.spawnLanceFx = function (x, y, facing, def) {
+    if (!this.fx) return;
+    var fx = this.fx;
+    var len = (def && def.range) || 180;
+    var width = (def && def.width) || 26;
+    var originY = y - 24;
+    if (fx.spawnBeam) fx.spawnBeam(x, originY, len, facing >= 0 ? 1 : -1, { width: width, life: 0.30, colors: ['#ff8a3d', '#fff0b3', '#ffffff'] });
+    else fx.spawnSlash(x, originY, { style: 'skill_lance', facing: facing >= 0 ? 1 : -1, radius: Math.min(130, len * 0.7), color: '#fff0b3', innerColor: '#ffffff' });
+    fx.spawnShockwave(x, y - 2, { radius: 26, life: 0.22, color: '#fff0b3', width: 2, flattened: 0.6 });
+    fx.spawnEmbers(x + (facing >= 0 ? 8 : -8), originY, 8, { colors: ['#fff0b3', '#ffb347', '#ffffff'], spread: 14, rise: 16, life: 0.4, size: 1 });
+    this.shake(0.45);
+    this.zoomPulse(0.04);
+    this.flashScreen('#fff3c4', 0.16, 0.12);
+  };
   Game.prototype.spawnSkyfallFx = function (x, y, facing) {
     if (!this.fx) return;
     var fx = this.fx;
@@ -1235,7 +1448,8 @@
     function enemySnap(e) {
       return {
         id: e.id, uid: e.uid, type: e.type, x: roundRectNum(e.x), hp: Math.round(e.hp), maxHp: e.maxHp,
-        state: e.state, dead: e.dead, aggro: e.aggro, attack: e.attack ? e.attack.id : null,
+        state: e.state, dead: e.dead, aggro: e.aggro, attack: e.attack ? e.attack.id : null, broken: !!e.broken,
+        burn: e.burn ? { remaining: roundRectNum(e.burn.remaining || 0), tickDamage: e.burn.tickDamage || 0 } : null,
         attackInfo: attackInfo(e), poise: roundRectNum(e.poise), phase: e.phase, facing: e.facing,
         alertCooldown: roundRectNum(e.alertCooldown), attackCooldown: roundRectNum(e.attackCooldown)
       };
@@ -1250,12 +1464,16 @@
         facing: this.player.facing, invuln: roundRectNum(Math.max(this.player.invuln, this.player.reviveInvuln)),
         cooldowns: Object.assign({}, this.player.cooldowns),
         action: pa ? { type: pa.type, id: pa.id || pa.skillId || pa.type, t: roundRectNum(pa.t || 0), duration: roundRectNum(pa.duration || 0) } : null,
-        counterTimer: roundRectNum(this.player.counterTimer), perfectBuff: roundRectNum(this.player.perfectBuffTimer)
+        counterTimer: roundRectNum(this.player.counterTimer), perfectBuff: roundRectNum(this.player.perfectBuffTimer),
+        warmth: roundRectNum(this.player.warmthTimer), warmthCounter: !!this.player.warmthCounterAvailable,
+        flasksMax: this.player.maxFlasks, warmthMax: AV.CONFIG.player.emberWarmth.duration,
+        comboBonus: this.getComboDamageMul(), blessingBonus: this.getBlessingBonus()
       },
       bossActive: this.bossActive,
       boss: {
         x: roundRectNum(boss.x), hp: Math.round(boss.hp), maxHp: boss.maxHp, dead: boss.dead,
         phase: boss.phase, state: boss.state, alive: this.bossActive, attack: boss.attack ? boss.attack.id : null,
+        ai: boss.ai ? { busy: !!boss.ai.getState().busy, busyReason: boss.ai.getState().busyReason, parryPressure: boss.ai.getState().parryPressure, mode: boss.ai.getState().mode } : null,
         attackInfo: attackInfo(boss), poise: roundRectNum(boss.poise), alertCooldown: roundRectNum(boss.alertCooldown), facing: boss.facing
       },
       enemies: this.enemies.list.map(enemySnap),
@@ -1273,8 +1491,12 @@
       },
       ads: Object.assign({}, this.ads),
       pendingDeath: this.pendingDeath ? {
-        x: roundRectNum(this.pendingDeath.x), carriedSouls: this.pendingDeath.carriedSouls, bossActive: !!this.pendingDeath.bossActive
+        x: roundRectNum(this.pendingDeath.x), carriedSouls: this.pendingDeath.carriedSouls,
+        bossActive: !!this.pendingDeath.bossActive, rekindle: !!this.pendingDeath.rekindle,
+        deathCount: this.pendingDeath.deathCount, oldCorpse: this.pendingDeath.oldCorpse ? Object.assign({}, this.pendingDeath.oldCorpse) : null,
+        newCorpse: this.pendingDeath.newCorpse ? Object.assign({}, this.pendingDeath.newCorpse) : null
       } : null,
+      blessing: { active: this.isBlessingActive(), damageMul: this.getBlessingBonus(), damageTakenMul: this.getBlessingDamageTakenMul() },
       interactTarget: this.interactTarget ? { type: this.interactTarget.type, label: this.interactTarget.label, index: this.interactTarget.index, id: this.interactTarget.id } : null,
       projectiles: this.projectiles.length, delayedAoes: this.delayedAoes.length,
       viewW: this.viewW, camX: roundRectNum(this.camX)

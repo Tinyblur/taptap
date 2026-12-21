@@ -144,6 +144,17 @@
           this._tone(f, 0.5, { type: 'triangle', gain: 0.16, delay: i * 0.11 });
         }, this);
         break;
+      case 'whirl': this._noise(0.26, { filter: 'bandpass', freq: 500, toFreq: 1500, gain: 0.22 }); this._tone(180, 0.22, { type: 'sawtooth', gain: 0.1, to: 420 }); break;
+      case 'skill_whirl': this._noise(0.26, { filter: 'bandpass', freq: 500, toFreq: 1500, gain: 0.22 }); this._tone(180, 0.22, { type: 'sawtooth', gain: 0.1, to: 420 }); this._tone(660, 0.16, { type: 'triangle', gain: 0.08, to: 990, delay: 0.16 }); break;
+      case 'lance': this._tone(440, 0.2, { type: 'sawtooth', gain: 0.14, to: 1320 }); this._noise(0.2, { filter: 'highpass', freq: 3200, gain: 0.2 }); this._tone(220, 0.14, { type: 'sine', gain: 0.16, to: 110, delay: 0.04 }); break;
+      case 'skill_lance': this._tone(440, 0.2, { type: 'sawtooth', gain: 0.14, to: 1320 }); this._noise(0.2, { filter: 'highpass', freq: 3200, gain: 0.2 }); this._tone(220, 0.14, { type: 'sine', gain: 0.16, to: 110, delay: 0.04 }); break;
+      case 'exec': this._tone(132, 0.32, { type: 'sawtooth', gain: 0.26, to: 48 }); this._noise(0.3, { filter: 'lowpass', freq: 900, gain: 0.34 }); this._tone(880, 0.18, { type: 'triangle', gain: 0.12, to: 1760, delay: 0.02 }); break;
+      case 'rekindle': [392, 523, 659, 784, 1046].forEach(function (f, i) { this._tone(f, 0.5, { type: 'triangle', gain: 0.15, delay: i * 0.06, to: f * 1.01 }); }, this); this._noise(0.6, { filter: 'highpass', freq: 1400, gain: 0.16 }); this._tone(110, 0.6, { type: 'sine', gain: 0.2, to: 55 }); break;
+      case 'blessing': [523, 659, 784].forEach(function (f, i) { this._tone(f, 0.55, { type: 'triangle', gain: 0.12, delay: i * 0.09 }); }, this); this._noise(0.4, { filter: 'highpass', freq: 2600, gain: 0.08 }); break;
+      case 'meteor_fall': this._tone(880, 0.26, { type: 'sawtooth', gain: 0.12, to: 180 }); this._noise(0.26, { filter: 'lowpass', freq: 3000, toFreq: 800, gain: 0.16 }); break;
+      case 'finale_hit': this._tone(660, 0.12, { type: 'sawtooth', gain: 0.12, to: 784 }); this._noise(0.12, { filter: 'bandpass', freq: 2400, gain: 0.12 }); break;
+      case 'finale_burst': [392, 523, 659].forEach(function (f, i) { this._tone(f, 0.28, { type: 'triangle', gain: 0.14, delay: i * 0.03 }); }, this); this._noise(0.3, { filter: 'lowpass', freq: 1600, gain: 0.2 }); break;
+      case 'killHeal': this._tone(520, 0.12, { type: 'sine', gain: 0.1, to: 780 }); break;
       default: break;
     }
   };

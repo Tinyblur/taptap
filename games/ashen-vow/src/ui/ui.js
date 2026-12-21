@@ -47,6 +47,7 @@
     this.confirmCb = null;
 
     this.storage = null;
+    this.consentStore = null;
     this.analytics = null;
     this.audio = null;
     this.input = null;
@@ -56,6 +57,13 @@
     this.renderer = null;
     this.save = null;
     this.clock = function () { return Date.now(); };
+    this.startedAt = 0;
+    this.inputType = 'keyboard';
+    this._bonfireArmAt = 0;
+    this._bonfireArmTimer = null;
+    this._skillRefs = null;
+    this._policyInitialized = false;
+    this.privacyPolicyExpanded = true;
 
     this.fsm = new AV.ReviveFSM({});
     this.adBusy = false;
@@ -100,49 +108,61 @@
    * 初始化
    * ====================================================================== */
   App.prototype.init = function () {
+    this.startedAt = this.clock();
     this.cacheEls();
     this.audio = new AV.AudioSys({ enabled: true });
     this.storage = new AV.Storage({ now: this.clock });
+    this.consentStore = new AV.ConsentStore();
     this.analytics = new AV.Analytics({ now: this.clock });
     this.adPolicy = new AV.AdPolicy({
       cooldownMs: this.cfg.ads.cooldownMs, limits: this.cfg.ads.limits, now: this.clock
     });
+    this.inputType = (AV.isTouchDevice && AV.isTouchDevice()) ? 'touch' : 'keyboard';
+    this.el.app.setAttribute('data-input', this.inputType);
     this.input = new AV.InputManager({
       onGesture: this._onGesture.bind(this),
-      onSystemKey: this._onSystemKey.bind(this)
+      onSystemKey: this._onSystemKey.bind(this),
+      onInputType: this._setInputType.bind(this)
     });
 
     var loaded = this.storage.load();
-    if (loaded && loaded.progress && (loaded.progress.started || loaded.consent)) {
+    if (loaded && (loaded.progress.started || loaded.consent || loaded.ads.lastRequestAt)) {
       this.save = loaded;
     } else {
       this.save = AV.defaultSave(this.clock());
-      if (loaded && loaded.consent) this.save.consent = loaded.consent;
     }
+    // 同意独立键权威：缺失 = 未决定（旧档绝不自动同意）
+    var consent = this.consentStore.get();
+    this.save.consent = consent;
+    if (!this.save.ads.firstLaunchAt) this.save.ads.firstLaunchAt = this.clock();
     this.audio.setEnabled(this.save.settings.sound !== false);
 
     this.renderer = new AV.Renderer(this.el.canvas);
     this.game = new AV.Game({
       input: this.input, audio: this.audio, storage: this.storage, analytics: this.analytics,
-      adPolicy: this.adPolicy, save: this.save, clock: this.clock
+      adPolicy: this.adPolicy, save: this.save, clock: this.clock,
+      sessionStartedAt: this.startedAt, consentValue: this.save.consent
     });
     this.game.setViewWidth(this.renderer.lowW);
     this._bindGameEvents();
     this._bindDomEvents();
     this.input.bindAll(this.document);
+    this.input.bindJoystick({
+      zone: this.el['joystick-zone'], base: this.el['joystick-base'], knob: this.el['joystick-knob'],
+      maxRadius: (typeof window !== 'undefined' && window.innerHeight >= 600) ? 46 : 40,
+      deadzone: 0.15
+    });
 
     this._lastSession();
+    this._syncPolicyCopy();
     this.applyAdModeToService();
     this.syncChrome();
     this.refreshTitle();
     this.refreshSoundButton();
+    this.onResize();
     this.updateHUD(0.016, 0);
 
-    if (this.storeRelease) {
-      // 商店版：无广告、无 Mock、无同意弹窗；只保留本地单机进度
-      this.save.consent = 'declined';
-      this.hideConsent();
-    } else if (this.save.consent === 'granted' || this.save.consent === 'declined') {
+    if (this.save.consent === 'granted' || this.save.consent === 'declined') {
       if (this.save.consent === 'granted') this.ensureAdService();
       this.hideConsent();
     } else {
@@ -152,31 +172,49 @@
     return this;
   };
 
+  App.prototype._setInputType = function (type) {
+    if (type !== 'touch' && type !== 'keyboard') return;
+    if (this.inputType === type) return;
+    this.inputType = type;
+    if (this.el.app) this.el.app.setAttribute('data-input', type);
+    if (this.overlay === 'tutorial' || this.overlay === 'help') this.populateTutorial(false);
+  };
+
+  App.prototype._syncPolicyCopy = function () {
+    if (this._policyInitialized) return;
+    this._policyInitialized = true;
+    var src = this.el['privacy-policy-body'];
+    var dst = this.el['consent-policy-body'];
+    if (src && dst && !dst.innerHTML.trim()) dst.innerHTML = src.innerHTML;
+  };
+
   App.prototype.cacheEls = function () {
     var ids = [
       'app', 'game-canvas', 'hud', 'hp-bar', 'hp-chunk', 'hp-fill', 'hp-text', 'stamina-bar', 'stamina-fill',
-      'soul-count', 'quench-level', 'zone-chip', 'boss-bar', 'boss-chunk', 'boss-fill', 'boss-phase',
-      'boss-parry', 'boss-hp-text', 'btn-sound', 'btn-codex-hud', 'btn-pause', 'combo', 'combo-num', 'combo-rank',
+      'soul-count', 'quench-level', 'zone-chip', 'blessing-chip', 'boss-bar', 'boss-chunk', 'boss-fill', 'boss-phase',
+      'boss-parry', 'boss-hp-text', 'btn-sound', 'btn-codex-hud', 'btn-pause', 'combo', 'combo-num', 'combo-rank', 'combo-bonus',
       'zone-banner', 'zone-banner-name', 'zone-banner-sub', 'announce', 'touch-controls', 'flask-count',
+      'joystick-zone', 'joystick-base', 'joystick-knob', 'btn-attack', 'btn-dodge', 'btn-guard', 'btn-heavy', 'btn-heal',
       'interact-wrap', 'interact-label', 'interact-sub', 'btn-interact',
       'screen-title', 'btn-primary', 'btn-primary-label', 'btn-primary-sub', 'btn-new-game', 'save-summary',
-      'screen-death', 'death-souls', 'death-place', 'death-revives', 'death-actions', 'btn-revive', 'btn-drop-protect',
-      'btn-give-up', 'revive-desc', 'revive-reason', 'drop-reason', 'death-message', 'death-sub',
+      'screen-death', 'death-title', 'death-sub', 'death-souls', 'death-place', 'death-revives', 'death-refire-banner',
+      'death-refire-text', 'death-actions', 'btn-revive', 'revive-main', 'revive-desc', 'revive-reason',
+      'btn-drop-protect', 'drop-desc', 'drop-reason', 'btn-give-up', 'death-message', 'death-foot',
       'screen-pause', 'pause-summary', 'btn-resume', 'btn-pause-codex', 'btn-pause-help', 'btn-pause-settings',
       'btn-pause-title', 'btn-pause-ngplus',
       'panel-codex', 'codex-tabs', 'codex-body',
-      'panel-settings', 'setting-sound', 'setting-haptics', 'setting-ad-mode-wrap', 'setting-ad-mode', 'settings-note',
-      'btn-clear-save', 'btn-settings-close',
-      'panel-privacy', 'btn-privacy-enable', 'btn-privacy-disable', 'privacy-status', 'ad-metrics',
+      'panel-settings', 'setting-sound', 'setting-haptics', 'settings-note',
+      'btn-settings-privacy', 'btn-clear-save', 'btn-settings-close',
+      'panel-privacy', 'btn-privacy-toggle', 'btn-privacy-policy', 'privacy-status', 'privacy-policy-body', 'ad-metrics',
       'panel-bonfire', 'bonfire-name', 'bonfire-sub', 'bonfire-status', 'bonfire-souls', 'bonfire-quench-info',
-      'btn-rest', 'btn-quench', 'btn-ngplus', 'btn-bonfire-close',
+      'btn-rest', 'btn-altar-blessing', 'altar-blessing-desc', 'blessing-reason', 'btn-quench', 'btn-ngplus', 'btn-bonfire-close',
       'panel-lore', 'lore-title', 'lore-lines', 'btn-lore-close',
       'panel-tutorial', 'tutorial-title', 'tutorial-desc', 'tutorial-lines', 'btn-tutorial-close',
       'panel-victory', 'victory-title', 'victory-sub', 'victory-stats', 'btn-victory-continue', 'btn-victory-ngplus', 'btn-victory-title',
       'screen-unlock', 'unlock-kicker', 'unlock-icon', 'unlock-kind', 'unlock-name', 'unlock-desc', 'unlock-reason',
       'unlock-dots', 'btn-unlock-continue', 'unlock-continue-sub',
       'modal-confirm', 'confirm-title', 'confirm-text', 'btn-confirm-cancel', 'btn-confirm-ok',
-      'modal-consent', 'btn-consent-yes', 'btn-consent-no',
+      'modal-consent', 'btn-consent-yes', 'btn-consent-no', 'btn-consent-close', 'btn-consent-policy', 'consent-policy-body',
       'toast-stack', 'rotate-gate', 'fatal-error', 'fatal-error-text'
     ];
     for (var i = 0; i < ids.length; i++) {
@@ -184,6 +222,10 @@
       if (!el) throw new Error('缺少 DOM 元素 #' + ids[i]);
       this.el[ids[i]] = el;
     }
+    /* BUILD:DEV-START */
+    this.el.adModeWrap = document.getElementById('setting-ad-mode-wrap');
+    this.el.adModeSelect = document.getElementById('setting-ad-mode') || { addEventListener: function () {}, value: 'complete' };
+    /* BUILD:DEV-END */
     this.el.canvas = this.el['game-canvas'];
     this.el.skillButtons = this.el['touch-controls'].querySelectorAll('.skill-btn[data-skill-id]');
     this.el.closePanelBtns = this.document.querySelectorAll('[data-close-panel]');
@@ -208,32 +250,55 @@
     }
   };
 
+  App.prototype._hostAvailable = function () {
+    if (!this.adService) return false;
+    try {
+      if (typeof this.adService.hasHost === 'function') return this.adService.hasHost();
+      if (typeof this.adService.isAvailable === 'function') return !!this.adService.isAvailable('revive');
+    } catch (e) { /* ignore */ }
+    return false;
+  };
+
   App.prototype.ensureAdService = function () {
-    if (this.storeRelease) { this.releaseAdService(); return null; }
+    if (this.save.consent !== 'granted') return null;
     if (this.adService) { this.applyAdModeToService(); return this.adService; }
     try {
+      var hasTap = !!(typeof window !== 'undefined' && window.tap && typeof window.tap.createRewardedVideoAd === 'function');
+      var provider;
+      if (this.storeRelease) provider = 'taptap';
+      else if (hasTap) provider = 'taptap';
+      /* BUILD:DEV-START */
+      else if (typeof AV.MockAdService !== 'undefined') provider = 'mock';
+      /* BUILD:DEV-END */
+      else provider = 'taptap';
       this.adService = AV.createAdService({
-        provider: 'auto', mode: this.save.settings.adSimMode || 'complete',
+        provider: provider, mode: this.save.settings.adSimMode || 'complete',
         durationMs: this.cfg.ads.mockDurationMs, doc: this.document, clock: this.clock
       });
     } catch (e) {
       this.adService = null;
     }
+    if (this.game) {
+      this.game.consentValue = this.save.consent;
+      this.game.hostAvailable = this._hostAvailable();
+    }
     return this.adService;
   };
 
-  /* 撤回同意 / 清档时释放广告服务：Mock 销毁覆盖层与计时器；若未来接入真实 SDK，也应在此释放实例并停止后续请求 */
   App.prototype.releaseAdService = function () {
     if (this.adService) {
       try { if (typeof this.adService.destroy === 'function') this.adService.destroy(); } catch (e) { /* ignore */ }
     }
     this.adService = null;
+    if (this.game) this.game.hostAvailable = false;
   };
 
   App.prototype.showConsent = function () {
-    if (this.storeRelease) return;
     this.consentOpen = true;
     this.el['modal-consent'].classList.remove('is-hidden');
+    this.el['consent-policy-body'].classList.add('is-hidden');
+    this.el['btn-consent-policy'].setAttribute('aria-expanded', 'false');
+    this.input.releaseAll();
     this.syncChrome();
   };
 
@@ -244,31 +309,59 @@
   };
 
   App.prototype.applyConsent = function (choice) {
-    if (this.storeRelease) return;
-    if (choice !== 'granted' && choice !== 'declined') return;
+    if (choice !== 'granted' && choice !== 'declined') return false;
     this.save.consent = choice;
+    if (this.consentStore) this.consentStore.set(choice);
     this.analytics.track('consent_set', { choice: choice });
     if (choice === 'granted') this.ensureAdService();
     else this.releaseAdService();
     if (this.consentOpen) this.hideConsent();
+    if (this.game) {
+      this.game.consentValue = this.save.consent;
+      this.game.hostAvailable = (choice === 'granted') ? this._hostAvailable() : false;
+    }
     if (this.scene === 'game' && this.mode === 'dead') this.updateDeathScreen(false);
     if (this.overlay === 'privacy') this.populatePrivacy();
+    if (this.overlay === 'bonfire') this.populateBonfire(this._bonfireIndex);
     this.refreshTitle();
     this.game.saveProgress('consent');
+    return true;
   };
 
+  /* 广告入口状态：{ok, hidden, reason, remainingMs, message}；hidden=不渲染入口，!ok&&!hidden=置灰+原因 */
   App.prototype.getAdStatus = function (placement) {
-    if (this.storeRelease) return { ok: false, reason: 'no_ads', remainingMs: 0, message: '当前版本未开放广告，可回祭坛继续。' };
-    var res = placement === 'revive' ? this.game.getReviveEligibility() : this.game.getDropProtectEligibility();
-    if (!res || !res.ok) return res || { ok: false, reason: 'unavailable', remainingMs: 0, message: this.cfg.ads.labels.unavailable };
+    if (placement !== 'revive' && placement !== 'drop_protect' && placement !== 'altar_blessing') {
+      return { ok: false, hidden: true, reason: 'unknown_placement', remainingMs: 0, message: '' };
+    }
+    if (this.storeRelease && !(typeof window !== 'undefined' && window.tap && typeof window.tap.createRewardedVideoAd === 'function')) {
+      return { ok: false, hidden: true, reason: 'no_host', remainingMs: 0, message: this.cfg.ads.labels.noHost };
+    }
     if (this.save.consent !== 'granted') {
-      return { ok: false, reason: 'no_consent', remainingMs: 0, message: this.cfg.ads.labels.noConsent };
+      return { ok: false, hidden: true, reason: 'no_consent', remainingMs: 0, message: this.cfg.ads.labels.noConsent };
     }
-    if (!this.adService) this.ensureAdService();
-    if (!this.adService || !this.adService.isAvailable(placement)) {
-      return { ok: false, reason: 'ad_unavailable', remainingMs: 0, message: this.cfg.ads.labels.unavailable };
+    this.ensureAdService();
+    var host = this._hostAvailable();
+    if (this.game) {
+      this.game.consentValue = 'granted';
+      this.game.hostAvailable = host;
     }
-    return res;
+    if (!host) return { ok: false, hidden: true, reason: 'no_host', remainingMs: 0, message: this.cfg.ads.labels.noHost };
+    var res;
+    if (placement === 'revive') res = this.game.getReviveEligibility();
+    else if (placement === 'drop_protect') res = this.game.getDropProtectEligibility();
+    else res = this.game.getBlessingEligibility();
+    if (!res) res = { ok: false, reason: 'unavailable', remainingMs: 0, message: this.cfg.ads.labels.unavailable };
+    var hiddenReasons = { first_launch_gate: 1, no_consent: 1, no_host: 1, unknown_placement: 1, no_souls: 1, no_death: 1, not_at_altar: 1 };
+    if (!res.ok && hiddenReasons[res.reason]) {
+      return { ok: false, hidden: true, reason: res.reason, remainingMs: res.remainingMs || 0, message: res.message || '' };
+    }
+    if (!res.ok) {
+      return { ok: false, hidden: false, reason: res.reason, remainingMs: res.remainingMs || 0, message: res.message || this.cfg.ads.labels.unavailable };
+    }
+    if (!this.adService || typeof this.adService.isAvailable !== 'function' || !this.adService.isAvailable(placement)) {
+      return { ok: false, hidden: false, reason: 'ad_unavailable', remainingMs: 0, message: this.cfg.ads.labels.unavailable };
+    }
+    return { ok: true, hidden: false, reason: null, remainingMs: 0, message: '' };
   };
 
   App.prototype.adProviderName = function () {
@@ -350,7 +443,18 @@
     else if (name === 'codex') this.renderCodex();
     else if (name === 'settings') this.populateSettings();
     else if (name === 'privacy') this.populatePrivacy();
-    else if (name === 'bonfire') this.populateBonfire(opts.index);
+    else if (name === 'bonfire') {
+      var self = this;
+      var armMs = this.cfg.ads.armDelayMs || 450;
+      this._bonfireArmAt = this.clock() + armMs;
+      if (this._bonfireArmTimer) { clearTimeout(this._bonfireArmTimer); this._bonfireArmTimer = null; }
+      this.populateBonfire(opts.index);
+      this._bonfireArmTimer = setTimeout(function () {
+        self._bonfireArmTimer = null;
+        if (self.overlay === 'bonfire' && !self.adBusy) self.populateBonfire(self._bonfireIndex);
+      }, armMs + 20);
+      this.startCooldownTicker();
+    }
     else if (name === 'lore') this.populateLore(opts.id);
     else if (name === 'tutorial' || name === 'help') this.populateTutorial(name === 'tutorial' && !!opts.first);
   };
@@ -359,6 +463,8 @@
     if (this.confirmOpen) { this.closeConfirm(); return; }
     if (!this.overlay) return;
     var name = this.overlay;
+    if (this._bonfireArmTimer) { clearTimeout(this._bonfireArmTimer); this._bonfireArmTimer = null; }
+    if (name === 'bonfire' && !this.adBusy) this.stopCooldownTicker();
     this.hideAllPanels();
     this.overlay = null;
     this.input.releaseAll();
@@ -441,11 +547,11 @@
       this.el['btn-new-game'].classList.remove('is-hidden');
       var achCount = Object.keys(this.save.progress.achievements || {}).length;
       var totalAch = this.cfg.achievements.length;
-      this.el['save-summary'].innerHTML = '本地存档已就绪：<b>' + esc(cp.name) + '</b> · 已觉醒 <b>' + this.save.progress.unlockedSkills.length + ' / 4</b> 战技 · 成就 <b>' + achCount + ' / ' + totalAch + '</b>';
+      this.el['save-summary'].innerHTML = '本地存档已就绪：<b>' + esc(cp.name) + '</b> · 已觉醒 <b>' + this.save.progress.unlockedSkills.length + ' / ' + this.cfg.skillOrder.length + '</b> 战技 · 成就 <b>' + achCount + ' / ' + totalAch + '</b>';
     } else {
       this.el['btn-primary-sub'].textContent = '开始新的旅程 · 单机本地存档';
       this.el['btn-new-game'].classList.add('is-hidden');
-      this.el['save-summary'].textContent = this.storeRelease ? '本地存档 · 无后端 · 无广告 · 无内购' : '本地存档 · 无后端 · 无强制广告 · 当前广告为本地测试占位';
+      this.el['save-summary'].textContent = '本地存档 · 单机可玩 · 激励视频仅在你主动点击时出现';
     }
     this.el['btn-new-game'].setAttribute('aria-hidden', hasJourney ? 'false' : 'true');
   };
@@ -455,6 +561,7 @@
     fresh.consent = this.save.consent;
     fresh.settings = Object.assign({}, this.save.settings);
     fresh.ads.lastRequestAt = (this.save.ads && this.save.ads.lastRequestAt) || 0;
+    fresh.ads.firstLaunchAt = (this.save.ads && this.save.ads.firstLaunchAt) || this.clock();
     return fresh;
   };
 
@@ -504,7 +611,6 @@
   };
 
   App.prototype.startNewJourney = function () {
-    this.save.consent = this.save.consent || 'declined';
     this.game.bindSave(this.save);
     this.save.progress.started = true;
     this._enterGameScene();
@@ -632,18 +738,20 @@
     this.el['setting-haptics'].addEventListener('change', function () {
       self.save.settings.haptics = !!self.el['setting-haptics'].checked; self.saveProgress('settings');
     });
-    this.el['setting-ad-mode'].addEventListener('change', function () {
-      var v = self.el['setting-ad-mode'].value;
+    if (this.el.adModeSelect && this.el.adModeSelect.addEventListener) this.el.adModeSelect.addEventListener('change', function () {
+      var v = self.el.adModeSelect.value;
       if (['complete', 'fail', 'cancel'].indexOf(v) < 0) v = 'complete';
       self.save.settings.adSimMode = v;
       self.applyAdModeToService();
       self.saveProgress('settings');
     });
     this.el['btn-clear-save'].addEventListener('click', function () { self.onClearSaveClick(); });
-    this.el['btn-privacy-enable'].addEventListener('click', function () { self.applyConsent('granted'); self.audio.sfx('ui'); });
-    this.el['btn-privacy-disable'].addEventListener('click', function () { self.applyConsent('declined'); self.audio.sfx('uiBack'); });
+    this.el['btn-settings-privacy'].addEventListener('click', function () { self.openOverlay('privacy'); });
+    this.el['btn-privacy-toggle'].addEventListener('click', function () { self.togglePrivacyConsent(); });
+    this.el['btn-privacy-policy'].addEventListener('click', function () { self.togglePrivacyPolicy(); });
 
     this.el['btn-rest'].addEventListener('click', function () { self.doRest(); });
+    this.el['btn-altar-blessing'].addEventListener('click', function () { self.requestRewarded('altar_blessing'); });
     this.el['btn-quench'].addEventListener('click', function () { self.doQuench(); });
     this.el['btn-ngplus'].addEventListener('click', function () { self.startNgPlusFromUi(); });
 
@@ -655,7 +763,36 @@
     this.el['btn-confirm-cancel'].addEventListener('click', function () { self.closeConfirm(); });
     this.el['btn-confirm-ok'].addEventListener('click', function () { self.confirmOk(); });
     this.el['btn-consent-yes'].addEventListener('click', function () { self.audio.unlock(); self.applyConsent('granted'); });
-    this.el['btn-consent-no'].addEventListener('click', function () { self.applyConsent('declined'); });
+    this.el['btn-consent-no'].addEventListener('click', function () {
+      self.audio.unlock(); self.applyConsent('declined');
+      self.showToast('info', '仅游玩', self.cfg.ads.labels.declinedNote, 4200);
+    });
+    this.el['btn-consent-close'].addEventListener('click', function () { self.hideConsent(); });
+    this.el['btn-consent-policy'].addEventListener('click', function () {
+      var body = self.el['consent-policy-body'];
+      var open = body.classList.toggle('is-hidden') === false;
+      self.el['btn-consent-policy'].setAttribute('aria-expanded', open ? 'true' : 'false');
+      self.el['btn-consent-policy'].textContent = open ? '收起《隐私政策》全文' : '查看《隐私政策》全文';
+    });
+
+    // 战技按钮触屏反馈：未觉醒抖动提示 / 精力不足瞬时抖动
+    for (var sb = 0; sb < this.el.skillButtons.length; sb++) {
+      (function (btn) {
+        btn.addEventListener('pointerdown', function () {
+          if (!self.game || !self.game.player) return;
+          var sid = btn.getAttribute('data-skill-id');
+          var def = self.cfg.skills[sid];
+          if (!def) return;
+          if (!self.game.hasSkill(sid)) {
+            btn.classList.remove('is-shake'); void btn.offsetWidth; btn.classList.add('is-shake');
+            setTimeout(function () { btn.classList.remove('is-shake'); }, 140);
+          } else if ((self.game.player.cooldowns[sid] || 0) <= 0.001 && self.game.player.stamina < def.stamina) {
+            btn.classList.remove('is-nopower'); void btn.offsetWidth; btn.classList.add('is-nopower');
+            setTimeout(function () { btn.classList.remove('is-nopower'); }, 240);
+          }
+        });
+      })(this.el.skillButtons[sb]);
+    }
 
     // 死亡结算按钮
     this.el['btn-revive'].addEventListener('click', function () { self.requestRewarded('revive'); });
@@ -679,6 +816,16 @@
       this.game.setViewWidth(this.renderer.lowW);
       this.game.clampCamera();
     }
+    var tc = this.el['touch-controls'];
+    var sg = this.document.getElementById('skill-grid');
+    if (tc && sg && typeof window !== 'undefined') {
+      var sgLeft = sg.getBoundingClientRect ? sg.getBoundingClientRect().left : 0;
+      var maxR = Math.min(0.42 * window.innerWidth, (sgLeft > 0 ? sgLeft - 16 : 0.42 * window.innerWidth));
+      if (maxR > 0) tc.style.setProperty('--joy-zone-right', Math.round(maxR) + 'px');
+    }
+    if (this.input && typeof this.input._measureJoystick === 'function') {
+      try { this.input._measureJoystick(); } catch (e) {}
+    }
     this.syncChrome();
   };
 
@@ -692,7 +839,8 @@
     g.on('interact_changed', function () { self.updateInteractPrompt(); });
     g.on('deny', function (p) { self.showAnnounce(p.text || '无法执行', 'is-warn', 800); });
     g.on('combo_milestone', function (p) {
-      self.showAnnounce(p.text + (p.count >= 10 ? '  ×' + p.count : ''), p.count >= 10 ? '' : (p.count >= 5 ? 'is-warn' : ''), p.count >= 10 ? 1250 : 950);
+      var mul = p && p.damageMul ? ' · 伤害 +' + Math.round(p.damageMul * 100) + '%' : '';
+      self.showAnnounce(p.text + (p.count >= 5 ? '  ×' + p.count : '') + mul, p.count >= 10 ? '' : (p.count >= 5 ? 'is-warn' : ''), p.count >= 10 ? 1250 : 950);
     });
     g.on('unlocks', function (res) { self.onUnlocks(res); });
     g.on('boss_start', function (p) {
@@ -715,7 +863,8 @@
     g.on('corpse_reclaimed', function (p) { self.showToast('info', '余火已回收', '+' + p.souls + ' 余火已回到你手中。'); });
     g.on('quenched', function (p) { self.showToast('info', '淬火强化', '淬火等级提升至 Lv.' + p.level + '，最大生命与伤害提高。'); });
     g.on('death', function (p) { self.onDeath(p); });
-    g.on('rest', function () { self.showToast('info', '余火已记录', '状态回满，祭坛周期已重置，进度已保存。'); });
+    g.on('rest', function () { self.showToast('info', '余火已记录', '状态回满，祭坛周期已重置，临时祝祷已清除，进度已保存。'); });
+    g.on('blessing_granted', function () { if (self.overlay === 'bonfire') self.populateBonfire(self._bonfireIndex); });
   };
 
   App.prototype.showAnnounce = function (text, cls, ms) {
@@ -766,7 +915,7 @@
   };
 
   /* ======================================================================
-   * 死亡结算 / 广告复活流程
+   * 死亡结算 / 广告复活 / 余火重燃 / 祭坛祝祷流程
    * ====================================================================== */
   App.prototype.onDeath = function (payload) {
     if (this.scene !== 'game') return;
@@ -780,11 +929,16 @@
     this.input.releaseAll();
     this.stopCooldownTicker();
     if (this._deathArmTimer) clearTimeout(this._deathArmTimer);
-    try { this.fsm.die(payload && payload.pendingDeath ? payload.pendingDeath : {}); } catch (e) { /* 状态机自恢复 */ }
-    this.el['screen-death'].classList.remove('is-hidden');
-    this.el['screen-death'].classList.remove('screen-fade');
-    void this.el['screen-death'].offsetWidth;
-    this.el['screen-death'].classList.add('screen-fade');
+    var pd = this.game.pendingDeath;
+    try { this.fsm.reset(); } catch (e0) { /* ignore */ }
+    try { this.fsm.die(pd || {}); } catch (e) { /* 状态机自恢复 */ }
+    var screen = this.el['screen-death'];
+    screen.dataset.refire = (pd && pd.rekindle) ? 'true' : 'false';
+    screen.dataset.adState = 'arming';
+    screen.classList.remove('is-hidden');
+    screen.classList.remove('screen-fade');
+    void screen.offsetWidth;
+    screen.classList.add('screen-fade');
     this.el['death-message'].classList.add('is-hidden');
     this.el['death-message'].textContent = '';
     this.el['death-actions'].classList.add('is-arming');
@@ -792,12 +946,13 @@
     this.syncChrome();
     var self = this;
     var armMs = this.cfg.ads.armDelayMs || 450;
-    this._deathArmAt = Date.now() + armMs;
+    this._deathArmAt = this.clock() + armMs;
     this._deathArmTimer = setTimeout(function () {
       self._deathArmTimer = null;
       if (self.mode === 'dead' && !self.adBusy) {
         self.deathArmed = true;
         self.el['death-actions'].classList.remove('is-arming');
+        self.el['screen-death'].dataset.adState = 'armed';
         self.updateDeathScreen(false);
       }
     }, armMs);
@@ -807,7 +962,6 @@
   App.prototype.hideDeath = function () {
     this.el['screen-death'].classList.add('is-hidden');
     this.el['death-actions'].classList.remove('is-arming');
-    this.stopCooldownTicker();
     if (this._deathArmTimer) { clearTimeout(this._deathArmTimer); this._deathArmTimer = null; }
   };
 
@@ -824,58 +978,91 @@
     }
   };
 
+  App.prototype.setBlessingMessage = function (text) {
+    var reasonEl = this.el['blessing-reason'];
+    var btn = this.el['btn-altar-blessing'];
+    if (reasonEl) reasonEl.textContent = text || '';
+    if (btn) btn.classList.toggle('has-reason', !!text);
+    if (text) this.showToast('warn', '焚香祝祷', text, 3200);
+  };
+
+  App.prototype._deathFootText = function (adsVisible) {
+    if (adsVisible === false) {
+      return '不看广告不会受到额外惩罚，可免费回祭坛继续 · 余火留在倒下处，可再次前往回收。';
+    }
+    var l = this.cfg.ads.limits;
+    var bossTotal = l.perBoss + (this.cfg.ads.rekindle && this.cfg.ads.rekindle.perBossExtra !== undefined ? this.cfg.ads.rekindle.perBossExtra : 1);
+    return '完整观看激励视频后发放奖励，广告时长以平台为准 · 不看广告不会受到额外惩罚，可免费回祭坛继续 · 每局复活上限 ' +
+      l.perRun + ' 次（Boss 战常规 ' + l.perBoss + ' 次 + 重燃 ' + (bossTotal - l.perBoss) + ' 次）· 守护余火 ' + l.perRunDropProtect + ' 次';
+  };
+
   App.prototype.updateDeathScreen = function (trackOffer) {
     var pd = this.game.pendingDeath;
     if (!pd) return;
-    var stats = this.save.progress.stats;
     var ads = this.save.ads;
+    var screen = this.el['screen-death'];
+    var rekindle = !!pd.rekindle;
+    screen.dataset.refire = rekindle ? 'true' : 'false';
+    if (!this.adBusy) screen.dataset.adState = this.deathArmed ? 'armed' : 'arming';
     this.el['death-souls'].textContent = pd.carriedSouls + ' 余火';
     this.el['death-place'].textContent = (pd.zone || '灰烬回廊') + (pd.bossActive ? ' · Boss 战' : '');
     this.el['death-revives'].textContent = (ads.runRevives || 0) + ' / ' + this.cfg.ads.limits.perRun;
-    if (this.storeRelease) {
-      // 商店版不展示/不提供广告复活与守护；只保留“放弃并回祭坛”
-      this.el['btn-revive'].disabled = true;
-      this.el['btn-revive'].classList.add('is-hidden');
-      this.el['btn-drop-protect'].disabled = true;
-      this.el['btn-drop-protect'].classList.add('is-hidden');
-      this.el['btn-give-up'].disabled = false;
-      this.el['death-actions'].classList.toggle('is-arming', !this.deathArmed || this.adBusy);
-      return;
-    }
+    this.el['death-sub'].textContent = rekindle
+      ? ('第 ' + (pd.deathCount || ads.deathsThisJourney || 3) + ' 次倒下 · 余火不灭。')
+      : '余火从指缝滑落，散在倒下的地方。';
+    var banner = this.el['death-refire-banner'];
+    banner.classList.toggle('is-hidden', !rekindle);
+    if (rekindle) this.el['death-refire-text'].textContent = '第 ' + (pd.deathCount || ads.deathsThisJourney || 3) + ' 次倒下 · 余火不灭';
 
-    var rev = this.getAdStatus('revive');
     var armed = this.deathArmed && !this.adBusy;
+    // ---- revive ----
+    var rev = this.getAdStatus('revive');
+    var reviveBtn = this.el['btn-revive'];
+    var reviveVisible = !rev.hidden;
+    reviveBtn.classList.toggle('is-hidden', !reviveVisible);
+    reviveBtn.classList.toggle('is-refire', rekindle);
+    reviveBtn.classList.toggle('has-reason', !!(armed && !rev.ok && reviveVisible));
     var revCan = !!rev.ok && armed;
-    this.el['btn-revive'].disabled = !revCan;
-    this.el['revive-desc'].textContent = '恢复 50% 生命 + 满精力，原地复活并获得 1.5 秒无敌' + (pd.bossActive ? ' · Boss 保留当前血量' : ' · 已击败的小怪不会重生');
-    var revReason = '';
-    if (this.deathArmed && !rev.ok) revReason = rev.message || this.cfg.ads.labels.unavailable;
+    reviveBtn.disabled = !revCan;
+    reviveBtn.setAttribute('aria-disabled', revCan ? 'false' : 'true');
+    var placement = this.cfg.ads.placements.revive;
+    var mainTxt = rekindle ? (placement.rekindleLabel || '观看激励视频 · 余火重燃（原地复活）') : (placement.label || '观看激励视频 · 原地复活');
+    this.el['revive-main'].textContent = mainTxt;
+    this.el['revive-desc'].textContent = rekindle ? (placement.rekindleDesc || '') : (placement.desc || '');
+    reviveBtn.setAttribute('aria-label', mainTxt + '（激励视频广告）');
+    var revReason = (armed && !rev.ok && reviveVisible) ? (rev.message || this.cfg.ads.labels.unavailable) : '';
+    if (!armed && reviveVisible) reviveBtn.setAttribute('data-reason', 'arming');
+    else reviveBtn.setAttribute('data-reason', rev.ok ? '' : (rev.reason || ''));
     this.el['revive-reason'].textContent = revReason;
-    this.el['btn-revive'].classList.toggle('has-reason', !!revReason);
-    this.el['btn-revive'].setAttribute('data-reason', rev.ok ? '' : (rev.reason || ''));
 
+    // ---- drop protect ----
     var dropBtn = this.el['btn-drop-protect'];
     var showDrop = pd.carriedSouls > 0;
-    dropBtn.classList.toggle('is-hidden', !showDrop);
-    var drop = null, dropCan = false, dropReason = '';
-    if (showDrop) {
-      drop = this.getAdStatus('drop_protect');
-      dropCan = !!drop.ok && armed;
-      dropBtn.disabled = !dropCan;
-      if (this.deathArmed && !drop.ok) dropReason = drop.message || this.cfg.ads.labels.unavailable;
-      this.el['drop-reason'].textContent = dropReason;
-      dropBtn.classList.toggle('has-reason', !!dropReason);
-      dropBtn.setAttribute('data-reason', drop.ok ? '' : (drop.reason || ''));
-    }
-    var animating = !this.deathArmed || this.adBusy;
+    var drop = showDrop ? this.getAdStatus('drop_protect') : { ok: false, hidden: true, reason: 'no_souls', message: '' };
+    var dropVisible = showDrop && !drop.hidden;
+    dropBtn.classList.toggle('is-hidden', !dropVisible);
+    var dropCan = !!drop.ok && armed;
+    dropBtn.disabled = !dropCan;
+    dropBtn.setAttribute('aria-disabled', dropCan ? 'false' : 'true');
+    this.el['drop-desc'].textContent = '完整观看后：本次携带的 ' + pd.carriedSouls + ' 余火全额返还且不产生余火堆，回到最近祭坛并回满状态（每局最多 ' + this.cfg.ads.limits.perRunDropProtect + ' 次）。广告时长以平台为准。';
+    var dropReason = (armed && !drop.ok && dropVisible) ? (drop.message || this.cfg.ads.labels.unavailable) : '';
+    dropBtn.classList.toggle('has-reason', !!dropReason);
+    dropBtn.setAttribute('data-reason', drop.ok ? '' : (drop.reason || ''));
+    this.el['drop-reason'].textContent = dropReason;
+
+    // ---- give up 始终可用 ----
+    this.el['btn-give-up'].disabled = false;
+    this.el['btn-give-up'].classList.remove('is-hidden');
+    this.el['death-foot'].textContent = this._deathFootText(!reviveVisible && !dropVisible ? false : true);
+    var animating = !armed;
     this.el['death-actions'].classList.toggle('is-arming', animating);
 
     if (trackOffer) {
       this.analytics.track('ad_offer_show', {
         placement: 'revive', eligible: !!rev.ok, reason: rev.ok ? null : (rev.reason || null),
-        bossActive: !!pd.bossActive, carriedSouls: pd.carriedSouls
+        bossActive: !!pd.bossActive, carriedSouls: pd.carriedSouls, rekindle: rekindle
       });
-      if (showDrop && drop) {
+      if (showDrop) {
         this.analytics.track('ad_offer_show', {
           placement: 'drop_protect', eligible: !!drop.ok, reason: drop.ok ? null : (drop.reason || null),
           bossActive: !!pd.bossActive, carriedSouls: pd.carriedSouls
@@ -885,12 +1072,13 @@
   };
 
   App.prototype.startCooldownTicker = function () {
-    if (this.storeRelease) return;
     var self = this;
     this.stopCooldownTicker();
     this._cooldownTimer = setInterval(function () {
-      if (self.scene === 'game' && self.mode === 'dead' && !self.adBusy) self.updateDeathScreen(false);
-      else if (self.mode !== 'dead') self.stopCooldownTicker();
+      if (self.adBusy) return;
+      if (self.scene === 'game' && self.mode === 'dead') self.updateDeathScreen(false);
+      else if (self.mode === 'paused' && self.overlay === 'bonfire') self.populateBonfire(self._bonfireIndex);
+      else if (self.mode !== 'dead' && self.overlay !== 'bonfire') self.stopCooldownTicker();
     }, 500);
   };
 
@@ -898,41 +1086,73 @@
     if (this._cooldownTimer) { clearInterval(this._cooldownTimer); this._cooldownTimer = null; }
   };
 
+  App.prototype._bonfireArmed = function () {
+    return this.clock() >= (this._bonfireArmAt || 0);
+  };
+
   App.prototype.requestRewarded = function (placement) {
-    if (this.storeRelease) return;
-    if (this.adBusy || this.mode !== 'dead' || !this.deathArmed) return;
-    if (placement !== 'revive' && placement !== 'drop_protect') return;
+    if (this.adBusy) return;
+    if (placement !== 'revive' && placement !== 'drop_protect' && placement !== 'altar_blessing') return;
+    var isAltar = placement === 'altar_blessing';
+    if (isAltar) {
+      if (!(this.mode === 'paused' && this.overlay === 'bonfire')) return;
+      if (!this._bonfireArmed()) return;
+    } else {
+      if (this.mode !== 'dead' || !this.deathArmed) return;
+    }
     var status = this.getAdStatus(placement);
     if (!status.ok) {
-      this.setDeathMessage(status.message || this.cfg.ads.labels.unavailable, true);
+      var msg = status.message || this.cfg.ads.labels.unavailable;
+      if (isAltar) { this.setBlessingMessage(msg); this.populateBonfire(this._bonfireIndex); }
+      else { this.setDeathMessage(msg, true); }
       return;
     }
     var svc = this.adService;
     if (!svc) {
-      this.setDeathMessage(this.cfg.ads.labels.unavailable, true);
+      if (isAltar) this.setBlessingMessage(this.cfg.ads.labels.unavailable);
+      else this.setDeathMessage(this.cfg.ads.labels.unavailable, true);
       return;
     }
     this.audio.sfx('ui');
-    this.analytics.track('ad_click', { placement: placement, bossActive: !!this.game.pendingDeath.bossActive });
+    this.analytics.track('ad_click', {
+      placement: placement,
+      bossActive: isAltar ? false : !!(this.game.pendingDeath && this.game.pendingDeath.bossActive)
+    });
     var req = this.game.beginAdRequest(placement);
     if (!req.ok) {
-      this.setDeathMessage(req.message || this.cfg.ads.labels.unavailable, true);
-      this.updateDeathScreen(false);
+      if (isAltar) { this.setBlessingMessage(req.message || this.cfg.ads.labels.unavailable); this.populateBonfire(this._bonfireIndex); }
+      else { this.setDeathMessage(req.message || this.cfg.ads.labels.unavailable, true); this.updateDeathScreen(false); }
       return;
     }
-    try { this.fsm.beginAd(placement); }
-    catch (e) {
-      this.setDeathMessage(this.cfg.ads.labels.notCompleted, true);
+    try {
+      if (isAltar) this.fsm.beginBlessing();
+      else this.fsm.beginAd(placement);
+    } catch (e) {
+      var emsg = this.cfg.ads.labels.notCompleted;
+      if (isAltar) this.setBlessingMessage(emsg);
+      else this.setDeathMessage(emsg, true);
       return;
     }
-    this.analytics.track('ad_request', { placement: placement, bossActive: !!this.game.pendingDeath.bossActive });
+    this.analytics.track('ad_request', {
+      placement: placement,
+      bossActive: isAltar ? false : !!(this.game.pendingDeath && this.game.pendingDeath.bossActive)
+    });
+    if (isAltar) this.analytics.track('blessing_offer_show', { placement: placement, eligible: true });
     this.adBusy = true;
     this.adSettled = false;
     this.adPlacement = placement;
-    this.setDeathMessage('', false);
-    this.el['screen-death'].classList.add('is-hidden');
+    if (isAltar) {
+      this.setBlessingMessage('');
+      this.el['panel-bonfire'].classList.add('is-hidden');
+      this.overlayBeforeAd = 'bonfire';
+    } else {
+      this.setDeathMessage('', false);
+      this.el['screen-death'].classList.add('is-hidden');
+      this.el['screen-death'].dataset.adState = 'requesting';
+    }
     this.el['touch-controls'].classList.add('is-hidden');
     this.el['interact-wrap'].classList.add('is-hidden');
+    this.input.releaseAll();
     this.stopCooldownTicker();
     var self = this;
     var settle = function (kind, result) { self.onAdSettled(kind, placement, result || {}); };
@@ -955,22 +1175,30 @@
     this.adSettled = true;
     this.adBusy = false;
     var self = this;
-    var errCode = (result && result.error && result.error.code) || result.reason || (kind === 'cancel' ? 'USER_CANCELLED' : 'UNKNOWN');
+    var isAltar = placement === 'altar_blessing';
+    var errObj = result && result.error;
+    var errCode = (errObj && errObj.code) || result.reason || (kind === 'cancel' ? 'USER_CANCELLED' : 'UNKNOWN');
     if (kind === 'success') {
       this.analytics.track('ad_complete', { placement: placement });
       this.analytics.track('ad_reward_granted', { placement: placement });
       if (placement === 'revive') {
+        var pdBefore = this.game.pendingDeath;
+        var rekindle = !!(pdBefore && pdBefore.rekindle);
         try { this.fsm.adSuccess({ placement: placement }); } catch (e) { /* fallthrough handled below */ }
         var ok = this.game.reviveFromDeath();
         if (ok) {
           try { this.fsm.respawnComplete(); } catch (e2) { this.fsm.reset(); }
           this.finishDeathResume({ revived: true });
-          this.showToast('ad', '余火重燃', '获得 50% 生命、满精力与 1.5 秒无敌。' + (this.game.bossActive ? 'Boss 保留当前血量。' : ''), 3800);
+          if (rekindle) {
+            this.showToast('ad', '余火重燃', '余火重燃！回满生命与精力，获得 3 秒无敌，并清除敌方弹幕、落火与红圈。Boss 保留当前血量与阶段。', 4200);
+          } else {
+            this.showToast('ad', '已原地复活', '已原地复活：恢复 60% 生命与满精力，获得 2 秒无敌；Boss 保留当前血量与阶段。', 3800);
+          }
         } else {
           this.analytics.track('revive_fail', { reason: 'state_error' });
           this.fallbackToCheckpoint(placement, 'state_error');
         }
-      } else {
+      } else if (placement === 'drop_protect') {
         try { this.fsm.adSuccess({ placement: placement }); } catch (e3) { /* ignore */ }
         var pd = this.game.pendingDeath;
         var souls = pd ? pd.carriedSouls : 0;
@@ -978,41 +1206,70 @@
         if (ok2) {
           try { this.fsm.respawnComplete(); } catch (e4) { this.fsm.reset(); }
           this.finishDeathResume({ checkpoint: true });
-          this.showToast('ad', '余火已守护', '本次掉落的 ' + souls + ' 余火已全额返还，并已回到最近祭坛。', 4200);
+          this.showToast('ad', '余火已守护', '余火已守护。本次掉落的 ' + souls + ' 余火已全额返还，并已回到最近祭坛。', 4200);
         } else {
           this.fallbackToCheckpoint(placement, 'state_error');
+        }
+      } else if (isAltar) {
+        try { this.fsm.blessingSuccess({ placement: placement }); } catch (e5) { this.fsm.reset(); }
+        var granted = this.game.applyBlessingReward();
+        this.analytics.track('altar_blessing_success', { placement: placement });
+        if (granted) this.analytics.track('blessing_success', {});
+        this._restoreBonfireAfterAd(true);
+        if (granted) {
+          this.showToast('ad', '祝祷生效', '伤害 +15%、受到伤害 -10%，持续至下次休息或放弃回祭坛。', 4200);
+        } else {
+          this.setBlessingMessage(this.cfg.ads.labels.blessingUsed);
         }
       }
     } else {
       var evt = kind === 'cancel' ? 'ad_cancel' : 'ad_fail';
       this.analytics.track(evt, { placement: placement, reason: errCode });
       if (placement === 'revive') this.analytics.track('revive_fail', { reason: errCode });
-      try { if (kind === 'cancel') this.fsm.adCancel({ code: errCode }); else this.fsm.adFail({ code: errCode }); }
-      catch (e5) { /* 若状态异常则仍留在死亡页，由下一步恢复 */ }
-      // 失败/取消/未完成：不扣次数、不扣资源、不触发复活或守护
-      this.mode = 'dead';
-      this.game.state = 'dead';
-      this.game.paused = true;
-      this.deathArmed = true;
-      this.adBusy = false;
-      this.el['screen-death'].classList.remove('is-hidden');
-      this.setDeathMessage(this.cfg.ads.labels.notCompleted, true);
-      this.deathArmed = true;
-      this.updateDeathScreen(true);
-      this.syncChrome();
-      this.startCooldownTicker();
-      this.audio.sfx('uiBack');
+      if (isAltar) {
+        try { if (kind === 'cancel') this.fsm.blessingCancel({ code: errCode }); else this.fsm.blessingFail({ code: errCode }); }
+        catch (e6) { this.fsm.reset(); }
+        var bmsg = kind === 'cancel' ? this.cfg.ads.labels.notCompleted : this.cfg.ads.labels.unavailable;
+        this._restoreBonfireAfterAd(false, bmsg);
+        this.audio.sfx('uiBack');
+      } else {
+        try { if (kind === 'cancel') this.fsm.adCancel({ code: errCode }); else this.fsm.adFail({ code: errCode }); }
+        catch (e7) { /* 若状态异常则仍留在死亡页 */ }
+        this.mode = 'dead';
+        this.game.state = 'dead';
+        this.game.paused = true;
+        this.deathArmed = true;
+        this.adBusy = false;
+        this.el['screen-death'].classList.remove('is-hidden');
+        this.el['screen-death'].dataset.adState = 'armed';
+        this.setDeathMessage(kind === 'cancel' ? this.cfg.ads.labels.notCompleted : this.cfg.ads.labels.unavailable, true);
+        this.updateDeathScreen(true);
+        this.syncChrome();
+        this.startCooldownTicker();
+        this.audio.sfx('uiBack');
+      }
     }
   };
 
+  App.prototype._restoreBonfireAfterAd = function (success, message) {
+    this.overlay = 'bonfire';
+    this.overlayBeforeAd = null;
+    this.mode = 'paused';
+    this.game.paused = true;
+    this.el['panel-bonfire'].classList.remove('is-hidden');
+    this.el['touch-controls'].classList.add('is-hidden');
+    this.input.releaseAll();
+    this._bonfireArmAt = this.clock() + (this.cfg.ads.armDelayMs || 450);
+    this.populateBonfire(this._bonfireIndex);
+    if (!success && message) this.setBlessingMessage(message);
+    this.syncChrome();
+    this.startCooldownTicker();
+  };
+
   App.prototype.fallbackToCheckpoint = function (placement, reason) {
-    // 极端状态不一致兜底：撤销本次未生效的广告奖励，按“不看广告回祭坛”处理，不扣资源
-    if (placement === 'revive' && this.fsm.state === 'REVIVE') {
-      // 复活已实际发生则直接恢复游玩；否则尝试回祭坛
-    }
     this.analytics.track('ad_fallback', { placement: placement, reason: reason });
     try { this.fsm.reset(); } catch (e) { /* ignore */ }
-    this.pendingDeath = null;
+    this.hideDeath();
     this.game.returnToCheckpoint('fallback');
     this.finishDeathResume({ checkpoint: true });
     this.showToast('warn', '已回祭坛', this.cfg.ads.labels.notCompleted, 3600);
@@ -1026,6 +1283,7 @@
     this.adBusy = false;
     this.overlay = null;
     this.hideAllPanels();
+    this.stopCooldownTicker();
     this.mode = 'playing';
     this.game.paused = false;
     this._resetHudCache();
@@ -1040,7 +1298,7 @@
     this.game.returnToCheckpoint('give_up');
     try { this.fsm.respawnComplete(); } catch (e2) { this.fsm.reset(); }
     this.finishDeathResume({ checkpoint: true });
-    this.showToast('info', '已回到祭坛', this.storeRelease ? '余火堆留在倒下的地方，可再次前往回收。' : '余火堆留在倒下的地方，可再次前往回收；本次旅程的广告复活次数未被扣除。', 3800);
+    this.showToast('info', '已回到祭坛', '余火堆留在倒下的地方，可再次前往回收；本次旅程的广告复活次数未被扣除。', 3800);
   };
 
   /* ======================================================================
@@ -1104,7 +1362,12 @@
     this.el['unlock-desc'].textContent = def.desc;
     var reason = card.kind === 'skill' ? (def.unlock && def.unlock.text) : (def.unlock && def.unlock.text);
     this.el['unlock-reason'].textContent = '解锁条件：' + (reason || '余火认可了你');
-    this.el['unlock-continue-sub'].textContent = card.kind === 'skill' && def.key ? '已装备至 ' + def.key + ' 键 · 按 Esc 或点击继续' : '按 Esc 或点击继续';
+    var isTouchUI = this.inputType === 'touch';
+    if (card.kind === 'skill' && def.key) {
+      this.el['unlock-continue-sub'].textContent = isTouchUI ? '已加入战技栏 · 点击继续' : ('已装备至 ' + def.key + ' 键 · 按 Esc 或点击继续');
+    } else {
+      this.el['unlock-continue-sub'].textContent = isTouchUI ? '点击继续' : '按 Esc 或点击继续';
+    }
     var dots = '';
     for (var i = 0; i < this.unlockTotal; i++) dots += '<i class="' + (i === 0 ? 'is-on' : '') + '"></i>';
     this.el['unlock-dots'].innerHTML = dots;
@@ -1173,10 +1436,9 @@
       ['死亡次数', String(s.deaths || 0)],
       ['最高连击', String(s.maxCombo || 0)],
       ['成功弹反', String(s.parries || 0)],
-      ['广告复活', String(s.adRevives || 0) + ' 次'],
+      ['广告复活', String(s.adRevives || 0) + ' 次' + ((s.rekindles || 0) > 0 ? '（余火重燃 ' + s.rekindles + ' 次）' : '')],
       ['击败无冠者', String(s.bossDefeats || 0) + ' 次']
     ];
-    if (this.storeRelease) stats = stats.filter(function (row) { return row[0] !== '广告复活'; });
     var html = '';
     for (var i = 0; i < stats.length; i++) html += '<div><span>' + esc(stats[i][0]) + '</span><b>' + esc(stats[i][1]) + '</b></div>';
     this.el['victory-stats'].innerHTML = html;
@@ -1242,27 +1504,39 @@
     var zone = this.game.currentZone ? this.game.currentZone.name : cp.zone;
     var stats = p.stats || {};
     this.el['pause-summary'].innerHTML = '<b>' + esc(cp.name) + '</b> · ' + esc(zone) + ' · 第 ' + ((p.ngPlus || 0) + 1) + ' 周目' +
-      '<div class="pause-stats"><span>余火 <b>' + (p.souls || 0) + '</b></span><span>战技 <b>' + p.unlockedSkills.length + ' / 4</b></span><span>死亡 <b>' + (stats.deaths || 0) + '</b></span>' + (this.storeRelease ? '' : '<span>本次复活 <b>' + (this.save.ads.runRevives || 0) + ' / ' + this.cfg.ads.limits.perRun + '</b></span>') + '</div>';
+      '<div class="pause-stats"><span>余火 <b>' + (p.souls || 0) + '</b></span><span>战技 <b>' + p.unlockedSkills.length + ' / ' + this.cfg.skillOrder.length + '</b></span><span>死亡 <b>' + (stats.deaths || 0) + '</b></span><span>本次复活 <b>' + (this.save.ads.runRevives || 0) + ' / ' + this.cfg.ads.limits.perRun + '</b></span></div>';
     this.el['btn-pause-ngplus'].classList.toggle('is-hidden', !p.bossDefeated);
   };
 
   App.prototype.populateSettings = function () {
     this.el['setting-sound'].checked = this.save.settings.sound !== false;
     this.el['setting-haptics'].checked = this.save.settings.haptics !== false;
-    if (this.storeRelease) {
-      this.el['setting-ad-mode-wrap'].classList.add('is-hidden');
-      this.el['settings-note'].textContent = (this.storage.isAvailable() ? '本地存档可用。' : '当前浏览器限制本地存储：进度只会保留在本次会话内存中。') + ' 当前版本无广告、无内购。';
-      return;
-    }
-    var mode = this.save.settings.adSimMode || 'complete';
-    this.el['setting-ad-mode'].value = ['complete', 'fail', 'cancel'].indexOf(mode) >= 0 ? mode : 'complete';
     var provider = this.adProviderName();
-    var isMock = provider === 'mock' || (provider === 'none' && this.save.consent !== 'granted');
-    this.el['setting-ad-mode-wrap'].classList.toggle('is-hidden', !isMock);
+    var devMock = false;
+    /* BUILD:DEV-START */
+    devMock = provider === 'mock';
+    /* BUILD:DEV-END */
+    if (this.el.adModeWrap) this.el.adModeWrap.classList.toggle('is-hidden', this.storeRelease || !devMock);
+    /* BUILD:DEV-START */
+    if (!this.storeRelease && this.el.adModeSelect) {
+      var mode = this.save.settings.adSimMode || 'complete';
+      this.el.adModeSelect.value = ['complete', 'fail', 'cancel'].indexOf(mode) >= 0 ? mode : 'complete';
+    }
+    /* BUILD:DEV-END */
     var note = [];
-    if (provider === 'mock') note.push('当前广告提供方：本地测试占位（Mock），不是真实 TapTap 广告，不产生任何收益。');
-    else if (provider === 'taptap') note.push('已检测到 TapTap 激励视频 SDK（当前环境未完成真机验证，请以真机测试为准）。');
-    else note.push('广告尚未启用：在“隐私与广告”中同意后才会初始化本地测试广告服务。');
+    if (this.storeRelease) {
+      note.push('当前为 TapTap 候选包：仅使用 TapTap 平台激励视频，不含开发构建专用广告组件。');
+    }
+    /* BUILD:DEV-START */
+    else if (devMock) {
+      note.push('当前为开发构建：广告由开发测试组件模拟，不是真实 TapTap 广告。');
+    }
+    /* BUILD:DEV-END */
+    else if (provider === 'taptap') {
+      note.push('当前广告提供方：TapTap 平台激励视频（由宿主 window.tap 提供）。');
+    } else {
+      note.push('当前环境未检测到 TapTap 激励视频能力；同意后无宿主时广告入口会隐藏，可完整游玩。');
+    }
     note.push(this.storage.isAvailable() ? '本地存档可用。' : '当前浏览器限制本地存储：进度只会保留在本次会话内存中。');
     this.el['settings-note'].textContent = note.join(' ');
   };
@@ -1271,7 +1545,7 @@
     var self = this;
     this.openConfirm({
       title: '清除本地存档？',
-      text: this.storeRelease ? '这会删除本地进度、技能/成就、统计、本地埋点与设置，并回到初始状态。此操作不可撤销。' : '这会删除本地进度、技能/成就、广告计数、本地广告埋点与设置，并回到首次进入状态（需要重新选择隐私与广告同意）。此操作不可撤销。',
+      text: '这会删除本地进度、技能/成就、广告计数、本地统计与设置，并回到初始状态（需要重新选择隐私与广告同意）。此操作不可撤销。',
       okLabel: '确认清除',
       onOk: function () { self.clearLocalData(); }
     });
@@ -1279,6 +1553,7 @@
 
   App.prototype.clearLocalData = function () {
     try { if (this.storage && this.storage.clear) this.storage.clear(); } catch (e) { /* ignore */ }
+    try { if (this.consentStore && this.consentStore.clear) this.consentStore.clear(); } catch (e1) { /* ignore */ }
     try { if (this.analytics && this.analytics.clear) this.analytics.clear(); } catch (e2) { /* ignore */ }
     this._clearTimersForLeave();
     this.stopCooldownTicker();
@@ -1292,8 +1567,13 @@
     this.confirmOpen = false;
     this.el['modal-confirm'].classList.add('is-hidden');
     this.save = AV.defaultSave(this.clock());
-    if (this.storeRelease) this.save.consent = 'declined';
+    this.save.consent = null;
+    this.save.ads.firstLaunchAt = this.clock();
+    this.game.sessionStartedAt = this.clock();
+    this.startedAt = this.clock();
     this.game.bindSave(this.save);
+    this.game.consentValue = null;
+    this.game.hostAvailable = false;
     this.game.state = 'title';
     this.game.paused = true;
     this.fsm.reset();
@@ -1307,24 +1587,54 @@
     this.el['boss-bar'].classList.add('is-hidden');
     this.el.hud.classList.add('is-hidden');
     this.showToast('info', '本地数据已清除', '已回到初始状态。', 3200);
-    if (this.storeRelease) this.hideConsent(); else this.showConsent();
+    this.showConsent();
   };
 
   App.prototype.populatePrivacy = function () {
-    if (this.storeRelease) {
-      if (this.el['privacy-status']) this.el['privacy-status'].textContent = '当前版本：单机离线，无广告、无内购、不收集个人信息。';
-      return;
-    }
+    this._syncPolicyCopy();
     var c = this.save.consent;
-    var status = c === 'granted'
-      ? '当前状态：已同意并启用激励广告（' + (this.adProviderName() === 'taptap' ? 'TapTap SDK / 未真机验证' : '本地测试占位 Mock') + '）。'
-      : (c === 'declined' ? '当前状态：仅游玩（已停用广告）。死亡后可正常回祭坛，游戏可完整通关。' : '当前状态：尚未选择。');
+    var status;
+    if (c === 'granted') {
+      status = '当前状态：已同意并开启激励视频（仅在你主动点击广告入口时由 TapTap 平台加载展示）';
+    } else if (c === 'declined') {
+      status = '当前状态：未同意（已拒绝，广告入口隐藏；核心玩法完整可玩）';
+    } else {
+      status = '当前状态：未决定（视为未同意，广告入口隐藏；请选择是否开启激励视频）';
+    }
     this.el['privacy-status'].textContent = status;
-    this.el['btn-privacy-enable'].classList.toggle('btn-primary', c === 'granted');
-    this.el['btn-privacy-enable'].classList.toggle('btn-ghost', c !== 'granted');
-    this.el['btn-privacy-disable'].classList.toggle('btn-primary', c === 'declined');
-    this.el['btn-privacy-disable'].classList.toggle('btn-ghost', c !== 'declined');
+    var btn = this.el['btn-privacy-toggle'];
+    if (c === 'granted') {
+      btn.textContent = '撤回广告同意（关闭广告）';
+      btn.classList.add('is-granted');
+    } else {
+      btn.textContent = '同意并开启激励视频';
+      btn.classList.remove('is-granted');
+    }
+    if (this.adService && typeof this.adService.isAvailable === 'function' && c === 'granted') {
+      this.el['privacy-status'].textContent += this._hostAvailable() ? '；当前环境已检测到 TapTap 激励视频能力。' : '；当前环境未检测到 TapTap 激励视频能力，广告入口将隐藏。';
+    }
+    var policyBtn = this.el['btn-privacy-policy'];
+    if (policyBtn) policyBtn.setAttribute('aria-expanded', this.privacyPolicyExpanded ? 'true' : 'false');
+    this.el['privacy-policy-body'].classList.toggle('is-hidden', !this.privacyPolicyExpanded);
     this.el['ad-metrics'].innerHTML = this.buildAdMetricsHtml();
+  };
+
+  App.prototype.togglePrivacyConsent = function () {
+    if (this.save.consent === 'granted') {
+      this.applyConsent('declined');
+      this.showToast('info', '已关闭广告', '广告入口已隐藏，核心玩法不受影响。', 3600);
+    } else {
+      this.applyConsent('granted');
+      this.showToast('info', '已开启激励视频', '仅在你主动点击广告入口时加载，完整观看后发放奖励。', 3600);
+      if (this.overlay === 'privacy') this.populatePrivacy();
+    }
+    this.audio.sfx('ui');
+  };
+
+  App.prototype.togglePrivacyPolicy = function () {
+    this.privacyPolicyExpanded = !this.privacyPolicyExpanded;
+    this.el['privacy-policy-body'].classList.toggle('is-hidden', !this.privacyPolicyExpanded);
+    this.el['btn-privacy-policy'].setAttribute('aria-expanded', this.privacyPolicyExpanded ? 'true' : 'false');
   };
 
   App.prototype.buildAdMetricsHtml = function () {
@@ -1333,22 +1643,22 @@
     function row(k, v) { return '<div class="m-row"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'; }
     function rate(v) { return v === null || v === undefined ? '—' : v + '%'; }
     return '' +
-      row('广告展示次数（复活）', r.offers) +
+      row('复活广告展示次数', r.offers) +
       row('广告点击次数', r.clicks) +
       row('广告请求次数', r.requests) +
       row('完整观看次数', r.completes) +
       row('取消 / 失败次数', r.cancels + ' / ' + r.fails) +
       row('复活成功次数', r.successes) +
+      row('余火重燃成功次数', t.rekindleSuccesses || 0) +
       row('复活成功率（按请求）', rate(r.successRateByRequest)) +
-      row('复活成功率（按展示）', rate(r.successRateByOffer)) +
       '<div class="m-sep"></div>' +
       row('守护余火成功次数', s.dropProtect.successes) +
+      row('焚香祝祷成功次数', t.altarBlessingSuccesses || 0) +
       row('死亡次数', t.deaths) +
-      row('曾复活后再次回访会话', s.retention.sessionsAfterRevive) +
       row('本地总会话数', t.sessions) +
       row('成就解锁 / Boss 击败', t.achievementsUnlocked + ' / ' + t.bossDefeats) +
       '<div class="m-sep"></div>' +
-      '<div class="metrics-note">本地口径，仅存于本机；真实留存与广告收益需后续接入合规统计/后端归因。</div>';
+      '<div class="metrics-note">仅本机、不上传；真实留存与广告收益以平台/合规统计为准。</div>';
   };
 
   App.prototype.populateBonfire = function (index) {
@@ -1370,7 +1680,39 @@
     qBtn.disabled = !info.canQuench;
     qBtn.textContent = info.maxed ? '淬火已满级' : ('淬火强化（' + info.cost + ' 余火）');
     this.el['btn-ngplus'].classList.toggle('is-hidden', !p.bossDefeated);
-    // 已读碑文/技能解锁状态可在此处一览（不占额外空间）
+
+    var btn = this.el['btn-altar-blessing'];
+    var st = this.getAdStatus('altar_blessing');
+    var armed = this._bonfireArmed() && !this.adBusy;
+    btn.classList.toggle('is-hidden', !!st.hidden);
+    if (st.hidden) {
+      btn.disabled = true;
+      btn.setAttribute('aria-disabled', 'true');
+      btn.setAttribute('data-state', 'unavailable');
+      btn.setAttribute('data-ad-armed', 'false');
+      btn.classList.remove('has-reason');
+      this.el['blessing-reason'].textContent = '';
+    } else {
+      var can = !!st.ok && armed;
+      btn.disabled = !can;
+      btn.setAttribute('aria-disabled', can ? 'false' : 'true');
+      btn.setAttribute('data-ad-armed', armed ? 'true' : 'false');
+      btn.setAttribute('data-state', st.ok ? 'ready' : (st.reason === 'blessing_limit' ? 'used' : 'unavailable'));
+      var reason = st.ok ? '' : ((!armed && st.reason === 'cooldown') ? '' : (st.message || this.cfg.ads.labels.unavailable));
+      this.el['blessing-reason'].textContent = reason;
+      btn.classList.toggle('has-reason', !!reason);
+      btn.setAttribute('data-reason', st.ok ? '' : (st.reason || ''));
+      var placement = this.cfg.ads.placements.altar_blessing;
+      btn.setAttribute('aria-label', (placement.label || '观看激励视频 · 焚香祝祷') + '（激励视频广告）');
+      this.el['altar-blessing-desc'].textContent = placement.desc || '';
+      if (this.overlay === 'bonfire' && armed) {
+        this.analytics.track('ad_offer_show', {
+          placement: 'altar_blessing', eligible: !!st.ok, reason: st.ok ? null : (st.reason || null)
+        });
+      }
+    }
+    var chip = this.el['blessing-chip'];
+    if (chip) chip.classList.toggle('is-hidden', !this.game.isBlessingActive());
   };
 
   App.prototype.doRest = function () {
@@ -1404,14 +1746,20 @@
     this._tutorialFirst = !!first;
     this.el['tutorial-title'].textContent = this.cfg.tutorial.title;
     this.el['tutorial-desc'].textContent = first ? '余火将熄。记住这些，然后去把王冠熄灭。' : '余火笔记 · 操作说明';
-    var lines = this.cfg.tutorial.lines;
+    var isTouchUI = this.inputType === 'touch';
+    var lines = isTouchUI ? (this.cfg.tutorial.touchLines || this.cfg.tutorial.lines) : this.cfg.tutorial.lines;
     var html = '';
     for (var i = 0; i < lines.length; i++) html += '<li>' + esc(lines[i]) + '</li>';
-    html += '<li>格挡与弹反：按住 <b>L</b> 是格挡；在敌人攻击命中前的一瞬按下 <b>L</b> 触发弹反，使敌人露出破绽并强化你的下一击。</li>';
-    html += this.storeRelease
-      ? '<li>死亡后余火会留在原地，可回祭坛重整或再次前往回收；所有技能与印记都只能靠游戏内成就、强敌与挑战解锁。</li>'
-      : '<li>广告只提供可选的复活与守护掉落；不看广告也能完整通关，所有技能与印记都只能靠游戏内成就、强敌与挑战解锁。</li>';
+    if (!isTouchUI) {
+      html += '<li>格挡与弹反：按住 L 是格挡；在敌人攻击命中前的一瞬按下 L 触发弹反，使敌人露出破绽并强化你的下一击。</li>';
+      html += '<li>死亡后余火会留在倒下处（与旧余火堆合并）；观看激励视频只是可选助力，不看也能完整通关；所有技能与印记都只能靠游戏内成就、强敌与挑战解锁。</li>';
+    }
     this.el['tutorial-lines'].innerHTML = html;
+    var keyGrid = this.document.querySelector('.key-grid');
+    if (keyGrid) {
+      keyGrid.classList.toggle('is-hidden', isTouchUI);
+      keyGrid.style.display = isTouchUI ? 'none' : '';
+    }
     this.el['btn-tutorial-close'].textContent = first ? '踏入余烬' : '返回';
   };
 
@@ -1607,39 +1955,86 @@
       el['boss-parry'].classList.toggle('is-ready', save.progress.unlockedPassives.indexOf('counter_ember') >= 0);
     }
 
-    // 技能冷却 / 锁定 / 精力不足
-    var btns = el.skillButtons;
-    for (var i = 0; i < btns.length; i++) {
-      var btn = btns[i];
-      var sid = btn.getAttribute('data-skill-id');
-      var def = this.cfg.skills[sid];
-      if (!def) continue;
-      var unlocked = this.game.hasSkill(sid);
-      btn.classList.toggle('is-locked', !unlocked);
-      btn.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
-      var cd = unlocked ? (p.cooldowns[sid] || 0) : 0;
+    // 祝福 chip
+    if (el['blessing-chip']) el['blessing-chip'].classList.toggle('is-hidden', !this.game.isBlessingActive());
+
+    // 技能冷却 / 锁定 / 精力不足（缓存按钮内部元素，避免每帧 querySelector）
+    if (!this._skillRefs) {
+      this._skillRefs = [];
+      var sbs = el.skillButtons;
+      for (var si = 0; si < sbs.length; si++) {
+        var sbtn = sbs[si];
+        var ssid = sbtn.getAttribute('data-skill-id');
+        this._skillRefs.push({
+          btn: sbtn, sid: ssid, def: this.cfg.skills[ssid],
+          cdEl: sbtn.querySelector('.skill-cd'), ring: sbtn.querySelector('.cd-ring')
+        });
+      }
+    }
+    var srefs = this._skillRefs;
+    for (var i = 0; i < srefs.length; i++) {
+      var ref = srefs[i];
+      var btn2 = ref.btn, def2 = ref.def, sid2 = ref.sid;
+      if (!def2) continue;
+      var unlocked = this.game.hasSkill(sid2);
+      if (this._lastHud['lock_' + sid2] !== unlocked) {
+        this._lastHud['lock_' + sid2] = unlocked;
+        btn2.classList.toggle('is-locked', !unlocked);
+        btn2.setAttribute('data-locked', unlocked ? 'false' : 'true');
+        btn2.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
+      }
+      var cd = unlocked ? (p.cooldowns[sid2] || 0) : 0;
       var cooling = cd > 0.001;
-      btn.classList.toggle('is-cooling', cooling);
-      var cdEl = btn.querySelector('.skill-cd');
-      if (cdEl) cdEl.textContent = cooling ? String(Math.ceil(cd)) : '';
-      var mask = btn.querySelector('.cd-mask');
-      if (mask) mask.style.height = cooling ? (clamp(cd / def.cooldown, 0, 1) * 100).toFixed(1) + '%' : '0%';
-      btn.classList.toggle('is-nopower', unlocked && !cooling && p.stamina < def.stamina);
+      var coolKey = 'cool_' + sid2;
+      if (this._lastHud[coolKey] !== cooling) {
+        this._lastHud[coolKey] = cooling;
+        btn2.classList.toggle('is-cooling', cooling);
+        btn2.setAttribute('data-cd-state', cooling ? 'cooling' : 'ready');
+      }
+      var cdText = cooling ? String(Math.ceil(cd)) : '';
+      if (ref.cdEl && ref.cdEl.textContent !== cdText) ref.cdEl.textContent = cdText;
+      if (ref.ring) {
+        var ratio = cooling ? clamp(cd / Math.max(0.01, def2.cooldown), 0, 1) : 0;
+        ref.ring.style.setProperty('--cd-ratio', ratio.toFixed(2));
+      }
+      var lblKey = 'lbl_' + sid2;
+      var lbl = unlocked
+        ? (cooling ? (def2.name + '，冷却 ' + cdText + ' 秒') : (def2.name + '，已觉醒，可施放'))
+        : (def2.name + '，未觉醒，' + (def2.unlock && def2.unlock.short ? def2.unlock.short : '未满足条件'));
+      if (this._lastHud[lblKey] !== lbl) {
+        this._lastHud[lblKey] = lbl;
+        btn2.setAttribute('aria-label', lbl);
+      }
+      var lowPower = unlocked && !cooling && p.stamina < def2.stamina;
+      var lpKey = 'lowp_' + sid2;
+      if (this._lastHud[lpKey] !== lowPower) {
+        this._lastHud[lpKey] = lowPower;
+        btn2.setAttribute('data-low-power', lowPower ? 'true' : 'false');
+      }
     }
     var flaskText = '×' + p.flasks;
-    if (this._lastHud.flask !== flaskText) { el['flask-count'].textContent = flaskText; this._lastHud.flask = flaskText; }
-    var healBtn = el['touch-controls'].querySelector('.heal-btn');
+    if (this._lastHud.flask !== flaskText) {
+      el['flask-count'].textContent = flaskText;
+      this.el['btn-heal'].setAttribute('aria-label', '饮用余火露，剩余 ' + p.flasks + ' 瓶');
+      this._lastHud.flask = flaskText;
+    }
+    var healBtn = this.el['btn-heal'];
     if (healBtn) healBtn.classList.toggle('is-empty', p.flasks <= 0);
 
-    // 连击
+    // 连击（段位与加成由 config 派生）
     var c = this.game.combo;
     var showCombo = this.mode === 'playing' && c.count >= 2;
     el.combo.classList.toggle('is-hidden', !showCombo);
     if (showCombo) {
       if (this._lastComboShown !== c.count) {
         el['combo-num'].textContent = String(c.count);
-        var rank = c.count >= 20 ? '不熄之怒' : (c.count >= 10 ? '烈焰缠身' : (c.count >= 5 ? '余火渐盛' : '余火'));
+        var ms = this.cfg.player.combo.milestones || [];
+        var rank = '余火', bonus = 0;
+        for (var mi = 0; mi < ms.length; mi++) {
+          if (c.count >= ms[mi].count) { rank = ms[mi].text; bonus = ms[mi].damageMul || 0; }
+        }
         el['combo-rank'].textContent = rank;
+        if (el['combo-bonus']) el['combo-bonus'].textContent = bonus > 0 ? ('+' + Math.round(bonus * 100) + '%') : '';
         el.combo.classList.toggle('is-hot', c.count >= 5);
         el.combo.classList.remove('pop');
         void el.combo.offsetWidth;

@@ -310,6 +310,15 @@
       rect(ctx, sx - 9, torsoTop + 2, 1, 9, '#66e6ff');
       rect(ctx, sx + 10, torsoTop + 4, 1, 6, '#66e6ff');
     }
+    // 余火余温：暖橙微光（不遮挡动作）
+    if (pose.warmth && !opts.ghost) {
+      var wt = (pose.animT || 0) * 7;
+      for (var wi = 0; wi < 4; wi++) {
+        var wx = sx + Math.round(Math.sin(wt + wi * 1.9) * 10);
+        var wy = torsoTop - 4 + Math.round(Math.cos(wt * 0.8 + wi * 1.3) * 8);
+        rect(ctx, wx, wy, 2, 2, wi % 2 ? '#ffb347' : '#ffd166');
+      }
+    }
     // 复活无敌：金色像素光屑
     if (pose.reviving && !opts.ghost) {
       var tt = (pose.animT || 0) * 6;

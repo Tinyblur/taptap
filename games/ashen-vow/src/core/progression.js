@@ -7,7 +7,7 @@
  *   - refreshUnlocks(progress, extra)  原地刷新解锁（技能/被动/成就/挑战），返回本次新增
  *   - hasSkill / hasPassive
  *   - getStatModifiers(progress)       已解锁被动效果汇总
- *   - quenchInfo / applyQuench         余火淬火（只消耗 progress.souls，绝无广告购买/绕过）
+ *   - quenchInfo / applyQuench         余火淬火（只消耗 progress.souls，不提供任何广告购买或绕过途径）
  *   - listSkills / listPassives / listAchievements
  *   - milestoneSteps                   里程碑步骤完成状态（供 UI 展示）
  *

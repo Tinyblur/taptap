@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#070812">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="description" content="余火誓约 EMBER VOW — TapTap H5 像素魂类动作游戏：探索残城、弹反强敌、觉醒四式战技，在王座前熄灭无主之冠。">
+  <meta name="description" content="余火誓约 EMBER VOW — TapTap H5 像素魂类动作游戏：探索残城、弹反强敌、觉醒六式战技，在王座前熄灭无主之冠。">
   <title>余火誓约 EMBER VOW · 像素魂类动作</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070812'/%3E%3Cpath d='M16 3l4 8 6 2-5 4 1 8-6-4-6 4 1-8-5-4 6-2z' fill='%23ffb347'/%3E%3Cpath d='M16 11l2 5 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z' fill='%23fff3c4'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="app" data-scene="title" data-mode="title" data-overlay="">
+<div id="app" data-scene="title" data-mode="title" data-overlay="" data-input="keyboard">
   <canvas id="game-canvas" width="1280" height="720" aria-label="余火誓约 游戏画面"></canvas>
   <div class="vignette" aria-hidden="true"></div>
   <div class="scanlines" aria-hidden="true"></div>
@@ -22,18 +22,19 @@
     <div class="hud-left">
       <div class="crest" aria-hidden="true">烬</div>
       <div class="bars">
-        <div class="bar hp-bar" id="hp-bar" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="bar hp-bar" id="hp-bar" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="120" aria-valuenow="120">
           <div class="bar-chunk" id="hp-chunk"></div>
           <div class="bar-fill" id="hp-fill"></div>
-          <span class="bar-text" id="hp-text">100 / 100</span>
+          <span class="bar-text" id="hp-text">120 / 120</span>
         </div>
-        <div class="bar stamina-bar" id="stamina-bar" role="progressbar" aria-label="精力" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+        <div class="bar stamina-bar" id="stamina-bar" role="progressbar" aria-label="精力" aria-valuemin="0" aria-valuemax="110" aria-valuenow="110">
           <div class="bar-fill" id="stamina-fill"></div>
         </div>
         <div class="hud-meta">
           <span class="meta-pill soul-pill"><i class="pip pip-soul"></i>余火 <b id="soul-count">0</b></span>
           <span class="meta-pill quench-pill">淬火 <b id="quench-level">Lv.0</b></span>
           <span class="meta-pill zone-pill" id="zone-chip">灰烬回廊</span>
+          <span class="meta-pill blessing-pill is-hidden" id="blessing-chip" aria-label="祝祷生效：伤害 +15%，受到伤害 -10%">祝祷</span>
         </div>
       </div>
     </div>
@@ -51,7 +52,7 @@
         </div>
         <div class="boss-sub">
           <span id="boss-parry">逆火试炼：单场弹反 0 / 2</span>
-          <span id="boss-hp-text">380 / 380</span>
+          <span id="boss-hp-text">330 / 330</span>
         </div>
       </div>
     </div>
@@ -67,6 +68,7 @@
     <span class="combo-num" id="combo-num">0</span>
     <span class="combo-label">连击</span>
     <span class="combo-rank" id="combo-rank"></span>
+    <span class="combo-bonus" id="combo-bonus"></span>
   </div>
 
   <div id="zone-banner" class="zone-banner is-hidden" aria-live="polite">
@@ -77,47 +79,64 @@
 
   <div id="announce" class="announce is-hidden" aria-live="polite"></div>
 
-  <!-- ===================== 触屏 / 鼠标操作 ===================== -->
+  <!-- ===================== 触屏操作（UED v1.1：左摇杆 + 右 L 形动作组 + 底部 2×3 战技） ===================== -->
   <div id="touch-controls" class="touch-controls is-hidden" aria-label="战斗操作">
-    <div class="move-pad">
-      <button class="ctrl-btn move-btn" type="button" data-action="left" aria-label="向左移动"><span class="glyph">◀</span><span class="keycap">A</span></button>
-      <button class="ctrl-btn move-btn" type="button" data-action="right" aria-label="向右移动"><span class="glyph">▶</span><span class="keycap">D</span></button>
+    <div id="joystick-zone" class="joystick-zone" data-state="idle" role="group" aria-label="移动摇杆：左右拖动移动，松手停止" aria-disabled="false">
+      <div id="joystick-base" class="joystick-base" aria-hidden="true">
+        <span class="joystick-arrow is-left">‹</span>
+        <span class="joystick-arrow is-right">›</span>
+        <div class="joystick-ring"></div>
+        <div id="joystick-knob" class="joystick-knob"></div>
+      </div>
     </div>
 
-    <div class="skill-bar" aria-label="技能与饮药">
-      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="ember_slash" data-skill-id="ember_slash" aria-label="余烬斩 Q">
-        <span class="glyph">烬</span><span class="skill-name">余烬斩</span><span class="keycap">Q</span>
-        <span class="skill-cd" data-cd="ember_slash"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
+    <div id="action-cluster" class="action-cluster" aria-label="动作">
+      <button id="btn-attack" class="ctrl-btn light-btn attack-primary" type="button" data-action="light" data-primary="1" aria-label="普攻（可三连）">
+        <span class="glyph">斩</span><span class="ctrl-label">普攻</span>
       </button>
-      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="shadow_raid" data-skill-id="shadow_raid" aria-label="影袭 E">
-        <span class="glyph">影</span><span class="skill-name">影袭</span><span class="keycap">E</span>
-        <span class="skill-cd" data-cd="shadow_raid"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
+      <button id="btn-dodge" class="ctrl-btn act-btn dodge-btn" type="button" data-action="dodge" aria-label="闪避">
+        <span class="glyph">闪</span><span class="ctrl-label">闪避</span>
       </button>
-      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="skyfall" data-skill-id="skyfall" aria-label="归烬天陨 R">
-        <span class="glyph">陨</span><span class="skill-name">天陨</span><span class="keycap">R</span>
-        <span class="skill-cd" data-cd="skyfall"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
+      <button id="btn-guard" class="ctrl-btn act-btn parry-btn" type="button" data-action="guard" aria-label="格挡（按住格挡，命中瞬间按下弹反）" aria-pressed="false">
+        <span class="glyph">弹</span><span class="ctrl-label">格挡</span>
       </button>
-      <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="finale" data-skill-id="finale" aria-label="终式薪火 F">
-        <span class="glyph">薪</span><span class="skill-name">薪火</span><span class="keycap">F</span>
-        <span class="skill-cd" data-cd="finale"></span><i class="cd-mask"></i><span class="lock">未觉醒</span>
-      </button>
-      <button class="ctrl-btn skill-btn heal-btn" type="button" data-action="heal" aria-label="饮用余火露 H">
-        <span class="glyph">露</span><span class="skill-name">余火露</span><span class="keycap">H</span>
-        <span class="heal-count" id="flask-count">×3</span>
+      <button id="btn-heavy" class="ctrl-btn act-btn heavy-btn" type="button" data-action="heavy" aria-label="重击">
+        <span class="glyph">重</span><span class="ctrl-label">重击</span>
       </button>
     </div>
+    <button id="btn-heal" class="ctrl-btn skill-btn heal-btn" type="button" data-action="heal" aria-label="饮用余火露，剩余 4 瓶">
+      <span class="glyph">露</span><span class="skill-name">余火露</span><span class="heal-count" id="flask-count">×4</span>
+    </button>
 
-    <div class="action-pad" aria-label="攻击与防御">
-      <button class="ctrl-btn act-btn parry-btn" type="button" data-action="guard" aria-label="格挡与弹反 L"><span class="glyph">弹</span><span class="keycap">L</span></button>
-      <button class="ctrl-btn act-btn heavy-btn" type="button" data-action="heavy" aria-label="重击 K"><span class="glyph">重</span><span class="keycap">K</span></button>
-      <button class="ctrl-btn act-btn dodge-btn" type="button" data-action="dodge" aria-label="闪避 空格"><span class="glyph">闪</span><span class="keycap">空格</span></button>
-      <button class="ctrl-btn act-btn light-btn" type="button" data-action="light" aria-label="轻击 J"><span class="glyph">斩</span><span class="keycap">J</span></button>
+    <div id="skill-cluster" class="skill-cluster" aria-label="战技（六式）">
+      <span class="cluster-label label-skill" aria-hidden="true">战技</span>
+      <span class="cluster-label label-survive" aria-hidden="true">生存</span>
+      <div id="skill-grid" class="skill-grid">
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="ember_slash" data-skill-id="ember_slash" data-locked="false" data-cd-state="ready" aria-label="余烬斩，已觉醒，可施放">
+          <span class="glyph">烬</span><span class="skill-name">余烬</span><span class="skill-cd" data-cd="ember_slash"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="flame_whirl" data-skill-id="flame_whirl" data-locked="true" data-cd-state="ready" aria-label="炽焰回旋，未觉醒，成就「初次熄灭」">
+          <span class="glyph">旋</span><span class="skill-name">回旋</span><span class="skill-cd" data-cd="flame_whirl"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="fire_lance" data-skill-id="fire_lance" data-locked="true" data-cd-state="ready" aria-label="贯日炎枪，未觉醒，成就「五连烈焰」">
+          <span class="glyph">枪</span><span class="skill-name">炎枪</span><span class="skill-cd" data-cd="fire_lance"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="shadow_raid" data-skill-id="shadow_raid" data-locked="true" data-cd-state="ready" aria-label="影袭，未觉醒，击败灰铠哨兵">
+          <span class="glyph">影</span><span class="skill-name">影袭</span><span class="skill-cd" data-cd="shadow_raid"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="skyfall" data-skill-id="skyfall" data-locked="true" data-cd-state="ready" aria-label="归烬·天陨，未觉醒，十连余火">
+          <span class="glyph">陨</span><span class="skill-name">天陨</span><span class="skill-cd" data-cd="skyfall"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="finale" data-skill-id="finale" data-locked="true" data-cd-state="ready" aria-label="终式·薪火，未觉醒，击败无冠者">
+          <span class="glyph">薪</span><span class="skill-name">薪火</span><span class="skill-cd" data-cd="finale"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+      </div>
     </div>
   </div>
 
   <div id="interact-wrap" class="interact-wrap is-hidden">
     <button id="btn-interact" class="btn btn-interact" type="button" data-action="interact" aria-label="互动">
-      <span class="keycap">W</span><span class="interact-copy"><b id="interact-label">交互</b><small id="interact-sub"></small></span>
+      <span class="interact-icon" aria-hidden="true">触</span><span class="interact-copy"><b id="interact-label">交互</b><small id="interact-sub"></small></span>
     </button>
   </div>
 
@@ -130,7 +149,7 @@
         <span class="logo-en">EMBER VOW</span>
       </h1>
       <p class="tagline">余火将熄，誓约未冷。</p>
-      <p class="lede">探索残城，弹反强敌，在死亡与重燃之间觉醒失落的四式战技——然后走到王座前，替那位无冠者熄灭最后一缕余火。</p>
+      <p class="lede">探索残城，弹反强敌，在死亡与重燃之间觉醒失落的六式战技——然后走到王座前，替那位无冠者熄灭最后一缕余火。</p>
 
       <div class="title-actions">
         <button id="btn-primary" class="btn btn-primary btn-xl" type="button">
@@ -144,7 +163,7 @@
           <button class="btn btn-ghost" type="button" data-panel="privacy">隐私与广告</button>
         </div>
       </div>
-      <p id="save-summary" class="save-summary">本地存档 · 无后端 · 无强制广告</p>
+      <p id="save-summary" class="save-summary">本地存档 · 单机可玩 · 激励视频仅在你主动点击时出现</p>
     </div>
 
     <aside class="title-side" aria-label="玩法亮点">
@@ -153,49 +172,55 @@
         <div><b>弹反 · 破绽</b><span>看准前摇，以守为攻，让强敌露出破绽</span></div>
       </div>
       <div class="title-feature">
-        <span class="f-icon f-skill">陨</span>
-        <div><b>四式战技</b><span>里程碑、成就、强敌与 Boss 皆可觉醒</span></div>
+        <span class="f-icon f-skill">旋</span>
+        <div><b>六式战技</b><span>里程碑、成就、强敌与 Boss 皆可觉醒</span></div>
       </div>
       <div class="title-feature">
         <span class="f-icon f-ember">烬</span>
-        <div><b>余火不熄</b><span>死亡掉落余火；观看广告复活只是可选助力</span></div>
+        <div><b>余火不熄</b><span>死亡掉落余火；观看激励视频只是可选助力</span></div>
       </div>
     </aside>
 
     <footer class="title-footer">
-      <span>横屏游玩 · 单机 · 本地存档 · 无强制广告 · 当前广告为本地测试占位</span>
+      <span>横屏游玩 · 单机 · 本地存档 · 含 TapTap 平台激励视频（玩家主动选择）</span>
       <button class="link-btn" type="button" data-panel="privacy">隐私与广告说明</button>
     </footer>
   </section>
 
   <!-- ===================== 死亡结算 ===================== -->
-  <section id="screen-death" class="overlay-screen death-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="death-title">
+  <section id="screen-death" class="overlay-screen death-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="death-title" data-ad-state="arming" data-refire="false">
     <div class="death-panel">
       <p class="kicker">YOU HAVE FALLEN</p>
       <h2 id="death-title" class="death-title">余火已熄</h2>
       <p id="death-sub" class="death-sub">余火从指缝滑落，散在倒下的地方。</p>
 
-      <div class="death-stats">
+      <div id="death-refire-banner" class="death-refire-banner is-hidden" aria-live="polite">
+        <span class="refire-badge">余火重燃</span>
+        <span class="refire-text" id="death-refire-text">第 3 次倒下 · 余火不灭</span>
+        <small>满血 · 满精力 · 3 秒无敌 · 清除弹幕/落火/红圈</small>
+      </div>
+
+      <div class="death-stats" id="death-stats">
         <div><span>携带余火</span><b id="death-souls">0</b></div>
         <div><span>掉落位置</span><b id="death-place">灰烬回廊</b></div>
-        <div class="stat-revives"><span>本次旅程复活</span><b id="death-revives">0 / 2</b></div>
+        <div class="stat-revives"><span>本次旅程复活</span><b id="death-revives">0 / 5</b></div>
       </div>
 
       <div id="death-actions" class="death-actions">
-        <button id="btn-revive" class="btn btn-ad btn-revive" type="button">
-          <span class="ad-tag">AD</span>
+        <button id="btn-revive" class="btn btn-ad btn-revive" type="button" aria-label="观看激励视频广告复活">
+          <span class="ad-tag" aria-hidden="true">AD</span>
           <span class="btn-copy">
-            <span class="btn-main">观看广告复活</span>
-            <span class="btn-sub" id="revive-desc">恢复 50% 生命 + 满精力，原地复活并获得 1.5 秒无敌</span>
+            <span class="btn-main" id="revive-main">观看激励视频 · 原地复活</span>
+            <span class="btn-sub" id="revive-desc">完整观看后：恢复 60% 生命与满精力 + 2 秒无敌，清空敌方弹幕与落火；Boss 保留当前血量与阶段；不补余火露</span>
             <span class="btn-reason" id="revive-reason"></span>
           </span>
         </button>
 
-        <button id="btn-drop-protect" class="btn btn-ad-secondary" type="button">
-          <span class="ad-tag">AD</span>
+        <button id="btn-drop-protect" class="btn btn-ad-secondary" type="button" aria-label="观看激励视频广告守护余火">
+          <span class="ad-tag" aria-hidden="true">AD</span>
           <span class="btn-copy">
-            <span class="btn-main">观看广告 · 守护余火</span>
-            <span class="btn-sub">本次掉落的余火立即全额返还，并回到最近祭坛</span>
+            <span class="btn-main">观看激励视频 · 守护余火</span>
+            <span class="btn-sub" id="drop-desc">完整观看后：本次携带的余火全额返还且不产生余火堆，回到最近祭坛并回满状态（每局最多 2 次）。广告时长以平台为准。</span>
             <span class="btn-reason" id="drop-reason"></span>
           </span>
         </button>
@@ -203,13 +228,13 @@
         <button id="btn-give-up" class="btn btn-ghost btn-give-up" type="button">
           <span class="btn-copy">
             <span class="btn-main">放弃并回祭坛</span>
-            <span class="btn-sub">余火会留在倒下的地方，可再次前往回收</span>
+            <span class="btn-sub">余火留在倒下处，可再次前往回收；不扣档、不重置成长</span>
           </span>
         </button>
       </div>
 
       <p id="death-message" class="notice is-hidden" role="alert"></p>
-      <p class="death-foot">不看广告不会受到额外惩罚 · 每个祭坛周期最多 1 次复活 · 每场 Boss 战最多 1 次 · 每次旅程最多 2 次 · 广告冷却 180 秒</p>
+      <p class="death-foot" id="death-foot">完整观看激励视频后发放奖励，广告时长以平台为准 · 不看广告不会受到额外惩罚，可免费回祭坛继续 · 每局复活上限 5 次（Boss 战常规 2 次 + 重燃 1 次）· 守护余火 2 次</p>
     </div>
   </section>
 
@@ -263,7 +288,7 @@
       </div>
       <div class="setting-list">
         <label class="setting-row">
-          <span><b>音效</b><small>WebAudio 合成占位音 · 可随时静音</small></span>
+          <span><b>音效</b><small>WebAudio 合成音 · 可随时静音</small></span>
           <input id="setting-sound" class="switch-input" type="checkbox" checked>
           <span class="switch-ui" aria-hidden="true"></span>
         </label>
@@ -273,13 +298,14 @@
           <span class="switch-ui" aria-hidden="true"></span>
         </label>
         <div class="setting-row setting-row-select" id="setting-ad-mode-wrap">
-          <span><b>本地测试广告模拟</b><small>仅当前 Mock 广告占位生效，用于验证失败/取消降级</small></span>
+          <span><b>本地测试广告模拟</b><small>仅开发/测试环境有效，用于验证失败/取消降级；商店版不包含</small></span>
           <select id="setting-ad-mode" aria-label="本地测试广告模拟模式">
             <option value="complete">完整观看</option>
             <option value="fail">模拟加载失败</option>
             <option value="cancel">模拟中途关闭</option>
           </select>
         </div>
+        <button id="btn-settings-privacy" class="btn btn-ghost btn-settings-link" type="button">隐私与广告说明</button>
         <p class="panel-note" id="settings-note"></p>
       </div>
       <div class="panel-actions">
@@ -295,34 +321,55 @@
       <div class="panel-head">
         <div>
           <p class="kicker">PRIVACY &amp; ADS</p>
-          <h2 id="privacy-title" class="panel-title">隐私与广告说明</h2>
+          <h2 id="privacy-title" class="panel-title">隐私与广告</h2>
         </div>
         <button class="icon-btn close-x" type="button" data-close-panel aria-label="关闭">✕</button>
       </div>
+      <div class="privacy-top">
+        <p class="privacy-status" id="privacy-status">当前状态：未同意</p>
+        <div class="privacy-actions">
+          <button id="btn-privacy-toggle" class="btn btn-primary btn-privacy-toggle" type="button">同意并开启激励视频</button>
+          <button id="btn-privacy-policy" class="btn btn-ghost btn-privacy-policy" type="button" aria-expanded="false">查看《隐私政策》全文</button>
+        </div>
+      </div>
       <div class="privacy-grid">
         <div class="privacy-copy">
-          <h3>我们收集什么？</h3>
-          <p>当前版本是纯前端单机原型：<b>没有后端、没有账号、没有任何网络上传</b>。游戏进度、设置、广告同意状态和本地埋点只保存在你当前浏览器的 localStorage 中。</p>
-          <h3>广告如何工作？</h3>
-          <ul>
-            <li>只使用激励视频，且只在死亡结算等你主动点击时播放；不自动播放、不强制观看、不遮挡退出按钮。</li>
-            <li>当前环境没有接入真实 TapTap 广告 SDK，按钮播放的是<b>本地测试广告占位</b>，不会产生真实广告请求或收益。</li>
-            <li>广告只提供可选增益：原地复活（每祭坛周期 1 次、每场 Boss 战 1 次、每次旅程 2 次）与守护本次掉落的余火；两次广告请求间隔不少于 180 秒。</li>
-            <li>广告<b>不会</b>解锁永久技能、永久数值，也不会出售通关能力；拒绝广告后游戏仍可完整通关。</li>
-            <li>本地记录展示、点击、请求、完成、失败、取消、复活成功/失败等事件，用于计算本地复活成功率与留存线索；真实留存需后续接入合规统计与后端归因，本原型不虚构线上数据。</li>
-          </ul>
-          <h3>你的选择</h3>
-          <p>你可以随时启用或停用激励广告。停用后，死亡时仍可正常回到最近祭坛，不会受到额外资源或进度惩罚。</p>
-          <p class="privacy-status" id="privacy-status">当前状态：尚未选择</p>
-          <div class="panel-actions">
-            <button id="btn-privacy-enable" class="btn btn-ghost" type="button">同意并启用激励广告</button>
-            <button id="btn-privacy-disable" class="btn btn-ghost" type="button">停用广告（仅游玩）</button>
+          <div id="privacy-policy-body" class="privacy-policy-body">
+            <h3>《余火誓约》隐私政策（v1.0）</h3>
+            <p class="policy-date">更新日期：2026-12-21　生效日期：2026-12-21</p>
+            <p>本隐私政策适用于《余火誓约》小游戏（以下简称「本游戏」，由橘星工作室开发/运营）。核心玩法无需联网、无需账号即可游玩；本游戏含 TapTap 平台激励视频广告，仅在你同意本政策后、主动点击广告入口时由 TapTap 平台提供并加载/展示。</p>
+            <h4>一、收集什么（本地数据）</h4>
+            <p>1. 本游戏无需注册、无需登录，不收集你的姓名、手机号、通讯录、位置、设备标识符等个人信息，也没有账号体系或自有服务器。</p>
+            <p>2. 游戏进度、技能/成就、余火与淬火、设置、广告同意状态及本地统计/广告频次计数仅保存在你设备本地的浏览器存储中（包括但不限于 <code>ashen_vow_save_v1</code>、<code>ashen_vow_consent_v1</code>、<code>ashen_vow_analytics_v1</code>，以及广告计数：上次请求时间 <code>lastRequestAt</code>、复活/守护余火/祝祷次数、首次启动时间等）。这些数据仅存于你的设备、不上传至我们的服务器，我们无法远程访问；你清除浏览器数据或删除小游戏后，这些数据即被删除。</p>
+            <h4>二、广告如何工作（TapTap 平台提供）</h4>
+            <p>1. <b>广告形式</b>：仅使用 TapTap 平台激励视频广告，由 TapTap 宿主注入的 <code>window.tap</code> 能力提供；本游戏不引入第三方广告 SDK/外部脚本/广告域名，也不自行接入 Banner、插屏或开屏广告。</p>
+            <p>2. <b>触发时机</b>：仅在你同意本政策后，主动点击带有「广告/视频」标识的入口时，才由 TapTap 平台广告组件加载并展示；不自动播放、不自动弹出、不默认聚焦、不阻断核心流程；首次启动 60 秒内不提供广告入口。</p>
+            <p>3. <b>提供方与数据处理</b>：广告由 TapTap 平台及其广告合作伙伴提供（经 TapTap 小游戏广告服务承接，具体合作方以 TapTap 平台实际接入与公示为准，详见 TapTap 平台隐私政策及广告服务说明）。广告请求与相关数据处理由 TapTap 平台/广告宿主完成，本游戏不直接采集或上传你的设备信息。平台可能按其隐私政策处理设备信息（设备型号、操作系统、屏幕分辨率、设备/广告标识符等）、网络信息（IP、运营商、网络类型）与广告交互数据（曝光、点击、观看完成、关闭状态等），用于广告展示与投放、计费与结算、反作弊与安全风控、广告效果统计。</p>
+            <p>4. <b>奖励与时长</b>：广告时长与内容由 TapTap 平台/广告联盟决定，本游戏不承诺固定时长；仅在你完整观看（平台回调确认完整观看）后发放对应游戏内奖励；中途关闭、加载失败、无填充、超时等一律不发奖、不扣次数与资源，你可正常回祭坛继续。</p>
+            <p>5. <b>奖励范围</b>：广告仅提供可选助力（原地复活/余火重燃、守护余火、祭坛焚香祝祷临时祝福）；不出售永久技能或永久数值，广告不解锁技能、被动与成就；不观看广告也可完整通关。</p>
+            <p>6. <b>撤回/拒绝后</b>：本游戏不会创建、加载或展示广告，广告入口隐藏。</p>
+            <h4>三、数据与权限</h4>
+            <p>1. 游戏本体不申请相机、麦克风、地理位置、通讯录、电话状态、存储等敏感权限；广告链路所需权限以 TapTap 平台说明及实际为准。</p>
+            <p>2. 游戏代码不自行新增网络请求；仅在你同意并主动点击广告入口时，由 TapTap 平台广告组件发起广告请求；未同意/拒绝/撤回或无网络时，游戏保持离线可玩。</p>
+            <p>3. 本游戏不会向第三方出售、提供或公开你的个人信息；广告相关数据处理适用 TapTap 平台隐私政策，如涉及跨境传输由平台方依法履行相应义务。</p>
+            <h4>四、你的选择与撤回同意</h4>
+            <p>1. 你可在首次启动弹窗选择「同意并开启激励视频」或「仅游玩（不启用广告）」；拒绝后广告入口隐藏，核心玩法完整可玩。</p>
+            <p>2. 你可随时在「设置 → 隐私与广告」面板点击「撤回广告同意」：立即隐藏全部广告入口、停止后续广告创建/加载/展示；不影响已获得的游戏进度与奖励，可随时在同一入口重新开启。</p>
+            <p>3. 本游戏不自行开展个性化广告或定向推送。平台个性化推荐的关闭方式以 TapTap 平台为准（可在 TapTap 客户端隐私/广告设置中关闭个性化推荐，或联系 TapTap 客服）。</p>
+            <p>4. 你可随时在设备上清除本游戏本地数据（浏览器/小游戏存储）以删除全部本地数据。</p>
+            <h4>五、未成年人保护</h4>
+            <p>1. 本游戏适龄提示为「12+」，内容为像素风奇幻动作战斗，不含血腥表现。</p>
+            <p>2. 若你是不满 14 周岁的儿童，请在监护人阅读并同意本政策后使用本游戏；本游戏不主动收集儿童个人信息，不向未成年人推送个性化广告，不诱导未成年人观看广告，不设置抽奖/现金/实物奖励诱导。</p>
+            <p>3. 若 TapTap 平台提供未成年人/儿童标识或年龄识别能力，我们将按平台能力配合执行相应保护措施；如监护人发现未成年人未经同意提供了信息，可通过下方方式联系我们删除。</p>
+            <h4>六、政策更新与联系我们</h4>
+            <p>本政策版本为 v1.0。如发生重大变更（新增广告服务、第三方 SDK、信息类型或用途变化），我们将通过游戏内弹窗/公告、商店页更新说明等方式提前告知，并在必要时重新征得你的同意；你不同意变更的，可撤回同意并停止使用相关服务，核心玩法不受影响。历史版本 v1（无广告版）在含广告版本生效后由本版本替代。</p>
+            <p>开发者/运营者：橘星工作室。你可通过 TapTap《余火誓约》官方页面或官方社区账号私信联系我们，也可通过 TapTap 平台客服渠道反馈；我们将在核实身份后尽快处理（一般不超过 15 个工作日）。</p>
           </div>
         </div>
         <aside class="metrics-card">
-          <h3>本地广告数据</h3>
+          <h3>本机数据</h3>
           <div id="ad-metrics" class="ad-metrics"></div>
-          <p class="metrics-note">仅保存在当前浏览器；清除本地存档不会自动清除埋点（设置 → 清除本地存档会同时清除）。</p>
+          <p class="metrics-note">仅本机、不上传；清除本地存档会同时清除本地统计。</p>
         </aside>
       </div>
     </div>
@@ -344,11 +391,19 @@
           <span class="btn-main">休息 · 回满状态并保存</span>
           <span class="btn-sub">恢复生命/精力/余火露 · 重置普通敌人 · 开启新的祭坛周期</span>
         </button>
+        <button id="btn-altar-blessing" class="btn btn-ad-secondary btn-blessing" type="button" data-placement="altar_blessing" data-state="unavailable" data-ad-armed="false" aria-label="观看激励视频广告焚香祝祷">
+          <span class="ad-tag" aria-hidden="true">AD</span>
+          <span class="btn-copy">
+            <span class="btn-main">观看激励视频 · 焚香祝祷</span>
+            <span class="btn-sub" id="altar-blessing-desc">完整观看后：获得本祭坛周期临时祝祷——伤害 +15%、受到伤害 -10%，持续至下次休息或放弃回祭坛（每周期限 1 次）。广告时长以平台为准。</span>
+            <span class="btn-reason" id="blessing-reason"></span>
+          </span>
+        </button>
         <button id="btn-quench" class="btn btn-ghost" type="button">淬火强化（余火 80）</button>
         <button id="btn-ngplus" class="btn btn-ghost is-hidden" type="button">再燃余火 · 进入新周目</button>
         <button id="btn-bonfire-close" class="btn btn-ghost btn-quiet" type="button">离开祭坛</button>
       </div>
-      <p class="panel-note">休息会重置普通敌人与当前祭坛的广告复活周期次数；不会补回已花费的余火，也不会重置本次旅程的广告复活总次数。</p>
+      <p class="panel-note">休息会重置普通敌人与当前祭坛周期的临时祝祷次数；不会补回已花费的余火，也不会重置本次旅程的复活/守护余火总次数。休息与淬火无需观看广告。</p>
     </div>
   </section>
 
@@ -373,11 +428,12 @@
       <ul id="tutorial-lines" class="tutorial-lines"></ul>
       <div class="key-grid" aria-label="键位一览">
         <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> 移动</span>
-        <span><kbd>J</kbd> 轻击（可三连）</span>
+        <span><kbd>J</kbd> 普攻（可三连）</span>
         <span><kbd>K</kbd> 重击</span>
         <span><kbd>空格</kbd> 闪避（完美闪避返还精力）</span>
         <span><kbd>L</kbd> 按住格挡 · 命中瞬间按下弹反</span>
-        <span><kbd>Q</kbd><kbd>E</kbd><kbd>R</kbd><kbd>F</kbd> 已觉醒技能</span>
+        <span><kbd>Q</kbd> 余烬斩 · <kbd>1</kbd> 炽焰回旋 · <kbd>2</kbd> 贯日炎枪</span>
+        <span><kbd>E</kbd> 影袭 · <kbd>R</kbd> 归烬·天陨 · <kbd>F</kbd> 终式·薪火</span>
         <span><kbd>H</kbd> 饮用余火露</span>
         <span><kbd>W</kbd> 祭坛 / 碑文互动</span>
         <span><kbd>Esc</kbd> 暂停</span>
@@ -422,7 +478,7 @@
       <div class="unlock-dots" id="unlock-dots" aria-hidden="true"></div>
       <button id="btn-unlock-continue" class="btn btn-primary btn-xl" type="button">
         <span class="btn-main">继续战斗</span>
-        <span class="btn-sub" id="unlock-continue-sub">按 Esc 或点击继续</span>
+        <span class="btn-sub" id="unlock-continue-sub">点击继续</span>
       </button>
     </div>
   </section>
@@ -443,26 +499,32 @@
   <!-- ===================== 首次隐私与广告同意 ===================== -->
   <div id="modal-consent" class="overlay-screen consent-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="consent-title">
     <div class="panel consent-panel">
+      <button id="btn-consent-close" class="icon-btn consent-close" type="button" aria-label="稍后决定（视为未同意）">✕</button>
       <p class="kicker">BEFORE YOU ENTER</p>
       <h2 id="consent-title" class="panel-title">隐私与广告说明</h2>
-      <p class="panel-desc">在踏入余烬之前，请先了解这款单机原型如何处理你的数据与广告。</p>
+      <p class="panel-desc">欢迎来到《余火誓约》。开始前，请阅读以下说明：</p>
       <ul class="consent-list">
-        <li><b>纯本地运行：</b>没有后端、账号与联网上传；进度、设置与埋点只存于当前浏览器。</li>
-        <li><b>广告是可选的：</b>只在你死亡后主动点击时播放激励视频（当前为本地测试占位，未接入真实 SDK），不自动播放、不强制观看。</li>
-        <li><b>公平游玩：</b>广告只提供复活或守护本次掉落的可选助力；所有技能、被动与成就都只能靠游戏内里程碑、成就、强敌、Boss 与挑战解锁。</li>
-        <li><b>拒绝不影响通关：</b>选择“仅游玩”后广告按钮会停用，但游戏仍可完整游玩、通关并进入新周目。</li>
+        <li><b>本地游玩：</b>核心玩法无需联网、无需账号；进度、设置与统计仅保存在本机浏览器存储中，本游戏不会上传你的个人信息。</li>
+        <li><b>激励视频广告（TapTap 平台提供）：</b>本游戏含 TapTap 平台激励视频广告。仅在你同意后，且主动点击带「广告/视频」标识的入口时，才会加载并展示；广告由 TapTap 平台提供，时长与内容由平台决定，完整观看后才会发放对应游戏内奖励（如原地复活、守护余火、祭坛临时祝福等）。本游戏不接入第三方广告 SDK，也不会自行采集或上传设备信息。</li>
+        <li><b>拒绝不影响游玩：</b>选择「仅游玩」后，全部广告入口隐藏；你仍可完整游玩、通关并进入新周目，不会因此受到进度或资源惩罚。</li>
+        <li><b>未成年人保护：</b>适龄提示 12+；未成年人请在监护人同意与指导下使用，本游戏不会诱导观看广告。</li>
+        <li>你可以随时在「设置 → 隐私与广告」中查看完整《隐私政策》、撤回广告同意或重新开启。详细规则以《隐私政策》为准。</li>
       </ul>
+      <div id="consent-policy-body" class="privacy-policy-body consent-policy is-hidden"></div>
       <div class="consent-actions">
-        <button id="btn-consent-yes" class="btn btn-primary" type="button">
-          <span class="btn-main">同意并启用激励广告</span>
-          <span class="btn-sub">仅在你主动点击时播放本地测试广告</span>
+        <button id="btn-consent-yes" class="btn btn-consent-choice" type="button">
+          <span class="btn-main">同意并开启激励视频</span>
+          <span class="btn-sub">仅在主动点击时加载，完整观看后发放奖励</span>
         </button>
-        <button id="btn-consent-no" class="btn btn-ghost" type="button">
+        <button id="btn-consent-no" class="btn btn-consent-choice" type="button">
           <span class="btn-main">仅游玩（不启用广告）</span>
-          <span class="btn-sub">完整体验游戏，死亡后正常回祭坛</span>
+          <span class="btn-sub">广告入口隐藏，核心玩法完整可玩</span>
         </button>
       </div>
-      <p class="panel-note">之后可在“设置 → 隐私与广告”中随时更改选择；详细说明见游戏内“隐私与广告说明”。</p>
+      <div class="consent-foot">
+        <button id="btn-consent-policy" class="link-btn" type="button" aria-expanded="false">查看《隐私政策》全文</button>
+        <p class="panel-note">你的选择仅保存在本机，可随时在「设置 → 隐私与广告」中更改。</p>
+      </div>
     </div>
   </div>
 
@@ -486,7 +548,7 @@
   <div class="noscript">《余火誓约 EMBER VOW》需要启用 JavaScript 才能运行。</div>
 </noscript>
 
-<!-- 经典脚本按依赖顺序加载：无需构建，file:// 与静态服务器均可运行 -->
+<!-- 经典脚本按依赖顺序加载：无需构建，静态服务器可运行 -->
 <script src="src/config.js"></script>
 <script src="src/render/pixel-font.js"></script>
 <script src="src/game/fx.js"></script>
@@ -494,6 +556,7 @@
 <script src="src/core/storage.js"></script>
 <script src="src/core/progression.js"></script>
 <script src="src/core/ads.js"></script>
+<script src="src/core/mock-ad.js"></script>
 <script src="src/core/revive-fsm.js"></script>
 <script src="src/game/boss-ai.js"></script>
 <script src="src/game/enemies.js"></script>

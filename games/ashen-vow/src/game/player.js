@@ -46,6 +46,8 @@
     this.airOffset = 0;
     this.stepTimer = 0;
     this.actionSerial = 0;
+    this.warmthTimer = 0;
+    this.warmthCounterAvailable = false;
     this.times = { lastHitTakenAt: -99, lastParryAt: -99, lastDodgeAt: -99, lastAttackAt: -99 };
     this.resetCooldowns();
   }
@@ -90,7 +92,7 @@
       guardFlash: this.guardFlash, parryActive: this.parryTimer > 0,
       reviving: this.reviveInvuln > 0, invulnerable: this.invuln > 0 || this.reviveInvuln > 0,
       counterTimer: this.counterTimer, perfectBuff: this.perfectBuffTimer > 0,
-      hitstun: this.state === 'hitstun'
+      hitstun: this.state === 'hitstun', warmth: this.warmthTimer > 0
     };
   };
 
@@ -118,6 +120,8 @@
     this.staminaDelay = 0;
     this.counterTimer = 0;
     this.perfectBuffTimer = 0;
+    this.warmthTimer = 0;
+    this.warmthCounterAvailable = false;
     this.parryTimer = 0;
     this.guardFlash = 0;
     this.guardHit = 0;
@@ -138,20 +142,26 @@
     this.invuln = opts.invuln || 0;
   };
 
-  /* 广告复活：50% 最大生命（向上取整）+ 满精力 + 原地复活；不补药瓶 */
-  Player.prototype.reviveAt = function (x, invulnSec) {
+  /* 广告复活/余火重燃：opts.hpRatio（默认 config.ads.revive.hpRatio）；opts.full=true 满血满精力（重燃） */
+  Player.prototype.reviveAt = function (x, invulnSec, opts) {
+    opts = opts || {};
+    var ads = AV.CONFIG.ads;
     this.x = x;
     this.facing = this.facing || 1;
     var quench = (this.game.progress && this.game.progress.quenchLevel) || 0;
     this.maxHp = this.cfg.maxHp + this.mods.maxHp + quench * AV.CONFIG.upgrade.hpPerLevel;
-    this.hp = Math.ceil(this.maxHp * AV.CONFIG.ads.revive.hpRatio);
+    var ratio = opts.hpRatio !== undefined ? opts.hpRatio : ads.revive.hpRatio;
+    this.hp = opts.full ? this.maxHp : Math.ceil(this.maxHp * ratio);
     this.stamina = this.maxStamina;
     this.invuln = 0;
     this.hurtInvuln = 0;
-    this.reviveInvuln = invulnSec === undefined ? AV.CONFIG.ads.revive.invulnMs / 1000 : invulnSec;
+    var invulnMs = invulnSec === undefined ? ads.revive.invulnMs : invulnSec * 1000;
+    this.reviveInvuln = invulnMs / 1000;
     this.staminaDelay = 0;
     this.counterTimer = 0;
     this.perfectBuffTimer = 0;
+    this.warmthTimer = 0;
+    this.warmthCounterAvailable = false;
     this.buffer = null;
     this.chainNext = null;
     this.chainTimer = 0;
@@ -160,10 +170,20 @@
     this._toIdle();
   };
 
+  Player.prototype.heal = function (amount) {
+    var n = Math.max(0, Math.round(Number(amount) || 0));
+    if (n <= 0) return 0;
+    var before = this.hp;
+    this.hp = Math.min(this.maxHp, this.hp + n);
+    return this.hp - before;
+  };
+
   Player.prototype._readInput = function () {
     var input = this.input;
     if (!input) return;
-    var actions = ['dodge', 'light', 'heavy', 'guard', 'heal', 'skill:ember_slash', 'skill:shadow_raid', 'skill:skyfall', 'skill:finale'];
+    var actions = ['dodge', 'light', 'heavy', 'guard', 'heal'];
+    var order = (AV.CONFIG.skillOrder || []);
+    for (var k = 0; k < order.length; k++) actions.push('skill:' + order[k]);
     for (var i = 0; i < actions.length; i++) {
       if (input.consume(actions[i])) {
         this.buffer = { action: actions[i], ttl: this.cfg.attackBuffer };
@@ -193,6 +213,7 @@
     if (this.dodgeCooldown > 0) this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     if (this.counterTimer > 0) this.counterTimer = Math.max(0, this.counterTimer - dt);
     if (this.perfectBuffTimer > 0) this.perfectBuffTimer = Math.max(0, this.perfectBuffTimer - dt);
+    if (this.warmthTimer > 0) this.warmthTimer = Math.max(0, this.warmthTimer - dt);
     if (this.chainTimer > 0) {
       this.chainTimer = Math.max(0, this.chainTimer - dt);
       if (this.chainTimer <= 0 && this.state === 'idle') this.chainNext = null;
@@ -505,10 +526,13 @@
     this.chainTimer = 0;
 
     var duration;
-    if (id === 'ember_slash') duration = 0.16 + def.recover;
-    else if (id === 'shadow_raid') duration = (def.hits - 1) * def.hitInterval + 0.06 + def.recover;
-    else if (id === 'skyfall') duration = def.leapTime + 0.12 + def.recover;
-    else duration = (def.hits - 1) * def.hitInterval + 0.08 + def.recover;
+    var firstHitAt = 0.06;
+    if (id === 'ember_slash') { duration = 0.16 + def.recover; firstHitAt = 0.07; }
+    else if (id === 'flame_whirl') { duration = (def.hits - 1) * def.hitInterval + 0.10 + def.recover; firstHitAt = 0.08; }
+    else if (id === 'fire_lance') { duration = 0.14 + def.recover; firstHitAt = 0.10; }
+    else if (id === 'shadow_raid') { duration = (def.hits - 1) * def.hitInterval + 0.06 + def.recover; firstHitAt = 0.06; }
+    else if (id === 'skyfall') { duration = def.leapTime + 0.12 + def.recover; firstHitAt = def.leapTime; }
+    else { duration = (def.hits - 1) * def.hitInterval + 0.08 + def.recover; firstHitAt = 0.06; }
 
     this.action = {
       type: 'skill', skillId: id, def: def, t: 0, duration: duration,
@@ -516,21 +540,30 @@
       lungeTarget: 0, hitAny: false, success: false, recoveryStart: 0
     };
     if (id === 'ember_slash') {
-      this.action.nextHit = 0; this.action.hitAt = 0.07; this.action.recoveryStart = 0.16;
+      this.action.hitAt = firstHitAt; this.action.recoveryStart = 0.16;
+    } else if (id === 'flame_whirl') {
+      this.action.firstHitAt = firstHitAt;
+      this.action.recoveryStart = (def.hits - 1) * def.hitInterval + 0.10 + 0.04;
+    } else if (id === 'fire_lance') {
+      this.action.hitAt = firstHitAt;
+      this.action.recoveryStart = 0.14 + 0.04;
     } else if (id === 'shadow_raid') {
-      this.action.firstHitAt = 0.06; this.action.recoveryStart = (def.hits - 1) * def.hitInterval + 0.06 + 0.05;
+      this.action.firstHitAt = firstHitAt;
+      this.action.recoveryStart = (def.hits - 1) * def.hitInterval + 0.06 + 0.05;
     } else if (id === 'skyfall') {
-      this.action.slamAt = def.leapTime; this.action.recoveryStart = def.leapTime + 0.12;
+      this.action.slamAt = def.leapTime;
+      this.action.recoveryStart = def.leapTime + 0.12;
     } else {
-      this.action.firstHitAt = 0.06; this.action.recoveryStart = (def.hits - 1) * def.hitInterval + 0.06 + 0.08;
+      this.action.firstHitAt = firstHitAt;
+      this.action.recoveryStart = (def.hits - 1) * def.hitInterval + 0.06 + 0.08;
     }
     this.state = 'skill';
     this.airOffset = 0;
-    // 技能释放瞬间赋予无敌
     this.invuln = Math.max(this.invuln, def.iframe || 0);
     if (id === 'ember_slash') this.game.sfx('skill');
+    else if (id === 'flame_whirl') this.game.sfx('whirl');
+    else if (id === 'fire_lance') this.game.sfx('lance');
     else if (id === 'shadow_raid') this.game.sfx('shadow');
-    else if (id === 'skyfall') this.game.sfx('skill');
     else this.game.sfx('skill');
     this.game.spawnPlayerAfterimage(this.getDrawPose(), {
       tint: def.color, life: 0.3, alpha: 0.55
@@ -549,12 +582,14 @@
       baseDamage: base, bonusMul: bonus, critChance: AV.CONFIG.player.crit.chance,
       critMul: AV.CONFIG.player.crit.multiplier, reach: opts.reach || def.reach,
       radius: opts.radius || def.radius || 0, centerX: opts.centerX,
+      width: opts.width !== undefined ? opts.width : def.width,
       poise: opts.poise !== undefined ? opts.poise : def.poise,
       knockback: opts.knockback !== undefined ? opts.knockback : def.knockback,
       hitstun: opts.hitstun || 0.32,
       hitstop: opts.hitstop !== undefined ? opts.hitstop : def.hitstop,
       shake: opts.shake !== undefined ? opts.shake : def.shake,
-      skillIdForLog: id, isSkill: true, skillHitIndex: hitIndex
+      skillIdForLog: id, isSkill: true, skillHitIndex: hitIndex,
+      burn: opts.burn || def.burn
     });
     var hits = res && res.hits ? res.hits : [];
     if (hits.length > 0) {
@@ -576,34 +611,75 @@
     var axis = input ? input.axis() : 0;
 
     if (id === 'ember_slash') {
-      // 突进阶段
       if (a.t <= 0.16) {
         var step = (def.lunge / 0.16) * dt;
-        // 不越过最近的敌人，避免穿身过头太多（简单处理：正常移动）
         this.x = clamp(this.x + this.facing * step, b.left, b.right);
       }
       a.ghostT -= dt;
       if (a.ghostT <= 0) {
         a.ghostT = 0.05;
-        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: '#ff8a3d', life: 0.24, alpha: 0.5 });
+        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: def.color || '#ff8a3d', life: 0.24, alpha: 0.5 });
       }
       if (!a.hitFlags[0] && a.t >= a.hitAt) {
         a.hitFlags[0] = true;
         var r0 = this._skillHit(a, 0, {});
         if (r0.hits.length > 0) {
-          this.stamina = Math.min(this.maxStamina, this.stamina + 6);
+          var gain = def.healStamina !== undefined ? def.healStamina : 6;
+          this.stamina = Math.min(this.maxStamina, this.stamina + gain);
           this.staminaDelay = Math.min(this.staminaDelay, 0.25);
         }
         this.game.spawnSlash(this.x, this.y - 24, 'skill_ember', this.facing, 66);
         this.game.spawnDodgeDust(this.x, this.y, -this.facing);
       }
+    } else if (id === 'flame_whirl') {
+      // 以自身为中心 360° 火轮，2 段伤害；施放中不位移、朝向锁定
+      a.ghostT -= dt;
+      if (a.ghostT <= 0) {
+        a.ghostT = 0.08;
+        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: def.color || '#ff5a3c', life: 0.20, alpha: 0.42 });
+      }
+      for (var wi = 0; wi < def.hits; wi++) {
+        if (a.hitFlags[wi]) continue;
+        var wAt = a.firstHitAt + wi * def.hitInterval;
+        if (a.t >= wAt - 0.0001) {
+          a.hitFlags[wi] = true;
+          var wLast = wi === def.hits - 1;
+          this._skillHit(a, wi, {
+            shape: 'aoe', radius: def.radius, centerX: this.x,
+            poise: def.poise, knockback: def.knockback,
+            hitstop: wLast ? (def.finalHitstop || def.hitstop) : def.hitstop,
+            shake: wLast ? 0.50 : 0.42
+          });
+          if (this.game.spawnWhirlFx) this.game.spawnWhirlFx(this.x, this.y, wi, def);
+          else this.game.spawnSlash(this.x, this.y - 24, 'skill_whirl', this.facing, def.radius);
+          this.game.sfx('whirl');
+          if (wLast && a.hitAny) this.game.flashScreen('#ff8a3d', 0.18, 0.12);
+        }
+      }
+    } else if (id === 'fire_lance') {
+      // 前压位移 0.10s；hitAt 触发直线贯穿判定
+      if (a.t <= 0.10 && def.lunge) {
+        this.x = clamp(this.x + this.facing * (def.lunge / 0.10) * dt, b.left, b.right);
+      }
+      a.ghostT -= dt;
+      if (a.ghostT <= 0) {
+        a.ghostT = 0.05;
+        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: def.color || '#fff0b3', life: 0.24, alpha: 0.5 });
+      }
+      if (!a.hitFlags[0] && a.t >= a.hitAt) {
+        a.hitFlags[0] = true;
+        this._skillHit(a, 0, {
+          shape: 'line', reach: def.range, width: def.width,
+          poise: def.poise, knockback: def.knockback,
+          hitstop: def.hitstop, shake: def.shake
+        });
+        if (this.game.spawnLanceFx) this.game.spawnLanceFx(this.x, this.y, this.facing, def);
+        else this.game.spawnSlash(this.x, this.y - 24, 'skill_lance', this.facing, 110);
+        this.game.sfx('lance');
+      }
     } else if (id === 'shadow_raid') {
-      // 连续瞬移折线：每一段小突进
       var hitGap = def.hitInterval;
       var hitAt = a.firstHitAt + a.nextHit * hitGap;
-      // 位移分布在各段命中之前
-      var segTime = hitGap;
-      var phase = clamp((a.t - (a.nextHit === 0 ? 0 : a.firstHitAt + (a.nextHit - 1) * hitGap)) / segTime, 0, 1);
       if (a.nextHit < def.hits && a.t <= hitAt) {
         var totalDash = def.dash;
         var deltaMove = totalDash * dt / (hitGap * def.hits + 0.03);
@@ -612,7 +688,7 @@
       a.ghostT -= dt;
       if (a.ghostT <= 0) {
         a.ghostT = 0.04;
-        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: '#9b6bff', life: 0.26, alpha: 0.55 });
+        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: def.color || '#9b6bff', life: 0.26, alpha: 0.55 });
       }
       if (a.nextHit < def.hits && a.t >= hitAt) {
         var idx = a.nextHit;
@@ -625,9 +701,7 @@
         this.game.spawnSlash(this.x, this.y - 24, 'skill_shadow', idx % 2 === 0 ? this.facing : -this.facing, 72);
         this.game.sfx('shadow');
         if (isFinal) {
-          if (r1.hits.length > 0) {
-            this.game.triggerSlowmo(def.finalSlowmo || 0.18, 0.35);
-          }
+          if (r1.hits.length > 0) this.game.triggerSlowmo(def.finalSlowmo || 0.20, 0.35);
           a.recoveryStart = a.t + 0.05;
         }
       }
@@ -641,18 +715,17 @@
         a.ghostT -= dt;
         if (a.ghostT <= 0) {
           a.ghostT = 0.06;
-          this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: '#ffd166', life: 0.3, alpha: 0.45 });
+          this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: def.color || '#ffd166', life: 0.3, alpha: 0.45 });
         }
       } else if (!a.hitFlags[0] && a.t >= a.slamAt) {
         a.hitFlags[0] = true;
         this.airOffset = 0;
         this.game.spawnSkyfallFx(this.x, this.y, this.facing);
-        this._skillHit(a, 0, { shape: 'aoe', radius: def.radius, centerX: this.x, poise: def.poise, knockback: def.knockback });
+        this._skillHit(a, 0, { shape: 'aoe', radius: def.radius, centerX: this.x, poise: def.poise, knockback: def.knockback, hitstop: def.hitstop, shake: def.shake });
         this.game.sfx('explosion');
       }
       if (a.t >= a.recoveryStart && this.airOffset !== 0) this.airOffset = 0;
     } else if (id === 'finale') {
-      // 五段：四段连斩 + 终末爆裂
       var fgap = def.hitInterval;
       var fat = a.firstHitAt + a.nextHit * fgap;
       if (a.nextHit < def.hits && a.t <= fat) {
@@ -662,7 +735,7 @@
       a.ghostT -= dt;
       if (a.ghostT <= 0) {
         a.ghostT = 0.035;
-        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: '#fff3c4', life: 0.28, alpha: 0.5 });
+        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: def.color || '#fff3c4', life: 0.28, alpha: 0.5 });
       }
       if (a.nextHit < def.hits && a.t >= fat) {
         var fi = a.nextHit;
@@ -671,7 +744,7 @@
         var r2 = this._skillHit(a, fi, {
           shape: last ? 'aoe' : 'front',
           baseDamage: last ? def.finalDamage : def.damage,
-          radius: last ? 98 : 0, centerX: last ? this.x : undefined,
+          radius: last ? (def.finalRadius || 98) : 0, centerX: last ? this.x : undefined,
           reach: def.reach, hitstop: last ? def.finalHitstop : def.hitstop,
           poise: last ? def.poise : 18, knockback: last ? def.knockback : 14,
           shake: last ? 0.8 : 0.32
@@ -681,7 +754,7 @@
         if (last) {
           this.game.spawnPillar(this.x, this.y, '#fff3c4');
           this.game.sfx('explosion');
-          if (r2.hits.length > 0) this.game.triggerSlowmo(def.finalSlowmo || 0.24, 0.32);
+          if (r2.hits.length > 0) this.game.triggerSlowmo(def.finalSlowmo || 0.26, 0.32);
           a.recoveryStart = a.t + 0.05;
         } else {
           this.game.sfx('light');
@@ -724,6 +797,15 @@
     if (this.state === 'dead') return { outcome: 'dead', damage: 0 };
     if (this.invuln > 0 || this.reviveInvuln > 0) return { outcome: 'invulnerable', damage: 0 };
 
+    var warmthMul = this.warmthTimer > 0 ? (cfg.emberWarmth ? cfg.emberWarmth.damageTakenMul : 0.8) : 1;
+    if (this.game && this.game.getBlessingDamageTakenMul) warmthMul *= this.game.getBlessingDamageTakenMul();
+    var self = this;
+    function triggerWarmth() {
+      if (!cfg.emberWarmth || self.hp <= 0) return;
+      self.warmthTimer = cfg.emberWarmth.duration;
+      self.warmthCounterAvailable = true;
+    }
+
     // 闪避无敌帧
     if (this.state === 'dodge' && this.action) {
       var dcfg = cfg.dodge;
@@ -756,13 +838,12 @@
         this.staminaDelay = Math.min(this.staminaDelay, 0.2);
         return { outcome: 'parried', damage: 0, staminaRestored: restored, healed: healed };
       }
-      // 普通格挡
       if (!attack.unblockable) {
         var cost = Math.ceil((attack.damage || 0) * cfg.blockStaminaMul);
         if (this.stamina >= cost) {
           this.stamina -= cost;
           this.staminaDelay = cfg.staminaRegenDelay;
-          var chip = Math.max(0, Math.floor((attack.damage || 0) * cfg.blockDamageMul));
+          var chip = Math.max(0, Math.floor((attack.damage || 0) * cfg.blockDamageMul * warmthMul));
           if (chip > 0) this.hp -= chip;
           this.guardHit = 0.16;
           this.game.registerBlock(this.x, this.y, chip);
@@ -772,10 +853,11 @@
             this.action = null;
             return { outcome: 'dead', damage: chip, guardBroken: true, blocked: true };
           }
+          if (chip > 0) triggerWarmth();
           return { outcome: 'blocked', damage: chip, staminaCost: cost };
         }
-        // 破防：吃 65% 伤害并长硬直
-        var breakDmg = Math.max(1, Math.round((attack.damage || 1) * 0.65));
+        // 破防：吃 65% 伤害并长硬直（余温减伤生效）
+        var breakDmg = Math.max(1, Math.round((attack.damage || 1) * 0.65 * warmthMul));
         this.stamina = 0;
         this.staminaDelay = cfg.staminaRegenDelay;
         this.hp -= breakDmg;
@@ -789,13 +871,13 @@
           this.action = null;
           return { outcome: 'dead', damage: breakDmg, guardBroken: true };
         }
+        triggerWarmth();
         return { outcome: 'hit', damage: breakDmg, guardBroken: true };
       }
-      // 不可格挡攻击：直接命中
     }
 
-    // 普通受击
-    var dmg = Math.max(1, Math.round(attack.damage || 1));
+    // 普通受击（余温减伤只作用于本次受击之后的伤害；当次触发不给自己减伤）
+    var dmg = Math.max(1, Math.round((attack.damage || 1) * warmthMul));
     this.hp -= dmg;
     this.hurtInvuln = cfg.hurtInvuln;
     this.staminaDelay = cfg.staminaRegenDelay;
@@ -811,6 +893,7 @@
       this.action = null;
       return { outcome: 'dead', damage: dmg };
     }
+    triggerWarmth();
     return { outcome: 'hit', damage: dmg };
   };
 

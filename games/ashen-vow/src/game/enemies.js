@@ -56,6 +56,8 @@
     this.attackCooldown = 0.6 + this._rng() * 0.6;
     this.lastAttackId = null;
     this.phase = 1;
+    this.broken = false;
+    this.burn = null;
     this.ai = null;
     this._aiBusyAttack = false;
     this.encounterActive = false;
@@ -117,6 +119,8 @@
     this.attackCooldown = 0.6 + this._rng() * 0.6;
     this.lastAttackId = null;
     this.phase = 1;
+    this.broken = false;
+    this.burn = null;
     this.encounterActive = false;
     this._aiBusyAttack = false;
     if (this.isBoss) {
@@ -125,8 +129,11 @@
     }
   };
 
-  /* 广告复活后：仅存活的附近敌人重置警戒；Boss 保留血量/阶段，但重置当前出招 */
-  Enemy.prototype.resetAlert = function (game) {
+  /* 广告复活/重燃后：存活附近敌人重置警戒；Boss 保留血量/阶段，重置当前出招并停手 bossIdleMs */
+  Enemy.prototype.resetAlert = function (game, opts) {
+    opts = opts || {};
+    var bossIdleMs = opts.bossIdleMs !== undefined ? opts.bossIdleMs : 1500;
+    var graceMs = opts.graceMs !== undefined ? opts.graceMs : bossIdleMs;
     if (this.dead) return;
     if (this.isBoss) {
       var wasRoar = this.state === 'roar';
@@ -141,17 +148,75 @@
       this.attack = null;
       this.state = 'idle';
       this.stateTime = 0;
-      this.alertCooldown = 0;
-      if (this.ai) this.ai.onStagger(1.5);
+      this.broken = false;
+      this.alertCooldown = graceMs / 1000;
+      if (this.ai) {
+        if (this.ai.clearParryPressure) this.ai.clearParryPressure();
+        this.ai.onStagger(bossIdleMs / 1000);
+        if (this.ai.clearParryPressure) this.ai.clearParryPressure();
+      }
       this.facing = game.player.x >= this.x ? 1 : -1;
       return;
     }
     this.attack = null;
     this.state = 'idle';
     this.stateTime = 0;
+    this.broken = false;
     this.aggro = false;
-    this.alertCooldown = 1.5;
-    this.attackCooldown = Math.max(this.attackCooldown, 1.4);
+    this.alertCooldown = graceMs / 1000;
+    this.attackCooldown = Math.max(this.attackCooldown, graceMs / 1000);
+  };
+
+  Enemy.prototype._enrage = function () {
+    var e = (AV.CONFIG.enemies.sentinel && AV.CONFIG.enemies.sentinel.enrage) || {};
+    return {
+      thresholdPct: e.thresholdPct !== undefined ? e.thresholdPct : 0.5,
+      speedMul: e.speedMul !== undefined ? e.speedMul : 1.10,
+      cooldownMul: e.cooldownMul !== undefined ? e.cooldownMul : 0.85,
+      damageMul: e.damageMul !== undefined ? e.damageMul : 1.05
+    };
+  };
+
+  /* ---------- 燃烧 DoT（fire_lance） ---------- */
+  Enemy.prototype.applyBurn = function (game, burn, source) {
+    if (this.dead || !burn) return;
+    var dur = burn.duration !== undefined ? burn.duration : 3;
+    var iv = burn.tickInterval !== undefined ? burn.tickInterval : 0.5;
+    var tickDamage = burn.tickDamage !== undefined ? burn.tickDamage
+      : Math.max(1, Math.round((burn.dps !== undefined ? burn.dps : 6) * iv));
+    if (!this.burn) {
+      this.burn = { remaining: dur, tickTimer: iv, tickInterval: iv, tickDamage: tickDamage, source: source || (game && game.player) };
+    } else {
+      this.burn.remaining = dur;
+      this.burn.tickTimer = Math.min(this.burn.tickTimer, iv);
+      this.burn.tickDamage = tickDamage;
+    }
+  };
+  Enemy.prototype._updateBurn = function (dt, game) {
+    if (!this.burn) return;
+    if (this.dead) { this.burn = null; return; }
+    var b = this.burn;
+    b.remaining -= dt;
+    b.tickTimer -= dt;
+    while (b.tickTimer <= 0 && !this.dead && b.remaining > -0.25) {
+      b.tickTimer += b.tickInterval || 0.5;
+      var dmg = Math.max(1, Math.round(b.tickDamage || 3));
+      this.hp -= dmg;
+      this.hitFlash = Math.max(this.hitFlash, 0.05);
+      if (game && game.fx) {
+        game.fx.spawnEmbers(this.x, this.y - (this.def.height || 34) * 0.5, 2, { colors: ['#ffb347', '#ffc46b'], spread: 8, rise: 14, life: 0.35, size: 1 });
+        game.fx.spawnDamageText(this.x, this.getCenterY() - 8, String(dmg), { color: '#ffb347', scale: 1, life: 0.4, vy: -18 });
+      }
+      if (this.hp <= 0) {
+        this.hp = 0; this.dead = true; this.deathT = 0; this.attack = null;
+        this.state = 'dead'; this.aggro = false; this.broken = false;
+        if (game && game.progress && game.progress.stats) game.progress.stats.burnKills = (game.progress.stats.burnKills || 0) + 1;
+        if (game && game.handleEnemyKilled) game.handleEnemyKilled(this);
+        b.remaining = 0; b.tickTimer = 0;
+        break;
+      }
+    }
+    if (b.remaining <= 0 || this.dead) this.burn = null;
   };
 
   /* ---------- 开始遭遇（Boss） ---------- */
@@ -166,10 +231,21 @@
     this._aiBusyAttack = false;
     this.phase = 1;
     if (AV.BossAI) {
+      var aiCfg = this.def.ai || {};
+      var aiAttacks = Array.isArray(aiCfg.attacks) ? aiCfg.attacks : (this.def.attacksAi || undefined);
       this.ai = new AV.BossAI({
         seed: 20260717 + (game.progress.ngPlus || 0) * 131 + (game.progress.stats.bossAttempts || 0) * 17,
         maxHp: this.maxHp,
-        arena: { left: arena.left, right: arena.right }
+        arena: { left: arena.left, right: arena.right },
+        phase2Threshold: this.def.phase2Threshold !== undefined ? this.def.phase2Threshold : aiCfg.phase2Threshold,
+        idleMinP1: aiCfg.idleMinP1, idleMaxP1: aiCfg.idleMaxP1,
+        idleMinP2: aiCfg.idleMinP2, idleMaxP2: aiCfg.idleMaxP2,
+        phase2SpeedScale: this.def.phase2SpeedScale !== undefined ? this.def.phase2SpeedScale : aiCfg.phase2SpeedScale,
+        phase2CooldownScale: this.def.phase2CooldownScale !== undefined ? this.def.phase2CooldownScale : aiCfg.phase2CooldownScale,
+        roarDuration: aiCfg.roarDuration,
+        openingDuration: aiCfg.openingDuration,
+        moveSpeed: aiCfg.moveSpeed,
+        attacks: aiAttacks
       });
     } else {
       this.ai = null;
@@ -187,6 +263,8 @@
     this.aggro = false;
     this.attack = null;
     this.state = 'idle';
+    this.broken = false;
+    this.burn = null;
     this.alertCooldown = 0.5;
   };
 
@@ -241,8 +319,11 @@
   Enemy.prototype._attackDamageMul = function (game) {
     var ng = (game.progress && game.progress.ngPlus) || 0;
     var mul = 1 + ng * AV.CONFIG.newGamePlus.enemyDamageMul;
-    if (this.isBoss && this.phase >= 2) mul *= this.def.phase2DamageMul || 1.15;
-    if (this.def.id === 'sentinel' && this.hp / this.maxHp <= 0.5) mul *= 1.1;
+    if (this.isBoss && this.phase >= 2) mul *= this.def.phase2DamageMul || 1.08;
+    if (this.def.id === 'sentinel') {
+      var enr = this._enrage();
+      if (this.hp / this.maxHp <= enr.thresholdPct) mul *= enr.damageMul;
+    }
     return mul;
   };
 
@@ -258,7 +339,10 @@
       if (this.phase >= 2) { cmin *= 0.75; cmax *= 0.75; }
       this.attackCooldown = 0.25; // 实际由 BossAI 的 idleTimer 控制
     } else {
-      if (this.def.id === 'sentinel' && this.hp / this.maxHp <= 0.5) { cmin *= 0.8; cmax *= 0.8; }
+      if (this.def.id === 'sentinel') {
+        var enr2 = this._enrage();
+        if (this.hp / this.maxHp <= enr2.thresholdPct) { cmin *= enr2.cooldownMul; cmax *= enr2.cooldownMul; }
+      }
       this.attackCooldown = cmin + this._rng() * (cmax - cmin);
     }
     if (wasBossAttack && this.ai) {
@@ -430,6 +514,7 @@
     this.attack = null;
     this.state = this.aggro ? 'chase' : 'idle';
     this.stateTime = 0;
+    this.broken = false;
   };
 
   /* ---------- 被弹反 / 破绽 ---------- */
@@ -444,12 +529,13 @@
     this._enterStagger(0.95);
   };
 
-  Enemy.prototype._enterStagger = function (duration) {
+  Enemy.prototype._enterStagger = function (duration, broken) {
     this.attack = null;
     this.state = 'stagger';
     this.stateTime = 0;
     this.staggerDuration = duration;
     this.alertCooldown = 0;
+    this.broken = !!broken;
   };
 
   Enemy.prototype._enterPoiseBreak = function (game, reason) {
@@ -465,6 +551,7 @@
     this.staggerDuration = dur;
     this.poise = this.maxPoise;
     this.poiseRegenDelay = 2.2;
+    this.broken = true;
     if (game && game.onEnemyPoiseBreak) game.onEnemyPoiseBreak(this, reason || 'hit');
   };
 
@@ -501,6 +588,16 @@
     opts = opts || {};
     if (this.dead) return { killed: false, damage: 0, alreadyDead: true };
     amount = Math.max(1, Math.round(amount));
+    // Boss 二阶段必须触发：P1（含 roar 转场中）不能被一击跳过二阶段
+    if (this.isBoss && this.ai && this.phase === 1) {
+      if (this.hp - amount <= 0) {
+        amount = Math.max(0, this.hp - 1);
+        if (amount <= 0) {
+          this.hitFlash = this.def.hitFlashTime || 0.07;
+          return { killed: false, damage: 0, brokePoise: false, phaseGuard: true };
+        }
+      }
+    }
     this.hp -= amount;
     this.hitFlash = this.def.hitFlashTime || 0.08;
     this.poiseRegenDelay = 2.2;
@@ -543,13 +640,16 @@
     var stun = opts.hitstun || 0.24;
     if (this.poise <= 0) {
       this.poise = this.maxPoise;
-      this._enterStagger(Math.max(stun, this.def.poiseBreakTime || 0.8));
-    } else {
-      this.attack = null;
-      this.state = 'hurt';
-      this.stateTime = 0;
-      this.hurtDuration = stun;
+      this.broken = true;
+      this._enterStagger(Math.max(stun, this.def.poiseBreakTime || 0.90), true);
+      if (game && game.onEnemyPoiseBreak) game.onEnemyPoiseBreak(this, 'hit');
+      return { killed: false, damage: amount, brokePoise: true, stagger: true };
     }
+    this.attack = null;
+    this.state = 'hurt';
+    this.stateTime = 0;
+    this.hurtDuration = stun;
+    this.broken = false;
     return { killed: false, damage: amount, brokePoise: false, stagger: true };
   };
 
@@ -558,6 +658,7 @@
     game = game || this.game;
     this.animT += dt;
     this.spawnT += dt;
+    if (!this.dead) this._updateBurn(dt, game || this.game);
     if (this.dead) { this.deathT += dt; return; }
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
     if (this.poiseRegenDelay > 0) this.poiseRegenDelay = Math.max(0, this.poiseRegenDelay - dt);
@@ -577,6 +678,7 @@
       this.stateTime += dt;
       if (this.stateTime >= this.staggerDuration) {
         this.stateTime = 0;
+        this.broken = false;
         this.attackCooldown = Math.max(this.attackCooldown, 0.35);
         this._toChaseOrIdle();
       }
@@ -647,7 +749,9 @@
         if (pick) { this.startAttack(pick); return; }
       }
       if (dist > 62) {
-        this.x = clamp(this.x + this.facing * this.def.speed * (this.hp / this.maxHp <= 0.5 ? 1.15 : 1) * dt, bounds.left, bounds.right);
+        var enr3 = this._enrage();
+        var spMul = this.hp / this.maxHp <= enr3.thresholdPct ? enr3.speedMul : 1;
+        this.x = clamp(this.x + this.facing * this.def.speed * spMul * dt, bounds.left, bounds.right);
       } else if (dist < 38) {
         this.x = clamp(this.x - this.facing * this.def.speed * 0.4 * dt, bounds.left, bounds.right);
       }
@@ -690,6 +794,7 @@
       this.stateTime += dt;
       if (this.stateTime >= this.staggerDuration) {
         this.stateTime = 0;
+        this.broken = false;
         this.state = 'chase';
         this.attackCooldown = 0.15;
       }
@@ -713,6 +818,7 @@
         break;
       case 'roar': {
         this.state = 'roar';
+        this.broken = false;
         this.stateTime = 0;
         this.roarDuration = intent.duration || 1.15;
         this.attack = null;
@@ -785,8 +891,8 @@
     }
   };
 
-  EnemyManager.prototype.resetAlert = function (game) {
-    for (var i = 0; i < this.list.length; i++) this.list[i].resetAlert(game);
+  EnemyManager.prototype.resetAlert = function (game, opts) {
+    for (var i = 0; i < this.list.length; i++) this.list[i].resetAlert(game, opts);
   };
 
   EnemyManager.prototype.update = function (dt, game) {

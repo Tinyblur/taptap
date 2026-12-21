@@ -14,6 +14,13 @@
  * 用法：node scripts/build-store-package.js
  */
 'use strict';
+
+// 【已冻结】release/taptap-store/ 为已提审归档（package 908896），禁止重建/覆盖。
+if (!process.env.ALLOW_FROZEN_STORE_REBUILD) {
+  console.error('已冻结：scripts/build-store-package.js 仅用于历史归档参考，禁止重建 release/taptap-store/。');
+  console.error('v1.1 候选包请使用：node scripts/build-taptap-v1.1-package.js（输出 release/taptap-v1.1/）。');
+  process.exit(1);
+}
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

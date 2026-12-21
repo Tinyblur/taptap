@@ -92,6 +92,24 @@
     }
   };
 
+  // v1.1 追加预设（不改变既有预设默认值，避免破坏既有单测）
+  SLASH_STYLES.light1 = {
+    radius: 40, life: 0.15, width: 3, layers: 3,
+    colors: ['#ff8a3d', '#ffd166', '#fff8e0'], start: -2.35, end: 0.55, sparks: 0
+  };
+  SLASH_STYLES.light2 = {
+    radius: 44, life: 0.16, width: 3, layers: 3,
+    colors: ['#ff8a3d', '#ffd166', '#fff3c4'], start: -2.45, end: 0.65, sparks: 2
+  };
+  SLASH_STYLES.skill_whirl = {
+    radius: 74, life: 0.34, width: 12, layers: 4,
+    colors: ['#7a1020', '#b3121f', '#ff5a3c', '#ff8a3d'], start: 0, end: Math.PI * 2, sparks: 12, embers: 8, flash: 8
+  };
+  SLASH_STYLES.skill_lance = {
+    radius: 108, life: 0.26, width: 12, layers: 4,
+    colors: ['#ff8a3d', '#ffb347', '#fff0b3', '#ffffff'], start: -0.5, end: 0.5, sparks: 10, flash: 8
+  };
+
   // ---------------------------------------------------------------------------
   // 小工具
   // ---------------------------------------------------------------------------
@@ -177,6 +195,8 @@
     this.pillars = [];
     this.decals = [];
     this.meteors = [];
+    this.beams = [];
+    this.quality = 1;
 
     this._time = 0;
     this._seed = options.seed !== undefined && options.seed !== null
@@ -200,6 +220,7 @@
     this.pillars.length = 0;
     this.decals.length = 0;
     this.meteors.length = 0;
+    this.beams.length = 0;
     return this;
   };
 
@@ -220,10 +241,11 @@
       pillars: this.pillars.length,
       decals: this.decals.length,
       meteors: this.meteors.length,
+      beams: this.beams.length,
       totalParticles: this.particles.length,
       total: this.particles.length + this.slashes.length + this.texts.length +
         this.afterimages.length + this.shockwaves.length + this.pillars.length +
-        this.decals.length + this.meteors.length
+        this.decals.length + this.meteors.length + this.beams.length
     };
   };
 
@@ -279,6 +301,7 @@
     ageArray(this.shockwaves, dt);
     ageArray(this.pillars, dt);
     ageArray(this.decals, dt);
+    ageArray(this.beams, dt);
 
     // 3) 飘字：从原始出生点 + 位移计算位置
     arr = this.texts;
@@ -909,7 +932,10 @@
       color: opts.color || '#ff7b3a',
       flattened: opts.flattened !== undefined && opts.flattened !== null ? opts.flattened : 0.4,
       cracks: cracks,
-      specks: specks
+      specks: specks,
+      ringOnly: !!opts.ringOnly,
+      innerRatio: opts.innerRatio !== undefined ? opts.innerRatio : 0.55,
+      style: opts.style || null
     };
     if (this.decals.length >= MAX_DECALS) this.decals.shift();
     this.decals.push(d);
@@ -1132,6 +1158,17 @@
   FXSystem.prototype.render = function (ctx) {
     if (!ctx) return;
     var i, s, w, m, p, t;
+
+    if (this.beams.length) {
+      ctx.save();
+      try {
+        for (i = 0; i < this.beams.length; i++) {
+          var bm = this.beams[i];
+          if (bm.delay > 0 || !(bm.life > 0) || !(bm.maxLife > 0)) continue;
+          this._drawBeam(ctx, bm);
+        }
+      } finally { ctx.restore(); }
+    }
 
     if (this.slashes.length) {
       ctx.save();
@@ -1448,6 +1485,19 @@
     // 最后 0.4s 淡出
     var alpha = d.life < 0.4 ? Math.max(0, d.life / 0.4) : 1;
     if (alpha <= 0) return;
+    if (d.kind === 'line') {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55 * alpha;
+      ctx.fillStyle = d.color;
+      var lx = Math.min(d.x, d.x2), ly = Math.min(d.y, d.y2);
+      var lw = Math.max(2, Math.abs(d.x2 - d.x) || 2);
+      var lh = Math.max(2, d.radius || 6);
+      ctx.fillRect(Math.round(lx), Math.round(ly - lh / 2), Math.round(lw), Math.round(lh));
+      ctx.globalAlpha = 0.8 * alpha;
+      ctx.fillStyle = '#fff3c4';
+      ctx.fillRect(Math.round(lx), Math.round(ly - 1), Math.round(lw), 2);
+      return;
+    }
     var flat = d.flattened;
     var r = d.radius;
     var x = Math.round(d.x);
@@ -1455,6 +1505,40 @@
     var i, c, ca, sa, px, py, r0, r1, midR, bend, sp, fx, fy, flick;
 
     ctx.globalCompositeOperation = 'source-over';
+
+    if (d.style === 'shadow') {
+      ctx.fillStyle = '#1a1030';
+      ctx.globalAlpha = 0.45 * alpha;
+      ctx.beginPath();
+      ellipsePath(ctx, x, y, r, Math.max(1, r * flat));
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = '#9b6bff';
+      ctx.globalAlpha = 0.55 * alpha;
+      ctx.lineWidth = 1;
+      for (i = 0; i < 2; i++) {
+        var sa2 = i === 0 ? 0.35 : -0.45;
+        ctx.beginPath();
+        ctx.moveTo(x - Math.cos(sa2) * r * 0.6, y - Math.sin(sa2) * r * flat * 0.6);
+        ctx.lineTo(x + Math.cos(sa2) * r * 0.6, y + Math.sin(sa2) * r * flat * 0.6);
+        ctx.stroke();
+      }
+      return;
+    }
+    if (d.ringOnly) {
+      ctx.strokeStyle = d.color;
+      ctx.globalAlpha = 0.5 * alpha;
+      ctx.lineWidth = Math.max(3, r * 0.28);
+      ctx.beginPath();
+      ellipsePath(ctx, x, y, r * 0.86, Math.max(1, r * flat * 0.86));
+      ctx.stroke();
+      ctx.fillStyle = '#120b10';
+      ctx.globalAlpha = 0.25 * alpha;
+      ctx.beginPath();
+      ellipsePath(ctx, x, y, r * (d.innerRatio || 0.55), Math.max(1, r * flat * (d.innerRatio || 0.55)));
+      ctx.fill();
+      return;
+    }
 
     // 外层焦黑椭圆
     ctx.fillStyle = '#120b10';
@@ -1521,6 +1605,200 @@
     };
     if (t.outline2) opts.outline2 = t.outline2;
     PF.draw(ctx, t.text, Math.round(t.x), yTop, opts);
+  };
+
+
+  /* ======================= v1.1 新特效 ======================= */
+  FXSystem.prototype.setQuality = function (level) {
+    var q = Number(level);
+    this.quality = (q === 0.4 || q === 0.65 || q === 1) ? q : 1;
+    return this.quality;
+  };
+
+  FXSystem.prototype.spawnBeam = function (x, y, len, dir, opts) {
+    opts = opts || {};
+    var life = opts.life !== undefined && opts.life !== null ? opts.life : 0.30;
+    var width = opts.width !== undefined && opts.width !== null ? opts.width : 26;
+    var colors = (opts.colors && opts.colors.length ? opts.colors : ['#ff8a3d', '#fff0b3', '#ffffff']).slice();
+    var bm = {
+      x: x, y: y, len: Math.max(8, len || 180), dir: dir < 0 ? -1 : 1,
+      width: Math.max(4, width), life: life, maxLife: life,
+      delay: opts.delay !== undefined ? opts.delay : 0,
+      colors: colors
+    };
+    if (this.beams.length >= 16) this.beams.shift();
+    this.beams.push(bm);
+    return bm;
+  };
+  FXSystem.prototype._drawBeam = function (ctx, bm) {
+    var p = 1 - bm.life / bm.maxLife;
+    if (p < 0) p = 0; else if (p > 1) p = 1;
+    var expand = p < 0.34 ? (1 - Math.pow(1 - p / 0.34, 2)) : 1;
+    var alpha = p < 0.7 ? 1 : Math.max(0, 1 - (p - 0.7) / 0.3);
+    var len = Math.round(bm.len * expand);
+    if (len < 2) return;
+    var x0 = bm.dir >= 0 ? Math.round(bm.x) : Math.round(bm.x - len);
+    var cy = Math.round(bm.y);
+    var wOuter = bm.width;
+    var wMid = Math.max(4, Math.round(bm.width * 0.46));
+    var wCore = Math.max(2, Math.round(bm.width * 0.15));
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.42 * alpha; ctx.fillStyle = bm.colors[0] || '#ff8a3d';
+    ctx.fillRect(x0, cy - Math.round(wOuter / 2), len, wOuter);
+    ctx.globalAlpha = 0.9 * alpha; ctx.fillStyle = bm.colors[1] || '#fff0b3';
+    ctx.fillRect(x0, cy - Math.round(wMid / 2), len, wMid);
+    ctx.globalAlpha = 1 * alpha; ctx.fillStyle = bm.colors[2] || '#ffffff';
+    ctx.fillRect(x0, cy - Math.round(wCore / 2), len, wCore);
+    // 枪尖楔形
+    var tipX = bm.dir >= 0 ? x0 + len : x0;
+    ctx.globalAlpha = 0.9 * alpha;
+    ctx.fillStyle = bm.colors[2] || '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(tipX + bm.dir * 18, cy);
+    ctx.lineTo(tipX - bm.dir * 10, cy - 10);
+    ctx.lineTo(tipX - bm.dir * 10, cy + 10);
+    ctx.closePath();
+    ctx.fill();
+    // 流动高光
+    var flow = (p * 2.4) % 1;
+    var fx = x0 + (bm.dir >= 0 ? 1 : -1) * 0 + len * flow;
+    ctx.globalAlpha = 0.7 * alpha;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(x0 + len * flow) - 3, cy - 1, 6, 2);
+    ctx.fillRect(Math.round(x0 + len * ((flow + 0.4) % 1)) - 3, cy - 2, 6, 1);
+  };
+
+  FXSystem.prototype.spawnWheel = function (x, y, opts) {
+    opts = opts || {};
+    var idx = opts.pulseIndex || 0;
+    var outerR = opts.outerR !== undefined ? opts.outerR : 56;
+    var innerR = opts.innerR !== undefined ? opts.innerR : 34;
+    var colors = (opts.colors && opts.colors.length ? opts.colors : ['#7a1020', '#b3121f', '#ff5a3c', '#ff8a3d']).slice();
+    var life = opts.life !== undefined ? opts.life : (idx === 0 ? 0.34 : 0.28);
+    var radius = (opts.radius ? opts.radius * 0.76 : outerR) + (idx === 1 ? 6 : 0);
+    // 外环整圆
+    if (this.slashes.length < MAX_SLASHES) {
+      this._addSlash({
+        x: x, y: y, facing: 1, style: 'skill_whirl', radius: radius,
+        startAngle: 0, endAngle: Math.PI * 2, life: life, maxLife: life, delay: 0,
+        width: 12, layers: 4, colors: colors.slice(), alpha: 1
+      });
+    }
+    // 内环反向
+    if (this.slashes.length < MAX_SLASHES) {
+      this._addSlash({
+        x: x, y: y, facing: 1, style: 'skill_whirl', radius: innerR + (idx === 1 ? 4 : 0),
+        startAngle: Math.PI * 2, endAngle: 0, life: life * 0.82, maxLife: life * 0.82, delay: 0,
+        width: 6, layers: 3, colors: ['#b3121f', '#ff8a3d', '#fff8e0'], alpha: 0.9
+      });
+    }
+    // 4 条火焰轮辐
+    var spokes = 4;
+    for (var i = 0; i < spokes; i++) {
+      if (this.slashes.length >= MAX_SLASHES) break;
+      var a = (i / spokes) * Math.PI * 2 + idx * 0.9 + (this._time || 0) * 0.3;
+      this._addSlash({
+        x: x, y: y, facing: 1, style: 'skill_whirl', radius: radius * 0.78,
+        startAngle: a - 0.21, endAngle: a + 0.21, life: life * 0.9, maxLife: life * 0.9, delay: 0,
+        width: 7, layers: 3, colors: ['#ff8a3d', '#ffd166', '#fff8e0'], alpha: 0.95
+      });
+    }
+    // 切向火星与闪斑
+    var fx = this;
+    var n = idx === 0 ? 6 : 6;
+    for (var k = 0; k < n; k++) {
+      var ang = this._range(0, TAU);
+      var r = radius * this._range(0.75, 1.05);
+      var tx = x + Math.cos(ang) * r, ty = y + Math.sin(ang) * r;
+      this._addParticle({
+        kind: 'spark', x: tx, y: ty,
+        vx: -Math.sin(ang) * this._range(80, 160), vy: Math.cos(ang) * this._range(80, 160) * 0.4,
+        life: 0.26, maxLife: 0.26, delay: 0, size: 2,
+        colors: ['#fff8e0', '#ffd166', '#ff8a3d', '#ff5a3c'], gravity: 60, drag: 0.2, alpha: 1
+      });
+    }
+    this._addParticle({
+      kind: 'core', x: x, y: y, vx: 0, vy: 0,
+      life: 0.12, maxLife: 0.12, delay: 0, size: 6,
+      colors: ['#ffffff', '#fff8e0', '#ffd166'], gravity: 0, drag: 0, alpha: 1
+    });
+    return true;
+  };
+
+  FXSystem.prototype.spawnScorchLine = function (x1, y1, x2, y2, opts) {
+    opts = opts || {};
+    var life = opts.life !== undefined ? opts.life : 1.8;
+    var d = {
+      kind: 'line', x: x1, y: y1, x2: x2, y2: y2,
+      radius: opts.width !== undefined ? opts.width : 6,
+      life: life, maxLife: life, delay: opts.delay !== undefined ? opts.delay : 0,
+      color: opts.color || '#ffb347', cracks: [], specks: [], flattened: 0.4
+    };
+    if (this.decals.length >= MAX_DECALS) this.decals.shift();
+    this.decals.push(d);
+    return d;
+  };
+
+  FXSystem.prototype.spawnBreakBurst = function (x, y) {
+    this.spawnShockwave(x, y, { radius: 44, life: 0.28, color: '#fff3c4', width: 3, flattened: 0.8 });
+    this.spawnEmbers(x, y, 10, { colors: ['#fff3c4', '#ffd166', '#ffb347'], spread: 24, rise: 28, life: 0.5, size: 2 });
+    for (var i = 0; i < 6; i++) {
+      var a = this._range(0, TAU);
+      this._addParticle({
+        kind: 'spark', x: x, y: y, vx: Math.cos(a) * this._range(70, 130), vy: Math.sin(a) * this._range(70, 130),
+        life: 0.22, maxLife: 0.22, delay: 0, size: 2, colors: ['#fff3c4', '#ffd166'], gravity: 80, drag: 0.2, alpha: 1
+      });
+    }
+  };
+
+  FXSystem.prototype.spawnExecute = function (x, y, dir) {
+    var facing = dir < 0 ? -1 : 1;
+    this.spawnSlash(x, y, { style: 'heavy', facing: facing, radius: 64, color: '#ffb347', innerColor: '#ffffff' });
+    this.spawnShockwave(x, y, { radius: 60, life: 0.32, color: '#ffd166', width: 4, flattened: 0.72 });
+    this.spawnShockwave(x, y, { radius: 34, life: 0.22, color: '#e5484d', width: 3, flattened: 0.86 });
+    this.spawnEmbers(x, y, 16, { colors: ['#fff3c4', '#ffd166', '#ff5a2a', '#e5484d'], spread: 30, rise: 30, life: 0.6, size: 2 });
+    this.spawnText(x, y - 48, '处决', { color: '#fff3c4', scale: 1.2, life: 0.85, vy: -22 });
+  };
+
+  FXSystem.prototype.spawnCritBurst = function (x, y, dir) {
+    var facing = dir < 0 ? -1 : 1;
+    for (var i = 0; i < 8; i++) {
+      var a = (i / 8) * TAU + 0.2;
+      this._addParticle({
+        kind: 'core', x: x, y: y, vx: Math.cos(a) * this._range(90, 150) * (i % 2 ? 0.8 : 1),
+        vy: Math.sin(a) * this._range(80, 140), life: 0.2, maxLife: 0.2, delay: 0, size: 2,
+        colors: ['#ffffff', '#ffd166', '#ffb347'], gravity: 40, drag: 0.15, alpha: 1
+      });
+    }
+    this.spawnShockwave(x, y, { radius: 26, life: 0.18, color: '#fff3c4', width: 2, flattened: 0.85 });
+    void facing;
+  };
+
+  FXSystem.prototype.spawnKillHeal = function (x, y, targetX, targetY, opts) {
+    opts = opts || {};
+    var n = opts.count || 5;
+    this.spawnSouls(x, y, n, { targetX: targetX, targetY: targetY, colors: ['#8ef0a4', '#ffd166', '#fff3c4'], spread: 18, rise: 24, life: 0.55 });
+    this.spawnShockwave(targetX, targetY + 22, { radius: 24, life: 0.24, color: '#8ef0a4', width: 2, flattened: 0.35 });
+    this.spawnEmbers(x, y, 3, { colors: ['#8ef0a4', '#ffd166'], spread: 12, rise: 18, life: 0.4, size: 1 });
+  };
+
+  FXSystem.prototype.spawnWarmthAura = function (x, y) {
+    this.spawnShockwave(x, y, { radius: 32, life: 0.3, color: '#ffb347', width: 2, flattened: 0.75, fill: 0.08 });
+    this.spawnEmbers(x, y, 6, { colors: ['#ffb347', '#ff8a3d', '#fff3c4'], spread: 18, rise: 24, life: 0.5, size: 1 });
+  };
+
+  FXSystem.prototype.spawnRebirthNova = function (x, y, opts) {
+    opts = opts || {};
+    var groundY = opts.groundY !== undefined ? opts.groundY : y;
+    this.spawnReviveBurst(x, y, {});
+    this.spawnShockwave(x, groundY - 2, { radius: 150, life: 0.55, color: '#fff3c4', width: 5, flattened: 0.3 });
+    this.spawnShockwave(x, groundY - 2, { radius: 110, life: 0.45, delay: 0.08, color: '#ffd166', width: 4, flattened: 0.32 });
+    this.spawnShockwave(x, groundY - 2, { radius: 74, life: 0.36, delay: 0.16, color: '#ff8a3d', width: 3, flattened: 0.36 });
+    this.spawnPillar(x, groundY, { height: 150, width: 32, life: 0.65, delay: 0.04, colors: ['#fff3c4', '#ffd166', '#ff8a3d'] });
+    this.spawnPillar(x - 34, groundY, { height: 96, width: 18, life: 0.5, delay: 0.12, colors: ['#ffd166', '#ff8a3d', '#e5484d'] });
+    this.spawnPillar(x + 34, groundY, { height: 96, width: 18, life: 0.5, delay: 0.12, colors: ['#ffd166', '#ff8a3d', '#e5484d'] });
+    this.spawnEmbers(x, groundY - 18, 24, { colors: ['#fff3c4', '#ffd166', '#ff8a3d', '#e5484d'], spread: 64, rise: 62, life: 0.9, size: 2 });
+    this.spawnText(x, y - 70, '余火重燃', { color: '#fff3c4', scale: 1.3, life: 1.0, vy: -22 });
   };
 
   AV.FXSystem = FXSystem;

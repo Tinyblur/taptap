@@ -129,7 +129,9 @@
       var fails = self.count('ad_fail:' + placement);
       var cancels = self.count('ad_cancel:' + placement);
       var rewards = self.count('ad_reward_granted:' + placement);
-      var successes = placement === 'revive' ? self.count('revive_success') : self.count('drop_protect_success');
+      var successes = placement === 'revive' ? self.count('revive_success')
+        : (placement === 'drop_protect' ? self.count('drop_protect_success')
+          : (self.count('altar_blessing_success') || self.count('blessing_success')));
       return {
         offers: offers, eligibleOffers: eligibleOffers, clicks: clicks, requests: requests,
         completes: completes, fails: fails, cancels: cancels, rewards: rewards, successes: successes,
@@ -152,6 +154,8 @@
         adRewards: self.count('ad_reward_granted'),
         reviveSuccesses: self.count('revive_success'),
         dropProtectSuccesses: self.count('drop_protect_success'),
+        altarBlessingSuccesses: self.count('altar_blessing_success') || self.count('blessing_success'),
+        rekindleSuccesses: self.count('rekindle_success'),
         deaths: self.count('player_death'),
         sessions: self.count('session_start'),
         returningSessions: self.count('session_returning'),
@@ -162,6 +166,7 @@
       },
       revive: revive,
       dropProtect: drop,
+      altarBlessing: funnel('altar_blessing'),
       retention: {
         sessions: self.count('session_start'),
         returningSessions: self.count('session_returning'),

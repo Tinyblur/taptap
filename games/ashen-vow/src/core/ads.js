@@ -1,111 +1,72 @@
 /*!
- * 《余火誓约 EMBER VOW》广告/变现模块（经典脚本，无 import/export，统一挂载到 globalThis.AV）
- *
- * 包含：
- *   - AV.AdService        广告服务抽象基类（hooks + 结算回调约定）
- *   - AV.MockAdService    本地 mock 激励视频（不依赖网络；Node 无 DOM 可跑，浏览器可显示覆盖层）
- *   - AV.TapTapAdService  TapTap 激励视频适配器【占位、未真机验证】
- *   - AV.createAdService  按 provider 创建实例（auto / mock / taptap）
- *   - AV.AdPolicy         广告频次、冷却与计数（纯逻辑，配合 save.ads 的 adState 使用）
- *
- * 重要说明：
- *   本环境没有 TapTap 真机 SDK，TapTapAdService 仅按常见激励视频接口
- *   （tt.createRewardedVideoAd / ad.show / ad.load / ad.onClose / ad.onError）
- *   写成“未真机验证的占位适配器”。上线前必须对照真实 SDK 文档并在 TapTap 真机上联调，
- *   当前不代表“已接入 TapTap”。
+ * 《余火誓约 EMBER VOW》广告核心（v1.1）
+ * 导出：AV.AdService / AV.TapTapAdService / AV.NullAdService / AV.createAdService / AV.AdPolicy
+ * 说明：
+ *  - 真实 TapTap H5 宿主激励视频：window.tap.createRewardedVideoAd({})（单例、无 adUnitId、无第三方 SDK、无网络请求）
+ *  - 仅 onClose(res && res.isEnded === true) 发奖；loadFailure/onError/超时/提前关闭不发奖；同一请求恰好结算一次
+ *  - auto 无宿主返回不可用服务，绝不自动回退开发构建专用广告组件（独立文件仅开发构建加载）
  */
 (function (global) {
   'use strict';
-
   var AV = global.AV = global.AV || {};
 
-  var PROVIDER_MOCK = 'mock';
   var PROVIDER_TAPTAP = 'taptap';
+  var PROVIDER_NONE = 'none';
+  var DEFAULT_PLACEMENTS = ['revive', 'drop_protect', 'altar_blessing'];
 
-  var VALID_PLACEMENTS = { revive: true, drop_protect: true };
-  var MOCK_MODES = { complete: true, fail: true, cancel: true, unavailable: true };
-
-  var COUNTDOWN_TICK_MS = 100;
-  var MOCK_FAIL_REVEAL_MS = 600;
-  var MOCK_CANCEL_DELAY_MS = 600;
-
-  var RIBBON_TEXT = '本地测试广告 · 非真实广告';
-
-  function isFunction(fn) {
-    return typeof fn === 'function';
+  function adsConfig() { return (AV.CONFIG && AV.CONFIG.ads) ? AV.CONFIG.ads : {}; }
+  function supportedPlacements() {
+    var c = adsConfig();
+    return Array.isArray(c.supportedPlacements) && c.supportedPlacements.length ? c.supportedPlacements : DEFAULT_PLACEMENTS;
   }
-
-  function hasOwn(obj, key) {
-    return Object.prototype.hasOwnProperty.call(obj, key);
+  function isSupportedPlacement(placement) { return supportedPlacements().indexOf(placement) >= 0; }
+  function isFunction(fn) { return typeof fn === 'function'; }
+  function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+  function toNumber(value) { var n = typeof value === 'number' ? value : Number(value); return isFinite(n) ? n : 0; }
+  function label(key, fallback) {
+    var c = adsConfig();
+    return (c.labels && c.labels[key]) ? c.labels[key] : fallback;
   }
-
-  function isSupportedPlacement(placement) {
-    return hasOwn(VALID_PLACEMENTS, placement);
-  }
-
-  function toNumber(value) {
-    var n = typeof value === 'number' ? value : Number(value);
-    return isFinite(n) ? n : 0;
-  }
-
-  function safeDelay(ms) {
-    var n = toNumber(ms);
-    return n < 0 ? 0 : n;
-  }
-
-  function resolveGlobalSdk() {
-    if (typeof tt !== 'undefined' && tt) return tt;
-    if (global && global.tt) return global.tt;
-    return null;
-  }
-
-  function hasUnits(units) {
-    if (!units || typeof units !== 'object') return false;
-    for (var key in units) {
-      if (hasOwn(units, key) && units[key]) return true;
+  function extractCode(err, fallback) {
+    if (err && err.code !== undefined && err.code !== null && err.code !== '') return String(err.code);
+    if (err && err.errCode !== undefined && err.errCode !== null && err.errCode !== '') {
+      var n = Number(err.errCode);
+      return isFinite(n) ? String(n) : String(err.errCode);
     }
-    return false;
+    if (err && err.errno !== undefined && err.errno !== null && err.errno !== '') {
+      var n2 = Number(err.errno);
+      return isFinite(n2) ? String(n2) : String(err.errno);
+    }
+    return fallback;
   }
-
-  /* ------------------------------------------------------------------ *
-   * 结算通知：默认 hooks 与本次 handlers 各通知一次；
-   * 同一个函数同时出现在 hooks 与 handlers 时只调用一次。
-   * ------------------------------------------------------------------ */
+  function extractMessage(err, fallback) {
+    if (typeof err === 'string' && err) return err;
+    if (err && err.message) return String(err.message);
+    if (err && err.errMsg) return String(err.errMsg);
+    return fallback;
+  }
+  function failureResult(placement, provider, code, message, raw) {
+    return {
+      status: 'failed', placement: placement, provider: provider,
+      error: { code: code, message: message },
+      raw: raw === undefined ? null : raw
+    };
+  }
   function notify(service, handlers, kind, result) {
     handlers = handlers || {};
     var hooks = service.hooks || {};
     var hookFn = hooks[kind];
     var handlerFn = handlers[kind];
-    var method = kind; // 'onSuccess' | 'onFail' | 'onCancel'
+    var method = kind;
     var firstError = null;
-    // 回调抛错不应破坏“恰好结算一次 / 清理完成后 resolve”的约定：记录到 _lastCallbackError 后继续。
     if (isFunction(hookFn) && isFunction(service[method])) {
-      try {
-        service[method](result);
-      } catch (err) {
-        firstError = err;
-      }
+      try { service[method](result); } catch (err) { firstError = err; }
     }
     if (isFunction(handlerFn) && handlerFn !== hookFn) {
-      try {
-        handlerFn(result);
-      } catch (err) {
-        if (!firstError) firstError = err;
-      }
+      try { handlerFn(result); } catch (err) { if (!firstError) firstError = err; }
     }
     if (firstError) service._lastCallbackError = firstError;
   }
-
-  function failureResult(placement, provider, code, message) {
-    return {
-      status: 'failed',
-      placement: placement,
-      provider: provider,
-      error: { code: code, message: message }
-    };
-  }
-
-  // 异步失败：通过微任务调用 onFail，保证调用方拿到 Promise 前不会同步执行回调。
   function asyncFailure(service, handlers, placement, provider, code, message) {
     var result = failureResult(placement, provider, code, message);
     return Promise.resolve().then(function () {
@@ -114,822 +75,408 @@
     });
   }
 
-  /* ================================================================== *
-   * AV.AdService —— 抽象基类
-   * ================================================================== */
-  function AdService(hooks) {
-    this.hooks = hooks || {};
-  }
-
-  AdService.prototype.isAvailable = function (placement) {
-    return false;
-  };
-
+  /* ============================ AdService 基类 ============================ */
+  function AdService(hooks) { this.hooks = hooks || {}; }
+  AdService.prototype.isAvailable = function () { return false; };
+  AdService.prototype.getProviderName = function () { return PROVIDER_NONE; };
   AdService.prototype.showRewarded = function (placement, handlers) {
-    // 基类未实现：返回 rejected Promise，不同步抛出，避免炸掉调用方。
-    return Promise.reject(new Error('AdService.showRewarded 未实现：请使用 MockAdService / TapTapAdService（placement=' + placement + '）'));
+    return asyncFailure(this, handlers || {}, placement, this.getProviderName(), 'UNAVAILABLE', label('unavailable', '广告当前不可用，可正常回祭坛继续。'));
   };
+  AdService.prototype.onSuccess = function (result) { if (this.hooks && isFunction(this.hooks.onSuccess)) return this.hooks.onSuccess(result); return undefined; };
+  AdService.prototype.onFail = function (result) { if (this.hooks && isFunction(this.hooks.onFail)) return this.hooks.onFail(result); return undefined; };
+  AdService.prototype.onCancel = function (result) { if (this.hooks && isFunction(this.hooks.onCancel)) return this.hooks.onCancel(result); return undefined; };
+  AdService.prototype.destroy = function () {};
 
-  AdService.prototype.onSuccess = function (result) {
-    if (this.hooks && isFunction(this.hooks.onSuccess)) return this.hooks.onSuccess(result);
-    return undefined;
-  };
-
-  AdService.prototype.onFail = function (result) {
-    if (this.hooks && isFunction(this.hooks.onFail)) return this.hooks.onFail(result);
-    return undefined;
-  };
-
-  AdService.prototype.onCancel = function (result) {
-    if (this.hooks && isFunction(this.hooks.onCancel)) return this.hooks.onCancel(result);
-    return undefined;
-  };
-
-  /* ================================================================== *
-   * 样式与 DOM 小工具（浏览器 DOM 在调用时再检测）
-   * ================================================================== */
-  function applyStyles(el, styles) {
-    if (!el) return;
-    if (!el.style) {
-      try { el.style = {}; } catch (e) { return; }
-    }
-    var css = '';
-    for (var key in styles) {
-      if (!hasOwn(styles, key)) continue;
-      el.style[key] = styles[key];
-      var kebab = key.replace(/[A-Z]/g, function (m) { return '-' + m.toLowerCase(); });
-      css += kebab + ':' + styles[key] + ';';
-    }
-    try { el.style.cssText = css; } catch (e) { /* 部分最小 fake DOM 不支持 cssText，忽略 */ }
+  /* 不可用服务（无宿主/未同意/商店无 tap 时使用，绝不伪造成功） */
+  function NullAdService(hooks, reason) {
+    AdService.call(this, hooks || {});
+    this._reason = reason || 'SDK_UNAVAILABLE';
   }
+  NullAdService.prototype = Object.create(AdService.prototype);
+  NullAdService.prototype.constructor = NullAdService;
+  NullAdService.prototype.getProviderName = function () { return PROVIDER_NONE; };
+  NullAdService.prototype.isAvailable = function () { return false; };
+  NullAdService.prototype.showRewarded = function (placement, handlers) {
+    var msg = this._reason === 'NO_HOST' ? label('noHost', '当前环境未提供激励视频，可正常游玩。') : label('unavailable', '广告当前不可用，可正常回祭坛继续。');
+    return asyncFailure(this, handlers || {}, placement, PROVIDER_NONE, this._reason, msg);
+  };
 
-  function setAttr(el, name, value) {
-    if (typeof el.setAttribute === 'function') el.setAttribute(name, value);
-    else el[name] = value;
+  /* ============================ TapTap 激励视频适配器 ============================ */
+  function resolveTap() {
+    var r = global;
+    try { return (r && r.tap) ? r.tap : null; } catch (e) { return null; }
   }
-
-  function removeAttr(el, name) {
-    if (typeof el.removeAttribute === 'function') el.removeAttribute(name);
-  }
-
-  function addListener(el, type, fn) {
-    if (!el) return;
-    if (isFunction(el.addEventListener)) el.addEventListener(type, fn, false);
-    else el['on' + type] = fn;
-  }
-
-  /* ================================================================== *
-   * AV.MockAdService —— 本地 mock 激励视频
-   * ================================================================== */
-  function normalizeMode(mode) {
-    if (mode === undefined || mode === null || mode === '') return 'complete';
-    if (!hasOwn(MOCK_MODES, mode)) {
-      throw new Error('MockAdService: 未知的广告模式 mode=' + mode + '（仅支持 complete / fail / cancel / unavailable）');
-    }
-    return mode;
-  }
-
-  function MockAdService(options) {
-    options = options || {};
-    AdService.call(this, options.hooks || {});
-    this._clock = isFunction(options.clock) ? options.clock : function () { return Date.now(); };
-    this._durationMs = options.durationMs === undefined ? 3000 : toNumber(options.durationMs);
-    this._mode = normalizeMode(options.mode);
-    // 显式传 null 表示“纯逻辑模式”；不传/undefined 时在调用时检测全局 document。
-    this._doc = options.doc !== undefined ? options.doc : (typeof document !== 'undefined' ? document : null);
-    this._active = false;
-    this._session = null;
-  }
-
-  MockAdService.prototype = Object.create(AdService.prototype);
-  MockAdService.prototype.constructor = MockAdService;
-
-  MockAdService.prototype.getProviderName = function () {
-    return PROVIDER_MOCK;
-  };
-
-  MockAdService.prototype.getMode = function () {
-    return this._mode;
-  };
-
-  MockAdService.prototype.setMode = function (mode) {
-    this._mode = normalizeMode(mode);
-    return this._mode;
-  };
-
-  MockAdService.prototype.getDiagnostics = function () {
-    return { provider: PROVIDER_MOCK, mode: this._mode, active: this._active };
-  };
-
-  MockAdService.prototype.isAvailable = function (placement) {
-    return this._mode !== 'unavailable' && isSupportedPlacement(placement);
-  };
-
-  MockAdService.prototype.showRewarded = function (placement, handlers) {
-    handlers = handlers || {};
-
-    if (!isSupportedPlacement(placement)) {
-      return asyncFailure(this, handlers, placement, PROVIDER_MOCK, 'UNKNOWN_PLACEMENT', '不支持的广告位');
-    }
-    if (this._active) {
-      return asyncFailure(this, handlers, placement, PROVIDER_MOCK, 'BUSY', '广告正在播放中');
-    }
-    if (this._mode === 'unavailable') {
-      return asyncFailure(this, handlers, placement, PROVIDER_MOCK, 'UNAVAILABLE', '广告当前不可用');
-    }
-
-    var mode = this._mode;
-    var doc = this._doc;
-    var useDom = !!(doc && isFunction(doc.createElement) && (doc.body || doc.documentElement));
-    if (!useDom) return this._showHeadless(placement, handlers, mode);
-    return this._showDom(placement, handlers, mode, doc);
-  };
-
-  /* ------------------------- 无 DOM（Node）路径 ------------------------- */
-  MockAdService.prototype._showHeadless = function (placement, handlers, mode) {
-    var self = this;
-    var session = {
-      settled: false,
-      mode: mode,
-      placement: placement,
-      handlers: handlers,
-      intervals: [],
-      timeouts: [],
-      removeKeyListener: null,
-      overlay: null,
-      resolve: null
-    };
-    this._active = true;
-    this._session = session;
-
-    return new Promise(function (resolve) {
-      session.resolve = resolve;
-      var timer = setTimeout(function () {
-        if (session.settled) return;
-        var kind;
-        var result;
-        if (mode === 'fail') {
-          kind = 'onFail';
-          result = failureResult(placement, PROVIDER_MOCK, 'SIMULATED_FAIL', '广告加载失败（本地模拟）');
-        } else if (mode === 'cancel') {
-          kind = 'onCancel';
-          result = {
-            status: 'cancelled',
-            placement: placement,
-            provider: PROVIDER_MOCK,
-            error: { code: 'SIMULATED_CANCEL', message: '用户中途关闭了广告（本地模拟）' }
-          };
-        } else {
-          kind = 'onSuccess';
-          result = { status: 'completed', placement: placement, provider: PROVIDER_MOCK, simulated: true };
-        }
-        self._settle(session, kind, result);
-      }, safeDelay(self._durationMs));
-      session.timeouts.push(timer);
-    });
-  };
-
-  /* --------------------------- 浏览器 DOM 路径 --------------------------- */
-  MockAdService.prototype._showDom = function (placement, handlers, mode, doc) {
-    var self = this;
-    var resolvePromise;
-    var promise = new Promise(function (resolve) { resolvePromise = resolve; });
-
-    var session = {
-      settled: false,
-      mode: mode,
-      placement: placement,
-      handlers: handlers,
-      overlay: null,
-      intervals: [],
-      timeouts: [],
-      removeKeyListener: null,
-      resolve: resolvePromise
-    };
-
-    this._active = true;
-    this._session = session;
-
-    var startAt = this._clock();
-    var durationMs = safeDelay(this._durationMs);
-    var countdownEl = null;
-    var rewardBtn = null;
-    var errorEl = null;
-    var closeBtn = null;
-    var countdownInterval = null;
-    var rewardReady = false;
-
-    function settle(kind, result) {
-      self._settle(session, kind, result);
-    }
-
-    function cancelByUser(message) {
-      settle('onCancel', {
-        status: 'cancelled',
-        placement: placement,
-        provider: PROVIDER_MOCK,
-        error: { code: 'USER_CANCELLED', message: message || '用户关闭了广告，未领取奖励' }
-      });
-    }
-
-    function failByLoad() {
-      settle('onFail', failureResult(placement, PROVIDER_MOCK, 'SIMULATED_FAIL', '广告加载失败（本地模拟）'));
-    }
-
-    function handleClose() {
-      if (session.settled) return;
-      // 按 Escape 与点击关闭按钮等价：fail 模式结算为失败，其余模式结算为取消。
-      if (mode === 'fail') failByLoad();
-      else cancelByUser('用户关闭了广告，未领取奖励');
-    }
-
-    function renderCountdown() {
-      var remaining = durationMs - (self._clock() - startAt);
-      if (remaining < 0) remaining = 0;
-      countdownEl.textContent = '广告还剩 ' + Math.ceil(remaining / 1000) + ' 秒';
-      return remaining;
-    }
-
-    function stopCountdown() {
-      if (countdownInterval === null) return;
-      clearInterval(countdownInterval);
-      var idx = session.intervals.indexOf(countdownInterval);
-      if (idx >= 0) session.intervals.splice(idx, 1);
-      countdownInterval = null;
-    }
-
-    function enableReward() {
-      if (rewardReady || session.settled || mode !== 'complete') return;
-      rewardReady = true;
-      rewardBtn.disabled = false;
-      removeAttr(rewardBtn, 'disabled');
-      rewardBtn.textContent = '领取奖励';
-      rewardBtn.style.background = '#e0a43a';
-      rewardBtn.style.cursor = 'pointer';
-      rewardBtn.style.opacity = '1';
-    }
-
-    function onCountdownTick() {
-      if (session.settled) { stopCountdown(); return; }
-      var remaining = renderCountdown();
-      if (remaining <= 0) {
-        stopCountdown();
-        if (mode === 'complete') enableReward();
-      }
-    }
-
-    function onKeyDown(ev) {
-      if (session.settled) return;
-      var key = ev && ev.key !== undefined ? ev.key : (ev && ev.keyCode);
-      if (key === 'Escape' || key === 'Esc' || key === 27) {
-        if (ev && isFunction(ev.preventDefault)) ev.preventDefault();
-        handleClose();
-      }
-    }
-
-    function build() {
-      var overlay = doc.createElement('div');
-      setAttr(overlay, 'data-testid', 'mock-ad-overlay');
-      setAttr(overlay, 'role', 'dialog');
-      setAttr(overlay, 'aria-modal', 'true');
-      applyStyles(overlay, {
-        position: 'fixed',
-        inset: '0',
-        top: '0',
-        right: '0',
-        bottom: '0',
-        left: '0',
-        width: '100%',
-        height: '100%',
-        zIndex: '9999',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxSizing: 'border-box',
-        padding: '16px',
-        background: 'rgba(10, 8, 6, 0.86)',
-        color: '#f5ecd7',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif'
-      });
-
-      var panel = doc.createElement('div');
-      setAttr(panel, 'data-testid', 'mock-ad-panel');
-      applyStyles(panel, {
-        boxSizing: 'border-box',
-        width: '100%',
-        maxWidth: '360px',
-        padding: '20px',
-        borderRadius: '14px',
-        border: '1px solid #6b4f2a',
-        background: '#1c1712',
-        textAlign: 'center',
-        boxShadow: '0 12px 40px rgba(0, 0, 0, 0.55)'
-      });
-      overlay.appendChild(panel);
-
-      var ribbon = doc.createElement('div');
-      setAttr(ribbon, 'data-testid', 'mock-ad-ribbon');
-      ribbon.textContent = RIBBON_TEXT;
-      applyStyles(ribbon, {
-        padding: '6px 10px',
-        borderRadius: '8px',
-        background: '#b8862b',
-        color: '#1b1409',
-        fontSize: '13px',
-        fontWeight: '700',
-        letterSpacing: '0.5px'
-      });
-      panel.appendChild(ribbon);
-
-      var title = doc.createElement('div');
-      setAttr(title, 'data-testid', 'mock-ad-title');
-      title.textContent = placement === 'drop_protect' ? '观看广告 · 守护余火' : '观看广告复活';
-      applyStyles(title, {
-        margin: '14px 0 10px',
-        fontSize: '20px',
-        fontWeight: '700'
-      });
-      panel.appendChild(title);
-
-      countdownEl = doc.createElement('div');
-      setAttr(countdownEl, 'data-testid', 'mock-ad-countdown');
-      countdownEl.textContent = '广告还剩 ' + Math.ceil(durationMs / 1000) + ' 秒';
-      applyStyles(countdownEl, {
-        margin: '8px 0 14px',
-        fontSize: '14px',
-        color: '#d8c7a8'
-      });
-      panel.appendChild(countdownEl);
-
-      if (mode === 'fail') {
-        errorEl = doc.createElement('div');
-        setAttr(errorEl, 'data-testid', 'mock-ad-error');
-        errorEl.textContent = '广告加载失败（本地模拟）';
-        applyStyles(errorEl, {
-          margin: '8px 0',
-          fontSize: '14px',
-          lineHeight: '1.5',
-          color: '#ff8a7a'
-        });
-        errorEl.style.display = 'none';
-        setAttr(errorEl, 'hidden', 'hidden');
-        panel.appendChild(errorEl);
-      }
-
-      var actions = doc.createElement('div');
-      applyStyles(actions, {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-        marginTop: '10px'
-      });
-      panel.appendChild(actions);
-
-      rewardBtn = doc.createElement('button');
-      rewardBtn.type = 'button';
-      setAttr(rewardBtn, 'type', 'button');
-      setAttr(rewardBtn, 'data-testid', 'mock-ad-reward');
-      rewardBtn.disabled = true;
-      setAttr(rewardBtn, 'disabled', 'disabled');
-      rewardBtn.textContent = '观看完成可领取';
-      applyStyles(rewardBtn, {
-        padding: '12px 16px',
-        borderRadius: '10px',
-        border: 'none',
-        background: '#6d5a3a',
-        color: '#1b1409',
-        fontSize: '16px',
-        fontWeight: '700',
-        cursor: 'not-allowed',
-        opacity: '0.85'
-      });
-      actions.appendChild(rewardBtn);
-
-      closeBtn = doc.createElement('button');
-      closeBtn.type = 'button';
-      setAttr(closeBtn, 'type', 'button');
-      setAttr(closeBtn, 'data-testid', 'mock-ad-close');
-      closeBtn.disabled = false;
-      closeBtn.textContent = mode === 'fail' ? '关闭' : '关闭广告（不领取奖励）';
-      applyStyles(closeBtn, {
-        padding: '10px 16px',
-        borderRadius: '10px',
-        border: '1px solid #5b4a35',
-        background: 'transparent',
-        color: '#cdb999',
-        fontSize: '14px',
-        cursor: 'pointer'
-      });
-      actions.appendChild(closeBtn);
-
-      addListener(rewardBtn, 'click', function () {
-        if (session.settled) return;
-        if (mode !== 'complete' || !rewardReady || rewardBtn.disabled) return;
-        settle('onSuccess', {
-          status: 'completed',
-          placement: placement,
-          provider: PROVIDER_MOCK,
-          simulated: true
-        });
-      });
-
-      addListener(closeBtn, 'click', function () {
-        handleClose();
-      });
-
-      var host = doc.body || doc.documentElement;
-      host.appendChild(overlay);
-      session.overlay = overlay;
-
-      // 初始倒计时文案（剩余秒数向上取整）
-      renderCountdown();
-      if (durationMs <= 0) {
-        // 倒计时已结束：complete 模式立即启用奖励按钮，但仍须用户点击领取（不自动发奖）。
-        if (mode === 'complete') enableReward();
-      } else {
-        countdownInterval = setInterval(onCountdownTick, COUNTDOWN_TICK_MS);
-        session.intervals.push(countdownInterval);
-      }
-
-      if (mode === 'fail') {
-        // 约 600ms 后展示加载失败提示，但不自动关闭，等待用户点关闭 / 按 Escape。
-        var errorTimer = setTimeout(function () {
-          var idx = session.timeouts.indexOf(errorTimer);
-          if (idx >= 0) session.timeouts.splice(idx, 1);
-          if (session.settled || !errorEl) return;
-          errorEl.style.display = 'block';
-          removeAttr(errorEl, 'hidden');
-        }, MOCK_FAIL_REVEAL_MS);
-        session.timeouts.push(errorTimer);
-      }
-
-      if (mode === 'cancel') {
-        // 约 600ms 后自动关闭并结算为取消；用户也可以提前点关闭 / 按 Escape。
-        var cancelTimer = setTimeout(function () {
-          if (session.settled) return;
-          cancelByUser('模拟用户中途关闭广告（本地模拟）');
-        }, MOCK_CANCEL_DELAY_MS);
-        session.timeouts.push(cancelTimer);
-      }
-
-      if (doc && isFunction(doc.addEventListener)) {
-        doc.addEventListener('keydown', onKeyDown, false);
-        session.removeKeyListener = function () {
-          if (isFunction(doc.removeEventListener)) doc.removeEventListener('keydown', onKeyDown, false);
-        };
-      }
-    }
-
+  function resolveGlobalTapSdk() {
+    var r = global;
     try {
-      build();
-    } catch (err) {
-      settle('onFail', failureResult(placement, PROVIDER_MOCK, 'DOM_ERROR', '广告界面创建失败'));
-    }
-
-    return promise;
-  };
-
-  /* ------------------------------ 结算/清理 ------------------------------ */
-  MockAdService.prototype._settle = function (session, kind, result) {
-    if (!session || session.settled) return;
-    session.settled = true;
-    cleanupSession(session);
-    if (this._session === session) {
-      this._session = null;
-      this._active = false;
-    }
-    try {
-      notify(this, session.handlers, kind, result);
-    } finally {
-      if (isFunction(session.resolve)) session.resolve(result);
-    }
-  };
-
-  function cleanupSession(session) {
-    var i;
-    for (i = 0; i < session.intervals.length; i++) clearInterval(session.intervals[i]);
-    for (i = 0; i < session.timeouts.length; i++) clearTimeout(session.timeouts[i]);
-    session.intervals = [];
-    session.timeouts = [];
-
-    if (isFunction(session.removeKeyListener)) {
-      try { session.removeKeyListener(); } catch (e) { /* 忽略移除监听失败 */ }
-      session.removeKeyListener = null;
-    }
-
-    if (session.overlay) {
-      var overlay = session.overlay;
-      session.overlay = null;
-      try {
-        if (overlay.parentNode && isFunction(overlay.parentNode.removeChild)) {
-          overlay.parentNode.removeChild(overlay);
-        } else if (isFunction(overlay.remove)) {
-          overlay.remove();
-        }
-      } catch (e) { /* 忽略移除失败 */ }
-    }
+      if (r && r.tap && isFunction(r.tap.createRewardedVideoAd)) return r.tap;
+    } catch (e) { /* ignore */ }
+    return null;
   }
 
-  // 清理当前进行中的广告（如页面卸载 / 切换场景时调用）。进行中的广告按取消结算，避免 Promise 悬挂。
-  MockAdService.prototype.destroy = function () {
-    var session = this._session;
-    if (session && !session.settled) {
-      this._settle(session, 'onCancel', {
-        status: 'cancelled',
-        placement: session.placement,
-        provider: PROVIDER_MOCK,
-        error: { code: 'DESTROYED', message: '广告服务已销毁' }
-      });
-      return;
-    }
-    if (session) cleanupSession(session);
-    this._session = null;
-    this._active = false;
-  };
-
-  /* ================================================================== *
-   * AV.TapTapAdService —— 真机接入占位（未验证）
-   *
-   * ！！！本环境没有 TapTap 真机 SDK，以下仅按常见激励视频接口写成的占位实现，
-   * 未经真机验证；上线前必须对照真实 SDK 文档并做真机联调。！！！
-   * ================================================================== */
   function TapTapAdService(options) {
     options = options || {};
     AdService.call(this, options.hooks || {});
-    this.units = options.units || {};
-    this.sdk = options.sdk !== undefined ? options.sdk : resolveGlobalSdk();
+    var cfg = adsConfig();
+    this._explicitSdk = options.sdk !== undefined;
+    this._sdk = options.sdk !== undefined ? options.sdk : undefined;
+    this._timeoutMs = options.timeoutMs !== undefined ? Math.max(0, toNumber(options.timeoutMs)) : (cfg.loadTimeoutMs !== undefined ? toNumber(cfg.loadTimeoutMs) : 8000);
+    this._closeSafetyMs = options.closeSafetyMs !== undefined ? Math.max(0, toNumber(options.closeSafetyMs)) : (cfg.closeSafetyMs !== undefined ? toNumber(cfg.closeSafetyMs) : 120000);
+    this._adInstance = null;
+    this._adSdkRef = null;
+    this._request = null;
   }
-
   TapTapAdService.prototype = Object.create(AdService.prototype);
   TapTapAdService.prototype.constructor = TapTapAdService;
 
-  TapTapAdService.prototype.getProviderName = function () {
-    return PROVIDER_TAPTAP;
+  TapTapAdService.prototype.getProviderName = function () { return PROVIDER_TAPTAP; };
+  TapTapAdService.prototype._getSdk = function () {
+    if (this._explicitSdk) return this._sdk || null;
+    return resolveGlobalTapSdk();
   };
-
+  TapTapAdService.prototype.hasHost = function () {
+    var sdk = this._getSdk();
+    return !!(sdk && isFunction(sdk.createRewardedVideoAd));
+  };
   TapTapAdService.prototype.isAvailable = function (placement) {
-    return !!(
-      this.sdk &&
-      isFunction(this.sdk.createRewardedVideoAd) &&
-      this.units &&
-      this.units[placement]
-    );
+    return this.hasHost() && isSupportedPlacement(placement);
   };
-
-  function extractCode(err, fallback) {
-    if (err && err.code !== undefined && err.code !== null && err.code !== '') return String(err.code);
-    if (err && err.errCode !== undefined && err.errCode !== null && err.errCode !== '') return String(err.errCode);
-    return fallback;
-  }
-
-  function extractMessage(err, fallback) {
-    if (typeof err === 'string' && err) return err;
-    if (err && err.message) return String(err.message);
-    if (err && err.errMsg) return String(err.errMsg);
-    return fallback;
-  }
-
+  TapTapAdService.prototype._disposeAd = function () {
+    var inst = this._adInstance;
+    this._adInstance = null;
+    this._adSdkRef = null;
+    if (inst && isFunction(inst.destroy)) {
+      try { inst.destroy(); } catch (e) { /* ignore */ }
+    }
+  };
+  TapTapAdService.prototype._ensureAd = function () {
+    var sdk = this._getSdk();
+    if (!sdk || !isFunction(sdk.createRewardedVideoAd)) return null;
+    if (this._adInstance && this._adSdkRef === sdk) return this._adInstance;
+    this._disposeAd();
+    var inst = sdk.createRewardedVideoAd({});
+    if (!inst || !isFunction(inst.load) || !isFunction(inst.show)) {
+      if (inst && isFunction(inst.destroy)) { try { inst.destroy(); } catch (e) {} }
+      return null;
+    }
+    this._adInstance = inst;
+    this._adSdkRef = sdk;
+    var self = this;
+    try {
+      if (isFunction(inst.onLoad)) inst.onLoad(function () {});
+      if (isFunction(inst.onError)) inst.onError(function (err) { self._handlePlatformError(err); });
+      if (isFunction(inst.onClose)) inst.onClose(function (res) { self._handlePlatformClose(res); });
+    } catch (e) {
+      this._disposeAd();
+      throw e;
+    }
+    return inst;
+  };
+  TapTapAdService.prototype._handlePlatformError = function (err) {
+    var req = this._request;
+    if (!req || req.settled) return;
+    this._finish(req, 'onFail', failureResult(req.placement, PROVIDER_TAPTAP, extractCode(err, 'AD_ERROR'), extractMessage(err, label('unavailable', '广告加载或播放失败')), err));
+  };
+  TapTapAdService.prototype._handlePlatformClose = function (res) {
+    var req = this._request;
+    if (!req || req.settled) return;
+    if (res && res.isEnded === true) {
+      this._finish(req, 'onSuccess', { status: 'completed', placement: req.placement, provider: PROVIDER_TAPTAP });
+    } else {
+      this._finish(req, 'onCancel', {
+        status: 'cancelled', placement: req.placement, provider: PROVIDER_TAPTAP,
+        error: { code: 'USER_CANCELLED', message: '用户未看完广告，未领取奖励' }
+      });
+    }
+  };
+  TapTapAdService.prototype._clearTimers = function (req) {
+    if (!req || !req.timers) return;
+    if (req.timers.startup) { try { clearTimeout(req.timers.startup); } catch (e) {} req.timers.startup = null; }
+    if (req.timers.close) { try { clearTimeout(req.timers.close); } catch (e) {} req.timers.close = null; }
+  };
+  TapTapAdService.prototype._finish = function (req, kind, result) {
+    if (!req || req.settled) return;
+    req.settled = true;
+    this._clearTimers(req);
+    if (this._request === req) this._request = null;
+    try {
+      notify(this, req.handlers, kind, result);
+    } finally {
+      if (isFunction(req.resolve)) req.resolve(result);
+    }
+  };
   TapTapAdService.prototype.showRewarded = function (placement, handlers) {
     var self = this;
     handlers = handlers || {};
-
-    if (!this.isAvailable(placement)) {
-      // 缺 SDK / 缺 unit：异步失败，绝不 fake 成功。
-      return asyncFailure(this, handlers, placement, PROVIDER_TAPTAP, 'SDK_UNAVAILABLE', 'TapTap 广告 SDK 或广告位不可用（占位适配器，未真机验证）');
+    if (!isSupportedPlacement(placement)) return asyncFailure(this, handlers, placement, PROVIDER_TAPTAP, 'UNKNOWN_PLACEMENT', '不支持的广告位');
+    if (this._request) return asyncFailure(this, handlers, placement, PROVIDER_TAPTAP, 'BUSY', '广告正在播放中');
+    var sdk = this._getSdk();
+    if (!sdk || !isFunction(sdk.createRewardedVideoAd)) {
+      return asyncFailure(this, handlers, placement, PROVIDER_TAPTAP, 'SDK_UNAVAILABLE', label('noHost', '当前环境未提供激励视频，可正常游玩。'));
     }
-
     return new Promise(function (resolve) {
-      var settled = false;
-
-      function finish(kind, result) {
-        if (settled) return;
-        settled = true;
-        try {
-          notify(self, handlers, kind, result);
-        } finally {
-          resolve(result);
-        }
-      }
-
-      // 仅在异步微任务里结算失败，避免在 Promise 构造器内同步触发 onFail。
-      function failDeferred(code, message) {
-        Promise.resolve().then(function () {
-          finish('onFail', failureResult(placement, PROVIDER_TAPTAP, code, message));
-        });
-      }
-
-      function fail(code, message) {
-        finish('onFail', failureResult(placement, PROVIDER_TAPTAP, code, message));
-      }
-
+      var req = { placement: placement, handlers: handlers, settled: false, displayed: false, resolve: resolve, timers: { startup: null, close: null } };
+      self._request = req;
+      req.timers.startup = setTimeout(function () {
+        if (req.settled || self._request !== req || req.displayed) return;
+        self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, 'TIMEOUT', label('unavailable', '广告加载超时')));
+      }, self._timeoutMs);
       var ad;
       try {
-        ad = self.sdk.createRewardedVideoAd({ adUnitId: self.units[placement] });
+        ad = self._ensureAd();
       } catch (err) {
-        failDeferred(extractCode(err, 'CREATE_FAILED'), extractMessage(err, '创建激励视频广告失败'));
+        self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, extractCode(err, 'CREATE_FAILED'), extractMessage(err, '创建激励视频广告失败'), err));
         return;
       }
-
-      if (!ad || !isFunction(ad.show)) {
-        failDeferred('CREATE_FAILED', '激励视频广告实例不可用');
+      if (!ad) {
+        if (req.settled) return;
+        self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, 'CREATE_FAILED', '激励视频广告实例不可用'));
         return;
       }
-
       if (!isFunction(ad.onClose)) {
-        failDeferred('UNSUPPORTED_SDK', 'TapTap 激励视频 SDK 未提供 onClose 回调（占位适配器无法判断观看完成）');
+        self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, 'UNSUPPORTED_SDK', 'TapTap 激励视频 SDK 未提供 onClose 回调'));
         return;
       }
-
+      if (req.settled) return;
+      var loadResult;
       try {
-        ad.onClose(function (res) {
-          if (res && res.isEnded) {
-            finish('onSuccess', { status: 'completed', placement: placement, provider: PROVIDER_TAPTAP });
-          } else {
-            finish('onCancel', {
-              status: 'cancelled',
-              placement: placement,
-              provider: PROVIDER_TAPTAP,
-              error: { code: 'USER_CANCELLED', message: '用户未看完广告，未领取奖励' }
-            });
-          }
-        });
-        if (isFunction(ad.onError)) {
-          ad.onError(function (err) {
-            fail(extractCode(err, 'AD_ERROR'), extractMessage(err, '广告加载或播放失败'));
-          });
-        }
-      } catch (err) {
-        failDeferred(extractCode(err, 'BIND_FAILED'), extractMessage(err, '绑定广告回调失败'));
+        loadResult = ad.load();
+      } catch (err2) {
+        self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, extractCode(err2, 'LOAD_FAILED'), extractMessage(err2, '广告加载失败'), err2));
         return;
       }
-
-      var showResult;
-      try {
-        showResult = ad.show();
-      } catch (err) {
-        showResult = Promise.reject(err);
-      }
-
-      // show 失败时尝试 load 后重新 show，再失败则 onFail。
-      Promise.resolve(showResult).catch(function (showErr) {
-        if (settled) return undefined;
-        var loadResult;
+      Promise.resolve(loadResult).then(function () {
+        if (req.settled || self._request !== req) return;
+        var showResult;
         try {
-          loadResult = isFunction(ad.load) ? ad.load() : Promise.reject(showErr);
-        } catch (err) {
-          loadResult = Promise.reject(err);
+          showResult = ad.show();
+        } catch (err3) {
+          self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, extractCode(err3, 'SHOW_FAILED'), extractMessage(err3, '广告展示失败'), err3));
+          return;
         }
-        return Promise.resolve(loadResult).then(function () {
-          if (settled) return undefined;
-          return ad.show();
+        Promise.resolve(showResult).then(function () {
+          if (req.settled || self._request !== req) return;
+          req.displayed = true;
+          if (req.timers.startup) { try { clearTimeout(req.timers.startup); } catch (e) {} req.timers.startup = null; }
+          req.timers.close = setTimeout(function () {
+            if (req.settled || self._request !== req) return;
+            self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, 'NO_CLOSE', label('unavailable', '广告未返回关闭回调')));
+          }, self._closeSafetyMs);
+        }, function (err4) {
+          self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, extractCode(err4, 'SHOW_FAILED'), extractMessage(err4, '广告展示失败'), err4));
         });
-      }).catch(function (finalErr) {
-        if (settled) return;
-        fail(extractCode(finalErr, 'SHOW_FAILED'), extractMessage(finalErr, '广告展示失败'));
+      }, function (err5) {
+        self._finish(req, 'onFail', failureResult(placement, PROVIDER_TAPTAP, extractCode(err5, 'LOAD_FAILED'), extractMessage(err5, '广告加载失败'), err5));
       });
     });
   };
+  TapTapAdService.prototype.destroy = function () {
+    var req = this._request;
+    if (req && !req.settled) {
+      this._finish(req, 'onCancel', {
+        status: 'cancelled', placement: req.placement, provider: PROVIDER_TAPTAP,
+        error: { code: 'DESTROYED', message: '广告服务已销毁' }
+      });
+    }
+    this._request = null;
+    this._disposeAd();
+  };
+  TapTapAdService.prototype.isBusy = function () { return !!this._request; };
 
-  /* ================================================================== *
-   * AV.createAdService
-   * ================================================================== */
+  /* ============================ 工厂 ============================ */
   function createAdService(options) {
     options = options || {};
     var provider = options.provider || 'auto';
-    if (provider !== 'mock' && provider !== 'taptap' && provider !== 'auto') {
-      throw new Error('createAdService: 未知的 provider=' + provider + '（仅支持 auto / mock / taptap）');
+    if (provider !== 'mock' && provider !== 'taptap' && provider !== 'auto' && provider !== 'none') {
+      throw new Error('createAdService: 未知的 provider=' + provider);
     }
     var hooks = options.hooks || {};
-
+    var storeRelease = (global.AV_STORE_RELEASE === true) || options.allowMock === false;
+    /* BUILD:DEV-START */
     function makeMock() {
-      return new MockAdService({
-        clock: options.clock,
-        durationMs: options.durationMs,
-        mode: options.mode,
-        doc: options.doc,
-        hooks: hooks
+      if (storeRelease || !AV.MockAdService) return null;
+      return new AV.MockAdService({
+        clock: options.clock, durationMs: options.durationMs, mode: options.mode,
+        doc: options.doc, hooks: hooks
       });
     }
-
-    if (provider === 'mock') return makeMock();
-
-    if (provider === 'taptap') {
-      return new TapTapAdService({ units: options.units || {}, sdk: options.sdk, hooks: hooks });
+    /* BUILD:DEV-END */
+    function makeTapTap() {
+      return new TapTapAdService({
+        units: undefined, sdk: options.sdk, hooks: hooks,
+        timeoutMs: options.timeoutMs, closeSafetyMs: options.closeSafetyMs
+      });
     }
-
-    // auto：有可用 sdk + 有 units 才选 TapTap，否则 Mock
-    var sdk = options.sdk !== undefined ? options.sdk : resolveGlobalSdk();
-    if (sdk && isFunction(sdk.createRewardedVideoAd) && hasUnits(options.units || {})) {
-      return new TapTapAdService({ units: options.units, sdk: sdk, hooks: hooks });
+    if (provider === 'mock') {
+      /* BUILD:DEV-START */
+      var m = makeMock();
+      return m || new NullAdService(hooks, 'SDK_UNAVAILABLE');
+      /* BUILD:DEV-END */
+      return new NullAdService(hooks, 'SDK_UNAVAILABLE');
     }
-    return makeMock();
+    if (provider === 'taptap') return makeTapTap();
+    if (provider === 'none') return new NullAdService(hooks, 'NO_HOST');
+    // auto：有 window.tap → 真实适配；无宿主 → 不可用服务（严禁回退 Mock）
+    var sdk = options.sdk !== undefined ? options.sdk : resolveGlobalTapSdk();
+    if (sdk && isFunction(sdk.createRewardedVideoAd)) return makeTapTap();
+    return new NullAdService(hooks, 'NO_HOST');
   }
 
-  /* ================================================================== *
-   * AV.AdPolicy —— 频次、冷却与计数（纯逻辑）
-   * ================================================================== */
+  /* ============================ AdPolicy ============================ */
   function AdPolicy(options) {
     options = options || {};
-    var limits = options.limits || {};
-    this.cooldownMs = options.cooldownMs === undefined ? 180000 : toNumber(options.cooldownMs);
+    var cfg = adsConfig();
+    var limits = options.limits || cfg.limits || {};
+    this.cooldownMs = options.cooldownMs !== undefined ? toNumber(options.cooldownMs)
+      : (cfg.cooldownMs !== undefined ? toNumber(cfg.cooldownMs) : 20000);
+    this.firstLaunchDelayMs = options.firstLaunchDelayMs !== undefined ? toNumber(options.firstLaunchDelayMs)
+      : (cfg.firstLaunchDelayMs !== undefined ? toNumber(cfg.firstLaunchDelayMs) : 60000);
     this.limits = {
-      perCheckpoint: limits.perCheckpoint === undefined ? 1 : toNumber(limits.perCheckpoint),
-      perBoss: limits.perBoss === undefined ? 1 : toNumber(limits.perBoss),
-      perRun: limits.perRun === undefined ? 2 : toNumber(limits.perRun)
+      perRun: limits.perRun !== undefined ? toNumber(limits.perRun) : 5,
+      perBoss: limits.perBoss !== undefined ? toNumber(limits.perBoss) : 2,
+      perCheckpoint: limits.perCheckpoint !== undefined ? toNumber(limits.perCheckpoint) : 0,
+      perRunDropProtect: limits.perRunDropProtect !== undefined ? toNumber(limits.perRunDropProtect)
+        : (limits.dropProtectPerRun !== undefined ? toNumber(limits.dropProtectPerRun) : 2),
+      perCycleBlessing: limits.perCycleBlessing !== undefined ? toNumber(limits.perCycleBlessing)
+        : (limits.blessingPerCycle !== undefined ? toNumber(limits.blessingPerCycle) : 1)
     };
+    this.rekindleAfterDeaths = (options.rekindleAfterDeaths !== undefined) ? toNumber(options.rekindleAfterDeaths)
+      : ((cfg.rekindle && cfg.rekindle.afterDeaths !== undefined) ? toNumber(cfg.rekindle.afterDeaths) : 3);
+    this.perBossExtra = (options.perBossExtra !== undefined) ? toNumber(options.perBossExtra)
+      : ((cfg.rekindle && cfg.rekindle.perBossExtra !== undefined) ? toNumber(cfg.rekindle.perBossExtra) : 1);
     this.now = isFunction(options.now) ? options.now : function () { return Date.now(); };
   }
-
   function deny(reason, remainingMs, message) {
-    return { ok: false, reason: reason, remainingMs: remainingMs, message: message };
+    return { ok: false, reason: reason, remainingMs: remainingMs || 0, message: message || '' };
   }
-
-  function allow() {
-    return { ok: true, reason: null, remainingMs: 0, message: '' };
-  }
-
+  function allow() { return { ok: true, reason: null, remainingMs: 0, message: '' }; }
   AdPolicy.countdownText = function (ms) {
     var totalSeconds = Math.ceil(Math.max(0, toNumber(ms)) / 1000);
     var minutes = Math.floor(totalSeconds / 60);
     var seconds = totalSeconds % 60;
     return (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
   };
+  AdPolicy.prototype.countdownText = function (ms) { return AdPolicy.countdownText(ms); };
 
-  AdPolicy.prototype.countdownText = function (ms) {
-    return AdPolicy.countdownText(ms);
+  AdPolicy.prototype._checkPreconditions = function (adState, ctx, now) {
+    if (ctx.consent !== undefined && ctx.consent !== 'granted') {
+      return deny('no_consent', 0, label('noConsent', '未开启广告，可正常回祭坛继续。'));
+    }
+    if (ctx.hostAvailable === false) {
+      return deny('no_host', 0, label('noHost', '当前环境未提供激励视频，可正常游玩。'));
+    }
+    // 首次启动 60s：会话启动计时 + 持久化 firstLaunchAt（最严合并口径，见 lead C1 裁定）
+    var firstAt = toNumber(adState.firstLaunchAt);
+    var sessionUp = ctx.sessionUptimeMs;
+    if (sessionUp === undefined) {
+      if (ctx.sessionStartedAt !== undefined) sessionUp = now - toNumber(ctx.sessionStartedAt);
+      else if (firstAt > 0) sessionUp = now - firstAt;
+      else sessionUp = Infinity;
+    }
+    sessionUp = toNumber(sessionUp);
+    if (sessionUp < this.firstLaunchDelayMs) {
+      return deny('first_launch_gate', Math.ceil(this.firstLaunchDelayMs - sessionUp), '');
+    }
+    if (firstAt > 0 && (now - firstAt) < this.firstLaunchDelayMs) {
+      return deny('first_launch_gate', Math.ceil(this.firstLaunchDelayMs - (now - firstAt)), '');
+    }
+    return null;
   };
-
   AdPolicy.prototype._checkCooldown = function (adState, now) {
     var remaining = this.cooldownMs - (now - toNumber(adState.lastRequestAt));
     if (remaining > 0) {
-      return deny('cooldown', remaining, '广告冷却中，还剩 ' + AdPolicy.countdownText(remaining));
+      var tpl = label('cooldown', '广告冷却中，还剩 {time}');
+      return deny('cooldown', remaining, tpl.replace('{time}', AdPolicy.countdownText(remaining)));
     }
     return allow();
   };
-
   AdPolicy.prototype.canRequest = function (placement, adState, ctx) {
     ctx = ctx || {};
     adState = adState || {};
     var now = ctx.now !== undefined ? ctx.now : this.now();
-
-    if (!isSupportedPlacement(placement)) {
-      return deny('unknown_placement', 0, '不支持的广告位');
-    }
-
+    if (!isSupportedPlacement(placement)) return deny('unknown_placement', 0, '不支持的广告位');
+    var pre = this._checkPreconditions(adState, ctx, now);
+    if (pre) return pre;
     if (placement === 'revive') {
-      if (toNumber(adState.checkpointCycleRevives) >= this.limits.perCheckpoint) {
-        return deny('checkpoint_limit', 0, '本祭坛周期已用于复活，可在祭坛休息后重置');
-      }
-      if (ctx.bossActive && toNumber(adState.bossReviveUsed) >= this.limits.perBoss) {
-        return deny('boss_limit', 0, '本场 Boss 战已使用过广告复活');
-      }
+      var deaths = ctx.deathsThisJourney !== undefined ? toNumber(ctx.deathsThisJourney) : toNumber(adState.deathsThisJourney);
+      var isRek = deaths >= this.rekindleAfterDeaths;
       if (toNumber(adState.runRevives) >= this.limits.perRun) {
-        return deny('run_limit', 0, '本次旅程的广告复活次数已用完');
+        return deny('run_limit', 0, label('runLimit', '本次旅程的复活次数已用尽，可回祭坛继续。'));
+      }
+      if (this.limits.perCheckpoint > 0 && toNumber(adState.checkpointCycleRevives) >= this.limits.perCheckpoint) {
+        return deny('checkpoint_limit', 0, label('checkpointLimit', '本祭坛周期已用于复活，可在祭坛休息后重置。'));
+      }
+      if (ctx.bossActive) {
+        var used = toNumber(adState.bossReviveUsed);
+        var rekUsed = toNumber(adState.bossRekindleUsed);
+        if (isRek) {
+          var totalCap = this.limits.perBoss + Math.max(0, this.perBossExtra);
+          if (used + rekUsed >= totalCap) {
+            return deny('boss_limit', 0, label('bossLimit', '本场 Boss 战的复活次数已用尽，可回祭坛继续。'));
+          }
+        } else if (used >= this.limits.perBoss) {
+          return deny('boss_limit', 0, label('bossLimit', '本场 Boss 战的复活次数已用尽，可回祭坛继续。'));
+        }
       }
       return this._checkCooldown(adState, now);
     }
-
-    // drop_protect：不占用 revive 的检查点/Boss/单局配额
-    if (!(toNumber(ctx.carriedSouls) > 0)) {
-      return deny('no_souls', 0, '当前没有可守护的余火');
+    if (placement === 'drop_protect') {
+      if (!(toNumber(ctx.carriedSouls) > 0)) return deny('no_souls', 0, '当前没有可守护的余火');
+      if (toNumber(adState.runDropProtects) >= this.limits.perRunDropProtect) {
+        return deny('drop_limit', 0, label('dropLimit', '本次旅程的守护余火次数已用尽。'));
+      }
+      return this._checkCooldown(adState, now);
     }
-    return this._checkCooldown(adState, now);
+    if (placement === 'altar_blessing') {
+      if (ctx.atAltarPanel === false) return deny('not_at_altar', 0, '请在祭坛面板使用');
+      if (toNumber(adState.checkpointBlessingUsed) >= this.limits.perCycleBlessing) {
+        return deny('blessing_limit', 0, label('blessingUsed', '本祭坛周期已使用祝祷，休息后可再次祈愿。'));
+      }
+      return this._checkCooldown(adState, now);
+    }
+    return deny('unknown_placement', 0, '不支持的广告位');
   };
-
   AdPolicy.prototype.beginRequest = function (placement, adState, ctx) {
     ctx = ctx || {};
     var now = ctx.now !== undefined ? ctx.now : this.now();
     var check = this.canRequest(placement, adState, {
-      now: now,
-      bossActive: ctx.bossActive,
-      carriedSouls: ctx.carriedSouls
+      now: now, bossActive: ctx.bossActive, carriedSouls: ctx.carriedSouls,
+      consent: ctx.consent, hostAvailable: ctx.hostAvailable,
+      sessionUptimeMs: ctx.sessionUptimeMs, sessionStartedAt: ctx.sessionStartedAt,
+      deathsThisJourney: ctx.deathsThisJourney, atAltarPanel: ctx.atAltarPanel
     });
     if (!check.ok) return check;
     if (adState) adState.lastRequestAt = now;
     return { ok: true, reason: null, remainingMs: 0, message: '', requestAt: now };
   };
-
   AdPolicy.prototype.applyReviveSuccess = function (adState, ctx) {
     ctx = ctx || {};
     adState = adState || {};
     adState.runRevives = toNumber(adState.runRevives) + 1;
-    adState.checkpointCycleRevives = toNumber(adState.checkpointCycleRevives) + 1;
     if (ctx.bossActive) {
-      adState.bossReviveUsed = toNumber(adState.bossReviveUsed) + 1;
+      if (ctx.rekindle) adState.bossRekindleUsed = toNumber(adState.bossRekindleUsed) + 1;
+      else adState.bossReviveUsed = toNumber(adState.bossReviveUsed) + 1;
     }
     return adState;
   };
-
   AdPolicy.prototype.applyDropProtectSuccess = function (adState) {
+    adState = adState || {};
+    adState.runDropProtects = toNumber(adState.runDropProtects) + 1;
+    return adState;
+  };
+  AdPolicy.prototype.applyBlessingSuccess = function (adState) {
+    adState = adState || {};
+    adState.checkpointBlessingUsed = toNumber(adState.checkpointBlessingUsed) + 1;
     return adState;
   };
 
-  /* ================================================================== *
-   * 导出
-   * ================================================================== */
+  AV.AD_VALID_PLACEMENTS = supportedPlacements();
   AV.AdService = AdService;
-  AV.MockAdService = MockAdService;
+  AV.NullAdService = NullAdService;
   AV.TapTapAdService = TapTapAdService;
   AV.createAdService = createAdService;
   AV.AdPolicy = AdPolicy;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { AdService: AdService, NullAdService: NullAdService, TapTapAdService: TapTapAdService, createAdService: createAdService, AdPolicy: AdPolicy };
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

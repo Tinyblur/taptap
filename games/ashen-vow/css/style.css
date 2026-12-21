@@ -835,16 +835,313 @@ kbd {
 }
 
 
-/* ===== TapTap 商店版（无广告）隐藏项：仅在 html.store-release 下生效，开发/测试版不受影响 ===== */
-.store-release #modal-consent,
-.store-release #btn-revive,
-.store-release #btn-drop-protect,
-.store-release #setting-ad-mode-wrap,
-.store-release #btn-privacy-enable,
-.store-release #btn-privacy-disable,
-.store-release .metrics-card,
-.store-release .ad-only,
-.store-release .stat-revives { display: none !important; }
-.store-release .privacy-grid { grid-template-columns: 1fr; }
-.store-release .privacy-panel { max-width: 720px; }
-.store-release .death-actions { gap: 10px; }
+/* ===== 商店候选包（v1.1 含真实广告）：仅隐藏开发/测试专用元素；广告/同意/隐私保持可见 ===== */
+.store-release .dev-only { display: none !important; }
+
+
+/* ==========================================================================
+   v1.1 手游控制与广告/重燃/祝祷/同意界面（按 02-ued-mobile-controls.md）
+   ========================================================================== */
+#app[data-input="touch"] .key-grid { display: none !important; }
+.keycap { display: none; }
+
+/* ---- 摇杆与触屏控件变量（UED §2.1/§4.3） ---- */
+#touch-controls {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --ctl-btn: 48px; --ctl-atk: 72px; --ctl-gap: 6px;
+  --ctl-m: 12px; --ctl-bm: 10px;
+  --gap-atk-dodge: 8px; --gap-dodge-heavy: 6px; --gap-atk-guard: 6px; --gap-dodge-heal: 10px;
+  --joy: 112px; --joy-half: 56px; --joy-r: 40px;
+  position: absolute; inset: 0; z-index: 30; pointer-events: none; touch-action: none;
+  -webkit-user-select: none; user-select: none;
+}
+@media (min-height: 600px) {
+  #touch-controls {
+    --ctl-btn: 56px; --ctl-atk: 84px; --ctl-gap: 8px;
+    --ctl-m: 16px; --ctl-bm: 16px;
+    --gap-atk-dodge: 10px; --gap-dodge-heavy: 8px; --gap-atk-guard: 8px; --gap-dodge-heal: 12px;
+    --joy: 128px; --joy-half: 64px; --joy-r: 46px;
+  }
+}
+#touch-controls button, .joystick-zone {
+  pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#touch-controls .ctrl-btn { position: absolute; }
+
+/* 摇杆区（左半屏，HUD 下方；右沿由 JS 写入 --joy-zone-right） */
+#joystick-zone {
+  position: absolute; left: 0; top: calc(var(--safe-t) + 64px); bottom: 0;
+  width: var(--joy-zone-right, min(42vw, calc(50vw - (3 * var(--ctl-btn) + 2 * var(--ctl-gap)) / 2 - 16px)));
+  background: transparent; z-index: 25; touch-action: none;
+}
+#joystick-zone[aria-disabled="true"] { pointer-events: none; }
+#joystick-base {
+  position: absolute; left: calc(var(--safe-l) + var(--ctl-m)); bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--joy); height: var(--joy); border-radius: 50%;
+  background: rgba(12, 13, 25, 0.42); border: 1.5px solid rgba(255, 233, 196, 0.28);
+  opacity: 0.72; box-sizing: border-box; pointer-events: none;
+  transition: transform 0.12s cubic-bezier(.2,.7,.3,1), opacity 0.12s, border-color 0.12s;
+  box-shadow: inset 0 0 0 1px rgba(255, 233, 196, 0.06);
+}
+#joystick-base::before, #joystick-base::after {
+  content: ""; position: absolute; background: rgba(255, 233, 196, 0.12);
+}
+#joystick-base::before { left: 14%; right: 14%; top: 50%; height: 1px; }
+#joystick-base::after { top: 14%; bottom: 14%; left: 50%; width: 1px; }
+.joystick-arrow {
+  position: absolute; top: 50%; transform: translateY(-54%);
+  font-size: 20px; line-height: 1; color: rgba(255, 233, 196, 0.45); font-family: var(--font-mono);
+  transition: color 0.1s, opacity 0.1s;
+}
+.joystick-arrow.is-left { left: 9px; }
+.joystick-arrow.is-right { right: 9px; }
+.joystick-ring {
+  position: absolute; inset: 6px; border-radius: 50%; border: 1.5px solid rgba(255, 233, 196, 0.14);
+  transition: border-color 0.1s, box-shadow 0.1s;
+}
+#joystick-knob {
+  position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #ffe9b8, #e8a458 55%, #8c4a22);
+  border: 2px solid #fff3c4; box-sizing: border-box; opacity: 0.78;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35), 0 4px 10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.06s linear, opacity 0.12s, box-shadow 0.12s;
+}
+@media (min-height: 600px) {
+  #joystick-knob { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+}
+#joystick-zone.is-active #joystick-base {
+  opacity: 1; border-color: #ffd166;
+  transition-duration: 0.09s;
+}
+#joystick-zone.is-active .joystick-arrow { color: rgba(255, 233, 196, 0.85); }
+#joystick-zone.is-active #joystick-knob { opacity: 1; transform-origin: center; }
+#joystick-zone.is-full #joystick-base {
+  box-shadow: 0 0 0 2px rgba(255, 233, 196, 0.55), 0 0 18px rgba(255, 138, 61, 0.55);
+}
+#joystick-zone.is-full #joystick-ring { border-color: rgba(255, 233, 196, 0.55); }
+#joystick-zone.is-full #joystick-knob { border-color: #fff3c4; box-shadow: 0 0 16px rgba(255, 138, 61, 0.85); }
+#joystick-zone.is-full .joystick-arrow.is-left,
+#joystick-zone.is-full .joystick-arrow.is-right { color: #ffd166; }
+#joystick-zone[data-state="returning"] #joystick-base { transition-duration: 0.12s; }
+#joystick-zone[data-state="returning"] #joystick-knob { transition-duration: 0.12s; }
+
+/* ---- 右侧动作组（L 形） ---- */
+#btn-attack {
+  right: calc(var(--safe-r) + var(--ctl-m)); bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--ctl-atk); height: var(--ctl-atk);
+}
+#btn-dodge {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge));
+  bottom: calc(var(--safe-b) + var(--ctl-bm)); width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-heavy {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge));
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + var(--ctl-btn) + var(--gap-dodge-heavy));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-guard {
+  right: calc(var(--safe-r) + var(--ctl-m) + (var(--ctl-atk) - var(--ctl-btn)) / 2);
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + var(--ctl-atk) + var(--gap-atk-guard));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-heal {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + var(--ctl-btn) + var(--gap-dodge-heal));
+  bottom: calc(var(--safe-b) + var(--ctl-bm)); width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#touch-controls .attack-primary {
+  border-radius: 16px;
+  background: linear-gradient(160deg, #ffe2a1, #ffc15d 48%, #ee8e3f);
+  border: 2px solid #fff3c4;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 20px rgba(255, 138, 61, 0.35);
+  color: #2a1407;
+}
+#touch-controls .attack-primary .glyph { color: #2a1407; font-size: calc(var(--ctl-atk) * 0.36); text-shadow: none; }
+#touch-controls .attack-primary .ctrl-label { color: #3a1d0b; font-weight: 800; }
+#touch-controls .attack-primary::before {
+  content: ""; position: absolute; right: 10%; top: 12%; width: 38%; height: 38%;
+  border-top: 3px solid rgba(255, 255, 255, 0.6); border-radius: 50%; transform: rotate(35deg); opacity: 0.8;
+}
+#touch-controls .attack-primary.is-down { background: #fff3c4; transform: scale(0.94) translateY(1px); }
+#touch-controls .ctrl-label { font-size: 9px; line-height: 1; color: #e6dac4; font-weight: 700; margin-top: 2px; letter-spacing: 0.02em; }
+#touch-controls .ctrl-btn .glyph { font-size: calc(var(--unit, 48px) * 0.44); }
+#touch-controls .act-btn .glyph { font-size: 21px; }
+#touch-controls .act-btn .ctrl-label { font-size: 9px; }
+#touch-controls .light-btn .keycap, #touch-controls .keycap { display: none; }
+#btn-guard.is-held { box-shadow: inset 0 0 0 2px #7df9ff, 0 0 14px rgba(125, 249, 255, 0.45); }
+#btn-dodge.is-cast, #btn-heavy.is-cast { animation: castPulse 0.12s ease-out; }
+@keyframes castPulse { 50% { filter: brightness(1.35); } }
+#btn-attack::after {
+  content: ""; position: absolute; inset: 0; border-radius: 14px; pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.5), transparent 62%);
+  opacity: 0; transition: opacity 0.08s;
+}
+#btn-attack.is-down::after { opacity: 1; }
+
+/* ---- 战技组 2×3 + 饮药 ---- */
+#skill-cluster { position: static; }
+#skill-grid {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--safe-b) + var(--ctl-bm));
+  display: grid; grid-template-columns: repeat(3, var(--ctl-btn)); grid-auto-rows: var(--ctl-btn);
+  gap: var(--ctl-gap); width: calc(3 * var(--ctl-btn) + 2 * var(--ctl-gap));
+}
+#skill-grid .skill-btn { position: relative; width: var(--ctl-btn); height: var(--ctl-btn); padding: 0; }
+#touch-controls .skill-btn .glyph { font-size: 21px; }
+#touch-controls .skill-btn .skill-name { font-size: 9px; line-height: 1; margin-top: 1px; }
+#touch-controls .skill-btn[data-skill="ember_slash"] { border-color: rgba(255, 138, 61, 0.52); }
+#touch-controls .skill-btn[data-skill="ember_slash"] .glyph { color: #ffb067; }
+#touch-controls .skill-btn[data-skill="flame_whirl"] { border-color: rgba(255, 90, 60, 0.60); }
+#touch-controls .skill-btn[data-skill="flame_whirl"] .glyph { color: #ff9a84; }
+#touch-controls .skill-btn[data-skill="fire_lance"] { border-color: rgba(255, 240, 179, 0.62); }
+#touch-controls .skill-btn[data-skill="fire_lance"] .glyph { color: #fff5cc; }
+#touch-controls .skill-btn[data-skill="shadow_raid"] { border-color: rgba(155, 107, 255, 0.42); }
+#touch-controls .skill-btn[data-skill="shadow_raid"] .glyph { color: #c7b2ff; }
+#touch-controls .skill-btn[data-skill="skyfall"] { border-color: rgba(255, 209, 102, 0.50); }
+#touch-controls .skill-btn[data-skill="skyfall"] .glyph { color: #ffe07a; }
+#touch-controls .skill-btn[data-skill="finale"] { border-color: rgba(255, 243, 196, 0.55); }
+#touch-controls .skill-btn[data-skill="finale"] .glyph { color: #fff7df; }
+#touch-controls .skill-btn.is-cooling { border-color: rgba(140, 140, 170, 0.35); }
+#touch-controls .skill-btn .cd-ring {
+  position: absolute; inset: 2px; border-radius: 7px; pointer-events: none; z-index: 2; opacity: 0;
+  background: conic-gradient(rgba(5, 6, 14, 0.78) calc(var(--cd-ratio, 0) * 360deg), transparent 0);
+}
+#touch-controls .skill-btn.is-cooling .cd-ring { opacity: 1; }
+#touch-controls .skill-btn .cd-mask { display: none; }
+#touch-controls .skill-btn .skill-cd {
+  position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+  font-family: var(--font-mono); font-weight: 800; font-size: 17px; color: #fff; text-shadow: 1px 1px 0 #000;
+  z-index: 3; padding-bottom: 10px;
+}
+#touch-controls .skill-btn.is-cooling .skill-cd { display: flex; }
+#touch-controls .skill-btn .lock { display: none; }
+#touch-controls .skill-btn.is-locked { filter: saturate(0.25) brightness(0.62); }
+#touch-controls .skill-btn.is-locked .glyph { opacity: 0.35; }
+#touch-controls .skill-btn.is-locked .skill-name { opacity: 0.55; }
+#touch-controls .skill-btn.is-locked .lock {
+  display: block; position: absolute; left: 0; right: 0; top: 46%; font-size: 8.5px; color: #dfd4c0;
+  letter-spacing: 0.04em; text-align: center; background: rgba(4, 5, 11, 0.65); line-height: 1.4; transform: translateY(-50%);
+}
+#touch-controls .skill-btn.is-nopower { animation: noPower 0.22s linear; }
+#touch-controls .skill-btn.is-locked.is-shake { animation: lockShake 0.12s linear; }
+@keyframes lockShake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+#touch-controls .heal-btn {
+  background: rgba(14, 26, 24, 0.82); border-color: rgba(142, 240, 164, 0.42);
+}
+#touch-controls .heal-btn .glyph { color: #a8f0b4; }
+#touch-controls .heal-btn .skill-name { font-size: 9px; }
+#touch-controls .heal-count { left: 4px; bottom: 3px; font-size: 10px; }
+#touch-controls .heal-btn.is-empty { filter: saturate(0.2) brightness(0.62); }
+
+.cluster-label {
+  position: absolute; writing-mode: vertical-rl; font-size: 9px; color: rgba(255, 233, 196, 0.55);
+  pointer-events: none; letter-spacing: 0.15em; z-index: 26;
+}
+.cluster-label.label-skill { left: calc(50% - (3 * var(--ctl-btn) + 2 * var(--ctl-gap)) / 2 - 14px); bottom: calc(var(--safe-b) + var(--ctl-bm) + 16px); }
+.cluster-label.label-survive {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + var(--ctl-btn) + var(--gap-dodge-heal) + var(--ctl-btn) + 5px);
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + 16px);
+}
+
+/* 交互胶囊：居中悬浮在战技栏上方 */
+.interact-wrap {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 31;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px + (2 * 48px + 6px) + 8px);
+}
+@media (min-height: 600px) {
+  .interact-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + (2 * 56px + 8px) + 12px); }
+}
+.btn-interact { min-height: 48px; min-width: 160px; padding: 6px 14px; }
+.btn-interact .interact-icon { font-size: 16px; color: var(--gold-hi); font-weight: 800; }
+.btn-interact .keycap { display: none; }
+@media (min-height: 600px) { .btn-interact { min-width: 180px; min-height: 52px; } }
+
+/* ---- HUD / 连击 / 祝福 ---- */
+.meta-pill.blessing-pill { color: #1b1206; background: linear-gradient(180deg, #ffe2a1, #ffb347); border-color: #fff3c4; font-weight: 800; }
+.combo-bonus { font-family: var(--font-mono); font-size: 11px; color: #ffd166; margin-left: 4px; }
+
+/* ---- 死亡结算：重燃态 / 广告按钮 ---- */
+.death-panel { width: min(700px, calc(100vw - 2 * (env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px) + 12px))); }
+.death-refire-banner {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 auto 8px; padding: 6px 14px;
+  max-width: 580px; border-radius: 10px; text-align: center;
+  background: linear-gradient(180deg, rgba(255, 138, 61, 0.22), rgba(122, 16, 32, 0.35));
+  border: 1px solid rgba(255, 243, 196, 0.6); box-shadow: 0 0 20px rgba(255, 138, 61, 0.25);
+}
+.death-refire-banner.is-hidden { display: none; }
+.refire-badge { font-family: var(--font-display); font-weight: 900; font-size: 17px; color: #fff3c4; letter-spacing: 0.12em; }
+.refire-text { font-size: 11.5px; color: #ffe2a1; font-weight: 700; }
+.death-refire-banner small { font-size: 10px; color: #ffcf8a; }
+.btn-revive.is-refire {
+  background: linear-gradient(180deg, #8a4a1c, #5a2612 60%, #34130c);
+  border-color: #ffd166; box-shadow: 0 0 22px rgba(255, 138, 61, 0.35);
+}
+.death-actions .btn-ad, .death-actions .btn-ad-secondary, .death-actions .btn-give-up { min-height: 50px; }
+.death-actions .btn-give-up { min-height: 44px; }
+@media (max-height: 500px) {
+  .death-actions .btn-ad { min-height: 48px; }
+  .death-actions .btn-ad-secondary { min-height: 46px; }
+  .death-actions .btn-give-up { min-height: 44px; }
+}
+.death-panel .btn-ad .btn-sub, .death-panel .btn-ad-secondary .btn-sub { font-size: 11px; line-height: 1.35; }
+.death-panel .btn-revive { text-align: left; }
+
+/* ---- 祭坛祝祷 ---- */
+.btn-blessing { min-height: 48px; text-align: left; }
+@media (min-height: 600px) { .btn-blessing { min-height: 52px; } }
+.btn-blessing[data-state="used"], .btn-blessing[data-state="unavailable"] { opacity: 0.72; }
+.btn-blessing .btn-sub { font-size: 11px; line-height: 1.35; }
+.btn-blessing .btn-reason { display: none; font-size: 10.5px; color: #ffe1a1; font-weight: 700; }
+.btn-blessing.has-reason .btn-reason { display: block; }
+.btn-blessing.has-reason .btn-sub { display: none; }
+
+/* ---- 设置隐私入口 ---- */
+.btn-settings-link { width: 100%; min-height: 48px; margin-top: 6px; }
+
+/* ---- 同意弹窗 / 隐私面板（触屏易读性，法务 §4.1/§4.2） ---- */
+.consent-panel { width: min(640px, calc(100vw - 2 * (env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px) + 12px))); max-height: 94dvh; overflow-y: auto; position: relative; }
+.consent-close { position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; }
+.consent-panel .panel-desc, .consent-list li, .consent-policy { font-size: 13px; line-height: 1.62; }
+.consent-list li { margin-bottom: 4px; }
+.consent-policy { max-height: 30dvh; overflow-y: auto; padding: 8px 10px; margin: 6px 0; border: 1px solid rgba(255, 233, 196, 0.18); border-radius: 8px; background: rgba(5, 6, 14, 0.45); }
+.consent-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; position: sticky; bottom: 0; padding: 8px 0; background: linear-gradient(180deg, rgba(13, 15, 28, 0.6), rgba(13, 15, 28, 0.98)); z-index: 3; }
+@media (max-width: 560px) { .consent-actions { grid-template-columns: 1fr; } }
+.btn-consent-choice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 50px;
+  padding: 8px 12px; text-align: center; background: rgba(22, 22, 36, 0.92); border: 1px solid var(--line-strong);
+  color: #f2ead8; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+}
+.btn-consent-choice .btn-main { font-size: 14px; font-weight: 800; }
+.btn-consent-choice .btn-sub { font-size: 11px; color: var(--muted); font-weight: 500; line-height: 1.3; }
+.btn-consent-choice:hover { border-color: var(--gold); }
+.consent-foot { text-align: center; margin-top: 6px; }
+.consent-foot .link-btn { min-height: 44px; padding: 8px 14px; font-size: 12.5px; }
+.privacy-panel { width: min(760px, calc(100vw - 2 * (env(safe-area-inset-left, 0px) + env(safe-area-inset-right, 0px) + 12px))); }
+.privacy-top { position: sticky; top: 0; z-index: 3; background: linear-gradient(180deg, rgba(16, 17, 30, 0.98), rgba(16, 17, 30, 0.9)); padding: 6px 0 8px; border-bottom: 1px solid rgba(255, 233, 196, 0.12); margin-bottom: 8px; }
+.privacy-status { font-size: 13px; font-weight: 700; margin: 0 0 6px; color: var(--gold-hi); }
+.privacy-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn-privacy-toggle { min-height: 48px; flex: 1 1 220px; }
+.btn-privacy-policy { min-height: 44px; }
+.privacy-policy-body { font-size: 13px; line-height: 1.65; color: #d8d2c4; }
+.privacy-policy-body h3 { font-size: 16px; margin: 4px 0 6px; color: var(--gold-hi); }
+.privacy-policy-body h4 { font-size: 14px; margin: 10px 0 4px; color: #ffe2a1; }
+.privacy-policy-body p { margin: 0 0 6px; }
+.privacy-policy-body code { font-family: var(--font-mono); font-size: 11.5px; color: #ffd166; }
+.privacy-policy-body .policy-date { font-size: 11.5px; color: var(--muted); }
+.btn-privacy-toggle.is-granted { background: linear-gradient(180deg, #3a6b7a, #224a5c); border-color: #7df9ff; }
+@media (max-height: 500px) {
+  .consent-panel .panel-desc, .consent-list li, .consent-policy { font-size: 12.5px; line-height: 1.55; }
+  .consent-list li { margin-bottom: 2px; }
+  .btn-consent-choice { min-height: 48px; }
+  .privacy-policy-body { font-size: 12.5px; line-height: 1.58; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #joystick-base, #joystick-knob, #touch-controls .ctrl-btn { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+}
+
+/* v1.1 可点目标兜底：教学面板主按钮高度 ≥44 */
+#btn-tutorial-close, #btn-lore-close { min-height: 46px; }

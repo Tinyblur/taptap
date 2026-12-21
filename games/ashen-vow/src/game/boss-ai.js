@@ -13,16 +13,16 @@
   'use strict';
 
   var DEFAULT_SEED = 20260717;
-  var DEFAULT_MAX_HP = 380;
+  var DEFAULT_MAX_HP = 330;
   var DEFAULT_PHASE2_THRESHOLD = 0.5;
   var DEFAULT_MOVE_SPEED = 46;
-  var DEFAULT_IDLE_P1 = [0.65, 0.95];
-  var DEFAULT_IDLE_P2 = [0.35, 0.60];
+  var DEFAULT_IDLE_P1 = [0.85, 1.10];
+  var DEFAULT_IDLE_P2 = [0.55, 0.80];
   var DEFAULT_ARENA = { left: 1300, right: 1565 };
 
   var ROAR_DURATION = 1.15;
-  var PHASE2_SPEED_SCALE = 1.25;
-  var PHASE2_COOLDOWN_SCALE = 0.8;
+  var PHASE2_SPEED_SCALE = 1.18;
+  var PHASE2_COOLDOWN_SCALE = 0.86;
 
   var PARRY_IDLE_DELAY = 0.25;
   var PARRY_PRESSURE_DELAY = 0.12;
@@ -49,13 +49,13 @@
       minRange: 35,
       maxRange: 95,
       weight: 3,
-      cooldown: 1.2,
-      windup: 0.62,
+      cooldown: 1.5,
+      windup: 0.68,
       active: 0.12,
-      gap: 0.30,
+      gap: 0.36,
       active2: 0.12,
-      recovery: 0.65,
-      damage: [18, 18],
+      recovery: 0.75,
+      damage: [14, 14],
       parryable: true
     },
     {
@@ -64,11 +64,11 @@
       minRange: 85,
       maxRange: 220,
       weight: 2,
-      cooldown: 1.8,
-      windup: 0.55,
+      cooldown: 2.2,
+      windup: 0.64,
       active: 0.26,
-      recovery: 0.80,
-      damage: [22],
+      recovery: 0.88,
+      damage: [17],
       parryable: true,
       redLineTelegraph: true
     },
@@ -76,15 +76,15 @@
       id: 'ground_slam',
       phases: [1, 2],
       minRange: 0,
-      maxRange: 115,
-      // Phase 2 shockwave radius is +15%: 115 * 1.15 = 132.25.
-      maxRangeP2: 132.25,
+      maxRange: 110,
+      // Phase 2 shockwave radius: 110 * 1.127... => PRD maxRangeP2 124.
+      maxRangeP2: 124,
       weight: 2,
-      cooldown: 2.0,
-      windup: 0.80,
+      cooldown: 2.4,
+      windup: 0.90,
       active: 0.14,
-      recovery: 0.90,
-      damage: [24],
+      recovery: 0.95,
+      damage: [19],
       parryable: true
     },
     {
@@ -93,15 +93,15 @@
       minRange: 30,
       maxRange: 100,
       weight: 3,
-      cooldown: 2.4,
-      windup: 0.55,
+      cooldown: 2.9,
+      windup: 0.64,
       active: 0.11,
-      gap: 0.28,
+      gap: 0.35,
       active2: 0.11,
-      gap2: 0.32,
+      gap2: 0.37,
       active3: 0.14,
-      recovery: 0.95,
-      damage: [16, 16, 24],
+      recovery: 1.05,
+      damage: [13, 13, 19],
       parryable: true
     },
     {
@@ -110,12 +110,12 @@
       minRange: 70,
       maxRange: 320,
       weight: 2,
-      cooldown: 3.0,
-      windup: 0.75,
+      cooldown: 3.6,
+      windup: 0.88,
       active: 0.90,
-      waveInterval: 0.30,
-      recovery: 0.80,
-      damage: [15, 15, 15],
+      waveInterval: 0.34,
+      recovery: 0.88,
+      damage: [11, 11, 11],
       parryable: false
     }
   ];
@@ -797,6 +797,11 @@
     return this.getState();
   };
 
+  BossAI.prototype.clearParryPressure = function clearParryPressure() {
+    this._parryPressure = 0;
+    return this.getState();
+  };
+
   /* Record the latest HP without triggering any transition by itself. */
   BossAI.prototype.notifyHit = function notifyHit(hp, ctx) {
     if (this._dead) return this.getState();
@@ -856,12 +861,24 @@
   av.BossAI = BossAI;
   av.BOSS_CHALLENGE = BOSS_CHALLENGE;
   av.BOSS_DEFAULT_ATTACKS = BOSS_DEFAULT_ATTACKS;
+  av.BOSS_AI_DEFAULTS = {
+    maxHp: DEFAULT_MAX_HP,
+    phase2Threshold: DEFAULT_PHASE2_THRESHOLD,
+    idleP1: DEFAULT_IDLE_P1.slice(),
+    idleP2: DEFAULT_IDLE_P2.slice(),
+    phase2SpeedScale: PHASE2_SPEED_SCALE,
+    phase2CooldownScale: PHASE2_COOLDOWN_SCALE,
+    roarDuration: ROAR_DURATION,
+    openingDuration: DEFAULT_OPENING_DURATION,
+    moveSpeed: DEFAULT_MOVE_SPEED
+  };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
       BossAI: BossAI,
       BOSS_CHALLENGE: BOSS_CHALLENGE,
-      BOSS_DEFAULT_ATTACKS: BOSS_DEFAULT_ATTACKS
+      BOSS_DEFAULT_ATTACKS: BOSS_DEFAULT_ATTACKS,
+      BOSS_AI_DEFAULTS: av.BOSS_AI_DEFAULTS
     };
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
