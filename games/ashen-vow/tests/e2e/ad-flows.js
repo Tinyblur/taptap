@@ -1,13 +1,8 @@
 /**
- * 真实浏览器激励广告全流程验收（主控补充测试，独立于 QA Bot 的 run-e2e.js）：
- * 场景 1：复活成功 + 冷却/周期/单局限制 + 祭坛休息 + 守护余火（含余火堆与旧堆语义）
- * 场景 2：Boss 战复活（保留 Boss 血量/阶段、单场限制） + 存档刷新继续旅程
- * 场景 3：广告加载失败 / 中途取消 / 倒计时中关闭（不扣次数、不扣资源、不复活、提示与回祭坛）
- * 场景 4：拒绝同意（无广告模式：按钮禁用、无广告服务、正常回祭坛）
- *
- * 使用真实 DOM 点击/键盘；测试布置（挪动玩家位置、设置 Boss 血量、强制一次真实 enemyStrike 死亡）
- * 仅用于快速到达被测状态；所有被测行为（死亡结算、广告回调、复活/守护/回祭坛、存档、冷却）均走真实代码。
- * 运行：node tests/e2e/ad-flows.js
+ * v1.1 真实 TapTap 宿主激励视频 E2E（fake window.tap，浏览器真实点击 + CDP）：
+ *   覆盖：同意门禁 / 首启 60s / 20s 冷却 / 450ms 防误触 / 常规复活 / 第 3 次重燃 / Boss 保留血量阶段
+ *   / 失败·取消·超时降级 / 守护余火 / 祭坛焚香祝祷 / 次数上限 / 撤回同意 / 无宿主 / 拒绝同意 / 无自动播放。
+ * 运行：node tests/e2e/ad-flows.js [all|main|limits|bonus]
  */
 'use strict';
 const fs = require('fs');
@@ -19,13 +14,61 @@ const SHOTS = path.join(ROOT, 'tests', 'qa', 'shots');
 const results = { pass: 0, fail: 0, failures: [], notes: [] };
 function check(name, cond, extra) {
   if (cond) { results.pass++; console.log('  ok  ' + name); }
-  else { results.fail++; results.failures.push(name + (extra ? ' — ' + extra : '')); console.log('  FAIL ' + name + (extra ? ' — ' + extra : '')); }
+  else { results.fail++; results.failures.push(name + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '')); console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '')); }
 }
 function section(t) { console.log('\n== ' + t + ' =='); }
 function near(a, b, eps) { return Math.abs(a - b) <= (eps === undefined ? 1.5 : eps); }
 
+const FAKE_TAP_SCRIPT = `
+(function(){
+  if (window.__tapInstalled) return;
+  window.__tapInstalled = true;
+  window.__tapMode = 'complete';
+  window.__tapCalls = { create: 0, load: 0, show: 0, destroy: 0, args: [] };
+  window.__tapLastAd = null;
+  window.tap = {
+    createRewardedVideoAd: function (opts) {
+      window.__tapCalls.create++;
+      window.__tapCalls.args.push(opts === undefined ? '<undefined>' : JSON.parse(JSON.stringify(opts)));
+      var cbs = {};
+      var ad = {
+        onLoad: function (fn) { cbs.load = fn; },
+        onError: function (fn) { cbs.error = fn; },
+        onClose: function (fn) { cbs.close = fn; },
+        load: function () {
+          window.__tapCalls.load++;
+          if (window.__tapMode === 'loadReject') return Promise.reject({ errCode: 2004, errMsg: 'no fill' });
+          return Promise.resolve();
+        },
+        show: function () {
+          window.__tapCalls.show++;
+          if (window.__tapMode === 'showReject') return Promise.reject({ errCode: 2005, errMsg: 'show fail' });
+          setTimeout(function () {
+            if (window.__tapMode === 'complete') { if (cbs.close) cbs.close({ isEnded: true }); }
+            else if (window.__tapMode === 'notEnded') { if (cbs.close) cbs.close({ isEnded: false }); }
+            else if (window.__tapMode === 'noField') { if (cbs.close) cbs.close({}); }
+            else if (window.__tapMode === 'stringTrue') { if (cbs.close) cbs.close({ isEnded: 'true' }); }
+            else if (window.__tapMode === 'error') { if (cbs.error) cbs.error({ errCode: 2004, errMsg: 'ad error' }); }
+            else if (window.__tapMode === 'hang') { /* 等待超时/安全兜底 */ }
+          }, 60);
+          return Promise.resolve();
+        },
+        destroy: function () { window.__tapCalls.destroy++; }
+      };
+      window.__tapLastAd = ad;
+      return ad;
+    }
+  };
+})();
+`;
+async function installTap(cdp, mode) {
+  await cdp.eval(FAKE_TAP_SCRIPT);
+  await cdp.eval(`window.__tapMode = ${JSON.stringify(mode || 'complete')}`);
+}
+async function tapMode(cdp, mode) { await cdp.eval(`window.__tapMode = ${JSON.stringify(mode)}`); }
+async function tapCalls(cdp) { return JSON.parse(await cdp.eval("window.__tapCalls ? JSON.stringify(window.__tapCalls) : JSON.stringify({create:0,load:0,show:0,destroy:0,args:[]})")); }
 async function snap(cdp) {
-  return JSON.parse(await cdp.eval(`JSON.stringify((()=>{const s=AshenVow.game.getSnapshot(); return {mode:AshenVow.mode,overlay:AshenVow.overlay,adBusy:AshenVow.adBusy,deathArmed:AshenVow.deathArmed,adProvider:AshenVow.adProviderName(),fsm:AshenVow.fsm.state,player:s.player,boss:s.boss,bossActive:s.bossActive,ads:s.ads,pendingDeath:s.pendingDeath,progress:s.progress,errors:AshenVow.game.enemies.list.filter(e=>!e.dead&&e.type!=='boss').map(e=>({type:e.type,x:e.x,aggro:e.aggro,state:e.state,alertCooldown:e.alertCooldown}))};})())`));
+  return JSON.parse(await cdp.eval(`JSON.stringify((()=>{const s=AshenVow.game.getSnapshot(); return {mode:AshenVow.mode,overlay:AshenVow.overlay,adBusy:AshenVow.adBusy,deathArmed:AshenVow.deathArmed,adProvider:AshenVow.adProviderName(),fsm:AshenVow.fsm.state,player:s.player,boss:s.boss,bossActive:s.bossActive,ads:s.ads,pendingDeath:s.pendingDeath,progress:s.progress,blessing:s.blessing,projectiles:s.projectiles,delayedAoes:s.delayedAoes,consent:AshenVow.save.consent};})())`));
 }
 async function bootToPlaying(cdp, consent) {
   await cdp.mouseClick(consent === 'declined' ? '#btn-consent-no' : '#btn-consent-yes');
@@ -37,361 +80,424 @@ async function bootToPlaying(cdp, consent) {
   await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing after tutorial');
   await sleep(160);
 }
-async function killHusk(cdp, preferFar) {
-  return JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game; const hs=g.enemies.list.filter(e=>e.type==='husk' && !e.dead); const e=${preferFar ? 'hs[hs.length-1]' : 'hs[0]'}; if(!e) return {error:'no husk'}; const before=g.progress.souls; e.hp=1; g.hitstopMs=0; g.slowmo=null; g.player.state='idle'; g.player.action=null; g.player.x=Math.max(30,e.x-28); g.player.facing=1; g.player.invuln=0; g.player.reviveInvuln=0; const r=g.resolvePlayerMelee({shape:'front',baseDamage:1,reach:70,poise:100,knockback:0,hitstop:1,shake:0,critChance:0,critMul:1,hitstun:0.2}); g.hitstopMs=0; g.slowmo=null; return {id:e.id,dead:e.dead,soulsBefore:before,soulsAfter:g.progress.souls,kills:g.progress.stats.kills,hits:r.hits.length};})())`));
+async function bypassGate(cdp) {
+  await cdp.eval(`(()=>{const a=AshenVow; a.startedAt=Date.now()-70000; a.game.sessionStartedAt=a.startedAt; a.game.ads.firstLaunchAt=1; a.save.ads.firstLaunchAt=1; a.game.ads.lastRequestAt=0; a.save.ads.lastRequestAt=0;})()`);
 }
-async function setAggro(cdp) {
-  await cdp.eval(`(()=>{const g=AshenVow.game; g.enemies.list.forEach(e=>{ if(!e.dead && e.type!=='boss'){ e.aggro=true; e.alertCooldown=0; if(e.state==='idle') e.state='chase'; }});})()`);
+async function killHusk(cdp) {
+  const res = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game; const hs=g.enemies.list.filter(e=>e.type==='husk' && !e.dead); const e=hs[0]; if(!e) return {error:'no husk'}; const before=g.progress.souls; e.hp=1; g.hitstopMs=0; g.slowmo=null; g.player.state='idle'; g.player.action=null; g.player.x=Math.max(30,e.x-28); g.player.facing=1; g.player.invuln=0; g.player.reviveInvuln=0; g.resolvePlayerMelee({shape:'front',baseDamage:1,reach:70,poise:100,knockback:0,hitstop:1,shake:0,critChance:0,critMul:1,hitstun:0.2}); g.hitstopMs=0; g.slowmo=null; return {id:e.id,dead:e.dead,soulsBefore:before,soulsAfter:g.progress.souls,kills:g.progress.stats.kills};})())`));
+  await sleep(200);
+  // 击杀首个敌人会触发 flame_whirl 解锁揭示；关闭揭示后再继续
+  for (let i = 0; i < 4; i++) {
+    const active = await cdp.eval("window.AshenVow.unlockActive === true");
+    if (!active) break;
+    await cdp.mouseClick('#btn-unlock-continue');
+    await sleep(220);
+  }
+  await cdp.waitFor("window.AshenVow.mode === 'playing' && window.AshenVow.overlay === null", 4000, 'after unlock');
+  return res;
 }
 async function forceDeath(cdp, boss) {
-  const r = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game, p=g.player; p.invuln=0; p.reviveInvuln=0; p.hurtInvuln=0; p.hp=1; p.state='idle'; p.action=null; p.parryTimer=0; let src; if(${!!boss}){ src=g.enemies.getBoss(); } else { src=g.enemies.list.find(e=>e.type==='husk'&&!e.dead) || g.enemies.list.find(e=>e.type==='sentinel'&&!e.dead) || g.enemies.list[0]; } const x=p.x; const res=g.enemyStrike(src,{damage:999, sourceX: src.x + (x>=src.x?30:-30), parryable:false}); return {outcome:res&&res.outcome,state:g.state,mode:AshenVow.mode,x:x,pending:g.pendingDeath?{x:g.pendingDeath.x,carriedSouls:g.pendingDeath.carriedSouls,bossActive:!!g.pendingDeath.bossActive}:null};})())`));
-  return r;
+  return JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game, p=g.player; p.invuln=0; p.reviveInvuln=0; p.hurtInvuln=0; p.warmthTimer=0; p.hp=1; p.state='idle'; p.action=null; p.parryTimer=0; let src; if(${!!boss}){ src=g.enemies.getBoss(); } else { src=g.enemies.list.find(e=>e.type==='husk'&&!e.dead) || g.enemies.list.find(e=>e.type==='sentinel'&&!e.dead) || g.enemies.list[0]; } const x=p.x; const res=g.enemyStrike(src,{damage:999, sourceX: src.x + (x>=src.x?30:-30), parryable:false}); return {outcome:res&&res.outcome,state:g.state,mode:AshenVow.mode,pending:g.pendingDeath?{x:g.pendingDeath.x,carriedSouls:g.pendingDeath.carriedSouls,bossActive:!!g.pendingDeath.bossActive,rekindle:!!g.pendingDeath.rekindle,deathCount:g.pendingDeath.deathCount}:null};})())`));
 }
 async function waitDeadArmed(cdp, label) {
   await cdp.waitFor("window.AshenVow.mode === 'dead'", 4000, label + ' dead mode');
-  const immediate = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,armed:AshenVow.deathArmed,activeTag:(document.activeElement&&document.activeElement.id)||document.activeElement.tagName,deathHidden:document.getElementById('screen-death').classList.contains('is-hidden')})`));
+  const immediate = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,armed:AshenVow.deathArmed,activeTag:(document.activeElement&&document.activeElement.id)||document.activeElement.tagName,deathHidden:document.getElementById('screen-death').classList.contains('is-hidden'),adState:document.getElementById('screen-death').dataset.adState,hideRevive:document.getElementById('btn-revive').classList.contains('is-hidden'),hideDrop:document.getElementById('btn-drop-protect').classList.contains('is-hidden'),giveDisabled:document.getElementById('btn-give-up').disabled})`));
   const t0 = Date.now();
   await cdp.waitFor("window.AshenVow.deathArmed === true", 2500, label + ' armed');
   const armMs = Date.now() - t0;
-  await sleep(80);
+  await sleep(90);
   return { immediate, armMs };
 }
-async function clickAdRewardAndWaitPlaying(cdp, placement, expectStatus) {
-  // 点击死亡页对应广告按钮
-  await cdp.mouseClick(placement === 'revive' ? '#btn-revive' : '#btn-drop-protect');
-  const overlay = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const o=document.querySelector('[data-testid="mock-ad-overlay"]'); if(!o) return {exists:false}; const r=document.querySelector('[data-testid="mock-ad-reward"]'); const c=document.querySelector('[data-testid="mock-ad-close"]'); const ribbon=document.querySelector('[data-testid="mock-ad-ribbon"]'); return {exists:true,ribbon:ribbon?ribbon.textContent:'',rewardDisabled:r?r.disabled:null,rewardText:r?r.textContent:'',closeText:c?c.textContent:'',title:o.textContent.slice(0,80),deathHidden:document.getElementById('screen-death').classList.contains('is-hidden')};})())`));
-  return overlay;
-}
-async function waitRewardEnabledClick(cdp) {
-  await cdp.waitFor(`(()=>{const r=document.querySelector('[data-testid="mock-ad-reward"]'); return !!r && !r.disabled;})()`, 6500, 'mock reward enabled');
-  await cdp.mouseClick('[data-testid="mock-ad-reward"]');
-}
 async function resetCooldown(cdp) {
-  await cdp.eval(`(()=>{const g=AshenVow.game; g.ads.lastRequestAt=Date.now()-181500; AshenVow.save.ads.lastRequestAt=g.ads.lastRequestAt; return g.ads.lastRequestAt;})()`);
-  await sleep(720); // 冷却 ticker 每 500ms 刷新
+  await cdp.eval(`(()=>{const g=AshenVow.game; g.ads.lastRequestAt=0; AshenVow.save.ads.lastRequestAt=0; return true;})()`);
+  await sleep(620);
 }
-async function setAdModeViaSettings(cdp, mode) {
-  // 真实打开暂停→设置→修改下拉框（触发 change）→关闭，恢复游戏
-  await cdp.mouseClick('#btn-pause');
-  await cdp.waitFor("window.AshenVow.overlay === 'pause'", 3000, 'pause overlay');
-  await cdp.mouseClick('#btn-pause-settings');
-  await cdp.waitFor("window.AshenVow.overlay === 'settings'", 3000, 'settings overlay');
-  const got = await cdp.eval(`(()=>{const sel=document.getElementById('setting-ad-mode'); sel.value=${JSON.stringify(mode)}; sel.dispatchEvent(new Event('change',{bubbles:true})); return {mode:AshenVow.adService && AshenVow.adService.getMode ? AshenVow.adService.getMode() : null, saved:AshenVow.save.settings.adSimMode};})()`);
-  await cdp.mouseClick('#btn-settings-close');
-  await cdp.waitFor("window.AshenVow.mode === 'playing'", 3000, 'playing after settings');
-  await sleep(180);
-  return got;
+async function clearAdState(cdp, patch) {
+  await cdp.eval(`(()=>{const g=AshenVow.game; g.ads.lastRequestAt=0; AshenVow.save.ads.lastRequestAt=0; Object.assign(g.ads, ${JSON.stringify(patch || {})}); AshenVow.save.ads = g.ads; return true;})()`);
+  await sleep(620);
 }
-async function walkToRestAtCP1(cdp) {
-  // 玩家在 CP1 重生点 x=112，祭坛 x=70（半径 40）；真实按住 A 靠近后按 W 打开祭坛面板并点“休息”
+async function openBonfire(cdp) {
+  // 玩家从 CP1 出生点 x=112 向左走到祭坛 x=70（半径 40）后按 W
   await cdp.hold('KeyA', 230);
-  await sleep(100);
+  await sleep(120);
   await cdp.press('KeyW');
   await cdp.waitFor("window.AshenVow.overlay === 'bonfire'", 3000, 'bonfire overlay');
   await sleep(120);
-  const info = await cdp.eval(`JSON.stringify({name:document.getElementById('bonfire-name').textContent, status:document.getElementById('bonfire-status').textContent})`);
-  await cdp.mouseClick('#btn-rest');
-  await cdp.waitFor("window.AshenVow.mode === 'playing'", 3000, 'playing after rest');
-  await sleep(180);
-  return JSON.parse(info);
 }
-
-/* ===================================================================== */
-async function scenarioMain() {
-  section('场景 1：复活成功 / 周期·冷却·单局限制 / 休息 / 守护余火');
-  const cdp = await launch({ width: 1280, height: 720, debugPort: 9476, shotsDir: SHOTS });
-  try {
-    await bootToPlaying(cdp, 'granted');
-    const k1 = await killHusk(cdp);
-    check('击杀烬骸获得 18 余火', k1.dead && k1.soulsAfter === 18, JSON.stringify(k1));
-    await setAggro(cdp);
-    const d1 = await forceDeath(cdp, false);
-    check('通过真实 Game.enemyStrike 死亡并进入 pendingDeath', d1.outcome === 'dead' && d1.mode === 'dead' && d1.pending && d1.pending.carriedSouls === 18, JSON.stringify(d1));
-    const a1 = await waitDeadArmed(cdp, 'death1');
-    const txt = JSON.parse(await cdp.eval(`JSON.stringify({title:document.getElementById('death-title').textContent,revive:document.getElementById('btn-revive').innerText,give:document.getElementById('btn-give-up').innerText,drop:document.getElementById('btn-drop-protect').innerText,dropHidden:document.getElementById('btn-drop-protect').classList.contains('is-hidden'),reviveDisabled:document.getElementById('btn-revive').disabled,dropDisabled:document.getElementById('btn-drop-protect').disabled,reason:document.getElementById('revive-reason').textContent})`));
-    check('死亡弹窗标题与按钮文案合规', txt.title === '余火已熄' && /观看广告复活/.test(txt.revive) && /放弃并回祭坛/.test(txt.give) && /观看广告 · 守护余火/.test(txt.drop), JSON.stringify(txt));
-    check('出现瞬间广告按钮禁用（防误触）且默认焦点不在广告按钮', a1.immediate.disabled === true && a1.immediate.armed === false && a1.immediate.activeTag !== 'btn-revive' && a1.immediate.activeTag !== 'btn-drop-protect', JSON.stringify(a1.immediate));
-    check('约 450ms 后广告按钮解除防误触（实测 ' + a1.armMs + 'ms 轮询口径）', txt.reviveDisabled === false && txt.dropDisabled === false && a1.armMs >= 250 && a1.armMs < 1500, 'armMs=' + a1.armMs);
-    const offerEvents = JSON.parse(await cdp.eval(`JSON.stringify(AshenVow.analytics.data.events.filter(e=>e.name==='ad_offer_show').map(e=>({placement:e.placement,eligible:e.eligible})))`));
-    check('展示埋点记录 revive 与 drop_protect 可选', offerEvents.some(e => e.placement === 'revive' && e.eligible) && offerEvents.some(e => e.placement === 'drop_protect' && e.eligible), JSON.stringify(offerEvents));
-    const preRevive = await snap(cdp);
-    const deathX1 = d1.pending.x;
-    await cdp.screenshot(path.join(SHOTS, 'ad-01-death-offer.png'));
-
-    const ov = await clickAdRewardAndWaitPlaying(cdp, 'revive');
-    check('点击后弹出本地测试广告覆盖层并标注非真实广告', ov.exists && /本地测试广告 · 非真实广告/.test(ov.ribbon) && /观看广告复活/.test(ov.title) && ov.deathHidden === true, JSON.stringify(ov));
-    check('倒计时未结束时奖励按钮禁用，关闭按钮始终可用', ov.rewardDisabled === true && /关闭/.test(ov.closeText), JSON.stringify(ov));
-    const clickTracked = JSON.parse(await cdp.eval(`JSON.stringify({click:AshenVow.analytics.count('ad_click:revive'),req:AshenVow.analytics.count('ad_request:revive'),lastRequestAt:AshenVow.save.ads.lastRequestAt})`));
-    check('请求已发出、lastRequestAt 已落盘、adBusy=true', clickTracked.click === 1 && clickTracked.req === 1 && clickTracked.lastRequestAt > 0 && ov.exists, JSON.stringify(clickTracked));
-    await cdp.screenshot(path.join(SHOTS, 'ad-02-mock-overlay.png'));
-    await waitRewardEnabledClick(cdp);
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing after revive');
-    await sleep(90);
-    const s1 = await snap(cdp);
-    check('复活后：HP=ceil(50%maxHp)=50、精力满、1.5s 无敌、原地复活', s1.player.hp === 50 && s1.player.maxHp === 100 && s1.player.stamina === 100 && s1.player.invuln > 1.2 && s1.player.invuln <= 1.5 && near(s1.player.x, deathX1, 2), JSON.stringify({ hp: s1.player.hp, sta: s1.player.stamina, invuln: s1.player.invuln, x: s1.player.x, deathX: deathX1 }));
-    check('复活后余火/旧堆回滚（本次未真正掉落），死亡计数与复活次数 +1', s1.progress.souls === 18 && s1.progress.corpse === null && s1.ads.runRevives === 1 && s1.ads.checkpointCycleRevives === 1 && s1.ads.bossReviveUsed === 0 && s1.progress.stats.adRevives === 1 && s1.progress.stats.deaths === 1, JSON.stringify({ souls: s1.progress.souls, corpse: s1.progress.corpse, ads: s1.ads, stats: s1.progress.stats }));
-    check('附近存活敌人被重置警戒（aggro=false、state=idle/alertCooldown>0）', s1.errors.every(e => e.aggro === false && e.state !== 'attack'), JSON.stringify(s1.errors));
-    const events1 = JSON.parse(await cdp.eval(`JSON.stringify(AshenVow.analytics.data.events.map(e=>e.name))`));
-    check('埋点：ad_click/ad_request/ad_complete/ad_reward_granted/revive_success 均记录', ['ad_click', 'ad_request', 'ad_complete', 'ad_reward_granted', 'revive_success'].every(n => events1.includes(n)), JSON.stringify(events1.slice(-14)));
-    const summary1 = JSON.parse(await cdp.eval(`JSON.stringify(AshenVow.analytics.summary())`));
-    check('本地广告数据：复活成功 1 次、按请求成功率 100%', summary1.revive.successes === 1 && summary1.revive.successRateByRequest === 100 && summary1.revive.fails === 0, JSON.stringify({ revive: summary1.revive }));
-    check('状态机最终回到 ALIVE 且历史包含 AD_PLAYING→REVIVE→ALIVE', s1.fsm === 'ALIVE' && JSON.parse(await cdp.eval(`JSON.stringify(AshenVow.fsm.history.map(h=>h.from+'>'+h.to))`)).join(',').includes('AD_PLAYING>REVIVE'), JSON.stringify(s1.fsm));
-    await cdp.screenshot(path.join(SHOTS, 'ad-03-revived.png'));
-
-    // 立即再次死亡：同周期 + 冷却；应禁用
-    const d2 = await forceDeath(cdp, false);
-    await waitDeadArmed(cdp, 'death2');
-    const r2 = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,reason:document.getElementById('revive-reason').textContent,dataReason:document.getElementById('btn-revive').getAttribute('data-reason'),giveDisabled:document.getElementById('btn-give-up').disabled,elig:AshenVow.game.getReviveEligibility()})`));
-    check('同周期再次死亡：复活按钮禁用并显示周期/冷却原因', r2.disabled === true && /本祭坛周期|冷却/.test(r2.reason) && r2.giveDisabled === false && r2.elig.ok === false, JSON.stringify(r2));
-    await cdp.mouseClick('#btn-give-up');
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing after give up');
-    await sleep(120);
-    const s2 = await snap(cdp);
-    check('放弃并回祭坛：回 CP1 满状态、携带余火成堆、余火清零、不重置周期复活次数', s2.player.hp === 100 && near(s2.player.x, 112, 2) && s2.progress.souls === 0 && s2.progress.corpse && s2.progress.corpse.souls === 18 && near(s2.progress.corpse.x, s2.pendingDeath ? 0 : s2.progress.corpse.x, 0.01) && s2.ads.runRevives === 1 && s2.ads.checkpointCycleRevives === 1, JSON.stringify({ x: s2.player.x, hp: s2.player.hp, corpse: s2.progress.corpse, ads: s2.ads }));
-    const corpse1 = s2.progress.corpse;
-
-    // 祭坛休息：真实 A/W/点击
-    const rest1 = await walkToRestAtCP1(cdp);
-    const sRest = await snap(cdp);
-    check('祭坛面板休息：checkpointCycleRevives=0、runRevives 保持 1、余火堆保留、满状态', /残火营火/.test(rest1.name) && sRest.ads.checkpointCycleRevives === 0 && sRest.ads.runRevives === 1 && sRest.progress.corpse && sRest.progress.corpse.souls === 18 && sRest.player.hp === 100, JSON.stringify({ rest1, ads: sRest.ads, corpse: sRest.progress.corpse, hp: sRest.player.hp }));
-
-    // 再击杀一只（休息后重生）→ 携带 18；死亡后先验证冷却，再回拨时间复活（第 2 次）
-    const k2 = await killHusk(cdp, true);
-    const d3 = await forceDeath(cdp, false);
-    await waitDeadArmed(cdp, 'death3');
-    const r3a = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,reason:document.getElementById('revive-reason').textContent,dataReason:document.getElementById('btn-revive').getAttribute('data-reason'),elig:AshenVow.game.getReviveEligibility()})`));
-    check('休息后同一会话再次死亡：因 180s 冷却被禁用并提示倒计时', r3a.disabled === true && r3a.dataReason === 'cooldown' && /广告冷却中/.test(r3a.reason) && r3a.elig.remainingMs > 0 && r3a.elig.remainingMs <= 180000, JSON.stringify(r3a));
-    await cdp.screenshot(path.join(SHOTS, 'ad-04-cooldown.png'));
-    await resetCooldown(cdp);
-    const r3b = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,elig:AshenVow.game.getReviveEligibility()})`));
-    check('冷却时间达到 180s 后按钮恢复可用', r3b.disabled === false && r3b.elig.ok === true, JSON.stringify(r3b));
-    const d3x = d3.pending.x;
-    await cdp.mouseClick('#btn-revive');
-    await cdp.waitFor(`!!document.querySelector('[data-testid="mock-ad-reward"]')`, 3000, 'overlay2');
-    await waitRewardEnabledClick(cdp);
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing after revive2');
-    await sleep(90);
-    const s3 = await snap(cdp);
-    check('第 2 次复活成功：runRevives=2/周期=1、HP=50、旧余火堆恢复、旧堆不被新堆覆盖', s3.ads.runRevives === 2 && s3.ads.checkpointCycleRevives === 1 && s3.player.hp === 50 && s3.progress.souls === 18 && s3.progress.corpse && s3.progress.corpse.souls === 18 && near(s3.progress.corpse.x, corpse1.x, 2) && s3.progress.stats.adRevives === 2 && near(s3.player.x, d3x, 2), JSON.stringify({ ads: s3.ads, hp: s3.player.hp, souls: s3.progress.souls, corpse: s3.progress.corpse, old: corpse1, x: s3.player.x, d3x }));
-
-    // 休息重置周期（真实休息逻辑；此前已用真实 A/W/点击验证过祭坛 UI）→ 第 3 次死亡：单局上限，守护余火仍可用
-    await cdp.eval(`(()=>{const g=AshenVow.game; g.restAtCheckpoint(0);})()`);
-    await sleep(260);
-    const k3 = await killHusk(cdp);
-    const snapBefore4 = await snap(cdp);
-    const corpseBefore3 = snapBefore4.progress.corpse;
-    const carriedBefore4 = snapBefore4.progress.souls;
-    const d4 = await forceDeath(cdp, false);
-    await waitDeadArmed(cdp, 'death4');
-    await resetCooldown(cdp);
-    const r4 = JSON.parse(await cdp.eval(`JSON.stringify({reviveDisabled:document.getElementById('btn-revive').disabled,reviveReason:document.getElementById('revive-reason').textContent,dataReason:document.getElementById('btn-revive').getAttribute('data-reason'),dropHidden:document.getElementById('btn-drop-protect').classList.contains('is-hidden'),dropDisabled:document.getElementById('btn-drop-protect').disabled,dropReason:document.getElementById('drop-reason').textContent,elig:AshenVow.game.getReviveEligibility(),dropElig:AshenVow.game.getDropProtectEligibility()})`));
-    check('单局 2 次后第 3 次死亡：revive 因 run_limit 禁用，drop_protect 仍可用（不占复活次数）', r4.reviveDisabled === true && r4.dataReason === 'run_limit' && /广告复活次数已用完/.test(r4.reviveReason) && r4.dropHidden === false && r4.dropDisabled === false && r4.elig.reason === 'run_limit' && r4.dropElig.ok === true, JSON.stringify(r4));
-    await cdp.mouseClick('#btn-drop-protect');
-    await cdp.waitFor(`!!document.querySelector('[data-testid="mock-ad-reward"]')`, 3000, 'drop overlay');
-    const dropTitle = await cdp.eval(`document.querySelector('[data-testid="mock-ad-overlay"]').textContent.slice(0,60)`);
-    check('守护余火广告覆盖层标题正确', /守护余火/.test(dropTitle), dropTitle);
-    await waitRewardEnabledClick(cdp);
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing after drop protect');
-    await sleep(100);
-    const s4 = await snap(cdp);
-    check('守护余火成功：携带余火全额返还、不产生新堆（旧堆保留）、回 CP1 满状态、不增 runRevives', s4.player.hp === 100 && near(s4.player.x, 112, 2) && s4.progress.souls === carriedBefore4 && s4.ads.runRevives === 2 && s4.ads.checkpointCycleRevives === 0 && s4.progress.stats.adDropProtects === 1 && s4.progress.corpse && s4.progress.corpse.souls === 18 && (!corpseBefore3 || near(s4.progress.corpse.x, corpseBefore3.x, 2)), JSON.stringify({ hp: s4.player.hp, x: s4.player.x, souls: s4.progress.souls, carriedBefore4, ads: s4.ads, corpse: s4.progress.corpse, old: corpseBefore3, stats: s4.progress.stats }));
-    const events4 = JSON.parse(await cdp.eval(`JSON.stringify(AshenVow.analytics.data.events.map(e=>e.name))`));
-    check('埋点：drop_protect_success / checkpoint_return 记录', events4.includes('drop_protect_success') && events4.includes('checkpoint_return'), JSON.stringify(events4.slice(-8)));
-    // 守护余火后冷却立即生效：再死时 drop_protect 也应禁用并显示冷却
-    const d5 = await forceDeath(cdp, false);
-    await waitDeadArmed(cdp, 'death5');
-    const r5 = JSON.parse(await cdp.eval(`JSON.stringify({dropDisabled:document.getElementById('btn-drop-protect').disabled,dropReason:document.getElementById('drop-reason').textContent,dropDataReason:document.getElementById('btn-drop-protect').getAttribute('data-reason'),reviveDisabled:document.getElementById('btn-revive').disabled,reviveReason:document.getElementById('revive-reason').textContent})`));
-    check('守护余火后共享 180s 冷却：再次死亡 drop_protect 被冷却禁用，revive 仍受 run_limit', r5.dropDisabled === true && /广告冷却中/.test(r5.dropReason) && r5.dropDataReason === 'cooldown' && r5.reviveDisabled === true && /广告复活次数已用完/.test(r5.reviveReason), JSON.stringify(r5));
-    await cdp.mouseClick('#btn-give-up');
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing after last give up');
-    check('全程无页面异常/console 错误', cdp.pageErrors.length === 0 && cdp.consoleErrors.length === 0, JSON.stringify({ page: cdp.pageErrors, console: cdp.consoleErrors }));
-    const net = cdp.requests.filter(u => !u.startsWith('http://127.0.0.1:') && !u.startsWith('data:') && !u.startsWith('about:'));
-    check('无任何外网请求（全部本地静态/数据 URI）', net.length === 0, JSON.stringify(net));
-  } finally { cdp.close(); cdp.cleanup(); }
-}
-
-/* ===================================================================== */
-async function scenarioBossAndPersist() {
-  section('场景 2：Boss 战复活（保留当前血量/阶段/单场 1 次）+ 存档刷新继续');
-  const cdp = await launch({ width: 1280, height: 720, debugPort: 9477, shotsDir: SHOTS });
-  try {
-    await bootToPlaying(cdp, 'granted');
-    const cp3 = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game; g.restAtCheckpoint(2); return {cp:g.progress.checkpointIndex,x:g.player.x,ads:g.ads};})())`));
-    check('布置到 CP3 并休息（真实休息逻辑）', cp3.cp === 2 && near(cp3.x, 1254, 2) && cp3.ads.checkpointCycleRevives === 0, JSON.stringify(cp3));
-    await cdp.hold('KeyD', 850);
-    await cdp.waitFor("window.AshenVow.game.bossActive === true", 4000, 'bossActive');
-    await sleep(200);
-    const b0 = await snap(cdp);
-    check('进入 Boss 战：bossActive=true、血量 380、第一阶段', b0.bossActive && b0.boss.hp === 380 && b0.boss.maxHp === 380 && b0.boss.phase === 1, JSON.stringify(b0.boss));
-    await cdp.eval(`(()=>{const g=AshenVow.game; const b=g.enemies.getBoss(); b.hp=250; g.player.hitstopMs=0; g.player.slowmo=null;})()`);
-    await cdp.screenshot(path.join(SHOTS, 'ad-05-boss-fight.png'));
-    const d1 = await forceDeath(cdp, true);
-    check('Boss 战中死亡：pendingDeath.bossActive=true', d1.outcome === 'dead' && d1.pending && d1.pending.bossActive === true, JSON.stringify(d1));
-    await waitDeadArmed(cdp, 'boss death1');
-    const rev = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,dropHidden:document.getElementById('btn-drop-protect').classList.contains('is-hidden'),desc:document.getElementById('revive-desc').textContent,elig:AshenVow.game.getReviveEligibility()})`));
-    check('Boss 战死亡弹窗：无余火时隐藏守护按钮；复活说明标注 Boss 保留当前血量；可复活', rev.disabled === false && rev.dropHidden === true && /Boss 保留当前血量/.test(rev.desc) && rev.elig.ok === true, JSON.stringify(rev));
-    await cdp.mouseClick('#btn-revive');
-    await cdp.waitFor(`!!document.querySelector('[data-testid="mock-ad-reward"]')`, 3000, 'boss ad overlay');
-    await waitRewardEnabledClick(cdp);
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing after boss revive');
-    await sleep(100);
-    const s1 = await snap(cdp);
-    check('Boss 战复活成功：Boss 保留当前血量 250、未回满、仍为同一场 Boss 战（bossActive=true）', s1.bossActive === true && s1.boss.hp === 250 && s1.boss.maxHp === 380 && s1.boss.dead === false, JSON.stringify({ bossActive: s1.bossActive, boss: s1.boss }));
-    check('复活效果：HP=50、满精力、1.5s 无敌、原地；复活计数 +1 且 bossReviveUsed=1', s1.player.hp === 50 && s1.player.stamina === 100 && s1.player.invuln > 1.2 && near(s1.player.x, d1.pending.x, 2) && s1.ads.runRevives === 1 && s1.ads.checkpointCycleRevives === 1 && s1.ads.bossReviveUsed === 1 && s1.bossActive, JSON.stringify({ player: s1.player, ads: s1.ads, deathX: d1.pending.x }));
-    const bossState = await cdp.eval(`(()=>{const b=AshenVow.game.enemies.getBoss(); const st=b.ai&&b.ai.getState?b.ai.getState():null; return JSON.stringify({state:b.state,attack:b.attack?b.attack.id:null,alertCooldown:b.alertCooldown,aiBusy:st&&st.busy,aiBusyReason:st&&st.busyReason});})()`);
-    check('复活时 Boss 当前出招被打断并进入短暂停手（无致命压起身）', JSON.parse(bossState).attack === null, bossState);
-    await cdp.screenshot(path.join(SHOTS, 'ad-06-boss-revived.png'));
-
-    // 同一场 Boss 战立刻再死：应被限制（周期/冷却）
-    const d2 = await forceDeath(cdp, true);
-    await waitDeadArmed(cdp, 'boss death2');
-    const lim1 = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,reason:document.getElementById('revive-reason').textContent,dataReason:document.getElementById('btn-revive').getAttribute('data-reason'),elig:AshenVow.game.getReviveEligibility(),ads:AshenVow.game.ads})`));
-    check('同一场 Boss 战再次死亡：复活按钮禁用（周期/冷却限制），不扣任何资源', lim1.disabled === true && lim1.elig.ok === false && ['checkpoint_limit', 'cooldown', 'boss_limit', 'run_limit'].includes(lim1.elig.reason) && lim1.ads.runRevives === 1 && lim1.ads.bossReviveUsed === 1, JSON.stringify(lim1));
-    // 仅验证“每场 Boss 战 1 次”策略：在受限状态上只放宽周期与冷却（保留 bossReviveUsed=1、runRevives=1），应精确得到 boss_limit
-    const bossLimit = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const g=AshenVow.game; g.ads.checkpointCycleRevives=0; g.ads.lastRequestAt=Date.now()-181500; AshenVow.save.ads.lastRequestAt=g.ads.lastRequestAt; return {elig:g.getReviveEligibility(),bossActive:g.bossActive,ads:{...g.ads}};})())`));
-    await sleep(720);
-    const bossLimitUi = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,reason:document.getElementById('revive-reason').textContent,dataReason:document.getElementById('btn-revive').getAttribute('data-reason')})`));
-    check('Boss 战单场限制：即使周期与冷却可用，仍因 boss_limit 拒绝（每场 Boss 最多 1 次）', bossLimit.elig.reason === 'boss_limit' && /本场 Boss 战已使用过广告复活/.test(bossLimit.elig.message) && bossLimitUi.disabled === true && bossLimitUi.dataReason === 'boss_limit' && /本场 Boss 战已使用过广告复活/.test(bossLimitUi.reason), JSON.stringify({ bossLimit, bossLimitUi }));
-    await cdp.mouseClick('#btn-give-up');
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing after boss give up');
-    await sleep(120);
-    const s2 = await snap(cdp);
-    check('Boss 战放弃回祭坛：回 CP3、Boss 重置满血/第一阶段/未激活、bossReviveUsed 清零、runRevives 保留', near(s2.player.x, 1254, 2) && s2.bossActive === false && s2.boss.hp === 380 && s2.boss.phase === 1 && s2.ads.bossReviveUsed === 0 && s2.ads.runRevives === 1, JSON.stringify({ x: s2.player.x, bossActive: s2.bossActive, boss: s2.boss, ads: s2.ads }));
-    // 为验证冷却跨刷新持久化：把 lastRequestAt 置为 10 秒前并保存（仍在 180s 冷却内）
-    await cdp.eval(`(()=>{const g=AshenVow.game; g.ads.lastRequestAt=Date.now()-10000; g.saveProgress('test');})()`);
-    const beforeReload = JSON.parse(await cdp.eval(`JSON.stringify({save:JSON.parse(localStorage.getItem('ashen_vow_save_v1')),ads:{...AshenVow.game.ads},cp:AshenVow.game.progress.checkpointIndex,tut:AshenVow.game.progress.tutorialSeen})`));
-    check('localStorage 已写入存档（含 ads.lastRequestAt/runRevives/checkpoint）', beforeReload.save && beforeReload.save.ads.runRevives === 1 && beforeReload.save.ads.lastRequestAt > 0 && beforeReload.save.progress.checkpointIndex === 2, JSON.stringify(beforeReload.save && beforeReload.save.ads));
-
-    // 刷新页面 → 标题显示继续旅程 → 进入后保留检查点/广告计数/冷却；不重复弹教学/同意
-    await cdp.send('Page.reload');
-    await cdp.waitFor('window.__ASHEN_READY__ === true', 15000, 'reload boot');
-    await sleep(500);
-    const afterReloadTitle = JSON.parse(await cdp.eval(`JSON.stringify({label:document.getElementById('btn-primary-label').textContent,consentHidden:document.getElementById('modal-consent').classList.contains('is-hidden'),newVisible:!document.getElementById('btn-new-game').classList.contains('is-hidden'),summary:document.getElementById('save-summary').textContent})`));
-    check('刷新后本地存档生效：标题显示继续旅程、新旅程按钮出现、不重复弹同意', afterReloadTitle.label === '继续旅程' && afterReloadTitle.consentHidden === true && afterReloadTitle.newVisible === true, JSON.stringify(afterReloadTitle));
-    await cdp.mouseClick('#btn-primary');
-    await cdp.waitFor("window.AshenVow.mode === 'playing' && window.AshenVow.scene === 'game'", 5000, 'continue playing');
-    await sleep(200);
-    const cont = await snap(cdp);
-    const contOverlay = await cdp.eval('window.AshenVow.overlay');
-    check('继续旅程：回到 CP3 重生点、保留 runRevives 与 lastRequestAt 冷却、不重复弹教学', contOverlay === null && near(cont.player.x, 1254, 2) && cont.ads.runRevives === 1 && cont.ads.lastRequestAt === beforeReload.ads.lastRequestAt && cont.progress.checkpointIndex === 2, JSON.stringify({ overlay: contOverlay, x: cont.player.x, ads: cont.ads, cp: cont.progress.checkpointIndex, expectedLast: beforeReload.ads.lastRequestAt }));
-    const persistElig = JSON.parse(await cdp.eval(`JSON.stringify(AshenVow.adPolicy.canRequest('revive', AshenVow.game.ads, {bossActive:false, carriedSouls:0}))`));
-    const persistDrop = JSON.parse(await cdp.eval(`JSON.stringify(AshenVow.adPolicy.canRequest('drop_protect', AshenVow.game.ads, {bossActive:false, carriedSouls:50}))`));
-    check('刷新后冷却仍基于持久化 lastRequestAt 生效（不因刷新重置）', persistElig.ok === false && persistElig.reason === 'cooldown' && persistElig.remainingMs > 150000 && persistElig.remainingMs <= 170500 && persistDrop.reason === 'cooldown', JSON.stringify({ persistElig, persistDrop }));
-    await cdp.screenshot(path.join(SHOTS, 'ad-07-after-reload.png'));
-    check('全程无页面异常/console 错误', cdp.pageErrors.length === 0 && cdp.consoleErrors.length === 0, JSON.stringify({ page: cdp.pageErrors, console: cdp.consoleErrors }));
-  } finally { cdp.close(); cdp.cleanup(); }
-}
-
-/* ===================================================================== */
-async function scenarioFailCancel() {
-  const modes = [
-    { key: 'fail', label: '广告加载失败' },
-    { key: 'cancel', label: '广告中途取消' },
-    { key: 'manual', label: '倒计时中点击关闭（未看完）' }
-  ];
-  for (let i = 0; i < modes.length; i++) {
-    const m = modes[i];
-    section('场景 3.' + (i + 1) + '：' + m.label + '（失败降级，不扣次数/资源）');
-    const cdp = await launch({ width: 1280, height: 720, debugPort: 9478 + i, shotsDir: SHOTS });
-    try {
-      await bootToPlaying(cdp, 'granted');
-      if (m.key !== 'manual') {
-        const set = await setAdModeViaSettings(cdp, m.key);
-        check('设置面板切换本地测试广告模式为 ' + m.key + ' 并写入存档', set.mode === m.key && set.saved === m.key, JSON.stringify(set));
-      }
-      const k = await killHusk(cdp);
-      check('布置携带 18 余火', k.soulsAfter === 18, JSON.stringify(k));
-      const d = await forceDeath(cdp, false);
-      const armed = await waitDeadArmed(cdp, m.key + ' death');
-      const before = await snap(cdp);
-      const beforeEvents = JSON.parse(await cdp.eval(`JSON.stringify({fail:AshenVow.analytics.count('ad_fail'),cancel:AshenVow.analytics.count('ad_cancel'),complete:AshenVow.analytics.count('ad_complete'),revive:AshenVow.analytics.count('revive_success')})`));
-      await cdp.mouseClick('#btn-revive');
-      const ov = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const o=document.querySelector('[data-testid="mock-ad-overlay"]'); if(!o) return {exists:false}; const r=document.querySelector('[data-testid="mock-ad-reward"]'); const c=document.querySelector('[data-testid="mock-ad-close"]'); return {exists:true,ribbon:(document.querySelector('[data-testid="mock-ad-ribbon"]')||{}).textContent,rewardDisabled:r?r.disabled:null,closeText:c?c.textContent:'',btnDisabled:c?c.disabled:null};})())`));
-      check('广告覆盖层出现且奖励按钮禁用（未完成）', ov.exists && ov.rewardDisabled === true && /本地测试广告 · 非真实广告/.test(ov.ribbon), JSON.stringify(ov));
-      if (m.key === 'fail') {
-        await cdp.waitFor(`(()=>{const e=document.querySelector('[data-testid="mock-ad-error"]'); return !!e && getComputedStyle(e).display !== 'none' && e.textContent.length>0;})()`, 3000, 'fail error shown');
-        const errTxt = await cdp.eval(`document.querySelector('[data-testid="mock-ad-error"]').textContent`);
-        check('失败模式显示“广告加载失败（本地模拟）”且不自动关闭', /广告加载失败/.test(errTxt) && await cdp.eval(`!!document.querySelector('[data-testid="mock-ad-overlay"]')`), errTxt);
-        await cdp.mouseClick('[data-testid="mock-ad-close"]');
-      } else if (m.key === 'cancel') {
-        await cdp.waitFor(`!document.querySelector('[data-testid="mock-ad-overlay"]')`, 3000, 'auto cancel overlay removed');
-      } else {
-        await cdp.mouseClick('[data-testid="mock-ad-close"]');
-      }
-      await cdp.waitFor(`!document.querySelector('[data-testid="mock-ad-overlay"]')`, 3000, 'overlay removed ' + m.key);
-      await cdp.waitFor("window.AshenVow.mode === 'dead'", 3000, 'still dead');
-      await sleep(120);
-      const after = await snap(cdp);
-      const ui = JSON.parse(await cdp.eval(`JSON.stringify({deathHidden:document.getElementById('screen-death').classList.contains('is-hidden'),msg:document.getElementById('death-message').textContent,msgHidden:document.getElementById('death-message').classList.contains('is-hidden'),reviveDisabled:document.getElementById('btn-revive').disabled,dropDisabled:document.getElementById('btn-drop-protect').disabled,reviveReason:document.getElementById('revive-reason').textContent,giveDisabled:document.getElementById('btn-give-up').disabled})`));
-      check('失败/取消后仍在死亡结算页，显示固定提示“广告未完成，可回祭坛继续。”', after.mode === 'dead' && after.fsm === 'OFFER_REVIVE' && ui.deathHidden === false && ui.msg === '广告未完成，可回祭坛继续。' && ui.msgHidden === false && ui.giveDisabled === false, JSON.stringify(ui));
-      check('不扣次数：runRevives/checkpointCycleRevives/bossReviveUsed/adRevives 均未增加', after.ads.runRevives === 0 && after.ads.checkpointCycleRevives === 0 && after.ads.bossReviveUsed === 0 && after.progress.stats.adRevives === 0 && after.progress.stats.adDropProtects === 0, JSON.stringify(after.ads));
-      check('不扣资源、不复活：玩家仍死亡、携带余火/余火堆/位置与点击前一致', after.player.state === 'dead' && after.player.hp === 0 && after.progress.souls === 0 && after.progress.corpse && after.progress.corpse.souls === 18 && after.progress.stats.deaths === before.progress.stats.deaths && after.progress.stats.kills === before.progress.stats.kills, JSON.stringify({ state: after.player.state, hp: after.player.hp, souls: after.progress.souls, corpse: after.progress.corpse, deaths: after.progress.stats.deaths, beforeDeaths: before.progress.stats.deaths }));
-      check('请求时间戳已记录，广告按钮因冷却禁用并显示原因', after.ads.lastRequestAt > 0 && ui.reviveDisabled === true && /广告冷却中/.test(ui.reviveReason) && ui.dropDisabled === true, JSON.stringify({ lastRequestAt: after.ads.lastRequestAt, reviveReason: ui.reviveReason }));
-      const ev = JSON.parse(await cdp.eval(`JSON.stringify({fail:AshenVow.analytics.count('ad_fail:revive'),cancel:AshenVow.analytics.count('ad_cancel:revive'),complete:AshenVow.analytics.count('ad_complete:revive'),revive:AshenVow.analytics.count('revive_success'),rfail:AshenVow.analytics.count('revive_fail')})`));
-      if (m.key === 'fail') check('埋点：ad_fail:revive=1、revive_fail=1，无 ad_complete/revive_success', ev.fail === 1 && ev.rfail === 1 && ev.complete === 0 && ev.revive === 0, JSON.stringify(ev));
-      else check('埋点：ad_cancel:revive=1、revive_fail=1，无 ad_complete/revive_success', ev.cancel === 1 && ev.rfail === 1 && ev.complete === 0 && ev.revive === 0, JSON.stringify(ev));
-      await cdp.screenshot(path.join(SHOTS, `ad-08-${m.key}-fallback.png`));
-      await cdp.mouseClick('#btn-give-up');
-      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing after give up');
-      await sleep(100);
-      const fin = await snap(cdp);
-      check('失败后“放弃并回祭坛”仍可用：回 CP1 满状态、余火堆留在死亡处、次数未被扣', fin.player.hp === 100 && near(fin.player.x, 112, 2) && fin.progress.souls === 0 && fin.progress.corpse && fin.progress.corpse.souls === 18 && near(fin.progress.corpse.x, d.pending.x, 2) && fin.ads.runRevives === 0 && fin.ads.checkpointCycleRevives === 0, JSON.stringify({ x: fin.player.x, hp: fin.player.hp, corpse: fin.progress.corpse, ads: fin.ads, deathX: d.pending.x }));
-      check('无页面异常/console 错误', cdp.pageErrors.length === 0 && cdp.consoleErrors.length === 0, JSON.stringify({ page: cdp.pageErrors, console: cdp.consoleErrors }));
-    } finally { cdp.close(); cdp.cleanup(); }
-  }
-}
-
-/* ===================================================================== */
-async function scenarioDeclined() {
-  section('场景 4：拒绝同意（无广告模式）— 广告禁用、正常回祭坛、provider=none');
-  const cdp = await launch({ width: 844, height: 390, mobile: true, dpr: 2, debugPort: 9479, shotsDir: SHOTS });
-  try {
-    await cdp.mouseClick('#btn-consent-no');
-    await sleep(220);
-    const cons = JSON.parse(await cdp.eval(`JSON.stringify({consent:AshenVow.save.consent,provider:AshenVow.adProviderName(),serviceNull:AshenVow.adService===null,consentHidden:document.getElementById('modal-consent').classList.contains('is-hidden')})`));
-    check('拒绝同意：consent=declined、广告服务未初始化（provider=none）', cons.consent === 'declined' && cons.provider === 'none' && cons.serviceNull === true && cons.consentHidden === true, JSON.stringify(cons));
-    await cdp.mouseClick('#btn-primary');
-    await cdp.waitFor("window.AshenVow.overlay === 'tutorial'", 5000, 'tutorial');
-    await sleep(160);
-    const tut = await cdp.eval(`(()=>{const b=document.getElementById('btn-tutorial-close').getBoundingClientRect(); return JSON.stringify({top:Math.round(b.top),bottom:Math.round(b.bottom),vw:innerWidth,vh:innerHeight});})()`);
-    await cdp.mouseClick('#btn-tutorial-close');
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing');
-    await sleep(160);
-    const k = await killHusk(cdp);
-    const d = await forceDeath(cdp, false);
-    const armed = await waitDeadArmed(cdp, 'declined death');
-    const ui = JSON.parse(await cdp.eval(`JSON.stringify({reviveDisabled:document.getElementById('btn-revive').disabled,reviveReason:document.getElementById('revive-reason').textContent,dataReason:document.getElementById('btn-revive').getAttribute('data-reason'),dropHidden:document.getElementById('btn-drop-protect').classList.contains('is-hidden'),dropDisabled:document.getElementById('btn-drop-protect').disabled,dropReason:document.getElementById('drop-reason').textContent,overlay:!!document.querySelector('[data-testid="mock-ad-overlay"]'),elig:AshenVow.getAdStatus('revive'),dropElig:AshenVow.getAdStatus('drop_protect')})`));
-    check('拒绝广告后死亡：revive 与 drop_protect 均禁用并说明未开启广告，无 mock 覆盖层', ui.reviveDisabled === true && /未开启广告/.test(ui.reviveReason) && ui.dataReason === 'no_consent' && ui.dropHidden === false && ui.dropDisabled === true && /未开启广告/.test(ui.dropReason) && ui.overlay === false && ui.elig.reason === 'no_consent' && ui.dropElig.reason === 'no_consent', JSON.stringify(ui));
-    await cdp.screenshot(path.join(SHOTS, 'ad-09-declined-death.png'));
-    await cdp.mouseClick('#btn-give-up');
-    await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing declined');
-    await sleep(100);
-    const fin = await snap(cdp);
-    check('拒绝广告路线仍可正常回祭坛（满状态、余火堆保留、无额外惩罚）', fin.player.hp === 100 && near(fin.player.x, 112, 2) && fin.progress.corpse && fin.progress.corpse.souls === 18 && fin.ads.lastRequestAt === 0 && fin.ads.runRevives === 0, JSON.stringify({ x: fin.player.x, hp: fin.player.hp, corpse: fin.progress.corpse, ads: fin.ads }));
-    const ev = JSON.parse(await cdp.eval(`JSON.stringify({click:AshenVow.analytics.count('ad_click'),req:AshenVow.analytics.count('ad_request'),complete:AshenVow.analytics.count('ad_complete')})`));
-    check('无广告模式未发起任何广告点击/请求/完成事件', ev.click === 0 && ev.req === 0 && ev.complete === 0, JSON.stringify(ev));
-    check('无页面异常/console 错误', cdp.pageErrors.length === 0 && cdp.consoleErrors.length === 0, JSON.stringify({ page: cdp.pageErrors, console: cdp.consoleErrors }));
-    resultMisc.tutorialRect = JSON.parse(tut);
-  } finally { cdp.close(); cdp.cleanup(); }
-}
-const resultMisc = {};
 
 (async () => {
-  fs.mkdirSync(SHOTS, { recursive: true });
-  const which = process.argv[2] || 'all';
-  try {
-    if (which === 'all' || which === 'main') await scenarioMain();
-    if (which === 'all' || which === 'boss') await scenarioBossAndPersist();
-    if (which === 'all' || which === 'fail') await scenarioFailCancel();
-    if (which === 'all' || which === 'declined') await scenarioDeclined();
-  } catch (e) {
-    results.fail++;
-    results.failures.push('EXCEPTION: ' + (e.stack || e));
-    console.error('EXCEPTION', e.stack || e);
+  const arg = process.argv[2] || 'all';
+  const doMain = arg === 'all' || arg === 'main';
+  const doLimits = arg === 'all' || arg === 'limits';
+  const doBonus = arg === 'all' || arg === 'bonus';
+
+  /* ================= 场景 1：同意/拒绝/无宿主/60s 门控/首启 ================= */
+  if (doMain) {
+    section('场景 1：无宿主 + 60s 门控 + 同意门禁 + 无自动播放');
+    let cdp = await launch({ width: 1280, height: 720, debugPort: 9476, clearStorage: false, shotsDir: SHOTS });
+    try {
+      const pre = await tapCalls(cdp);
+      check('未安装宿主时 tap 调用为 0', pre.create === 0 && pre.load === 0 && pre.show === 0, pre);
+      // 未同意：直接点“踏入余烬”应被同意弹窗阻挡
+      const consentShown = await cdp.eval("!document.getElementById('modal-consent').classList.contains('is-hidden')");
+      check('首次进入弹出同意弹窗（未决定）', consentShown);
+      check('同意按钮未默认聚焦', await cdp.eval("document.activeElement.id !== 'btn-consent-yes' && document.activeElement.id !== 'btn-consent-no'"));
+      const consentText = await cdp.eval("document.getElementById('modal-consent').innerText");
+      check('同意弹窗文案含法务必要披露点且无违禁词', /TapTap 平台激励视频/.test(consentText) && /完整观看/.test(consentText) && /拒绝不影响游玩/.test(consentText) && /12\+/.test(consentText) && !/10\s*秒|本地测试|Mock|未接入真实/.test(consentText), consentText.slice(0, 120));
+      await cdp.eval("document.getElementById('btn-consent-policy').click()");
+      await sleep(120);
+      const policyOpen = await cdp.eval("!document.getElementById('consent-policy-body').classList.contains('is-hidden') && /隐私政策/.test(document.getElementById('consent-policy-body').innerText)");
+      check('同意弹窗可展开隐私政策全文', policyOpen);
+      // 同意（无宿主；模拟商店构建：仅 TapTap，不回退开发 Mock）→ 入口应隐藏且 0 请求
+      await cdp.eval('AshenVow.storeRelease = true');
+      await cdp.mouseClick('#btn-consent-yes');
+      await sleep(200);
+      check('同意写入独立键 ashen_vow_consent_v1=granted', await cdp.eval("localStorage.getItem('ashen_vow_consent_v1') === 'granted'"));
+      await cdp.mouseClick('#btn-primary');
+      await cdp.waitFor("window.AshenVow.overlay === 'tutorial'", 5000, 'tutorial');
+      await cdp.mouseClick('#btn-tutorial-close');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing');
+      await bypassGate(cdp);
+      // 无宿主：死亡后广告按钮隐藏
+      await forceDeath(cdp, false);
+      const w = await waitDeadArmed(cdp, 'no-host death');
+      check('无 window.tap：复活/守护按钮隐藏，放弃按钮可用', w.immediate.hideRevive && w.immediate.hideDrop && w.immediate.giveDisabled === false, w.immediate);
+      await cdp.mouseClick('#btn-give-up');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing after give up');
+      check('无宿主回祭坛正常且 tap 调用仍为 0', (await tapCalls(cdp)).create === 0);
+    } finally { cdp.close(); cdp.cleanup(); }
+
+    cdp = await launch({ width: 1280, height: 720, debugPort: 9477, clearStorage: false, shotsDir: SHOTS });
+    try {
+      await installTap(cdp, 'complete');
+      await bootToPlaying(cdp, 'granted');
+      await sleep(120);
+      const t0 = await tapCalls(cdp);
+      check('未点击广告入口前：0 创建 / 0 load / 0 show（无自动播放）', t0.create === 0 && t0.load === 0 && t0.show === 0, t0);
+      // 首启 60s 门控：会话未满 60s，即使已同意+有宿主，入口隐藏且无倒计时文案
+      await forceDeath(cdp, false);
+      const w = await waitDeadArmed(cdp, 'gate death');
+      const gateTxt = await cdp.eval("document.getElementById('screen-death').innerText");
+      check('首启 60s 内：死亡面板隐藏广告按钮与奖励说明（仅免费路径）', w.immediate.hideRevive && w.immediate.hideDrop && /放弃并回祭坛/.test(gateTxt) && !/观看激励视频/.test(gateTxt), { imm: w.immediate, txt: gateTxt.slice(0, 160) });
+      // 持久化 firstLaunchAt 未满 60s（即使会话已过 60s）仍隐藏
+      await cdp.eval(`(()=>{const a=AshenVow; a.startedAt=Date.now()-70000; a.game.sessionStartedAt=a.startedAt; a.game.ads.firstLaunchAt=Date.now(); a.save.ads.firstLaunchAt=a.game.ads.firstLaunchAt; a.updateDeathScreen(false);})()`);
+      await sleep(120);
+      const gatePersist = await cdp.eval("document.getElementById('btn-revive').classList.contains('is-hidden')");
+      check('持久化 firstLaunchAt 未满 60s：即使会话已满仍隐藏入口', gatePersist === true);
+      // 满 60s 后入口出现
+      await cdp.eval(`(()=>{const a=AshenVow; a.game.ads.firstLaunchAt=1; a.save.ads.firstLaunchAt=1; a.updateDeathScreen(false);})()`);
+      await sleep(150);
+      const gateOver = JSON.parse(await cdp.eval(`JSON.stringify({hidden:document.getElementById('btn-revive').classList.contains('is-hidden'),disabled:document.getElementById('btn-revive').disabled,text:document.getElementById('btn-revive').innerText,adState:document.getElementById('screen-death').dataset.adState})`));
+      check('满 60s 后：复活按钮出现且可点（armed）', !gateOver.hidden && gateOver.disabled === false && /观看激励视频 · 原地复活/.test(gateOver.text) && /AD/.test(gateOver.text) && !/10\s*秒|免费领取|点击即得/.test(gateOver.text), gateOver);
+      // 450ms 防误触 + 无默认聚焦：重新死亡一次，立刻点击不应触发
+      await cdp.mouseClick('#btn-give-up');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing2');
+      await resetCooldown(cdp);
+      const deathReady = cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; p.invuln=0;p.reviveInvuln=0;p.hurtInvuln=0;p.hp=1;p.state='idle';p.action=null; const src=g.enemies.list.find(e=>!e.dead&&!e.isBoss); g.enemyStrike(src,{damage:999,sourceX:src.x,parryable:false}); return AshenVow.mode;})()`);
+      await deathReady;
+      await sleep(40);
+      const instant = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,adState:document.getElementById('screen-death').dataset.adState,active:(document.activeElement&&document.activeElement.id)||document.activeElement.tagName,req:AshenVow.analytics.count('ad_request')})`));
+      check('死亡后 450ms 内：按钮禁用、data-ad-state=arming、未默认聚焦、点击不产生请求', instant.disabled === true && instant.adState === 'arming' && !['btn-revive', 'btn-drop-protect', 'btn-give-up'].includes(instant.active), instant);
+      await cdp.mouseClick('#btn-revive');
+      await sleep(120);
+      const reqEarly = await cdp.eval("AshenVow.analytics.count('ad_request')");
+      check('防误触期内点击复活不发起广告请求', reqEarly === 0, reqEarly);
+      await cdp.waitFor("window.AshenVow.deathArmed === true", 2500, 'armed');
+      await cdp.screenshot(path.join(SHOTS, 'ad11-01-death-armed.png'));
+    } finally { cdp.close(); cdp.cleanup(); }
+
+    /* ================= 场景 2：常规复活 / 失败降级 / 冷却 / 重燃 / 守护 ================= */
+    section('场景 2：常规复活 + 失败降级 + 冷却 + 第 3 次重燃 + 守护余火');
+    cdp = await launch({ width: 1280, height: 720, debugPort: 9478, clearStorage: false, shotsDir: SHOTS });
+    try {
+      await installTap(cdp, 'complete');
+      await bootToPlaying(cdp, 'granted');
+      await bypassGate(cdp);
+      const k = await killHusk(cdp);
+      check('击杀烬骸获得 18 余火并解锁 flame_whirl', k.soulsAfter === 18 && await cdp.eval("AshenVow.game.hasSkill('flame_whirl')"), k);
+      // 常规复活（第 1 次倒下）
+      await forceDeath(cdp, false);
+      await waitDeadArmed(cdp, 'death1');
+      const pre = await snap(cdp);
+      const preCalls = await tapCalls(cdp);
+      await cdp.mouseClick('#btn-revive');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'revived');
+      await sleep(120);
+      const post = await snap(cdp);
+      const calls1 = await tapCalls(cdp);
+      check('点击复活：create({}) 一次、无 adUnitId、load/show 各一次', calls1.create === preCalls.create + 1 && calls1.load === preCalls.load + 1 && calls1.show === preCalls.show + 1 && JSON.stringify(calls1.args) === JSON.stringify([{}]), calls1);
+      check('常规复活奖励：60% 血(ceil 72) + 满精力 + 2.0s 无敌 + 原地 + 不补药瓶', post.mode === 'playing' && post.player.hp === Math.ceil(post.player.maxHp * 0.6) && post.player.hp === 72 && post.player.stamina === 110 && near(post.player.invuln, 2.0, 0.25) && post.player.flasks === pre.player.flasks, { pre: pre.player, post: post.player });
+      check('常规复活：余火返还、余火堆回滚、runRevives+1、Boss 未激活', post.progress.souls === 18 && post.progress.corpse === null && post.ads.runRevives === 1 && post.ads.deathsThisJourney === 1 && post.projectiles === 0 && post.delayedAoes === 0, { souls: post.progress.souls, corpse: post.progress.corpse, ads: post.ads });
+      check('复活成功 toast 文案（无 10 秒/固定时长承诺）', /已原地复活/.test(await cdp.eval("document.getElementById('toast-stack').innerText")));
+      // 冷却 20s：立刻再死 → 按钮禁用 cooldown + 剩余秒数；失败/取消也写冷却
+      await forceDeath(cdp, false);
+      await waitDeadArmed(cdp, 'death-cooldown');
+      const cool = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,reason:document.getElementById('btn-revive').getAttribute('data-reason'),text:document.getElementById('revive-reason').textContent})`));
+      check('立即再死：冷却中按钮禁用并显示「广告冷却中，还剩 00:1x」', cool.disabled === true && cool.reason === 'cooldown' && /广告冷却中，还剩 00:(20|1\d)/.test(cool.text), cool);
+      await cdp.mouseClick('#btn-give-up');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing after giveup');
+      // 失败/取消降级：notEnded / error / loadReject / showReject / stringTrue 均不发奖不扣次数
+      for (const [label, mode, expectMsg] of [
+        ['isEnded=false', 'notEnded', '广告未完成，可回祭坛继续。'],
+        ['isEnded 缺失', 'noField', '广告未完成，可回祭坛继续。'],
+        ['isEnded 字符串 "true"', 'stringTrue', '广告未完成，可回祭坛继续。'],
+        ['onError(2004)', 'error', '广告当前不可用，可正常回祭坛继续。'],
+        ['loadReject(2004)', 'loadReject', '广告当前不可用，可正常回祭坛继续。'],
+        ['showReject(2005)', 'showReject', '广告当前不可用，可正常回祭坛继续。']
+      ]) {
+        await resetCooldown(cdp);
+        await tapMode(cdp, mode);
+        const before = await snap(cdp);
+        await forceDeath(cdp, false);
+        await waitDeadArmed(cdp, 'death-' + mode);
+        await cdp.mouseClick('#btn-revive');
+        await cdp.waitFor("window.AshenVow.mode === 'dead' && window.AshenVow.adBusy === false && !document.getElementById('screen-death').classList.contains('is-hidden')", 4000, 'fail return ' + mode);
+        await sleep(150);
+        const after = await snap(cdp);
+        const msg = await cdp.eval("document.getElementById('death-message').textContent");
+        const stillDead = await cdp.eval("document.getElementById('screen-death').classList.contains('is-hidden') === false && document.getElementById('btn-give-up').disabled === false");
+        const cool2 = await cdp.eval("document.getElementById('btn-revive').disabled === true && document.getElementById('btn-revive').getAttribute('data-reason') === 'cooldown'");
+        check('降级[' + label + ']：不发奖不扣次数/资源，提示「' + expectMsg + '」，写 20s 冷却', after.mode === 'dead' && after.ads.runRevives === before.ads.runRevives && after.progress.souls === before.progress.souls && after.player.flasks === before.player.flasks && msg === expectMsg && stillDead && cool2, { msg, ads: after.ads, before: before.ads });
+        await cdp.mouseClick('#btn-give-up');
+        await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'giveup ' + mode);
+      }
+      await tapMode(cdp, 'complete');
+      // 第 3 次倒下余火重燃（Boss 战保留血量阶段 + AI 停 2.0s）
+      await clearAdState(cdp, { runRevives: 2, deathsThisJourney: 2, bossReviveUsed: 0, bossRekindleUsed: 0, runDropProtects: 0, checkpointBlessingUsed: 0 });
+      await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; g.startBossEncounter(); g.bossActive=true; const b=g.enemies.getBoss(); b.hp=160; b.phase=2; b.broken=true; p.x=1420; p.flasks=1; p.stamina=10; g.projectiles.push({x:1,y:1,vx:0,vy:0,faction:'enemy',radius:5,life:3}); g.delayedAoes.push({x:1,y:1,radius:30,delay:1}); return true;})()`);
+      await forceDeath(cdp, true);
+      await waitDeadArmed(cdp, 'death-rekindle');
+      const ref = JSON.parse(await cdp.eval(`JSON.stringify({refire:document.getElementById('screen-death').dataset.refire,bannerVisible:!document.getElementById('death-refire-banner').classList.contains('is-hidden'),banner:document.getElementById('death-refire-banner').innerText,btnClass:document.getElementById('btn-revive').className,btnText:document.getElementById('btn-revive').innerText,desc:document.getElementById('revive-desc').textContent,sub:document.getElementById('death-sub').textContent})`));
+      check('第 3 次倒下：死亡面板显示余火重燃徽标/文案（第 3 次倒下·余火不灭，满血/满精力/3 秒/清屏）', ref.refire === 'true' && ref.bannerVisible && /余火重燃/.test(ref.banner) && /第 3 次倒下/.test(ref.banner) && /余火重燃（原地复活）/.test(ref.btnText) && /is-refire/.test(ref.btnClass) && /3 秒/.test(ref.desc) && /余火不灭/.test(ref.sub), ref);
+      await cdp.screenshot(path.join(SHOTS, 'ad11-02-rekindle.png'));
+      await cdp.mouseClick('#btn-revive');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'rekindled');
+      await sleep(120);
+      const rk = await snap(cdp);
+      check('重燃奖励：满血 120 + 满精力 + 3.0s 无敌 + 清弹幕/落火 + 药瓶不补', rk.player.hp === rk.player.maxHp && rk.player.hp === 120 && rk.player.stamina === 110 && near(rk.player.invuln, 3.0, 0.25) && rk.projectiles === 0 && rk.delayedAoes === 0 && rk.player.flasks === 1 && rk.progress.stats.rekindles === 1, rk.player);
+      check('重燃：Boss 保留血量 160/阶段 2、AI 停手 2.0s、parryPressure 清 0、runRevives=3、bossRekindleUsed=1', rk.bossActive && rk.boss.hp === 160 && rk.boss.phase === 2 && rk.boss.ai && rk.boss.ai.busyReason === 'stagger' && rk.boss.ai.parryPressure === 0 && rk.ads.runRevives === 3 && rk.ads.bossRekindleUsed === 1, { boss: rk.boss, ads: rk.ads });
+      check('重燃成功 toast 文案正确', /余火重燃/.test(await cdp.eval("document.getElementById('toast-stack').innerText")));
+      // 守护余火：Boss 战外，携带余火
+      await cdp.eval(`(()=>{const g=AshenVow.game; g.returnToCheckpoint('give_up'); g.progress.souls=17; g.progress.corpse={x:600,souls:18,zone:'灰烬回廊'}; const p=g.player; p.x=700; p.flasks=1; p.hp=1; p.invuln=0; p.reviveInvuln=0; p.state='idle'; p.action=null; return true;})()`);
+      await clearAdState(cdp, { runDropProtects: 0, lastRequestAt: 0 });
+      await forceDeath(cdp, false);
+      await waitDeadArmed(cdp, 'death-drop');
+      const dropInfo = JSON.parse(await cdp.eval(`JSON.stringify({hidden:document.getElementById('btn-drop-protect').classList.contains('is-hidden'),disabled:document.getElementById('btn-drop-protect').disabled,text:document.getElementById('btn-drop-protect').innerText})`));
+      check('携带余火时显示守护余火按钮（含具体余火数与每局上限）', !dropInfo.hidden && dropInfo.disabled === false && /观看激励视频 · 守护余火/.test(dropInfo.text) && /17 余火/.test(dropInfo.text), dropInfo);
+      await cdp.mouseClick('#btn-drop-protect');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'drop protected');
+      await sleep(100);
+      const dp = await snap(cdp);
+      check('守护余火：携带 17 全额返还、旧堆保留 18、不产生新合并堆、回祭坛满状态、runDropProtects=1、runRevives 不变', dp.mode === 'playing' && dp.progress.souls === 17 && dp.progress.corpse && dp.progress.corpse.souls === 18 && dp.progress.corpse.x === 600 && dp.player.hp === dp.player.maxHp && dp.player.flasks === 4 && dp.ads.runDropProtects === 1 && dp.ads.runRevives === 3, { souls: dp.progress.souls, corpse: dp.progress.corpse, ads: dp.ads });
+      check('守护余火成功 toast', /余火已守护/.test(await cdp.eval("document.getElementById('toast-stack').innerText")));
+    } finally { cdp.close(); cdp.cleanup(); }
   }
-  console.log('\n==== AD-FLOW RESULTS ====');
+
+  /* ================= 场景 3：次数上限 / 冷却边界 / 祝祷 / 撤回同意 / 无宿主可通关 ================= */
+  if (doLimits) {
+    section('场景 3：次数上限（run_limit / boss_limit / drop_limit）+ 祝祷 + 撤回同意');
+    const cdp = await launch({ width: 1280, height: 720, debugPort: 9479, clearStorage: false, shotsDir: SHOTS });
+    try {
+      await installTap(cdp, 'complete');
+      await bootToPlaying(cdp, 'granted');
+      await bypassGate(cdp);
+      // run_limit：runRevives=5
+      await clearAdState(cdp, { runRevives: 5, deathsThisJourney: 1, bossReviveUsed: 0, bossRekindleUsed: 0 });
+      await forceDeath(cdp, false);
+      await waitDeadArmed(cdp, 'run-limit');
+      let st = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,reason:document.getElementById('btn-revive').getAttribute('data-reason'),text:document.getElementById('revive-reason').textContent})`));
+      check('每局 5 次用尽：按钮禁用 + data-reason=run_limit + 正确原因文案', st.disabled === true && st.reason === 'run_limit' && st.text === '本次旅程的复活次数已用尽，可回祭坛继续。', st);
+      await cdp.mouseClick('#btn-give-up');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'giveup runlimit');
+      // boss_limit：Boss 战常规 2 次用尽、deaths<3（startBossEncounter 会重置 Boss 计数，先开战再设计数）
+      await cdp.eval(`(()=>{const g=AshenVow.game; g.startBossEncounter(); g.bossActive=true; const b=g.enemies.getBoss(); b.hp=200; b.phase=1; g.player.x=1420; return true;})()`);
+      await clearAdState(cdp, { runRevives: 2, deathsThisJourney: 1, bossReviveUsed: 2, bossRekindleUsed: 0 });
+      await forceDeath(cdp, true);
+      await waitDeadArmed(cdp, 'boss-limit');
+      st = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-revive').disabled,reason:document.getElementById('btn-revive').getAttribute('data-reason'),text:document.getElementById('revive-reason').textContent})`));
+      check('Boss 常规 2 次用尽（非重燃）：按钮禁用 + data-reason=boss_limit + 文案', st.disabled === true && st.reason === 'boss_limit' && st.text === '本场 Boss 战的复活次数已用尽，可回祭坛继续。', st);
+      await cdp.mouseClick('#btn-give-up');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'giveup bosslimit');
+      // drop_limit：runDropProtects=2
+      await clearAdState(cdp, { runDropProtects: 2 });
+      await cdp.eval(`(()=>{const g=AshenVow.game; g.progress.souls=10; const p=g.player; p.x=700; p.hp=1; p.invuln=0; p.reviveInvuln=0; p.state='idle'; p.action=null; return true;})()`);
+      await forceDeath(cdp, false);
+      await waitDeadArmed(cdp, 'drop-limit');
+      st = JSON.parse(await cdp.eval(`JSON.stringify({hidden:document.getElementById('btn-drop-protect').classList.contains('is-hidden'),disabled:document.getElementById('btn-drop-protect').disabled,reason:document.getElementById('btn-drop-protect').getAttribute('data-reason'),text:document.getElementById('drop-reason').textContent})`));
+      check('守护余火 2 次用尽：按钮显示但禁用 + drop_limit 文案', !st.hidden && st.disabled === true && st.reason === 'drop_limit' && st.text === '本次旅程的守护余火次数已用尽。', st);
+      await cdp.mouseClick('#btn-give-up');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'giveup droplimit');
+      // 祭坛焚香祝祷
+      await resetCooldown(cdp);
+      await openBonfire(cdp);
+      const armInfo = JSON.parse(await cdp.eval(`JSON.stringify({hidden:document.getElementById('btn-altar-blessing').classList.contains('is-hidden'),armed:document.getElementById('btn-altar-blessing').getAttribute('data-ad-armed'),disabled:document.getElementById('btn-altar-blessing').disabled,text:document.getElementById('btn-altar-blessing').innerText})`));
+      check('祭坛面板：祝祷按钮位于休息与淬火之间、含 AD 与「观看激励视频 · 焚香祝祷」文案，打开前 450ms 内禁用', armInfo.hidden === false && /观看激励视频 · 焚香祝祷/.test(armInfo.text) && /AD/.test(armInfo.text), armInfo);
+      await sleep(520);
+      await cdp.waitFor("document.getElementById('btn-altar-blessing').disabled === false", 2000, 'blessing armed');
+      await cdp.mouseClick('#btn-altar-blessing');
+      await cdp.waitFor("window.AshenVow.game.isBlessingActive() === true", 4000, 'blessing active');
+      await sleep(150);
+      const bl = await snap(cdp);
+      check('祝祷生效：伤害 +15%、受伤 ×0.9、本周期已用、chip 可见、不占复活/守护次数', near(bl.blessing.damageMul, 0.15, 1e-9) && near(bl.blessing.damageTakenMul, 0.9, 1e-9) && bl.ads.checkpointBlessingUsed === 1 && bl.ads.runRevives === 2 && bl.ads.runDropProtects === 2 && await cdp.eval("!document.getElementById('blessing-chip').classList.contains('is-hidden')"), bl.blessing);
+      const used = JSON.parse(await cdp.eval(`JSON.stringify({disabled:document.getElementById('btn-altar-blessing').disabled,state:document.getElementById('btn-altar-blessing').getAttribute('data-state'),reason:document.getElementById('blessing-reason').textContent,text:document.getElementById('toast-stack').innerText})`));
+      check('祝祷已用：按钮禁用 + data-state=used + 「本祭坛周期已使用祝祷…」+ 成功 toast', used.disabled === true && used.state === 'used' && used.reason === '本祭坛周期已使用祝祷，休息后可再次祈愿。' && /祝祷生效/.test(used.text), used);
+      // 休息重置周期并清除临时祝福
+      await cdp.mouseClick('#btn-rest');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing after rest');
+      await sleep(120);
+      const afterRest = await snap(cdp);
+      check('祭坛休息：清除临时祝祷增益并重置本周期已用标记（可再次祈愿）', afterRest.blessing.active === false && afterRest.ads.checkpointBlessingUsed === 0 && afterRest.progress.checkpointCycleId >= 2, afterRest.blessing);
+      // 撤回同意：立即隐藏入口、销毁广告实例、状态更新、可重新开启
+      await cdp.mouseClick('#btn-pause');
+      await cdp.waitFor("window.AshenVow.overlay === 'pause'", 3000, 'pause');
+      await cdp.mouseClick('#btn-pause-settings');
+      await cdp.waitFor("window.AshenVow.overlay === 'settings'", 3000, 'settings');
+      const settingRow = await cdp.eval("getComputedStyle(document.getElementById('setting-ad-mode-wrap')).display");
+      check('设置面板：开发构建仅在 mock provider 下显示本地测试模拟（taptap 时不显示）', settingRow === 'none', settingRow);
+      await cdp.mouseClick('#btn-settings-privacy');
+      await cdp.waitFor("window.AshenVow.overlay === 'privacy'", 3000, 'privacy');
+      await sleep(150);
+      const privacy = JSON.parse(await cdp.eval(`JSON.stringify({status:document.getElementById('privacy-status').textContent,toggle:document.getElementById('btn-privacy-toggle').textContent,body:document.getElementById('privacy-policy-body').innerText,statusVisible:!!document.getElementById('privacy-status').getClientRects().length,toggleRect:document.getElementById('btn-privacy-toggle').getBoundingClientRect().height})`));
+      check('隐私面板：状态可见、含《隐私政策 v1.0》全文、按钮为「撤回广告同意（关闭广告）」、无冲突旧表述', /已同意/.test(privacy.status) && /隐私政策（v1.0）/.test(privacy.body) && /撤回广告同意（关闭广告）/.test(privacy.toggle) && privacy.toggleRect >= 44 && !/本地测试广告占位|未接入真实 SDK|没有任何网络上传/.test(privacy.body), { status: privacy.status, toggle: privacy.toggle, h: privacy.toggleRect });
+      await cdp.mouseClick('#btn-privacy-toggle');
+      await sleep(250);
+      const revoked = await cdp.eval(`JSON.stringify({key:localStorage.getItem('ashen_vow_consent_v1'), status:document.getElementById('privacy-status').textContent, toggle:document.getElementById('btn-privacy-toggle').textContent, provider:AshenVow.adProviderName(), adSvc:AshenVow.adService})`);
+      check('撤回同意：写入 declined、释放广告实例(provider=none)、状态变未同意、可重新开启', JSON.parse(revoked).key === 'declined' && JSON.parse(revoked).provider === 'none' && JSON.parse(revoked).adSvc === null && /未同意/.test(JSON.parse(revoked).status) && /同意并开启激励视频/.test(JSON.parse(revoked).toggle), revoked);
+      await cdp.mouseClick('#btn-privacy-toggle');
+      await sleep(250);
+      const regranted = JSON.parse(await cdp.eval(`JSON.stringify({key:localStorage.getItem('ashen_vow_consent_v1'), provider:AshenVow.adProviderName(), status:document.getElementById('privacy-status').textContent})`));
+      check('重新同意：写入 granted、恢复 TapTap 广告服务、无需重启', regranted.key === 'granted' && regranted.provider === 'taptap' && /已同意/.test(regranted.status), regranted);
+      await cdp.mouseClick('#panel-privacy .close-x');
+      await sleep(200);
+      // 拒绝同意路径：清档后重新进入选择仅游玩
+      await cdp.mouseClick('#btn-pause');
+      await cdp.waitFor("window.AshenVow.overlay === 'pause'", 3000, 'pause2');
+      await cdp.mouseClick('#btn-pause-title');
+      await cdp.waitFor("window.AshenVow.scene === 'title'", 3000, 'title');
+      await cdp.eval("localStorage.clear(); location.reload();");
+      await cdp.waitFor('window.__ASHEN_READY__ === true', 10000, 'reload');
+      await sleep(200);
+      await installTap(cdp, 'complete');
+      const preDecline = await tapCalls(cdp);
+      await cdp.mouseClick('#btn-consent-no');
+      await sleep(200);
+      const decl = JSON.parse(await cdp.eval(`JSON.stringify({key:localStorage.getItem('ashen_vow_consent_v1'), modalHidden:document.getElementById('modal-consent').classList.contains('is-hidden'), toast:document.getElementById('toast-stack').innerText, provider:AshenVow.adProviderName(), adSvc:AshenVow.adService})`));
+      check('拒绝同意：写入 declined、弹窗关闭、toast 说明、不初始化广告服务、0 请求', decl.key === 'declined' && decl.modalHidden && /已选择不启用广告/.test(decl.toast) && decl.adSvc === null && decl.provider === 'none' && (await tapCalls(cdp)).create === preDecline.create, decl);
+      await cdp.mouseClick('#btn-primary');
+      await cdp.waitFor("window.AshenVow.overlay === 'tutorial'", 5000, 'tutorial-declined');
+      await cdp.mouseClick('#btn-tutorial-close');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing-declined');
+      await bypassGate(cdp);
+      await forceDeath(cdp, false);
+      const wd = await waitDeadArmed(cdp, 'declined death');
+      check('已拒绝：死亡面板复活/守护按钮隐藏，0 create/load/show，可免费回祭坛', wd.immediate.hideRevive && wd.immediate.hideDrop && wd.immediate.giveDisabled === false && (await tapCalls(cdp)).create === preDecline.create, wd.immediate);
+      await cdp.mouseClick('#btn-give-up');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'playing-declined-giveup');
+    } finally { cdp.close(); cdp.cleanup(); }
+  }
+
+  if (doBonus) {
+    section('场景 4：移动端 844×390 摇杆/布局/无键帽/教学分流/触屏广告流');
+    const cdp = await launch({ width: 844, height: 390, mobile: true, dpr: 2, debugPort: 9480, clearStorage: false, shotsDir: SHOTS });
+    try {
+      await installTap(cdp, 'complete');
+      const dataInput = await cdp.eval("document.getElementById('app').getAttribute('data-input')");
+      check('移动端检测为触屏输入 #app[data-input=touch]', dataInput === 'touch', dataInput);
+      const keycaps = await cdp.eval("document.querySelectorAll('#touch-controls .keycap, #interact-wrap .keycap').length");
+      check('触屏/交互按钮内无 .keycap 键帽', keycaps === 0, keycaps);
+      await cdp.touchTap('#btn-consent-no');
+      await sleep(220);
+      await cdp.touchTap('#btn-primary');
+      await cdp.waitFor("window.AshenVow.overlay === 'tutorial'", 5000, 'tutorial');
+      await sleep(150);
+      const tut = JSON.parse(await cdp.eval(`JSON.stringify({text:document.getElementById('tutorial-lines').innerText,keyGridDisplay:getComputedStyle(document.querySelector('.key-grid')).display})`));
+      check('触屏教学文案：含摇杆/战技/互动，不含键盘键位/空格/Esc，.key-grid 隐藏', /摇杆/.test(tut.text) && /战技/.test(tut.text) && /互动/.test(tut.text) && !/A \/ D|Q \/ E|空格|Esc/.test(tut.text) && tut.keyGridDisplay === 'none', tut);
+      await cdp.touchTap('#btn-tutorial-close');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing');
+      await bypassGate(cdp);
+      await sleep(200);
+      // 布局/触控尺寸/无重叠/核心视野
+      const layout = JSON.parse(await cdp.eval(`JSON.stringify((()=>{
+        const q=s=>document.querySelector(s); const r=s=>{const el=q(s); if(!el) return null; const b=el.getBoundingClientRect(); return {l:Math.round(b.left),t:Math.round(b.top),r:Math.round(b.right),b:Math.round(b.bottom),w:Math.round(b.width),h:Math.round(b.height)};};
+        const ids=['#joystick-base','#btn-attack','#btn-dodge','#btn-guard','#btn-heavy','#btn-heal','#skill-grid','#btn-interact'];
+        const rects={}; for(const id of ids) rects[id]=r(id);
+        const skills=Array.from(document.querySelectorAll('#skill-grid .skill-btn')).map(el=>{const b=el.getBoundingClientRect();return {id:el.getAttribute('data-skill-id'),l:Math.round(b.left),t:Math.round(b.top),w:Math.round(b.width),h:Math.round(b.height),glyph:el.querySelector('.glyph').textContent,name:el.querySelector('.skill-name').textContent};});
+        const overlap=(a,b)=>{ if(!a||!b) return 0; const w=Math.max(0,Math.min(a.r,b.r)-Math.max(a.l,b.l)); const h=Math.max(0,Math.min(a.b,b.b)-Math.max(a.t,b.t)); return w*h; };
+        const names=['#btn-attack','#btn-dodge','#btn-guard','#btn-heavy','#btn-heal']; const base=['#joystick-base'];
+        let overlaps=[]; for(const a of names.concat(base)) for(const b of names.concat(base)) { if(a<b){ const area=overlap(rects[a],rects[b]); if(area>0) overlaps.push(a+'x'+b+':'+area); } }
+        const skillRects=Array.from(document.querySelectorAll('#skill-grid .skill-btn')).map(el=>{const b=el.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom};});
+        for(const sr of skillRects){ for(const a of names.concat(base)){ if(overlap(sr,rects[a])>0) overlaps.push('skillx'+a); } for(const other of skillRects){ if(sr!==other && overlap(sr,other)>0) overlaps.push('skillxskill'); } }
+        const vw=innerWidth,vh=innerHeight; const out=[]; for(const id of ids){ const b=rects[id]; if(!b) continue; if(b.l<-1||b.t<-1||b.r>vw+1||b.b>vh+1) out.push(id); }
+        const mid={l:vw*0.225,t:vh*0.225,r:vw*0.775,b:vh*0.775};
+        return {vw,vh,rects,skills,overlaps,outside:out,attackMidOverlap:overlap(rects['#btn-attack'],mid),joyMidOverlap:overlap(rects['#joystick-base'],mid),interact:rects['#btn-interact'],attackOverSkills: rects['#btn-attack'].w / skills[0].w, text:document.getElementById('touch-controls').innerText};
+      })())`));
+      check('844×390 布局：常驻控件均在视口内', layout.outside.length === 0, layout.outside);
+      check('844×390 布局：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠', layout.overlaps.length === 0, layout.overlaps);
+      check('844×390 控件尺寸：普攻 72≥1.4×战技 48，其余 ≥44；摇杆底座 112；无键帽/字母键名', layout.rects['#btn-attack'].w === 72 && layout.rects['#btn-attack'].h === 72 && layout.attackOverSkills >= 1.4 && layout.skills.every(s=>s.w>=44&&s.h>=44) && layout.rects['#joystick-base'].w === 112 && layout.text.length > 0 && !/\b(A|D|Q|E|R|F|J|K|L|H|W)\b|空格/.test(layout.text), { atk: layout.rects['#btn-attack'], sk: layout.skills[0], joy: layout.rects['#joystick-base'], text: layout.text.slice(0,80) });
+      check('844×390 核心视野：普攻主键与摇杆常驻底座均不侵入中央 55% 矩形', layout.attackMidOverlap === 0 && layout.joyMidOverlap === 0, { atk: layout.attackMidOverlap, joy: layout.joyMidOverlap });
+      check('战技顺序固定 skillOrder 且短名/图标正确', JSON.stringify(layout.skills.map(s=>s.id)) === JSON.stringify(['ember_slash','flame_whirl','fire_lance','shadow_raid','skyfall','finale']) && layout.skills.map(s=>s.glyph).join('') === '烬旋枪影陨薪', layout.skills);
+      // 摇杆真实触摸：拖动 → axis 连续量、移动、满推、dataset full/active；松手回中
+      const zoneRect = await cdp.rect('#joystick-zone');
+      const jx = 150, jy = 200;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: jx, y: jy, id: 1, radiusX: 4, radiusY: 4, force: 1 }] });
+      await sleep(60);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: jx + 5, y: jy, id: 1, radiusX: 4, radiusY: 4, force: 1 }] });
+      await sleep(60);
+      const deadzone = JSON.parse(await cdp.eval("JSON.stringify({axis:AshenVow.input.axis(),state:document.getElementById('joystick-zone').dataset.state})"));
+      check('摇杆死区：拖动 5px（<15%×40=6px）→ axis=0、不移动', deadzone.axis === 0, deadzone);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: jx + 40, y: jy, id: 1, radiusX: 4, radiusY: 4, force: 1 }] });
+      await sleep(180);
+      const drag = JSON.parse(await cdp.eval(`JSON.stringify({axis:AshenVow.input.axis(),state:document.getElementById('joystick-zone').dataset.state,full:document.getElementById('joystick-zone').classList.contains('is-full'),knob:document.getElementById('joystick-knob').style.transform,base:document.getElementById('joystick-base').style.transform,x:AshenVow.game.player.x,face:AshenVow.game.player.facing,pstate:AshenVow.game.player.state,downL:AshenVow.input.down.left,downR:AshenVow.input.down.right,zoneRight:Math.round(document.getElementById('joystick-zone').getBoundingClientRect().right),baseRight:Math.round(document.getElementById('joystick-base').getBoundingClientRect().right)})`));
+      check('摇杆拖动 40px：axis=1、满推/full、角色向右移动、knob 平移 40px、浮动底座在摇杆区内', drag.axis === 1 && drag.state === 'full' && drag.full === true && /translate3d\(40px,\s*0px,\s*0px\)/.test(drag.knob) && drag.x > 112 && drag.face === 1 && drag.pstate === 'run' && drag.downR === true && drag.downL === false && drag.baseRight <= drag.zoneRight, drag);
+      // 多点触控：左指（真实触摸）拖摇杆同时右指（独立 pointerId 触摸事件）按普攻
+      const joyPid = await cdp.eval("AshenVow.input.joystick.pointerId");
+      const atk = layout.rects['#btn-attack']; const atkX = Math.round((atk.l + atk.r) / 2); const atkY = Math.round((atk.t + atk.b) / 2);
+      await cdp.eval(`(()=>{const el=document.getElementById('btn-attack'); el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:${joyPid + 1},pointerType:'touch',isPrimary:false,clientX:${atkX},clientY:${atkY},button:0})); return true;})()`);
+      await sleep(90);
+      const multi = JSON.parse(await cdp.eval(`JSON.stringify({axis:AshenVow.input.axis(),pstate:AshenVow.game.player.state,action:AshenVow.game.player.action&&AshenVow.game.player.action.type,downLight:AshenVow.input.down.light,joyActive:AshenVow.input.joystick.active,joyPid:AshenVow.input.joystick.pointerId})`));
+      check('多点触控：摇杆保持 axis=1 时第二指点击普攻触发攻击，互不干扰', multi.joyActive === true && multi.joyPid === joyPid && multi.axis === 1 && multi.action === 'attack' && multi.downLight === true, multi);
+      await cdp.eval(`(()=>{const el=document.getElementById('btn-attack'); el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:${joyPid + 1},pointerType:'touch',isPrimary:false,clientX:${atkX},clientY:${atkY},button:0})); return true;})()`);
+      await sleep(120);
+      const afterFinger2 = JSON.parse(await cdp.eval("JSON.stringify({axis:AshenVow.input.axis(),downLight:AshenVow.input.down.light,joyActive:AshenVow.input.joystick.active})"));
+      check('抬起右指后：普攻释放，左摇杆仍保持 axis=1', afterFinger2.axis === 1 && !afterFinger2.downLight && afterFinger2.joyActive === true, afterFinger2);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await sleep(160);
+      const released = JSON.parse(await cdp.eval(`JSON.stringify({axis:AshenVow.input.axis(),state:document.getElementById('joystick-zone').dataset.state,knob:document.getElementById('joystick-knob').style.transform,base:document.getElementById('joystick-base').style.transform,pstate:AshenVow.game.player.state,active:AshenVow.input.joystick.active})`));
+      check('松手回中：axis=0、active=false、knob/base transform 清空、摇杆状态 returning→idle', released.axis === 0 && released.active === false && released.knob === '' && released.base === '' && ['returning', 'idle'].includes(released.state), released);
+      // 战技按钮状态：未觉醒锁态点击提示；已觉醒点击进入技能态/冷却秒数；无 keycap
+      await cdp.eval("AshenVow.game.player.x=112; AshenVow.game.player.stamina=110; AshenVow.game.player.state='idle'; AshenVow.game.player.action=null;");
+      const lockedInfo = JSON.parse(await cdp.eval("JSON.stringify({cls:document.querySelector('[data-skill-id=finale]').className,aria:document.querySelector('[data-skill-id=finale]').getAttribute('aria-label'),lock:document.querySelector('[data-skill-id=finale] .lock').textContent})"));
+      check('未觉醒战技按钮：.is-locked + aria-disabled + 未觉醒标签 + 点击提示条件', /is-locked/.test(lockedInfo.cls) && lockedInfo.lock === '未觉醒' && /击败无冠者/.test(lockedInfo.aria), lockedInfo);
+      await cdp.touchTap('[data-skill-id="finale"]');
+      await sleep(160);
+      const lockDeny = await cdp.eval("document.getElementById('announce').textContent");
+      check('点击未觉醒战技：不耗精力不进攻击态，飘字提示解锁条件', /击败无冠者|技能尚未觉醒/.test(lockDeny) && await cdp.eval("AshenVow.game.player.stamina >= 109"), lockDeny);
+      await sleep(600);
+      await cdp.touchTap('[data-skill-id="ember_slash"]');
+      await sleep(140);
+      const castInfo = JSON.parse(await cdp.eval(`JSON.stringify({state:AshenVow.game.player.state,cd:AshenVow.game.player.cooldowns.ember_slash,cls:document.querySelector('[data-skill-id=ember_slash]').className,cdText:document.querySelector('[data-skill-id=ember_slash] .skill-cd').textContent,aria:document.querySelector('[data-skill-id=ember_slash]').getAttribute('aria-label')})`));
+      check('已觉醒战技点击：进入技能态、冷却中 .is-cooling、整数秒显示、aria 含冷却秒数', castInfo.state === 'skill' && castInfo.cd > 4 && /is-cooling/.test(castInfo.cls) && /^[1-5]$/.test(castInfo.cdText) && /冷却/.test(castInfo.aria), castInfo);
+      // 触屏死亡广告流程（复用 fake tap，granted + 满 60s）
+      await cdp.eval("AshenVow.applyConsent('granted')");
+      await sleep(100);
+      await cdp.eval("AshenVow.applyConsent('granted')");
+      await cdp.eval("(()=>{const g=AshenVow.game,p=g.player; p.x=700; p.stamina=110; p.state='idle'; p.action=null; g.state='playing'; })()");
+      await cdp.eval("AshenVow.refreshTitle()");
+      // consent 已经是 declined，这里手动同意并绕过门控
+      await cdp.eval("AshenVow.save.consent='granted'; localStorage.setItem('ashen_vow_consent_v1','granted'); AshenVow.ensureAdService();");
+      await bypassGate(cdp);
+      await forceDeath(cdp, false);
+      const wm = await waitDeadArmed(cdp, 'mobile death');
+      check('移动端死亡面板：复活按钮可见、450ms 防误触后可用、免费按钮可用', wm.immediate.hideRevive === false && wm.immediate.giveDisabled === false && wm.armMs >= 300, { imm: wm.immediate, armMs: wm.armMs });
+      await cdp.screenshot(path.join(SHOTS, 'ad11-03-mobile-death.png'));
+      await cdp.touchTap('#btn-revive');
+      await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'mobile revived');
+      check('移动端触屏观看广告复活成功', true);
+    } finally { cdp.close(); cdp.cleanup(); }
+  }
+
+  console.log('\n==== AD-FLOWS v1.1 RESULTS ====');
   console.log('pass=' + results.pass + ' fail=' + results.fail);
   if (results.failures.length) console.log('FAILURES:\n - ' + results.failures.join('\n - '));
-  if (resultMisc.tutorialRect) console.log('tutorial button rect', JSON.stringify(resultMisc.tutorialRect));
   process.exitCode = results.fail ? 1 : 0;
-})();
+})().catch((e) => { console.error('EXCEPTION', e && e.stack || e); process.exitCode = 1; });

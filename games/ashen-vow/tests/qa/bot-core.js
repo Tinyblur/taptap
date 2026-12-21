@@ -5,7 +5,8 @@
  */
 (function (global) {
   'use strict';
-  var DODGE_COST = 18;
+  var cfgRef = (global.AV && global.AV.CONFIG) || {};
+  var DODGE_COST = (cfgRef.player && cfgRef.player.dodge && cfgRef.player.dodge.cost) || 14;
 
   function abs(v) { return v < 0 ? -v : v; }
   function sign(v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); }
@@ -199,7 +200,7 @@
       }
       // 精力不足：尝试用带无敌帧的技能顶招（优先 E/Q，R 也可），否则举盾
       var iframeSkill = null;
-      var order = ['shadow_raid', 'ember_slash', 'skyfall', 'finale'];
+      var order = ['shadow_raid', 'flame_whirl', 'fire_lance', 'ember_slash', 'skyfall', 'finale'];
       for (var si = 0; si < order.length; si++) {
         var sid = order[si];
         if (skills.indexOf(sid) < 0) continue;
@@ -282,7 +283,7 @@
     }
 
     // 精力不足且目标未硬直：后撤等回复
-    if (p.stamina < 20 && !staggered) {
+    if (p.stamina < DODGE_COST + 4 && !staggered) {
       if (dxT > 0) out.left = true; else out.right = true;
       return out;
     }
@@ -296,22 +297,32 @@
     if (p.state === 'idle' || p.state === 'run') {
       var reserve = staggered ? 0 : 17;
       var hitDist = dT - half;
+      var canSkill = function (id, costExtra) {
+        if (skills.indexOf(id) < 0) return false;
+        if (((p.cooldowns && p.cooldowns[id]) || 0) > 0.001) return false;
+        var sd = cfg.skills[id];
+        return p.stamina >= sd.stamina + (costExtra === undefined ? reserve : costExtra);
+      };
+      // 处决/破防：先重击破韧
+      if (target.broken && hitDist <= 60 && p.stamina >= cfg.attacks.heavy.stamina + reserve) {
+        out.taps.push('heavy'); return out;
+      }
+      // 近身多段：炽焰回旋（2 段 360°）
+      if (canSkill('flame_whirl') && hitDist <= 78) {
+        out.taps.push('skill:flame_whirl'); return out;
+      }
+      // 中距离直线：贯日炎枪（穿透 180）
+      if (canSkill('fire_lance') && hitDist <= 168 && hitDist > 30) {
+        out.taps.push('skill:fire_lance'); return out;
+      }
       // 终结技 / 天陨 / 影袭 / 余烬斩
-      if (skills.indexOf('finale') >= 0 && ((p.cooldowns.finale || 0) <= 0.001) && p.stamina >= cfg.skills.finale.stamina + reserve && hitDist <= 118) {
-        out.taps.push('skill:finale'); return out;
-      }
-      if (skills.indexOf('skyfall') >= 0 && ((p.cooldowns.skyfall || 0) <= 0.001) && p.stamina >= cfg.skills.skyfall.stamina + reserve && hitDist <= 118) {
-        out.taps.push('skill:skyfall'); return out;
-      }
-      if (skills.indexOf('shadow_raid') >= 0 && ((p.cooldowns.shadow_raid || 0) <= 0.001) && p.stamina >= cfg.skills.shadow_raid.stamina + reserve && hitDist <= 96) {
-        out.taps.push('skill:shadow_raid'); return out;
-      }
-      if (skills.indexOf('ember_slash') >= 0 && ((p.cooldowns.ember_slash || 0) <= 0.001) && p.stamina >= cfg.skills.ember_slash.stamina + reserve && hitDist <= 112) {
-        out.taps.push('skill:ember_slash'); return out;
-      }
+      if (canSkill('finale') && hitDist <= 118) { out.taps.push('skill:finale'); return out; }
+      if (canSkill('skyfall') && hitDist <= 118) { out.taps.push('skill:skyfall'); return out; }
+      if (canSkill('shadow_raid') && hitDist <= 96) { out.taps.push('skill:shadow_raid'); return out; }
+      if (canSkill('ember_slash') && hitDist <= 112) { out.taps.push('skill:ember_slash'); return out; }
       if (hitDist <= 46) {
-        if (staggered && p.stamina >= 22 + 8) { out.taps.push('heavy'); return out; }
-        if (p.stamina >= 10) { out.taps.push('light'); return out; }
+        if (staggered && p.stamina >= cfg.attacks.heavy.stamina + 8) { out.taps.push('heavy'); return out; }
+        if (p.stamina >= cfg.attacks.light1.stamina) { out.taps.push('light'); return out; }
         return out;
       }
       // 够不着：继续贴近
@@ -319,7 +330,7 @@
     }
     if (p.state === 'attack') {
       // 当前攻击后摇中：若目标仍在轻击范围且精力足够，预输入下一段轻击
-      if (hitDist <= 50 && p.stamina >= 10) {
+      if (hitDist <= 50 && p.stamina >= cfg.attacks.light1.stamina) {
         var a = p.action;
         if (a && a.type === 'attack') {
           // 轻击连段窗口结束前 0.16s 内才按，避免空放

@@ -21,12 +21,8 @@ function check(name, cond, extra) {
   else { results.fail++; results.failures.push(name + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '')); console.log('  FAIL ' + name + (extra !== undefined ? ' — ' + JSON.stringify(extra) : '')); }
 }
 function copyDir(src, dst) { fs.mkdirSync(dst, { recursive: true }); for (const ent of fs.readdirSync(src, { withFileTypes: true })) { const s = path.join(src, ent.name), d = path.join(dst, ent.name); if (ent.isDirectory()) copyDir(s, d); else fs.copyFileSync(s, d); } }
-async function startServer(root, port) {
-  const srv = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '-d', root], { stdio: 'ignore' });
-  for (let i = 0; i < 30; i++) { try { const r = await fetch('http://127.0.0.1:' + port + '/index.html'); await r.arrayBuffer(); return srv; } catch (e) { await sleep(100); } }
-  return srv;
-}
-function kill(srv) { try { if (srv) srv.kill('SIGKILL'); } catch (e) {} }
+async function startServer(root, port) { return H.startFileServer(root, port); }
+function kill(srv) { try { if (srv) srv.close(); } catch (e) {} }
 
 (async () => {
   copyDir(STORE, QA_ROOT);

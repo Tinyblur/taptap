@@ -1,123 +1,364 @@
 {
-  "startedAt": "2026-12-20T15:14:01.253Z",
-  "node": "v24.22.0",
-  "platform": "darwin arm64",
-  "cpu": "Apple M5 Max",
-  "perf": [
+  "generatedAt": "2026-12-21T08:51:55.729Z",
+  "checks": [
     {
-      "label": "标题画面（静态渲染）",
-      "viewport": "1280x720",
-      "dpr": 1,
-      "sampleMs": 2000,
-      "jabs": false,
-      "environment": "Chrome headless=new / --disable-gpu（软件渲染，非真机）",
-      "frames": 122,
-      "durationSec": 2.017,
-      "avgFps": 60,
-      "minBucketFps": 60,
-      "maxFrameMs": 16.8,
-      "p95FrameMs": 16.8,
-      "appFps": 60,
-      "appFrameMsAvg": 16.7,
-      "appScene": "title",
-      "mode": "title",
-      "overlay": null,
-      "tickSamples": 122,
-      "tickAvgMs": 0.854,
-      "tickP95Ms": 0.9,
-      "tickMaxMs": 1
+      "name": "1280×720：控件全部在视口内",
+      "ok": true,
+      "extra": []
     },
     {
-      "label": "游玩（灰烬回廊待机）",
-      "viewport": "1280x720",
-      "dpr": 1,
-      "sampleMs": 2500,
-      "jabs": false,
-      "environment": "Chrome headless=new / --disable-gpu（软件渲染，非真机）",
-      "frames": 153,
-      "durationSec": 2.533,
-      "avgFps": 60,
-      "minBucketFps": 60,
-      "maxFrameMs": 16.8,
-      "p95FrameMs": 16.7,
-      "appFps": 60,
-      "appFrameMsAvg": 16.7,
-      "appScene": "game",
-      "mode": "playing",
-      "overlay": null,
-      "tickSamples": 153,
-      "tickAvgMs": 1.593,
-      "tickP95Ms": 1.9,
-      "tickMaxMs": 2
+      "name": "1280×720：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠",
+      "ok": true,
+      "extra": []
     },
     {
-      "label": "Boss 战第二阶段（Boss 攻击粒子 + 玩家连续轻击特效）",
-      "viewport": "1280x720",
-      "dpr": 1,
-      "sampleMs": 3200,
-      "jabs": true,
-      "environment": "Chrome headless=new / --disable-gpu（软件渲染，非真机）",
-      "frames": 391,
-      "durationSec": 6.5,
-      "avgFps": 60,
-      "minBucketFps": 60,
-      "maxFrameMs": 16.8,
-      "p95FrameMs": 16.8,
-      "appFps": 60,
-      "appFrameMsAvg": 16.7,
-      "appScene": "game",
-      "mode": "playing",
-      "overlay": null,
-      "tickSamples": 391,
-      "tickAvgMs": 1.847,
-      "tickP95Ms": 2.4,
-      "tickMaxMs": 3.2
+      "name": "1280×720：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 128px",
+      "ok": true,
+      "extra": {
+        "atk": {
+          "l": 1180,
+          "t": 620,
+          "r": 1264,
+          "b": 704,
+          "w": 84,
+          "h": 84
+        },
+        "ratio": 1.5,
+        "joy": {
+          "l": 16,
+          "t": 576,
+          "r": 144,
+          "b": 704,
+          "w": 128,
+          "h": 128
+        },
+        "sk": {
+          "l": 548,
+          "t": 584,
+          "r": 604,
+          "b": 640,
+          "w": 56,
+          "h": 56
+        }
+      }
     },
     {
-      "label": "游玩（灰烬回廊待机）",
-      "viewport": "844x390",
-      "dpr": 2,
-      "sampleMs": 2500,
-      "jabs": false,
-      "environment": "Chrome headless=new / --disable-gpu（软件渲染，非真机）",
-      "frames": 152,
-      "durationSec": 2.517,
-      "avgFps": 60,
-      "minBucketFps": 60,
-      "maxFrameMs": 16.8,
-      "p95FrameMs": 16.7,
-      "appFps": 60,
-      "appFrameMsAvg": 16.7,
-      "appScene": "game",
-      "mode": "playing",
-      "overlay": null,
-      "tickSamples": 152,
-      "tickAvgMs": 1.604,
-      "tickP95Ms": 1.9,
-      "tickMaxMs": 2
+      "name": "1280×720：无 .keycap 键帽、触屏按钮文案不含字母键帽",
+      "ok": true,
+      "extra": {
+        "keycaps": 0,
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒"
+      }
     },
     {
-      "label": "Boss 战第二阶段（Boss 攻击粒子 + 玩家连续轻击特效）",
-      "viewport": "844x390",
-      "dpr": 2,
-      "sampleMs": 3000,
-      "jabs": true,
-      "environment": "Chrome headless=new / --disable-gpu（软件渲染，非真机）",
-      "frames": 365,
-      "durationSec": 6.067,
-      "avgFps": 60,
+      "name": "1280×720：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "1280×720：战技 6 键顺序与图标字正确（烬旋枪影陨薪）",
+      "ok": true,
+      "extra": "烬旋枪影陨薪"
+    },
+    {
+      "name": "1280×720：标题/6 技能/Boss P2 采样平均 FPS ≥ 55 且帧数充足",
+      "ok": true,
+      "extra": {
+        "title": 60.5,
+        "play": 60.2,
+        "boss": 60.2
+      }
+    },
+    {
+      "name": "1280×720：Boss 进入 phase 2 且无页面/console 错误",
+      "ok": true,
+      "extra": {
+        "pe": [],
+        "ce": []
+      }
+    },
+    {
+      "name": "844×390：页面就绪 bootMs < 3000",
+      "ok": true,
+      "extra": {
+        "bootMs": 110
+      }
+    },
+    {
+      "name": "844×390：触屏/桌面说明分流 data-input=touch（教学隐藏 key-grid、无键盘键位）",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "name": "844×390：触屏教学含摇杆/战技/互动、不含键盘键位说明",
+      "ok": true,
+      "extra": {
+        "grid": "none"
+      }
+    },
+    {
+      "name": "844×390：控件全部在视口内",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "844×390：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "844×390：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 112px",
+      "ok": true,
+      "extra": {
+        "atk": {
+          "l": 760,
+          "t": 308,
+          "r": 832,
+          "b": 380,
+          "w": 72,
+          "h": 72
+        },
+        "ratio": 1.5,
+        "joy": {
+          "l": 12,
+          "t": 268,
+          "r": 124,
+          "b": 380,
+          "w": 112,
+          "h": 112
+        },
+        "sk": {
+          "l": 344,
+          "t": 278,
+          "r": 392,
+          "b": 326,
+          "w": 48,
+          "h": 48
+        }
+      }
+    },
+    {
+      "name": "844×390：无 .keycap 键帽、触屏按钮文案不含字母键帽",
+      "ok": true,
+      "extra": {
+        "keycaps": 0,
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒"
+      }
+    },
+    {
+      "name": "844×390：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "844×390：战技 6 键顺序与图标字正确（烬旋枪影陨薪）",
+      "ok": true,
+      "extra": "烬旋枪影陨薪"
+    },
+    {
+      "name": "844×390 摇杆死区：5px 拖动 → axis=0（死区 15%）",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "name": "844×390 摇杆拖动 40px：axis=1、满推 full、角色右移跑动、knob 平移",
+      "ok": true,
+      "extra": {
+        "axis": 1,
+        "state": "full",
+        "full": true,
+        "x": 132.79999999999995,
+        "face": 1,
+        "pstate": "run",
+        "knob": "translate3d(40px, 0px, 0px)"
+      }
+    },
+    {
+      "name": "844×390 多点触控：摇杆 axis=1 同时按普攻触发攻击",
+      "ok": true,
+      "extra": {
+        "axis": 1,
+        "action": "attack",
+        "downLight": true,
+        "joy": true
+      }
+    },
+    {
+      "name": "844×390 抬起右指后摇杆保持 axis=1、普攻释放",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "name": "844×390 松手回中：axis=0、active=false、transform 复位、状态 returning/idle",
+      "ok": true,
+      "extra": {
+        "axis": 0,
+        "active": false,
+        "knob": "",
+        "base": "",
+        "state": "idle"
+      }
+    },
+    {
+      "name": "844×390 dpr2：待机/6 技能/Boss P2 平均 FPS ≥ 55 且无页面错误",
+      "ok": true,
+      "extra": {
+        "idle": 60.4,
+        "play": 60.2,
+        "boss": 60.3,
+        "pe": []
+      }
+    },
+    {
+      "name": "667×375：控件全部在视口内",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "667×375：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "667×375：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 112px",
+      "ok": true,
+      "extra": {
+        "atk": {
+          "l": 583,
+          "t": 293,
+          "r": 655,
+          "b": 365,
+          "w": 72,
+          "h": 72
+        },
+        "ratio": 1.5,
+        "joy": {
+          "l": 12,
+          "t": 253,
+          "r": 124,
+          "b": 365,
+          "w": 112,
+          "h": 112
+        },
+        "sk": {
+          "l": 256,
+          "t": 263,
+          "r": 304,
+          "b": 311,
+          "w": 48,
+          "h": 48
+        }
+      }
+    },
+    {
+      "name": "667×375：无 .keycap 键帽、触屏按钮文案不含字母键帽",
+      "ok": true,
+      "extra": {
+        "keycaps": 0,
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒"
+      }
+    },
+    {
+      "name": "667×375：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "667×375：战技 6 键顺序与图标字正确（烬旋枪影陨薪）",
+      "ok": true,
+      "extra": "烬旋枪影陨薪"
+    }
+  ],
+  "rows": [
+    {
+      "viewport": "1280x720 dpr1",
+      "scene": "标题画面（静态渲染）",
+      "label": "标题",
+      "frames": 91,
+      "ms": 1505,
+      "avgFps": 60.5,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
-      "p95FrameMs": 16.7,
       "appFps": 60,
-      "appFrameMsAvg": 16.7,
-      "appScene": "game",
-      "mode": "playing",
-      "overlay": null,
-      "tickSamples": 365,
-      "tickAvgMs": 2.689,
-      "tickP95Ms": 3.3,
-      "tickMaxMs": 4
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "1280x720 dpr1",
+      "scene": "游玩（6 技能连发 + 多段/火线/清屏特效）",
+      "label": "游玩-6技能特效",
+      "frames": 157,
+      "ms": 2610,
+      "avgFps": 60.2,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "1280x720 dpr1",
+      "scene": "Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效）",
+      "label": "Boss P2",
+      "frames": 145,
+      "ms": 2407,
+      "avgFps": 60.2,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "844x390 dpr2",
+      "scene": "游玩待机",
+      "label": "移动端待机",
+      "frames": 85,
+      "ms": 1407,
+      "avgFps": 60.4,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "844x390 dpr2",
+      "scene": "游玩（6 技能特效连发）",
+      "label": "移动端6技能",
+      "frames": 145,
+      "ms": 2408,
+      "avgFps": 60.2,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "844x390 dpr2",
+      "scene": "Boss 战第二阶段（粒子/技能特效）",
+      "label": "移动端BossP2",
+      "frames": 145,
+      "ms": 2405,
+      "avgFps": 60.3,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
     }
   ],
   "boot": [
@@ -125,1507 +366,37 @@
       "viewport": "1280x720",
       "mobile": false,
       "dpr": 1,
-      "bootMs": 94
+      "bootMs": 129
     },
     {
       "viewport": "844x390",
       "mobile": true,
       "dpr": 2,
-      "bootMs": 95
+      "bootMs": 110
     },
     {
       "viewport": "667x375",
       "mobile": true,
       "dpr": 2,
-      "bootMs": 96
-    },
-    {
-      "viewport": "390x844",
-      "mobile": true,
-      "dpr": 2,
-      "bootMs": 93
+      "bootMs": 121
     }
   ],
-  "cleanup": {
-    "serverPort": 8141,
-    "serverStopped": true,
-    "serverAlive": false,
-    "debugPortsFree": {
-      "9480": true
-    },
-    "sessions": [
-      {
-        "session": "desktop-1280x720",
-        "debugPort": 9480,
-        "profileDir": "/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-ImR1Y5",
-        "profileRemoved": true
-      },
-      {
-        "session": "mobile-844x390",
-        "debugPort": 9480,
-        "profileDir": "/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-XXW0zI",
-        "profileRemoved": true
-      },
-      {
-        "session": "mobile-667x375",
-        "debugPort": 9480,
-        "profileDir": "/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-jdIWRQ",
-        "profileRemoved": true
-      },
-      {
-        "session": "portrait-390x844",
-        "debugPort": 9480,
-        "profileDir": "/var/folders/5r/q0rc5nc15rdbqmwf931ckf5c0000gn/T/ashen-vow-e2e-JnbaVa",
-        "profileRemoved": true
-      }
-    ]
-  },
-  "results": [
+  "cleanup": [
     {
-      "id": "D19-perf-desktop",
-      "title": "D19 性能（1280×720 桌面）：bootMs + 标题/游玩/Boss 战二阶（Boss 攻击 + 玩家连续轻击）rAF 采样与 AshenVow.fps",
-      "status": "passed",
-      "durationMs": 14114,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "页面就绪，bootMs < 3000",
-          "ok": true,
-          "detail": "{\"bootMs\":94}"
-        },
-        {
-          "name": "Boss 已进入第二阶段（phase=2），#boss-bar 可见",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "三个场景 rAF 采样均获得有效帧（frames>20）",
-          "ok": true,
-          "detail": "{\"title\":122,\"idle\":153,\"boss\":391}"
-        },
-        {
-          "name": "采样期间未崩溃且仍可操作（Boss 战/playing）",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "无页面异常/console error",
-          "ok": true,
-          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
-        }
-      ],
-      "notes": [
-        {
-          "name": "bootMs(ms)",
-          "detail": "94"
-        },
-        {
-          "name": "标题 FPS",
-          "detail": "{\"avg\":60,\"minBucket\":60,\"maxFrameMs\":16.8,\"appFps\":60}"
-        },
-        {
-          "name": "游玩待机 FPS",
-          "detail": "{\"avg\":60,\"minBucket\":60,\"maxFrameMs\":16.8,\"appFps\":60,\"appFrameMsAvg\":16.7}"
-        },
-        {
-          "name": "Boss 二阶 FPS",
-          "detail": "{\"avg\":60,\"minBucket\":60,\"maxFrameMs\":16.8,\"p95FrameMs\":16.8,\"appFps\":60,\"appFrameMsAvg\":16.7}"
-        },
-        {
-          "name": "环境说明",
-          "detail": "Chrome headless=new + --disable-gpu（软件渲染），rAF 由虚拟合成器驱动；数值不代表真机/GPU 浏览器"
-        },
-        {
-          "name": "CPU",
-          "detail": "Apple M5 Max"
-        }
-      ]
+      "session": "desktop-1280x720",
+      "cleaned": true
     },
     {
-      "id": "D20-844-title",
-      "title": "D20 移动端 844×390 布局：同意弹窗/标题（无存档）/隐私/教学 无溢出、按钮视口内可点",
-      "status": "passed",
-      "durationMs": 1960,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "页面就绪，bootMs < 3000",
-          "ok": true,
-          "detail": "{\"bootMs\":95}"
-        },
-        {
-          "name": "横屏下 #rotate-gate 隐藏",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "同意弹窗（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "同意弹窗：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "同意弹窗：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "同意弹窗：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "同意弹窗：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "触屏点击「仅游玩」后关闭同意弹窗（declined）",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "标题（无存档）（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "标题（无存档）：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（无存档）：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（无存档）：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（无存档）：操作按钮尺寸均≥30px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题主按钮=踏入余烬，副标题与页脚在视口内",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "隐私与广告面板（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "隐私与广告面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告面板：操作按钮尺寸均≥32px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "#ad-metrics 数据结构完整（13 行 m-row + 本地口径说明）",
-          "ok": true,
-          "detail": "13"
-        },
-        {
-          "name": "触屏关闭隐私面板回到标题",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "教学面板（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "教学面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学面板：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学关闭按钮文案=踏入余烬",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏关闭教学后进入可操作状态（HUD/操作区显示）",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "过程无页面异常/console error",
-          "ok": true,
-          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
-        }
-      ],
-      "notes": [
-        {
-          "name": "bootMs(ms)",
-          "detail": "95"
-        },
-        {
-          "name": "同意弹窗 关键元素尺寸",
-          "detail": "{\"#consent-title\":\"587x25\",\"#btn-consent-yes\":\"290x56\",\"#btn-consent-no\":\"290x56\"}"
-        },
-        {
-          "name": "标题（无存档） 关键元素尺寸",
-          "detail": "{\"#btn-primary\":\"360x56\",\"#screen-title [data-panel=\\\"codex\\\"]\":\"71x32\",\"#screen-title [data-panel=\\\"settings\\\"]\":\"48x32\",\"#screen-title [data-panel=\\\"privacy\\\"]\":\"83x32\"}"
-        },
-        {
-          "name": "隐私与广告面板 关键元素尺寸",
-          "detail": "{\"#panel-privacy .close-x\":\"34x34\",\"#btn-privacy-enable\":\"128x34\",\"#btn-privacy-disable\":\"128x34\",\"#ad-metrics\":\"279x333\"}"
-        },
-        {
-          "name": "教学面板 关键元素尺寸",
-          "detail": "{\"#tutorial-title\":\"539x24\",\"#btn-tutorial-close\":\"539x41\"}"
-        }
-      ]
+      "session": "mobile-844x390",
+      "cleaned": true
     },
     {
-      "id": "D20-844-hud",
-      "title": "D20 移动端 844×390 游玩 HUD 与操作区：左移动/中技能饮药/右动作分区不重叠、全部按钮可命中、尺寸≥40px、无溢出",
-      "status": "passed",
-      "durationMs": 99,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "游玩 HUD 与操作区（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "游玩 HUD 与操作区：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "游玩 HUD 与操作区：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "游玩 HUD 与操作区：关键元素在视口内或面板可滚动可达（交互元素还需 elementFromPoint 命中；非交互显示元素仅校验可达）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "游玩 HUD 与操作区：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "操作三区（左移动 / 中技能饮药 / 右动作）互不重叠",
-          "ok": true,
-          "detail": "{\"move_skill\":0,\"skill_act\":0,\"move_act\":0}"
-        },
-        {
-          "name": "操作三分区横向顺序为 左 < 中 < 右",
-          "ok": true,
-          "detail": "{\"moveR\":108.5,\"skillL\":298.9,\"skillR\":545.1,\"actL\":735.5}"
-        },
-        {
-          "name": "操作区内按钮均在视口内（底部不被裁切）",
-          "ok": true,
-          "detail": "[[\"#touch-controls [data-action=\\\"left\\\"]\",380],[\"#touch-controls [data-action=\\\"right\\\"]\",380],[\"#touch-controls [data-skill-id=\\\"ember_slash\\\"]\",382],[\"#touch-controls [data-skill-id=\\\"shadow_raid\\\"]\",382],[\"#touch-controls [data-skill-id=\\\"skyfall\\\"]\",382],[\"#touch-controls [data-skill-id=\\\"finale\\\"]\",382],[\"#touch-controls [data-action=\\\"heal\\\"]\",382],[\"#touch-controls [data-action=\\\"guard\\\"]\",328.8],[\"#touch-controls [data-action=\\\"heavy\\\"]\",328.8],[\"#touch-controls [data-action=\\\"dodge\\\"]\",380],[\"#touch-controls [data-action=\\\"light\\\"]\",380]]"
-        },
-        {
-          "name": "HUD 顶栏（左/中/右）互不重叠且不与操作区重叠",
-          "ok": true,
-          "detail": "{\"hudL\":{\"l\":12,\"t\":8,\"r\":311.2,\"b\":58,\"w\":299.2,\"h\":50,\"hidden\":false},\"hudC\":{\"l\":321.2,\"t\":8,\"r\":710,\"b\":9,\"w\":388.8,\"h\":1,\"hidden\":false},\"hudR\":{\"l\":720,\"t\":8,\"r\":832,\"b\":42,\"w\":112,\"h\":34,\"hidden\":false}}"
-        }
-      ],
-      "notes": [
-        {
-          "name": "游玩 HUD 与操作区 关键元素尺寸",
-          "detail": "{\"#btn-sound\":\"34x34\",\"#btn-codex-hud\":\"34x34\",\"#btn-pause\":\"34x34\",\"#touch-controls [data-action=\\\"left\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"right\\\"]\":\"45x45\",\"#touch-controls [data-skill-id=\\\"ember_slash\\\"]\":\"45x48\",\"#touch-controls [data-skill-id=\\\"shadow_raid\\\"]\":\"45x48\",\"#touch-controls [data-skill-id=\\\"skyfall\\\"]\":\"45x48\",\"#touch-controls [data-skill-id=\\\"finale\\\"]\":\"45x48\",\"#touch-controls [data-action=\\\"heal\\\"]\":\"45x48\",\"#touch-controls [data-action=\\\"guard\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"heavy\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"dodge\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"light\\\"]\":\"45x45\",\"#hp-bar\":\"253x13\",\"#stamina-bar\":\"211x7\"}"
-        },
-        {
-          "name": "HUD 图标按钮尺寸（仅记录，不套用 40px 操作按钮阈值）",
-          "detail": "{\"#btn-sound\":\"34x34\",\"#btn-codex-hud\":\"34x34\",\"#btn-pause\":\"34x34\"}"
-        },
-        {
-          "name": "操作按钮尺寸",
-          "detail": "{\"[data-action=\\\"left\\\"]\":\"45x45\",\"[data-action=\\\"right\\\"]\":\"45x45\",\"[data-skill-id=\\\"ember_slash\\\"]\":\"45x48\",\"[data-skill-id=\\\"shadow_raid\\\"]\":\"45x48\",\"[data-skill-id=\\\"skyfall\\\"]\":\"45x48\",\"[data-skill-id=\\\"finale\\\"]\":\"45x48\",\"[data-action=\\\"heal\\\"]\":\"45x48\",\"[data-action=\\\"guard\\\"]\":\"45x45\",\"[data-action=\\\"heavy\\\"]\":\"45x45\",\"[data-action=\\\"dodge\\\"]\":\"45x45\",\"[data-action=\\\"light\\\"]\":\"45x45\"}"
-        }
-      ]
-    },
-    {
-      "id": "D19-perf-mobile",
-      "title": "D19 性能（844×390, dpr=2 mobile）：游玩待机 FPS 采样",
-      "status": "passed",
-      "durationMs": 2551,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "移动端 rAF 采样有效（frames>20）",
-          "ok": true,
-          "detail": "{\"frames\":152,\"avgFps\":60}"
-        },
-        {
-          "name": "应用自身 fps/frameMsAvg 可读",
-          "ok": true,
-          "detail": "{\"appFps\":60,\"appFrameMsAvg\":16.7}"
-        }
-      ],
-      "notes": [
-        {
-          "name": "844×390 待机 FPS",
-          "detail": "{\"avg\":60,\"minBucket\":60,\"maxFrameMs\":16.8,\"appFps\":60,\"appFrameMsAvg\":16.7}"
-        }
-      ]
-    },
-    {
-      "id": "D21-touch",
-      "title": "D21 触屏基础操作（真实 Input.dispatchTouchEvent）：方向移动/轻击命中/重击/闪避/格挡弹反/技能/饮药/交互，按下抬起不粘滞",
-      "status": "passed",
-      "durationMs": 6332,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "触屏按住「右」：x 增加（~98px/s）",
-          "ok": true,
-          "detail": "{\"x0\":112,\"x1\":154}"
-        },
-        {
-          "name": "触屏「右」抬起后不粘滞（input.down.right=false 且无 is-down 类）",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏按住「左」：x 减少",
-          "ok": true,
-          "detail": "{\"before\":154,\"after\":122}"
-        },
-        {
-          "name": "触屏「左」抬起后不粘滞",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏点按「轻击」对烬骸造成 13~22 点伤害",
-          "ok": true,
-          "detail": "{\"before\":900,\"after\":879}"
-        },
-        {
-          "name": "轻击按钮抬起后不粘滞",
-          "ok": true,
-          "detail": "{\"hp\":879,\"down\":false,\"cls\":false,\"pstate\":\"attack\"}"
-        },
-        {
-          "name": "触屏点按「重击」造成 ≥32 伤害并消耗精力 22",
-          "ok": true,
-          "detail": "{\"before\":900,\"after\":868,\"sta\":78}"
-        },
-        {
-          "name": "触屏点按「闪避」进入 dodge 状态并消耗约 18 精力",
-          "ok": true,
-          "detail": "{\"state\":\"dodge\",\"sta\":82,\"down\":false}"
-        },
-        {
-          "name": "闪避结束且按钮不粘滞",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏按住「弹/格挡」进入 guard 且弹反窗口内受击=parried",
-          "ok": true,
-          "detail": "{\"outcome\":\"parried\",\"parries\":1,\"counterTimer\":1.25,\"enemyState\":\"stagger\",\"sta\":100,\"guardDown\":true,\"waitMs\":101}"
-        },
-        {
-          "name": "触屏弹反计数 +1 且敌人硬直",
-          "ok": true,
-          "detail": "{\"outcome\":\"parried\",\"parries\":1,\"counterTimer\":1.25,\"enemyState\":\"stagger\",\"sta\":100,\"guardDown\":true,\"waitMs\":101}"
-        },
-        {
-          "name": "触屏继续按住超过弹反窗口=普通格挡 blocked（耗精力 11、削血 2）",
-          "ok": true,
-          "detail": "{\"outcome\":\"blocked\",\"sta\":89,\"hp\":98}"
-        },
-        {
-          "name": "触屏抬起「弹/格挡」后不粘滞并脱离 guard",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏点按技能「余烬斩」：造成 ≥28 伤害并进入冷却",
-          "ok": true,
-          "detail": "{\"before\":900,\"after\":858,\"cd\":5.6667999999999985,\"sta\":84}"
-        },
-        {
-          "name": "技能按钮抬起后不粘滞",
-          "ok": true,
-          "detail": "{\"hp\":858,\"cd\":5.6667999999999985,\"sta\":84,\"down\":false,\"cls\":false,\"pstate\":\"skill\"}"
-        },
-        {
-          "name": "触屏点按「饮药」：0.5s 后回复 40 生命并消耗 1 瓶",
-          "ok": true,
-          "detail": "{\"hp\":80,\"flasks\":2,\"used\":1,\"down\":false,\"state\":\"idle\"}"
-        },
-        {
-          "name": "触屏布置：靠近 CP2 显示 #interact-wrap 且标签=断桥祭坛",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏点按 #btn-interact 打开祭坛面板（断桥祭坛）",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏关闭祭坛面板恢复游戏",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏操作全程无页面异常/console error",
-          "ok": true,
-          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
-        }
-      ],
-      "notes": []
-    },
-    {
-      "id": "D20-844-death-pause-panels",
-      "title": "D20 移动端 844×390：死亡弹窗/暂停/余火殿堂/设置/隐私/标题（有存档）布局审查",
-      "status": "passed",
-      "durationMs": 4441,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "测试布置：烬骸压血到 10 站在面前",
-          "ok": true,
-          "detail": "{\"uid\":\"e_husk_1\",\"type\":\"husk\",\"x\":373.03380000000084,\"hp\":10,\"maxHp\":46,\"px\":343.03380000000084,\"dead\":false}"
-        },
-        {
-          "name": "真实触屏轻击击杀烬骸并 +18 余火",
-          "ok": true,
-          "detail": "{\"dead\":true,\"souls\":18,\"kills\":1,\"mode\":\"playing\"}"
-        },
-        {
-          "name": "死亡弹窗（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "死亡弹窗：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "死亡弹窗：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "死亡弹窗：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "死亡弹窗：操作按钮尺寸均≥36px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "死亡弹窗标题=余火已熄，三个按钮均为「观看广告…/放弃并回祭坛」文案",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "暂停面板（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "暂停面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "暂停面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "暂停面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "暂停面板：操作按钮尺寸均≥32px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "设置面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板：操作按钮尺寸均≥32px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "余火殿堂：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂：操作按钮尺寸均≥32px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂内容区可滚动（内容超出时 max-height+overflow-y=auto）",
-          "ok": true,
-          "detail": "{\"bodySH\":264,\"bodyCH\":203,\"panelSH\":373,\"panelCH\":365,\"panelOv\":\"auto\"}"
-        },
-        {
-          "name": "触屏关闭余火殿堂恢复游戏",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "标题（有存档）（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "标题（有存档）：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（有存档）：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（有存档）：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（有存档）：操作按钮尺寸均≥30px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "有存档时主按钮=继续旅程 且 #btn-new-game 可见",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "隐私与广告（有存档）（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "隐私与广告（有存档）：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告（有存档）：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告（有存档）：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告（有存档）：操作按钮尺寸均≥32px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "触屏点击继续旅程回到游戏（无教学重复弹出）",
-          "ok": true,
-          "detail": null
-        }
-      ],
-      "notes": [
-        {
-          "name": "死亡弹窗 关键元素尺寸",
-          "detail": "{\"#death-title\":\"643x30\",\"#btn-revive\":\"580x46\",\"#btn-drop-protect\":\"580x44\",\"#btn-give-up\":\"580x38\"}"
-        },
-        {
-          "name": "暂停面板 关键元素尺寸",
-          "detail": "{\"#btn-resume\":\"421x34\",\"#btn-pause-codex\":\"421x34\",\"#btn-pause-help\":\"421x34\",\"#btn-pause-settings\":\"421x34\",\"#btn-pause-title\":\"421x34\"}"
-        },
-        {
-          "name": "设置面板 关键元素尺寸",
-          "detail": "{\"#setting-sound ~ .switch-ui\":\"39x22\",\"#setting-haptics ~ .switch-ui\":\"39x22\",\"#setting-ad-mode\":\"104x31\",\"#btn-clear-save\":\"122x41\",\"#btn-settings-close\":\"66x41\"}"
-        },
-        {
-          "name": "余火殿堂 关键元素尺寸",
-          "detail": "{\"#codex-tabs [data-tab=\\\"skills\\\"]\":\"66x32\",\"#codex-tabs [data-tab=\\\"passives\\\"]\":\"66x32\",\"#codex-tabs [data-tab=\\\"achievements\\\"]\":\"43x32\",\"#codex-tabs [data-tab=\\\"lore\\\"]\":\"66x32\",\"#panel-codex .close-x\":\"34x34\"}"
-        },
-        {
-          "name": "殿堂 tab 按钮尺寸（仅记录；矮屏下高度 < 40px，见报告移动端按钮尺寸说明）",
-          "detail": "{\"skills\":\"66x32\",\"passives\":\"66x32\",\"achievements\":\"43x32\",\"lore\":\"66x32\"}"
-        },
-        {
-          "name": "标题（有存档） 关键元素尺寸",
-          "detail": "{\"#btn-primary\":\"360x56\",\"#btn-new-game\":\"59x32\",\"#screen-title [data-panel=\\\"codex\\\"]\":\"71x32\",\"#screen-title [data-panel=\\\"settings\\\"]\":\"48x32\",\"#screen-title [data-panel=\\\"privacy\\\"]\":\"83x32\"}"
-        },
-        {
-          "name": "隐私与广告（有存档） 关键元素尺寸",
-          "detail": "{\"#btn-privacy-enable\":\"128x34\",\"#btn-privacy-disable\":\"128x34\",\"#ad-metrics\":\"279x333\",\"#panel-privacy .close-x\":\"34x34\"}"
-        }
-      ]
-    },
-    {
-      "id": "D20-844-boss-victory",
-      "title": "D20 + D19 移动端 844×390：Boss 血条与左右 HUD 不重叠、Boss 战二阶 FPS、通关解锁与胜利弹窗布局",
-      "status": "passed",
-      "durationMs": 14601,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "触屏按住右越过雾门进入 Boss 战，Boss 血条显示",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "Boss 战 HUD（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "Boss 战 HUD：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 战 HUD：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 战 HUD：关键元素在视口内或面板可滚动可达（交互元素还需 elementFromPoint 命中；非交互显示元素仅校验可达）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 战 HUD：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 血条在视口内（不越界）",
-          "ok": true,
-          "detail": "{\"l\":321.2,\"t\":9,\"r\":710,\"b\":59.5,\"w\":388.8,\"h\":50.5,\"hidden\":false}"
-        },
-        {
-          "name": "Boss 血条与左侧 HUD（生命/精力/余火）不重叠",
-          "ok": true,
-          "detail": "{\"boss\":{\"l\":321.2,\"t\":9,\"r\":710,\"b\":59.5,\"w\":388.8,\"h\":50.5,\"hidden\":false},\"left\":{\"l\":12,\"t\":8,\"r\":311.2,\"b\":58,\"w\":299.2,\"h\":50,\"hidden\":false},\"overlap\":0}"
-        },
-        {
-          "name": "Boss 血条与右侧 HUD（音效/殿堂/暂停按钮）不重叠",
-          "ok": true,
-          "detail": "{\"boss\":{\"l\":321.2,\"t\":9,\"r\":710,\"b\":59.5,\"w\":388.8,\"h\":50.5,\"hidden\":false},\"right\":{\"l\":720,\"t\":8,\"r\":832,\"b\":42,\"w\":112,\"h\":34,\"hidden\":false},\"overlap\":0}"
-        },
-        {
-          "name": "移动端 Boss 战 rAF 采样有效（frames>20）",
-          "ok": true,
-          "detail": "{\"frames\":365,\"avgFps\":60,\"minBucket\":60}"
-        },
-        {
-          "name": "触屏真实轻击击杀 Boss",
-          "ok": true,
-          "detail": "{\"bossKilled\":true}"
-        },
-        {
-          "name": "技能/被动解锁揭示（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "技能/被动解锁揭示：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "技能/被动解锁揭示：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "技能/被动解锁揭示：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "技能/被动解锁揭示：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "胜利弹窗：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗：操作按钮尺寸均≥32px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗标题=无冠者已陨落，解锁终式·薪火/余火之心",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏点击「留在王座前厅」回到游戏",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "本会话无页面异常/console error",
-          "ok": true,
-          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
-        },
-        {
-          "name": "所有网络请求均为本地静态资源",
-          "ok": true,
-          "detail": null
-        }
-      ],
-      "notes": [
-        {
-          "name": "Boss 战 HUD 关键元素尺寸",
-          "detail": "{\"#boss-bar\":\"389x51\",\"#boss-name\":\"110x20\",\"#boss-phase\":\"52x17\",\"#btn-sound\":\"34x34\",\"#btn-codex-hud\":\"34x34\",\"#btn-pause\":\"34x34\",\"#touch-controls [data-action=\\\"left\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"right\\\"]\":\"45x45\",\"#touch-controls [data-skill-id=\\\"ember_slash\\\"]\":\"45x48\",\"#touch-controls [data-skill-id=\\\"shadow_raid\\\"]\":\"45x48\",\"#touch-controls [data-skill-id=\\\"skyfall\\\"]\":\"45x48\",\"#touch-controls [data-skill-id=\\\"finale\\\"]\":\"45x48\",\"#touch-controls [data-action=\\\"heal\\\"]\":\"45x48\",\"#touch-controls [data-action=\\\"guard\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"heavy\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"dodge\\\"]\":\"45x45\",\"#touch-controls [data-action=\\\"light\\\"]\":\"45x45\"}"
-        },
-        {
-          "name": "Boss 血条与左右 HUD 矩形",
-          "detail": "{\"boss\":{\"l\":321.2,\"t\":9,\"r\":710,\"b\":59.5,\"w\":388.8,\"h\":50.5,\"hidden\":false},\"left\":{\"l\":12,\"t\":8,\"r\":311.2,\"b\":58,\"w\":299.2,\"h\":50,\"hidden\":false},\"right\":{\"l\":720,\"t\":8,\"r\":832,\"b\":42,\"w\":112,\"h\":34,\"hidden\":false}}"
-        },
-        {
-          "name": "844×390 Boss 二阶 FPS",
-          "detail": "{\"avg\":60,\"minBucket\":60,\"maxFrameMs\":16.8,\"appFps\":60,\"appFrameMsAvg\":16.7}"
-        },
-        {
-          "name": "技能/被动解锁揭示 关键元素尺寸",
-          "detail": "{\"#unlock-name\":\"524x32\",\"#btn-unlock-continue\":\"360x56\"}"
-        },
-        {
-          "name": "解锁揭示（移动端触屏关闭）",
-          "detail": "[\"终式·薪火\",\"余火之心\"]"
-        },
-        {
-          "name": "胜利弹窗 关键元素尺寸",
-          "detail": "{\"#victory-title\":\"547x29\",\"#btn-victory-ngplus\":\"547x57\",\"#btn-victory-continue\":\"547x42\",\"#btn-victory-title\":\"547x42\"}"
-        }
-      ]
-    },
-    {
-      "id": "D20-667-title-game",
-      "title": "D20 移动端 667×375：标题/教学/HUD 与操作区无溢出、按钮可命中、尺寸与分区",
-      "status": "passed",
-      "durationMs": 1279,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "页面就绪，bootMs < 3000",
-          "ok": true,
-          "detail": "{\"bootMs\":96}"
-        },
-        {
-          "name": "横屏下 #rotate-gate 隐藏",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "同意弹窗（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "同意弹窗：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "同意弹窗：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "同意弹窗：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "同意弹窗：操作按钮尺寸均≥36px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（无存档）（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "标题（无存档）：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（无存档）：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（无存档）：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（无存档）：操作按钮尺寸均≥28px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学面板（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "教学面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "教学面板：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "游玩 HUD 与操作区（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "游玩 HUD 与操作区：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "游玩 HUD 与操作区：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "游玩 HUD 与操作区：关键元素在视口内或面板可滚动可达（交互元素还需 elementFromPoint 命中；非交互显示元素仅校验可达）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "游玩 HUD 与操作区：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "操作三区互不重叠且 左<中<右",
-          "ok": true,
-          "detail": "{\"ov\":{\"move_skill\":0,\"skill_act\":0,\"move_act\":0},\"moveR\":105,\"skillL\":214.8,\"skillR\":452.3,\"actL\":562}"
-        },
-        {
-          "name": "操作按钮全部位于视口内",
-          "ok": true,
-          "detail": null
-        }
-      ],
-      "notes": [
-        {
-          "name": "bootMs(ms)",
-          "detail": "96"
-        },
-        {
-          "name": "同意弹窗 关键元素尺寸",
-          "detail": "{\"#btn-consent-yes\":\"292x56\",\"#btn-consent-no\":\"292x56\"}"
-        },
-        {
-          "name": "标题（无存档） 关键元素尺寸",
-          "detail": "{\"#btn-primary\":\"360x56\",\"#screen-title [data-panel=\\\"codex\\\"]\":\"71x32\",\"#screen-title [data-panel=\\\"settings\\\"]\":\"48x32\",\"#screen-title [data-panel=\\\"privacy\\\"]\":\"83x32\"}"
-        },
-        {
-          "name": "教学面板 关键元素尺寸",
-          "detail": "{\"#tutorial-title\":\"550x24\",\"#btn-tutorial-close\":\"550x41\"}"
-        },
-        {
-          "name": "游玩 HUD 与操作区 关键元素尺寸",
-          "detail": "{\"#btn-sound\":\"34x34\",\"#btn-codex-hud\":\"34x34\",\"#btn-pause\":\"34x34\",\"#touch-controls [data-action=\\\"left\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"right\\\"]\":\"44x44\",\"#touch-controls [data-skill-id=\\\"ember_slash\\\"]\":\"44x46\",\"#touch-controls [data-skill-id=\\\"shadow_raid\\\"]\":\"44x46\",\"#touch-controls [data-skill-id=\\\"skyfall\\\"]\":\"44x46\",\"#touch-controls [data-skill-id=\\\"finale\\\"]\":\"44x46\",\"#touch-controls [data-action=\\\"heal\\\"]\":\"44x46\",\"#touch-controls [data-action=\\\"guard\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"heavy\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"dodge\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"light\\\"]\":\"44x44\",\"#hp-bar\":\"200x13\",\"#stamina-bar\":\"167x7\"}"
-        },
-        {
-          "name": "HUD 图标按钮尺寸（仅记录）",
-          "detail": "{\"#btn-sound\":\"34x34\",\"#btn-codex-hud\":\"34x34\",\"#btn-pause\":\"34x34\"}"
-        },
-        {
-          "name": "操作按钮尺寸",
-          "detail": "{\"[data-action=\\\"left\\\"]\":\"44x44\",\"[data-action=\\\"right\\\"]\":\"44x44\",\"[data-skill-id=\\\"ember_slash\\\"]\":\"44x46\",\"[data-skill-id=\\\"shadow_raid\\\"]\":\"44x46\",\"[data-skill-id=\\\"skyfall\\\"]\":\"44x46\",\"[data-skill-id=\\\"finale\\\"]\":\"44x46\",\"[data-action=\\\"heal\\\"]\":\"44x46\",\"[data-action=\\\"guard\\\"]\":\"44x44\",\"[data-action=\\\"heavy\\\"]\":\"44x44\",\"[data-action=\\\"dodge\\\"]\":\"44x44\",\"[data-action=\\\"light\\\"]\":\"44x44\"}"
-        }
-      ]
-    },
-    {
-      "id": "D20-667-panels",
-      "title": "D20 移动端 667×375：死亡/暂停/设置/余火殿堂/隐私布局审查（可滚动可达）",
-      "status": "passed",
-      "durationMs": 4198,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "测试布置：烬骸压血到 10",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "触屏轻击击杀烬骸获得余火",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "死亡弹窗（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "死亡弹窗：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "死亡弹窗：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "死亡弹窗：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "死亡弹窗：操作按钮尺寸均≥34px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "暂停面板（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "暂停面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "暂停面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "暂停面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "暂停面板：操作按钮尺寸均≥30px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "设置面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "设置面板：操作按钮尺寸均≥30px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "余火殿堂：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "余火殿堂：操作按钮尺寸均≥32px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "关闭余火殿堂恢复游戏",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "标题（有存档）（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "标题（有存档）：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（有存档）：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（有存档）：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "标题（有存档）：操作按钮尺寸均≥28px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告面板（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "隐私与广告面板：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告面板：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告面板：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "隐私与广告面板：操作按钮尺寸均≥30px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        }
-      ],
-      "notes": [
-        {
-          "name": "死亡弹窗 关键元素尺寸",
-          "detail": "{\"#death-title\":\"595x30\",\"#btn-revive\":\"580x46\",\"#btn-drop-protect\":\"580x44\",\"#btn-give-up\":\"580x38\"}"
-        },
-        {
-          "name": "暂停面板 关键元素尺寸",
-          "detail": "{\"#btn-resume\":\"431x34\",\"#btn-pause-codex\":\"431x34\",\"#btn-pause-help\":\"431x34\",\"#btn-pause-settings\":\"431x34\",\"#btn-pause-title\":\"431x34\"}"
-        },
-        {
-          "name": "设置面板 关键元素尺寸",
-          "detail": "{\"#setting-sound ~ .switch-ui\":\"39x22\",\"#setting-haptics ~ .switch-ui\":\"39x22\",\"#setting-ad-mode\":\"104x31\",\"#btn-clear-save\":\"122x41\",\"#btn-settings-close\":\"66x41\"}"
-        },
-        {
-          "name": "余火殿堂 关键元素尺寸",
-          "detail": "{\"#codex-tabs [data-tab=\\\"skills\\\"]\":\"66x32\",\"#codex-tabs [data-tab=\\\"passives\\\"]\":\"66x32\",\"#codex-tabs [data-tab=\\\"achievements\\\"]\":\"43x32\",\"#codex-tabs [data-tab=\\\"lore\\\"]\":\"66x32\",\"#panel-codex .close-x\":\"34x34\"}"
-        },
-        {
-          "name": "殿堂 tab 按钮尺寸（仅记录）",
-          "detail": "{\"skills\":\"66x32\",\"passives\":\"66x32\",\"achievements\":\"43x32\",\"lore\":\"66x32\"}"
-        },
-        {
-          "name": "标题（有存档） 关键元素尺寸",
-          "detail": "{\"#btn-primary\":\"360x56\",\"#btn-new-game\":\"59x32\",\"#screen-title [data-panel=\\\"privacy\\\"]\":\"83x32\"}"
-        },
-        {
-          "name": "隐私与广告面板 关键元素尺寸",
-          "detail": "{\"#btn-privacy-enable\":\"128x34\",\"#btn-privacy-disable\":\"128x34\",\"#ad-metrics\":\"559x317\",\"#panel-privacy .close-x\":\"34x34\"}"
-        }
-      ]
-    },
-    {
-      "id": "D20-667-boss-victory",
-      "title": "D20 移动端 667×375：Boss 血条与左右 HUD 不重叠、通关解锁/胜利弹窗布局",
-      "status": "passed",
-      "durationMs": 7915,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "进入 Boss 战且血条显示",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "Boss 战 HUD（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "Boss 战 HUD：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 战 HUD：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 战 HUD：关键元素在视口内或面板可滚动可达（交互元素还需 elementFromPoint 命中；非交互显示元素仅校验可达）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 战 HUD：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "Boss 血条在视口内",
-          "ok": true,
-          "detail": "{\"l\":268.1,\"t\":9,\"r\":533,\"b\":59.5,\"w\":264.9,\"h\":50.5,\"hidden\":false}"
-        },
-        {
-          "name": "Boss 血条与左侧 HUD 不重叠",
-          "ok": true,
-          "detail": "{\"boss\":{\"l\":268.1,\"t\":9,\"r\":533,\"b\":59.5,\"w\":264.9,\"h\":50.5,\"hidden\":false},\"left\":{\"l\":12,\"t\":8,\"r\":258.1,\"b\":58,\"w\":246.1,\"h\":50,\"hidden\":false},\"overlap\":0}"
-        },
-        {
-          "name": "Boss 血条与右侧 HUD 不重叠",
-          "ok": true,
-          "detail": "{\"boss\":{\"l\":268.1,\"t\":9,\"r\":533,\"b\":59.5,\"w\":264.9,\"h\":50.5,\"hidden\":false},\"right\":{\"l\":543,\"t\":8,\"r\":655,\"b\":42,\"w\":112,\"h\":34,\"hidden\":false},\"overlap\":0}"
-        },
-        {
-          "name": "触屏轻击击杀 Boss（真实命中）",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "技能/被动解锁揭示（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "技能/被动解锁揭示：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "技能/被动解锁揭示：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "技能/被动解锁揭示：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "技能/被动解锁揭示：操作按钮尺寸均≥40px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗（667x375）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":667,\"vw\":667,\"viewport\":\"667x375\"}"
-        },
-        {
-          "name": "胜利弹窗：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "胜利弹窗：操作按钮尺寸均≥30px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "触屏点击「回到主菜单」回标题",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "本会话无页面异常/console error",
-          "ok": true,
-          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
-        }
-      ],
-      "notes": [
-        {
-          "name": "Boss 战 HUD 关键元素尺寸",
-          "detail": "{\"#boss-bar\":\"265x51\",\"#boss-name\":\"110x20\",\"#boss-phase\":\"52x17\",\"#btn-sound\":\"34x34\",\"#btn-codex-hud\":\"34x34\",\"#btn-pause\":\"34x34\",\"#touch-controls [data-action=\\\"left\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"right\\\"]\":\"44x44\",\"#touch-controls [data-skill-id=\\\"ember_slash\\\"]\":\"44x46\",\"#touch-controls [data-skill-id=\\\"shadow_raid\\\"]\":\"44x46\",\"#touch-controls [data-skill-id=\\\"skyfall\\\"]\":\"44x46\",\"#touch-controls [data-skill-id=\\\"finale\\\"]\":\"44x46\",\"#touch-controls [data-action=\\\"heal\\\"]\":\"44x46\",\"#touch-controls [data-action=\\\"guard\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"heavy\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"dodge\\\"]\":\"44x44\",\"#touch-controls [data-action=\\\"light\\\"]\":\"44x44\"}"
-        },
-        {
-          "name": "Boss 血条与左右 HUD 矩形",
-          "detail": "{\"boss\":{\"l\":268.1,\"t\":9,\"r\":533,\"b\":59.5,\"w\":264.9,\"h\":50.5,\"hidden\":false},\"left\":{\"l\":12,\"t\":8,\"r\":258.1,\"b\":58,\"w\":246.1,\"h\":50,\"hidden\":false},\"right\":{\"l\":543,\"t\":8,\"r\":655,\"b\":42,\"w\":112,\"h\":34,\"hidden\":false}}"
-        },
-        {
-          "name": "技能/被动解锁揭示 关键元素尺寸",
-          "detail": "{\"#unlock-name\":\"524x32\",\"#btn-unlock-continue\":\"360x56\"}"
-        },
-        {
-          "name": "解锁揭示",
-          "detail": "[\"终式·薪火\",\"余火之心\"]"
-        },
-        {
-          "name": "胜利弹窗 关键元素尺寸",
-          "detail": "{\"#victory-title\":\"558x29\",\"#btn-victory-ngplus\":\"558x57\",\"#btn-victory-continue\":\"558x42\",\"#btn-victory-title\":\"558x42\"}"
-        }
-      ]
-    },
-    {
-      "id": "D20-portrait-rotate",
-      "title": "D20 竖屏 390×844：#rotate-gate 显示并提示横屏；切回 844×390 后隐藏且不残留影响（标题/同意仍可操作）",
-      "status": "passed",
-      "durationMs": 1896,
-      "skipReason": null,
-      "checks": [
-        {
-          "name": "页面就绪，bootMs < 3000",
-          "ok": true,
-          "detail": "{\"bootMs\":93}"
-        },
-        {
-          "name": "竖屏下 #rotate-gate 显示且覆盖视口",
-          "ok": true,
-          "detail": "{\"hiddenClass\":false,\"display\":\"flex\",\"visible\":true,\"text\":\"▭ 请横屏游玩 《烬誓》为横屏动作游戏。请旋转设备；桌面端请拉宽窗口。\",\"iw\":390,\"ih\":844}"
-        },
-        {
-          "name": "提示文案含「请横屏游玩」",
-          "ok": true,
-          "detail": "▭ 请横屏游玩 《烬誓》为横屏动作游戏。请旋转设备；桌面端请拉宽窗口。"
-        },
-        {
-          "name": "切到 844×390 后 #rotate-gate 隐藏（display:none / is-hidden）",
-          "ok": true,
-          "detail": "{\"hiddenClass\":true,\"display\":\"none\",\"iw\":844,\"ih\":390,\"consentOpen\":true,\"titleVisible\":true}"
-        },
-        {
-          "name": "横屏后标题与同意弹窗仍正常（未被竖屏遮罩残留影响）",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "旋转后横屏同意弹窗（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "旋转后横屏同意弹窗：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "旋转后横屏同意弹窗：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "旋转后横屏同意弹窗：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "旋转后横屏同意弹窗：操作按钮尺寸均≥36px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "旋转后横屏可正常触屏选择同意并显示标题",
-          "ok": true,
-          "detail": null
-        },
-        {
-          "name": "旋转后横屏标题（844x390）：无横向溢出（documentElement.scrollWidth<=innerWidth）",
-          "ok": true,
-          "detail": "{\"docSW\":844,\"vw\":844,\"viewport\":\"844x390\"}"
-        },
-        {
-          "name": "旋转后横屏标题：关键元素全部可见",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "旋转后横屏标题：关键元素均无横向越界",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "旋转后横屏标题：关键元素在视口内或面板可滚动可达且可被命中（elementFromPoint）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "旋转后横屏标题：操作按钮尺寸均≥28px（实测见 notes）",
-          "ok": true,
-          "detail": "[]"
-        },
-        {
-          "name": "再切回竖屏 #rotate-gate 重新显示",
-          "ok": true,
-          "detail": "{\"hiddenClass\":false,\"display\":\"flex\",\"visible\":true,\"iw\":390,\"ih\":844}"
-        },
-        {
-          "name": "本会话无页面异常/console error",
-          "ok": true,
-          "detail": "{\"pageErrors\":[],\"consoleErrors\":[]}"
-        }
-      ],
-      "notes": [
-        {
-          "name": "旋转后横屏同意弹窗 关键元素尺寸",
-          "detail": "{\"#btn-consent-yes\":\"290x56\",\"#btn-consent-no\":\"290x56\"}"
-        },
-        {
-          "name": "旋转后横屏标题 关键元素尺寸",
-          "detail": "{\"#btn-primary\":\"360x56\",\"#screen-title [data-panel=\\\"codex\\\"]\":\"71x32\",\"#screen-title [data-panel=\\\"settings\\\"]\":\"48x32\",\"#screen-title [data-panel=\\\"privacy\\\"]\":\"83x32\"}"
-        }
-      ]
+      "session": "mobile-667x375",
+      "cleaned": true
     }
   ],
-  "summary": {
-    "passed": 11,
-    "failed": 0,
-    "skipped": 0,
-    "checksPassed": 224,
-    "checksFailed": 0
-  },
-  "port": 8141,
-  "durationMs": 64625,
-  "finishedAt": "2026-12-20T15:15:05.878Z"
+  "pass": 29,
+  "fail": 0,
+  "serverStopped": true,
+  "finishedAt": "2026-12-21T08:52:20.234Z"
 }

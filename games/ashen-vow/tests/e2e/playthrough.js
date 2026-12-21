@@ -184,6 +184,14 @@ async function runPlaythrough(opts) {
       result.ads = dbg.game.ads;
       result.victoryEvents = JSON.parse(await cdp.eval('JSON.stringify(window.__qaBot.events)'));
       result.rests = JSON.parse(await cdp.eval('JSON.stringify(window.__qaBot.rests)'));
+      result.victoryEvents2 = result.victoryEvents;
+      const adTotals = dbg.analytics ? dbg.analytics.totals : null;
+      result.adRequests = adTotals ? adTotals.adRequests : null;
+      result.adClicks = adTotals ? adTotals.adClicks : null;
+      result.skills6 = result.progress.unlockedSkills.length === 6;
+      result.noAdEvents = result.ads.runRevives === 0 && result.ads.runDropProtects === 0 && result.ads.checkpointBlessingUsed === 0 && (!adTotals || (adTotals.adRequests === 0 && adTotals.adClicks === 0));
+      result.deathsOk = (result.progress.stats.deaths || 0) <= 2;
+      result.verdict = result.ok && result.skills6 && result.noAdEvents && result.deathsOk;
     } else {
       await cdp.screenshot(path.join(SHOTS, `pt-${width}x${height}-99-stuck.png`));
       result.final = JSON.parse(await cdp.eval('JSON.stringify(window.AshenVow.getDebugState())'));
@@ -206,12 +214,16 @@ if (require.main === module) {
   runPlaythrough({ width: w, height: h, mobile, consent }).then(r => {
     console.log('==== PLAYTHROUGH RESULT ====');
     console.log(JSON.stringify({
-      ok: r.ok, width: r.width, height: r.height, mobile: r.mobile, consent: r.consent, bootMs: r.bootMs, fps: r.fps,
+      ok: r.ok, verdict: r.verdict, skills6: r.skills6, noAdEvents: r.noAdEvents, deathsOk: r.deathsOk, adRequests: r.adRequests, adClicks: r.adClicks,
+      width: r.width, height: r.height, mobile: r.mobile, consent: r.consent, bootMs: r.bootMs, fps: r.fps,
       rests: r.rests, pageErrors: r.pageErrors, consoleErrors: r.consoleErrors,
       progress: r.progress ? { bossDefeated: r.progress.bossDefeated, eliteDefeated: r.progress.eliteDefeated, skills: r.progress.unlockedSkills, passives: r.progress.unlockedPassives, achievements: r.progress.achievements, stats: r.progress.stats } : null,
       ads: r.ads, errors: r.errors, finalMode: r.final ? { mode: r.final.mode, overlay: r.final.overlay, error: r.final.error } : null
     }, null, 2));
-    if (!r.ok) {
+    const cleanConsole = r.consoleErrors.filter(x => !/ERR_CONNECTION_RESET|ERR_SOCKET_NOT_CONNECTED/.test(x));
+    const passed = r.verdict && r.pageErrors.length === 0 && cleanConsole.length === 0;
+    if (!passed) {
+      console.error('VERDICT FAILED:', JSON.stringify({ ok: r.ok, skills6: r.skills6, noAdEvents: r.noAdEvents, deathsOk: r.deathsOk, pageErrors: r.pageErrors, cleanConsole }));
       if (r.final && r.final.game) console.log('FINAL GAME', JSON.stringify(r.final.game.player), JSON.stringify(r.final.game.boss), JSON.stringify(r.final.game.enemies.map(e => ({t:e.type,x:e.x,hp:e.hp,dead:e.dead,st:e.state,agg:e.aggro}))));
       process.exitCode = 1;
     }

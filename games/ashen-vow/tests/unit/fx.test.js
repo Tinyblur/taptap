@@ -437,13 +437,13 @@ test('FXSystem 构造：默认 width/height/maxParticles 与初始为空', () =>
   assert.equal(fx.width, 584);
   assert.equal(fx.height, 270);
   assert.equal(fx.maxParticles, 480);
-  for (const key of ['particles', 'slashes', 'texts', 'afterimages', 'shockwaves', 'pillars', 'decals', 'meteors']) {
+  for (const key of ['particles', 'slashes', 'texts', 'afterimages', 'shockwaves', 'pillars', 'decals', 'meteors', 'beams']) {
     assert.ok(Array.isArray(fx[key]), key + ' 应为数组');
     assert.equal(fx[key].length, 0, key + ' 初始应为空');
   }
   assert.deepEqual(fx.getCounts(), {
     particles: 0, slashes: 0, texts: 0, afterimages: 0,
-    shockwaves: 0, pillars: 0, decals: 0, meteors: 0,
+    shockwaves: 0, pillars: 0, decals: 0, meteors: 0, beams: 0,
     totalParticles: 0, total: 0
   });
   // 自定义
@@ -480,12 +480,12 @@ test('FXSystem.resize 与 clear：resize 更新尺寸、非法值忽略；clear 
   assert.ok(fx.getCounts().total > 0);
   const refs = {
     particles: fx.particles, slashes: fx.slashes, texts: fx.texts, afterimages: fx.afterimages,
-    shockwaves: fx.shockwaves, pillars: fx.pillars, decals: fx.decals, meteors: fx.meteors
+    shockwaves: fx.shockwaves, pillars: fx.pillars, decals: fx.decals, meteors: fx.meteors, beams: fx.beams
   };
   fx.clear();
   assert.deepEqual(fx.getCounts(), {
     particles: 0, slashes: 0, texts: 0, afterimages: 0,
-    shockwaves: 0, pillars: 0, decals: 0, meteors: 0,
+    shockwaves: 0, pillars: 0, decals: 0, meteors: 0, beams: 0,
     totalParticles: 0, total: 0
   });
   for (const k of Object.keys(refs)) assert.equal(fx[k], refs[k], 'clear 应复用原数组引用: ' + k);
@@ -1777,4 +1777,65 @@ test('两个 FXSystem 实例状态互相隔离；seed 可复现', () => {
   c.seed(1);
   c.spawnEmbers(0, 0, 3);
   assert.deepEqual(c.particles.map((p) => p.x), first);
+});
+
+
+/* ================= v1.1 新特效与上限 ================= */
+test('v1.1 spawnWheel：火轮外环/内环/轮辐入 slashes 且粒子受 maxParticles 约束，update(5) 清空', () => {
+  const fx = new AV.FXSystem({ maxParticles: 480, seed: 11 });
+  fx.spawnWheel(100, 100, { pulseIndex: 0, radius: 74 });
+  assert.ok(fx.slashes.length >= 6);
+  assert.ok(fx.particles.length <= 60);
+  fx.update(5);
+  assert.deepEqual(fx.getCounts(), { particles: 0, slashes: 0, texts: 0, afterimages: 0, shockwaves: 0, pillars: 0, decals: 0, meteors: 0, beams: 0, totalParticles: 0, total: 0 });
+});
+
+test('v1.1 spawnBeam：光束入 beams 上限 16，寿命结束清空，_drawBeam 假 ctx 不抛错', () => {
+  const fx = new AV.FXSystem({ maxParticles: 480, seed: 12 });
+  for (let i = 0; i < 20; i++) fx.spawnBeam(10, 50, 180, 1, { width: 26 });
+  assert.equal(fx.beams.length, 16);
+  const ctx = createFakeCtx();
+  fx.render(ctx);
+  fx.update(5);
+  assert.equal(fx.beams.length, 0);
+});
+
+test('v1.1 spawnScorch 扩展：ringOnly / style shadow 与 spawnScorchLine，clear 清空', () => {
+  const fx = new AV.FXSystem({ seed: 13 });
+  const ring = fx.spawnScorch(50, 200, { ringOnly: true, innerRatio: 0.55 });
+  const shadow = fx.spawnScorch(60, 200, { style: 'shadow' });
+  const line = fx.spawnScorchLine(10, 200, 190, 200, { width: 6 });
+  assert.equal(ring.ringOnly, true);
+  assert.equal(shadow.style, 'shadow');
+  assert.equal(line.kind, 'line');
+  fx.update(5);
+  assert.equal(fx.decals.length, 0);
+});
+
+test('v1.1 spawnExecute / spawnCritBurst / spawnKillHeal / spawnWarmthAura / spawnRebirthNova 上限内且可清理', () => {
+  const fx = new AV.FXSystem({ maxParticles: 480, seed: 14 });
+  fx.spawnExecute(100, 100, 1);
+  assert.ok(fx.particles.length <= 60);
+  fx.spawnCritBurst(100, 100, 1);
+  fx.spawnKillHeal(80, 100, 120, 100, { count: 5 });
+  fx.spawnWarmthAura(100, 100);
+  const before = fx.particles.length;
+  fx.spawnRebirthNova(100, 200, {});
+  assert.ok(fx.particles.length <= 480);
+  assert.ok(fx.shockwaves.length >= 3);
+  assert.ok(fx.pillars.length >= 3);
+  assert.ok(before > 0);
+  const ctx = createFakeCtx();
+  fx.renderAll(ctx);
+  fx.update(5);
+  assert.equal(fx.particles.length, 0);
+  assert.equal(fx.shockwaves.length, 0);
+  assert.equal(fx.pillars.length, 0);
+});
+
+test('v1.1 setQuality：仅接受 1 / 0.65 / 0.4，非法值回落 1', () => {
+  const fx = new AV.FXSystem({ seed: 15 });
+  assert.equal(fx.setQuality(0.65), 0.65);
+  assert.equal(fx.setQuality(0.4), 0.4);
+  assert.equal(fx.setQuality(0.77), 1);
 });

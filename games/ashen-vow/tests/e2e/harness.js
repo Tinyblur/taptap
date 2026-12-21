@@ -7,6 +7,7 @@ const { spawn, execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const http = require('http');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const CHROME_CANDIDATES = [
@@ -191,13 +192,12 @@ async function launch(options) {
 
   // 若端口已提供同项目静态服务则复用；否则起一个
   let server = null;
-  let serveRoot = ROOT;
   try {
     const probe = await fetch('http://127.0.0.1:' + port + '/index.html');
     await probe.arrayBuffer();
   } catch (e) {
-    server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '-d', ROOT], { stdio: 'ignore' });
-    await sleep(500);
+    server = await startFileServer(ROOT, port);
+    await sleep(120);
   }
 
   const chromeBin = CHROME_CANDIDATES.find((p) => {
@@ -219,7 +219,7 @@ async function launch(options) {
 
   const cleanup = () => {
     try { chrome.kill('SIGKILL'); } catch (e) {}
-    if (server) { try { server.kill('SIGKILL'); } catch (e) {} }
+    if (server) { try { if (typeof server.close === 'function') server.close(); else server.kill('SIGKILL'); } catch (e) {} }
     try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch (e) {}
   };
 
@@ -254,7 +254,22 @@ async function launch(options) {
     }
     const navStart = Date.now();
     await cdp.send('Page.navigate', { url: 'http://127.0.0.1:' + port + urlPath });
-    await cdp.waitFor('window.__ASHEN_READY__ === true', 15000, 'game boot');
+    try {
+      await cdp.waitFor('window.__ASHEN_READY__ === true', 15000, 'game boot');
+    } catch (bootErr) {
+      let diag = '';
+      try {
+        diag = JSON.stringify({
+          href: await cdp.eval('location.href'),
+          readyState: await cdp.eval('document.readyState'),
+          bootErr: await cdp.eval('window.__ASHEN_BOOT_ERROR__ || null'),
+          body: (await cdp.eval('(document.body && document.body.innerText || "").slice(0,200)')),
+          errors: cdp.pageErrors.slice(0, 2),
+          consoleErrors: cdp.consoleErrors.slice(0, 3)
+        });
+      } catch (de) { diag = 'diag-eval-failed:' + (de && de.message); }
+      throw new Error(bootErr.message + ' | diag=' + diag);
+    }
     cdp.bootMs = Date.now() - navStart;
     await sleep(options.settleMs === undefined ? 450 : options.settleMs);
     return cdp;
@@ -264,4 +279,25 @@ async function launch(options) {
   }
 }
 
-module.exports = { launch, Cdp, sleep, ROOT, KEY_DEFS };
+
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.zip': 'application/zip' };
+function startFileServer(rootDir, port) {
+  const server = http.createServer((req, res) => {
+    try {
+      const u = decodeURIComponent((req.url || '/').split('?')[0]);
+      let file = path.join(rootDir, u === '/' ? '/index.html' : u);
+      if (!file.startsWith(path.resolve(rootDir))) { res.writeHead(403); res.end('forbidden'); return; }
+      fs.readFile(file, (err, buf) => {
+        if (err) { res.writeHead(404); res.end('not found'); return; }
+        res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+        res.end(buf);
+      });
+    } catch (e) { res.writeHead(500); res.end('err'); }
+  });
+  return new Promise((resolve, reject) => {
+    server.on('error', reject);
+    server.listen(port, '127.0.0.1', () => resolve({ server, port, close() { try { server.close(); } catch (e) {} } }));
+  });
+}
+
+module.exports = { launch, Cdp, sleep, ROOT, KEY_DEFS, startFileServer };

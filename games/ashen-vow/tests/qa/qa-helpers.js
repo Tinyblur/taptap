@@ -45,23 +45,24 @@ async function waitHttp(url, timeoutMs) {
   throw new Error('静态服务器未就绪: ' + url + ' (' + (lastErr && lastErr.message) + ')');
 }
 
-/* 启动本 Bot 自己的静态服务器（python3 -m http.server，仅 127.0.0.1） */
+/* 启动本 Bot 自己的静态服务器（Node http，并发安全，仅 127.0.0.1） */
 async function startStaticServer(portStart) {
   const start = portStart || 8140;
-  const port = await pickFreePort(start, start + 9);
-  const proc = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '-d', ROOT], { stdio: 'ignore' });
-  proc.on('exit', () => {});
-  await waitHttp('http://127.0.0.1:' + port + '/index.html', 6000);
-  const srv = {
-    port,
-    proc,
-    pid: proc.pid,
-    async stop() {
-      try { proc.kill('SIGKILL'); } catch (e) { /* ignore */ }
-      await sleep(180);
-    }
-  };
-  return srv;
+  let lastErr = null;
+  for (let port = start; port < start + 10; port++) {
+    try {
+      const srv = await harness.startFileServer(ROOT, port);
+      return {
+        port,
+        pid: process.pid,
+        async stop() {
+          try { await new Promise((r) => srv.server.close(r)); } catch (e) { /* ignore */ }
+          await sleep(60);
+        }
+      };
+    } catch (e) { lastErr = e; }
+  }
+  throw new Error('静态服务器端口均被占用: ' + (lastErr && lastErr.message));
 }
 
 /* 启动 Chrome（通过 harness.launch），用自有 debug 端口；profile 由 harness 创建并在 cleanup 中删除 */

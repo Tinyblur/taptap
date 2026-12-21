@@ -285,7 +285,7 @@ test('exports: AV.BossAI, AV.BOSS_CHALLENGE and default attack table match the c
   assert.equal(byId.double_slash.minRange, 35);
   assert.equal(byId.double_slash.maxRange, 95);
   assert.equal(byId.double_slash.weight, 3);
-  assert.equal(byId.double_slash.cooldown, 1.2);
+  assert.equal(byId.double_slash.cooldown, 1.5);
 
   assert.deepEqual(byId.lunge_slash.phases, [1, 2]);
   assert.equal(byId.lunge_slash.minRange, 85);
@@ -294,8 +294,8 @@ test('exports: AV.BossAI, AV.BOSS_CHALLENGE and default attack table match the c
 
   assert.deepEqual(byId.ground_slam.phases, [1, 2]);
   assert.equal(byId.ground_slam.minRange, 0);
-  assert.equal(byId.ground_slam.maxRange, 115);
-  assert.equal(byId.ground_slam.maxRangeP2, 132.25);
+  assert.equal(byId.ground_slam.maxRange, 110);
+  assert.equal(byId.ground_slam.maxRangeP2, 124);
   assert.ok(byId.ground_slam.cooldown > 0 && byId.ground_slam.weight > 0);
 
   assert.deepEqual(byId.crown_breaker.phases, [2]);
@@ -336,8 +336,8 @@ test('constructor defaults and option overrides are reflected in a defensive get
   assert.equal(s.attacksUsed, 0);
   assert.equal(s.roarDone, false);
   assert.equal(s.lastAttackId, null);
-  assert.equal(s.hp, 380);
-  assert.equal(s.maxHp, 380);
+  assert.equal(s.hp, 330);
+  assert.equal(s.maxHp, 330);
   assert.equal(s.dead, false);
   assert.equal(s.attackHistory.length, 0);
   for (const id of ALL_DEFAULT_IDS) assert.equal(s.cooldowns[id], 0);
@@ -351,7 +351,7 @@ test('constructor defaults and option overrides are reflected in a defensive get
   const clean = ai.getState();
   assert.equal(clean.phase, 1);
   assert.equal(clean.busy, false);
-  assert.equal(clean.hp, 380);
+  assert.equal(clean.hp, 330);
   assert.equal(clean.cooldowns.double_slash, 0);
   assert.deepEqual(clean.attackHistory, []);
 
@@ -635,7 +635,7 @@ test('at 35px the boss never selects ember_rain or lunge_slash; P1 never selects
     steps: 1800,
     bossX: 1400,
     playerX: 1435,
-    hp: 190
+    hp: 165
   });
   assert.equal(p2.roars.length, 1, 'entering at 50% HP should roar once first');
   assert.ok(p2.attacks.length >= 5, `expected several P2 attacks, got ${p2.attacks.length}`);
@@ -681,7 +681,7 @@ test('phase filtering and P2-only unlocks are enforced with custom attack tables
     assert.equal(a.phase, 1);
   }
 
-  const runP2 = driveFight(new BossAI(aiOpts), { ...common, hp: 180 });
+  const runP2 = driveFight(new BossAI(aiOpts), { ...common, hp: 160 });
   assert.equal(runP2.roars.length, 1);
   assert.ok(runP2.attacks.length >= 10);
   for (const a of runP2.attacks) {
@@ -720,12 +720,12 @@ test('phase 2 extends ground_slam reach by 15% (115 -> 132.25)', () => {
 
   // P2: 120 <= 132.25, so ground_slam is selectable from the same distance.
   const p2 = new BossAI(opts);
-  const roar = p2.update(DT, { ...farCtx, hp: 180 });
+  const roar = p2.update(DT, { ...farCtx, hp: 160 });
   assert.deepEqual(roar, { action: 'roar', phase: 2, duration: 1.15 });
   p2.onRoarFinished();
   let attack = null;
   for (let i = 0; i < 60; i++) {
-    const r = p2.update(DT, { ...farCtx, hp: 180 });
+    const r = p2.update(DT, { ...farCtx, hp: 160 });
     if (r.action === 'attack') {
       attack = r;
       break;
@@ -946,7 +946,7 @@ test('attack stays busy until onAttackFinished/notifyAttackEnd, then waits befor
   assert.equal(typeof BossAI.prototype.notifyAttackEnd, 'function');
 });
 
-test('phase 2: idle wait 0.35-0.60s, cooldown x0.8 and move speed x1.25 apply only after roar', () => {
+test('phase 2: idle wait 0.55-0.80s, cooldown x0.86 and move speed x1.18 apply only after roar', () => {
   const attacks = [{ id: 'jab', phases: [1, 2], minRange: 0, maxRange: 200, weight: 1, cooldown: 2.0 }];
   const ai = new BossAI({
     seed: 31,
@@ -957,23 +957,23 @@ test('phase 2: idle wait 0.35-0.60s, cooldown x0.8 and move speed x1.25 apply on
     idleMinP2: 0.4,
     idleMaxP2: 0.4
   });
-  const ctx = { bossX: 1400, playerX: 1450, hp: 380, maxHp: 380 };
+  const ctx = { bossX: 1400, playerX: 1450, hp: 330, maxHp: 330 };
 
   // P1 attack -> finish with HP crossing 50% -> cooldown is still full (P1).
   let r = ai.update(DT, ctx);
   assert.deepEqual(r, { action: 'attack', attackId: 'jab', facing: 1, phase: 1 });
-  let st = ai.onAttackFinished({ hp: 170 });
+  let st = ai.onAttackFinished({ hp: 150 });
   assert.equal(st.phase, 1);
   assert.equal(st.idleTimer, 0.5);
   assert.equal(st.cooldowns.jab, 2.0, 'P1 cooldown is not discounted');
   assert.equal(st.roarPending, true);
 
   // Next update: roar; busy for the full duration (~1.15s) while cooldown ticks.
-  r = ai.update(DT, { ...ctx, hp: 170 });
+  r = ai.update(DT, { ...ctx, hp: 150 });
   assert.deepEqual(r, { action: 'roar', phase: 2, duration: 1.15 });
   let busyFrames = 0;
   for (let i = 0; i < 90; i++) {
-    const b = ai.update(DT, { ...ctx, hp: 170 });
+    const b = ai.update(DT, { ...ctx, hp: 150 });
     assert.deepEqual(b, { action: 'busy' });
     busyFrames += 1;
   }
@@ -996,7 +996,7 @@ test('phase 2: idle wait 0.35-0.60s, cooldown x0.8 and move speed x1.25 apply on
   let elapsed = 0;
   let p2Attack = null;
   for (let i = 0; i < 200; i++) {
-    r = ai.update(DT, { ...ctx, hp: 170 });
+    r = ai.update(DT, { ...ctx, hp: 150 });
     elapsed += DT;
     if (r.action === 'attack') {
       p2Attack = r;
@@ -1012,15 +1012,15 @@ test('phase 2: idle wait 0.35-0.60s, cooldown x0.8 and move speed x1.25 apply on
   );
 
   // P2 finish -> cooldown x0.8 and P2 idle wait.
-  st = ai.onAttackFinished({ hp: 170 });
+  st = ai.onAttackFinished({ hp: 150 });
   assert.equal(st.busy, false);
-  assert.ok(Math.abs(st.cooldowns.jab - 2.0 * 0.8) < 1e-9, `P2 cooldown=${st.cooldowns.jab}`);
+  assert.ok(Math.abs(st.cooldowns.jab - 2.0 * 0.86) < 1e-9, `P2 cooldown=${st.cooldowns.jab}`);
   assert.equal(st.idleTimer, 0.4);
 
   elapsed = 0;
   let secondP2 = null;
   for (let i = 0; i < 200; i++) {
-    r = ai.update(DT, { ...ctx, hp: 170 });
+    r = ai.update(DT, { ...ctx, hp: 150 });
     elapsed += DT;
     if (r.action === 'attack') {
       secondP2 = r;
@@ -1029,7 +1029,7 @@ test('phase 2: idle wait 0.35-0.60s, cooldown x0.8 and move speed x1.25 apply on
     assert.equal(r.action, 'idle');
   }
   assert.ok(secondP2);
-  assert.ok(elapsed >= 1.6 - 1e-6 && elapsed < 1.7, `P2 cooldown 1.6s should gate the next attack, got ${elapsed}`);
+  assert.ok(elapsed >= 2.0 * 0.86 - 1e-6 && elapsed < 2.0 * 0.86 + 0.1, `P2 cooldown 1.72s should gate the next attack, got ${elapsed}`);
 
   // P2 move speed x1.25 once roar is done.
   const shortAttack = [{
@@ -1052,19 +1052,19 @@ test('phase 2: idle wait 0.35-0.60s, cooldown x0.8 and move speed x1.25 apply on
   );
 
   const p2Mover = new BossAI(moveOpts);
-  const roar = p2Mover.update(DT, { ...farCtx, hp: 180 });
+  const roar = p2Mover.update(DT, { ...farCtx, hp: 160 });
   assert.equal(roar.action, 'roar');
   p2Mover.onRoarFinished();
   let moveIntent = null;
   for (let i = 0; i < 30; i++) {
-    const m = p2Mover.update(DT, { ...farCtx, hp: 180 });
+    const m = p2Mover.update(DT, { ...farCtx, hp: 160 });
     if (m.action === 'move') {
       moveIntent = m;
       break;
     }
     assert.deepEqual(m, { action: 'idle', facing: 1, phase: 2 });
   }
-  assert.deepEqual(moveIntent, { action: 'move', dir: 1, speed: 46 * 1.25, facing: 1, phase: 2 });
+  assert.deepEqual(moveIntent, { action: 'move', dir: 1, speed: 46 * 1.18, facing: 1, phase: 2 });
 });
 
 /* ------------------------------------------------------------------ */
@@ -1073,15 +1073,15 @@ test('phase 2: idle wait 0.35-0.60s, cooldown x0.8 and move speed x1.25 apply on
 
 test('HP <= 50% triggers a single roar; onRoarFinished sets phase 2 and unlocks P2-only attacks', () => {
   const ai = new BossAI({ seed: 20260717 });
-  const farCtx = { bossX: 1450, playerX: 1320, hp: 380, maxHp: 380 };
+  const farCtx = { bossX: 1450, playerX: 1320, hp: 330, maxHp: 330 };
 
   // Above threshold: no roar.
-  const above = ai.update(DT, { ...farCtx, hp: 191 });
+  const above = ai.update(DT, { ...farCtx, hp: 166 });
   assert.notEqual(above.action, 'roar');
   assert.equal(ai.getState().phase, 1);
 
   // Exactly 50%: roar on the very next update.
-  const roar = ai.update(DT, { ...farCtx, hp: 190 });
+  const roar = ai.update(DT, { ...farCtx, hp: 165 });
   assert.deepEqual(roar, { action: 'roar', phase: 2, duration: 1.15 });
   let st = ai.getState();
   assert.equal(st.busy, true);
@@ -1092,14 +1092,14 @@ test('HP <= 50% triggers a single roar; onRoarFinished sets phase 2 and unlocks 
 
   // Roar busy, even past its 1.15s duration.
   for (let i = 0; i < 90; i++) {
-    assert.deepEqual(ai.update(0.05, { ...farCtx, hp: 190 }), { action: 'busy' });
+    assert.deepEqual(ai.update(0.05, { ...farCtx, hp: 165 }), { action: 'busy' });
   }
   st = ai.getState();
   assert.equal(st.busy, true);
   assert.equal(st.timer, 0);
 
   // onAttackFinished and onStagger do not interrupt the roar.
-  ai.onAttackFinished({ hp: 190 });
+  ai.onAttackFinished({ hp: 165 });
   assert.equal(ai.getState().busy, true);
   assert.equal(ai.getState().busyReason, 'roar');
   ai.onStagger(1);
@@ -1114,7 +1114,7 @@ test('HP <= 50% triggers a single roar; onRoarFinished sets phase 2 and unlocks 
   assert.equal(st.roarDone, true);
   assert.equal(st.roarPending, false);
   assert.equal(st.mode, 'waiting');
-  assert.ok(st.idleTimer >= 0.35 - 1e-9 && st.idleTimer <= 0.60 + 1e-9, `P2 idleTimer=${st.idleTimer}`);
+  assert.ok(st.idleTimer >= 0.55 - 1e-9 && st.idleTimer <= 0.80 + 1e-9, `P2 idleTimer=${st.idleTimer}`);
 
   // Calling it again is a no-op.
   const before = ai.getState();
@@ -1127,13 +1127,13 @@ test('HP <= 50% triggers a single roar; onRoarFinished sets phase 2 and unlocks 
   // P2 fight from 85px: every attack is phase 2 and both P2-only moves appear;
   // toggling HP around the threshold never roars again.
   const p2Ai = new BossAI({ seed: 20260717 });
-  assert.equal(p2Ai.update(DT, { bossX: 1400, playerX: 1485, hp: 190, maxHp: 380 }).action, 'roar');
+  assert.equal(p2Ai.update(DT, { bossX: 1400, playerX: 1485, hp: 165, maxHp: 380 }).action, 'roar');
   assert.equal(p2Ai.onRoarFinished().phase, 2);
   const p2Fight = driveFight(p2Ai, {
     steps: 1400,
     bossX: 1400,
     playerX: 1485,
-    hp: 190,
+    hp: 165,
     hpStep: ({ t, hp }) => {
       const cycle = Math.floor(t / 2) % 3;
       if (t < 1) return hp;
@@ -1151,7 +1151,7 @@ test('HP <= 50% triggers a single roar; onRoarFinished sets phase 2 and unlocks 
 
 test('HP crossing 50% during an attack roars right after onAttackFinished, never mid-attack; idle drops roar immediately', () => {
   const ai = new BossAI({ seed: 20260717 });
-  const closeCtx = { bossX: 1400, playerX: 1460, hp: 380, maxHp: 380 };
+  const closeCtx = { bossX: 1400, playerX: 1460, hp: 330, maxHp: 330 };
 
   const attack = ai.update(DT, closeCtx);
   assert.equal(attack.action, 'attack');
@@ -1159,19 +1159,19 @@ test('HP crossing 50% during an attack roars right after onAttackFinished, never
 
   // HP drops mid-attack: still busy, no roar interruption.
   for (let i = 0; i < 10; i++) {
-    assert.deepEqual(ai.update(DT, { ...closeCtx, hp: 180 }), { action: 'busy' });
+    assert.deepEqual(ai.update(DT, { ...closeCtx, hp: 160 }), { action: 'busy' });
   }
   let st = ai.getState();
   assert.equal(st.phase, 1);
   assert.equal(st.roarPending, true);
 
   // Attack finishes with low HP: next update roars before any new attack.
-  st = ai.onAttackFinished({ hp: 180, maxHp: 380 });
+  st = ai.onAttackFinished({ hp: 160, maxHp: 330 });
   assert.equal(st.busy, false);
   assert.equal(st.phase, 1);
   assert.equal(st.roarPending, true);
-  assert.ok(st.idleTimer >= 0.65 - 1e-9 && st.idleTimer <= 0.95 + 1e-9);
-  const roar = ai.update(DT, { ...closeCtx, hp: 180 });
+  assert.ok(st.idleTimer >= 0.85 - 1e-9 && st.idleTimer <= 1.10 + 1e-9);
+  const roar = ai.update(DT, { ...closeCtx, hp: 160 });
   assert.deepEqual(roar, { action: 'roar', phase: 2, duration: 1.15 });
   assert.equal(ai.getState().busyReason, 'roar');
   st = ai.onRoarFinished();
@@ -1182,9 +1182,9 @@ test('HP crossing 50% during an attack roars right after onAttackFinished, never
   const ai2 = new BossAI({ seed: 5 });
   const first = ai2.update(DT, closeCtx);
   assert.equal(first.action, 'attack');
-  ai2.onAttackFinished({ hp: 380, maxHp: 380 });
-  assert.deepEqual(ai2.update(DT, { ...closeCtx, hp: 380 }), { action: 'idle', facing: 1, phase: 1 });
-  const roar2 = ai2.update(DT, { ...closeCtx, hp: 189 });
+  ai2.onAttackFinished({ hp: 330, maxHp: 330 });
+  assert.deepEqual(ai2.update(DT, { ...closeCtx, hp: 330 }), { action: 'idle', facing: 1, phase: 1 });
+  const roar2 = ai2.update(DT, { ...closeCtx, hp: 165 });
   assert.deepEqual(roar2, { action: 'roar', phase: 2, duration: 1.15 });
 
   // onRoarFinished before any roar does nothing.
@@ -1251,7 +1251,7 @@ test('death is terminal ({action:"dead"}), ignores every callback, and reset() r
 
   // Negative HP is also dead; death during a roar clears busy.
   const ai2 = new BossAI({ seed: 9 });
-  assert.equal(ai2.update(DT, { bossX: 1400, playerX: 1460, hp: 180, maxHp: 380 }).action, 'roar');
+  assert.equal(ai2.update(DT, { bossX: 1400, playerX: 1460, hp: 160, maxHp: 330 }).action, 'roar');
   assert.deepEqual(ai2.update(DT, { bossX: 1400, playerX: 1460, hp: -3, maxHp: 380 }), { action: 'dead' });
   st = ai2.getState();
   assert.equal(st.dead, true);
@@ -1402,19 +1402,19 @@ test('onParry while idle/waiting adds 0.25s; while attacking converts pressure a
 test('onParry edge cases: dead, roar and stagger states stay legal', () => {
   // Dead.
   const deadAi = new BossAI({ seed: 51 });
-  deadAi.update(DT, { bossX: 1400, playerX: 1460, hp: 0, maxHp: 380 });
+  deadAi.update(DT, { bossX: 1400, playerX: 1460, hp: 0, maxHp: 330 });
   assert.deepEqual(deadAi.onParry(), { nextDelayBonus: 0, parryPressure: 0 });
   assert.equal(deadAi.getState().parryPressure, 0);
 
   // Roar: busy -> pressure is recorded, cleared on onRoarFinished with no extra delay.
   const roarAi = new BossAI({ seed: 52 });
-  assert.equal(roarAi.update(DT, { bossX: 1400, playerX: 1460, hp: 180, maxHp: 380 }).action, 'roar');
+  assert.equal(roarAi.update(DT, { bossX: 1400, playerX: 1460, hp: 160, maxHp: 330 }).action, 'roar');
   assert.deepEqual(roarAi.onParry(), { nextDelayBonus: 0, parryPressure: 1 });
   assert.deepEqual(roarAi.onParry(), { nextDelayBonus: 0, parryPressure: 2 });
   const afterRoar = roarAi.onRoarFinished();
   assert.equal(afterRoar.parryPressure, 0);
   assert.equal(afterRoar.phase, 2);
-  assert.ok(afterRoar.idleTimer >= 0.35 - 1e-9 && afterRoar.idleTimer <= 0.60 + 1e-9, 'roar parries must not add delay');
+  assert.ok(afterRoar.idleTimer >= 0.55 - 1e-9 && afterRoar.idleTimer <= 0.80 + 1e-9, 'roar parries must not add delay');
 
   // Stagger: busy -> pressure recorded, cleared when stagger ends.
   const attacks = [{ id: 'jab', phases: [1, 2], minRange: 0, maxRange: 200, weight: 1, cooldown: 0.2 }];
@@ -1545,7 +1545,7 @@ test('HP crossing 50% during a stagger roars as soon as the stagger ends (not be
   let atFrame29 = null;
   let atFrame30 = null;
   for (let i = 1; i <= 30; i++) {
-    const r = ai.update(DT, { ...ctx, hp: 180 });
+    const r = ai.update(DT, { ...ctx, hp: 160 });
     if (i < 30) {
       assert.deepEqual(r, { action: 'busy' }, `stagger must stay busy at frame ${i}`);
     } else {
@@ -1887,8 +1887,8 @@ test('onAttackFinished is safe in any non-dead state (idle/ready, roar, stagger)
 
   // During roar: ignored (roar busy preserved, phase unchanged).
   const roarAi = new BossAI({ seed: 82, attacks, openingDuration: 0 });
-  assert.equal(roarAi.update(DT, { bossX: 1400, playerX: 1460, hp: 180, maxHp: 380 }).action, 'roar');
-  const roarState = roarAi.onAttackFinished({ hp: 180, maxHp: 380 });
+  assert.equal(roarAi.update(DT, { bossX: 1400, playerX: 1460, hp: 160, maxHp: 330 }).action, 'roar');
+  const roarState = roarAi.onAttackFinished({ hp: 160, maxHp: 330 });
   assert.equal(roarState.busy, true);
   assert.equal(roarState.busyReason, 'roar');
   assert.equal(roarState.phase, 1);
@@ -1902,4 +1902,35 @@ test('onAttackFinished is safe in any non-dead state (idle/ready, roar, stagger)
   assert.equal(during.busy, true);
   assert.equal(during.busyReason, 'stagger');
   assert.equal(during.timer, before.timer);
+});
+
+
+/* ================= v1.1 config ↔ BossAI 默认值 parity ================= */
+test('v1.1 parity：config.enemies.boss.ai 与 BossAI 默认表/参数一致（防止两处漂移）', () => {
+  require('../../src/config.js');
+  const cfg = globalThis.AV.CONFIG.enemies.boss;
+  const defaults = required.BOSS_AI_DEFAULTS || globalThis.AV.BOSS_AI_DEFAULTS;
+  assert.ok(defaults, 'BOSS_AI_DEFAULTS 必须导出');
+  assert.equal(defaults.maxHp, cfg.maxHp);
+  assert.equal(defaults.phase2Threshold, cfg.phase2Threshold);
+  assert.equal(defaults.phase2SpeedScale, cfg.phase2SpeedScale);
+  assert.equal(defaults.phase2CooldownScale, cfg.phase2CooldownScale);
+  assert.deepEqual(defaults.idleP1, cfg.idleP1);
+  assert.deepEqual(defaults.idleP2, cfg.idleP2);
+  assert.equal(cfg.ai.attacks.length, BOSS_DEFAULT_ATTACKS.length);
+  for (const a of BOSS_DEFAULT_ATTACKS) {
+    const c = cfg.ai.attacks.find((x) => x.id === a.id);
+    assert.ok(c, 'config ai attacks missing ' + a.id);
+    assert.deepEqual(c.phases, a.phases);
+    assert.equal(c.minRange, a.minRange);
+    assert.equal(c.maxRange, a.maxRange);
+    if (a.id === 'ground_slam') assert.equal(c.maxRangeP2, a.maxRangeP2);
+    assert.equal(c.weight, a.weight);
+    assert.equal(c.cooldown, a.cooldown);
+  }
+  // config 帧数据（damage/windup）与 AI 表信息字段保持一致
+  assert.equal(cfg.attacks.double_slash.hits[0].damage, 14);
+  assert.equal(cfg.attacks.lunge_slash.hits[0].damage, 17);
+  assert.equal(cfg.attacks.ground_slam.hits[0].radius, 104);
+  assert.equal(cfg.attacks.ember_rain.hits[0].radius, 28);
 });
