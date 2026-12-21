@@ -1,6 +1,6 @@
 # 烬誓 ASHEN VOW · TapTap H5 像素魂类动作 MVP
 
-> **TapTap 上架记录（2026-12-21）**：商店无广告版 H5 包已上传（package_id 906782）并提交审核（app 1187769，version/audit 1540802，过审后立即上线）；发布包、素材、资质与回执见 [`release/taptap-store/README.md`](release/taptap-store/README.md)。商店版不包含 Mock 广告/广告 UI，与开发版玩法一致；开发版仍保留 Mock 测试广告用于内部验证。
+> **TapTap 上架记录（2026-12-21）**：商店无广告版 H5 包已上传（package_id 906782）并提交审核（app 1187769，version/audit 1540802）；**审核未通过**：图标含无关文字、站内已有同名游戏《烬誓》需改名及素材；资质 4 项已通过。整改与候选新名（余火誓约 / 无冠之烬）见 [`release/taptap-store/README.md`](release/taptap-store/README.md) §7。商店版不包含 Mock 广告/广告 UI；开发版仍保留 Mock 测试广告用于内部验证。
 
 
 > 「余火将熄，誓约未冷。」

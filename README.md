@@ -11,7 +11,7 @@
 | 游戏 | 目录 | TapTap app | 状态 | 入口 / 文档 |
 |---|---|---|---|---|
 | 《消消星球》 | `games/xiaoxiaoxingqiu/` | `1182353`（已上线） | 线上版本 V-20261220（v1.1.5 广告版，H5 包体 905035）；T+1 周运营中 | `games/xiaoxiaoxingqiu/README.md`、[`docs/store-page.md`](games/xiaoxiaoxingqiu/docs/store-page.md) |
-| 《烬誓》ASHEN VOW | `games/ashen-vow/` | `1187769`（2026-12-20 创建；**2026-12-21 已提交审核**） | 第一版 H5 MVP 完成；无广告商店版已上传（package 906782）并提交审核（version/audit 1540802，过审后立即上线）；隐私声明已批准，AI 声明/适龄 12+ 审核中；审核结果待平台回读 | `games/ashen-vow/README.md`、[`release/taptap-store/README.md`](games/ashen-vow/release/taptap-store/README.md) |
+| 《烬誓》ASHEN VOW（暂定名，待改名） | `games/ashen-vow/` | `1187769`（2026-12-20 创建；**2026-12-21 审核未通过，待整改重提**） | 第一版 H5 MVP 完成；无广告商店版已上传（package 906782）；审核被驳回：图标含无关文字、站内已有同名《烬誓》需改名及素材；资质 4 项已通过。待 owner 确认新名（候选：余火誓约 / 无冠之烬）后整改重提 | `games/ashen-vow/README.md`、[`release/taptap-store/README.md`](games/ashen-vow/release/taptap-store/README.md) |
 
 > 最新 TapTap 状态以开发者后台与 `taptap-cli app +list --dev-id 590839` 为准；本表在发布/审核状态变化后更新。
 > 厂商账号目前为「橘星工作室」；旧《消消星球》的运营冻结、活动与广告规则继续按 `games/xiaoxiaoxingqiu/docs/ops/` 执行，不要因重组改动已发布内容。
@@ -92,4 +92,4 @@ node tests/e2e/playthrough.js 1280 720 0 granted   # 浏览器 Bot 通关（需�
 
 ## 当前进行中
 
-- 《烬誓》TapTap 上架：2026-12-21 00:02 已提交审核（app `1187769`，V-20261220 / version_id 1540802，过审后立即上线）。商店资料/素材/无广告 H5 包（package 906782）/资质与提审回执见 `games/ashen-vow/release/taptap-store/README.md`；当前审核状态以平台回读为准（提交后为 reviewing）。真实 SDK 广告留待后续接入；首发商店包不包含 Mock 广告。
+- 《烬誓》TapTap 上架：2026-12-21 提交审核后被驳回（app `1187769`，V-20261220 / 1540802）：①图标含无关文字；②站内已有同名游戏《烬誓》，需修改游戏标题及相关素材。资质 4 项已全部通过。当前待 owner 确认新名称（候选：余火誓约 / 无冠之烬）后，修改标题/简介/图标/宣传图/游戏内 LOGO/视频等，重建 H5 包并重新提交；详见 `games/ashen-vow/release/taptap-store/README.md` §7 与 `receipts/rejection-feedback-and-name-search.md`。

@@ -2,7 +2,7 @@
 
 > 更新时间：2026-12-21 00:05（Asia/Shanghai）
 > 厂商：橘星工作室（developer_id **590839**） · 应用：TapTap **app_id 1187769**（H5，横屏，非关卡）
-> 当前状态：**已提交审核（reviewing），过审后立即上线（immediate）；Android + iOS 发布状态均为“正式上线”**
+> 当前状态：**审核未通过（2026-12-21 审核驳回），待修改标题/图标及相关素材后重新提交**；详见 §7 与 `receipts/rejection-feedback-and-name-search.md`
 > 提交回执：`audit_id 1540802` / `version_id 1540802`（版本 V-20261220），提交时间约 2026-12-21 00:02 CST；平台审核通常 1–3 个工作日。
 
 ## 1. 本次发布包（商店版，无广告）
@@ -82,3 +82,14 @@
 `submit-review.json`、`precheck-review-final.json`、`prepare-review-snapshot.json`、`upload-h5-package-error-before-type-declaration.json`、`save-h5-package-type.json`、`select-package-main.json`、`save-store-text-fields.json`、`save-store-image-fields.json`、`save-promo-keyart-v1.json`、`save-banner-keyart-v2.json`、`upload-video.json`、`save-video-field.json`、`save-distribution-flags.json`、`privacy-save-no-processing-draft.json`、`privacy-scan.json`、`privacy-submit-review.json`、`ai-declaration-save.json`、`ai-declaration-submit.json`、`age-grade-save.json`、`age-grade-submit.json`、`qualification-assessment-before-submit.json`、`readiness-before-submit.json`。
 
 > 模型与工具：本次发布由主控（deepseek-v4.1-flash）执行；页面创建/协议/上传 H5 包使用 computer use（Chrome 后台操作 TapTap 开发者中心），其余字段/资质/回执使用 TapTap 官方 CLI（同一 590839 账号授权）。
+
+
+## 7. 审核驳回与整改记录（2026-12-21 追加）
+
+- 开发者中心（computer use 读取）显示版本 `V-20261220` 状态为 **审核失败 / 审核未通过**；页面“所需资质”显示 **全部资质已通过：4 项**（H5 隐私、AI 接入声明、适龄 12+ 等）。
+- 审核反馈原文：
+  1. **游戏图标请勿添加与游戏内容无关文字，请删除多余文字。**
+  2. **站内已有同名游戏【烬誓】，请修改游戏标题以及相关素材后重新提交审核。**
+- 同名情况：TapTap 已有卡牌构筑游戏《烬誓》，以及《烬誓远征》《龙烬誓约》《暗黑刷宝：烬誓》等近似结果；“烬誓”不能继续使用。候选检索：“余火誓约”无同名游戏（首选候选），“无冠之烬”无同名游戏（备选；与《无冕之烬》相近需评估）。
+- 待整改（需 owner 确认新名称后执行）：改游戏标题与简介中的名称；重做无文字纯图形图标；重做宣传图/方图（只含新标题 LOGO、无多余文字）；修改游戏内标题/LOGO/页脚与元信息；重建 H5 商店包并上传新版本；重录/更新视频与截图（画面出现旧名/旧图标的部分）；重新预检并提交审核；如平台要求则重新扫描隐私（新 H5 包）。
+- 当前未再次提交；应用 1187769 维持审核未通过状态。
