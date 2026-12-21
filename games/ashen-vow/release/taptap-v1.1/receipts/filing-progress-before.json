@@ -1,0 +1,28 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "reclaimable_default_draft": false,
+      "record_exists": false,
+      "requires_sms_verification": false,
+      "self_icp_pre_approval_ready": false,
+      "snapshot": "5f1b51fb6eac0b2d7c237fca4f52bb22beb778228fcc21790209d82dbb8bdc12"
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "ok": true,
+  "data": {
+    "applyCommand": "taptap-cli app select-package --dev-id 590839 --app-id 1187769 --data '{\"expected\":{\"h5_version_id\":\"908896\",\"kind\":\"h5\"},\"package\":{\"id\":\"916318\",\"type\":\"h5\"},\"slot\":\"main\"}' --idempotency-key \u003credacted\u003e --yes",
+    "archive_preflight": {
+      "entry_count": 29,
+      "entrypoint": "ashen-vow/index.html",
+      "top_level_entries": [
+        "ashen-vow"
+      ],
+      "violations": [],
+      "warnings": []
+    },
+    "artifactId": 395063,
+    "boundMainPackage": false,
+    "cliTaskId": "8472a28f-f182-49f5-a007-c3c5a08d36a3",
+    "fileName": "ashen-vow-h5-v1.1.zip",
+    "h5PackageId": 346067,
+    "h5VersionId": 916318,
+    "handoff": {
+      "stage": "package_uploaded",
+      "completed": [
+        "H5 package uploaded",
+        "H5 version created"
+      ],
+      "pending": [
+        "main package slot is not bound",
+        "profile review is still pending"
+      ],
+      "userActionRequired": true,
+      "userActionSummary": "确认主包位绑定后才能继续",
+      "nextActions": [
+        {
+          "id": "bind_main_package",
+          "label": "预览并确认主包位绑定",
+          "requiresConfirmation": true
+        },
+        {
+          "id": "inspect_package",
+          "label": "检查包体状态和手机试玩入口",
+          "requiresConfirmation": false
+        }
+      ],
+      "links": [
+        {
+          "kind": "admin",
+          "label": "开发者后台资料页",
+          "url": "https://developer.taptap.cn/v3/590839/app/1187769/store/update",
+          "available": true,
+          "source": "derived_from_ids"
+        }
+      ]
+    },
+    "nextCommand": "taptap-cli app select-package --dev-id 590839 --app-id 1187769 --data '{\"expected\":{\"h5_version_id\":\"908896\",\"kind\":\"h5\"},\"package\":{\"id\":\"916318\",\"type\":\"h5\"},\"slot\":\"main\"}' --idempotency-key \u003credacted\u003e --dry-run",
+    "nextStep": "H5 version created but not bound; review the main package change, then apply it after user confirmation",
+    "packageSize": 186987,
+    "packageTypePreflight": {
+      "availableTypes": [
+        "h5"
+      ],
+      "checked": true,
+      "conflicted": false,
+      "declaredTypes": [
+        "h5"
+      ]
+    },
+    "readinessCheck": {
+      "bindable": true,
+      "bound": false,
+      "packageRecordAvailable": true,
+      "slotReadable": true,
+      "uploaded": true
+    },
+    "screenOrientation": 0
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

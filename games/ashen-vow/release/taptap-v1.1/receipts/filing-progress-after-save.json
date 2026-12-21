@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "filing_id": 46899,
+      "filing_state": "filing_status_pending",
+      "icp_state": "icp_status_not_required",
+      "reclaimable_default_draft": false,
+      "record_exists": true,
+      "requires_sms_verification": false,
+      "review_state": "status_not_submitted",
+      "scene": "filing_scene_h5_game",
+      "self_icp_pre_approval_ready": false,
+      "snapshot": "631533d29c9b0f8b6d797d8aa1dc1226eac8896a5cc39043a899b3ded33de891",
+      "version_id": 916318
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

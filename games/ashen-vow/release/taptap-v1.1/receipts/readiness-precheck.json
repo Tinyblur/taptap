@@ -1,0 +1,221 @@
+{
+  "ok": true,
+  "data": {
+    "app": {
+      "developer_id": 590839,
+      "app_id": 1187769,
+      "version": "V-20261221",
+      "version_id": "1547388",
+      "lifecycle": "draft",
+      "last_event": "draft_created",
+      "target_source": "unpublished"
+    },
+    "submission": {
+      "analysis": "checked",
+      "state": "blocked",
+      "can_submit": false,
+      "precheck": "completed",
+      "blockers": [
+        {
+          "code": "MINIAPP_AD_CHOICE_REQUIRED",
+          "message": "本次版本尚未选择小游戏广告，无法强制提交。补选前请勿重复提交。暂无法开启小游戏广告，请前往开发者中心「广告变现」查看，无权限请联系厂商管理员。",
+          "field_ids": [
+            "miniapp_ad_enabled"
+          ],
+          "field_labels": {
+            "miniapp_ad_enabled": "小游戏广告"
+          }
+        }
+      ],
+      "advisories": []
+    },
+    "review": {
+      "mode": "no_known_qualification_risk",
+      "preaudit": "passed",
+      "privacy": {
+        "review_state": "approved",
+        "effective_state": "no_processing",
+        "no_processing": true
+      }
+    },
+    "release": {
+      "kind": "immediate",
+      "schedule_context": "form",
+      "source": "version",
+      "can_release_after_approval": null,
+      "platform_status": {
+        "state": "known",
+        "items": [
+          {
+            "field_id": "region_flag_android",
+            "platform_label": "Android 发布状态",
+            "value": 4,
+            "label": "正式上线"
+          },
+          {
+            "field_id": "region_flag_ios",
+            "platform_label": "iOS 发布状态",
+            "value": 0,
+            "label": "正式上线"
+          }
+        ]
+      }
+    },
+    "qualifications": {
+      "read_state": "complete",
+      "overall": "ready",
+      "items": [
+        {
+          "subject": "game-license",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "icp-filing",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "reviewing",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "mini_app",
+              "status": "reviewing",
+              "review_status": "reviewing",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "privacy-compliance",
+          "requirement": "required",
+          "read_state": "known",
+          "status": "approved",
+          "effective_approved": true,
+          "has_saved_material": true,
+          "domains": [
+            {
+              "domain": "mini_app",
+              "status": "approved",
+              "review_status": "approved",
+              "effective_status": "approved"
+            }
+          ]
+        },
+        {
+          "subject": "anti-addiction",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "ai-declaration",
+          "requirement": "required",
+          "read_state": "known",
+          "status": "approved",
+          "effective_approved": true,
+          "has_saved_material": true,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "approved",
+              "review_status": "approved",
+              "effective_status": "approved"
+            }
+          ]
+        },
+        {
+          "subject": "software-copyright",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "authorization-letters",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "security-assessment",
+          "requirement": "optional",
+          "read_state": "known",
+          "status": "pending_upload",
+          "effective_approved": false,
+          "has_saved_material": false,
+          "domains": [
+            {
+              "domain": "app_audit",
+              "status": "pending_upload",
+              "review_status": "pending_upload",
+              "effective_status": "pending_upload"
+            }
+          ]
+        },
+        {
+          "subject": "age_grade",
+          "requirement": "required",
+          "read_state": "known",
+          "status": "approved",
+          "effective_approved": true,
+          "has_saved_material": true
+        }
+      ]
+    },
+    "next_actions": [
+      {
+        "id": "resolve_submission_blockers",
+        "label": "按上述阻塞逐项处理，再用本游戏的提审自查核对提交条件。"
+      }
+    ]
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}
