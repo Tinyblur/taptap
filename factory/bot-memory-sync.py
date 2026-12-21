@@ -155,13 +155,16 @@ def compute_actions(force=False):
 
 def new_state_for(actions, updated):
     state = load_state()
-    hashes = dict(state.get("hashes", {}))
+    old_hashes = dict(state.get("hashes", {}))
+    hashes = dict(old_hashes)
     for a in actions:
         if a["key"] in updated:
             if updated[a["key"]] is None:
                 hashes.pop(a["key"], None)
             else:
                 hashes[a["key"]] = updated[a["key"]]
+    if hashes == old_hashes:
+        return
     state["hashes"] = hashes
     state["updatedAt"] = int(time.time())
     save_state(state)
