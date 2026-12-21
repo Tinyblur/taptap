@@ -1,0 +1,63 @@
+ok   844x390 consent close X visual 34×34 with ±20px hit area
+ok   844x390 consent policy button text/aria/body sync (collapsed→expanded→collapsed)
+ok   844x390 P0-1 joystick-zone right boundary = 328px (computed --joy-zone-right matches)
+ok   844x390 P0-1 elementFromPoint: 6 skills + attack/dodge/guard/heavy/heal + interact centers all hit their button (not joystick-zone)
+ok   844x390 P0-1 zone right <= skillGrid.left - 16 (no overlap with skill column)
+ok   844x390 P1-1 rekindle+carried: refire/banner visible, #death-sub hidden & empty, "余火不灭" appears exactly once
+ok   844x390 P1-1 three buttons fully visible first screen, height≥44, give-up h≥44, no overlap
+ok   844x390 P1-1 no scroll/clipping: screen/panel/doc scrollHeight<=clientHeight+1, scrollTop 0, give-up center hits button
+ok   844x390 P1-2 HUD icons visual 34×34 with ±20px hit area (all 5 points hit self, not neighbor)
+ok   844x390 P1-2 HUD icon +20px real click hits button and toggles sound
+ok   844x390 P1-2 codex close X visual 34×34 ±20px hit area; P2-1 touch hides codex key chips / desktop shows them
+ok   844x390 P1-2 codex close X +20px real click closes panel
+ok   844x390 P1-2 pause menu 5 buttons height≥44 & fully in viewport
+ok   844x390 P1-2 settings privacy/clear/done buttons height≥44 & in viewport
+ok   844x390 P1-3 privacy policy button text/aria/body sync (collapsed→expanded→collapsed), status font≥13px, buttons height≥44
+ok   844x390 P1-2 privacy close X visual 34×34 ±20px hit area
+ok   844x390 P1-2 privacy close X +20px real click closes panel
+ok   844x390 P1-2 title secondary buttons height≥44 & in viewport (4 visible)
+ok   844x390 no page errors during UED probe
+ok   667x375 consent close X visual 34×34 with ±20px hit area
+ok   667x375 consent policy button text/aria/body sync (collapsed→expanded→collapsed)
+ok   667x375 P0-1 joystick-zone right boundary = 239.5px (computed --joy-zone-right matches)
+ok   667x375 P0-1 elementFromPoint: 6 skills + attack/dodge/guard/heavy/heal + interact centers all hit their button (not joystick-zone)
+ok   667x375 P0-1 zone right <= skillGrid.left - 16 (no overlap with skill column)
+ok   667x375 P0-1 667 left column real mouse cast ember_slash (cd>0, stamina 110→92)
+ok   667x375 P0-1 667 left column real touch cast shadow_raid (cd>0, stamina 110→93)
+ok   667x375 P1-1 rekindle+carried: refire/banner visible, #death-sub hidden & empty, "余火不灭" appears exactly once
+ok   667x375 P1-1 three buttons fully visible first screen, height≥44, give-up h≥44, no overlap
+ok   667x375 P1-1 no scroll/clipping: screen/panel/doc scrollHeight<=clientHeight+1, scrollTop 0, give-up center hits button
+ok   667x375 P1-2 HUD icons visual 34×34 with ±20px hit area (all 5 points hit self, not neighbor)
+ok   667x375 P1-2 HUD icon +20px real click hits button and toggles sound
+ok   667x375 P1-2 codex close X visual 34×34 ±20px hit area; P2-1 touch hides codex key chips / desktop shows them
+ok   667x375 P1-2 codex close X +20px real click closes panel
+ok   667x375 P1-2 pause menu 5 buttons height≥44 & fully in viewport
+ok   667x375 P1-2 settings privacy/clear/done buttons height≥44 & in viewport
+ok   667x375 P1-3 privacy policy button text/aria/body sync (collapsed→expanded→collapsed), status font≥13px, buttons height≥44
+ok   667x375 P1-2 privacy close X visual 34×34 ±20px hit area
+ok   667x375 P1-2 privacy close X +20px real click closes panel
+ok   667x375 P1-2 title secondary buttons height≥44 & in viewport (4 visible)
+ok   667x375 no page errors during UED probe
+ok   1280x720 consent close X visual 34×34 with ±20px hit area
+ok   1280x720 consent policy button text/aria/body sync (collapsed→expanded→collapsed)
+ok   1280x720 P0-1 joystick-zone right boundary = 532px (computed --joy-zone-right matches)
+ok   1280x720 P0-1 elementFromPoint: 6 skills + attack/dodge/guard/heavy/heal + interact centers all hit their button (not joystick-zone)
+ok   1280x720 P0-1 zone right <= skillGrid.left - 16 (no overlap with skill column)
+ok   1280x720 P2-3 mouse drag on joystick keeps data-input=keyboard (not switched to touch)
+ok   1280x720 P1-1 rekindle+carried: refire/banner visible, #death-sub hidden & empty, "余火不灭" appears exactly once
+ok   1280x720 P1-1 three buttons fully visible first screen, height≥44, give-up h≥44, no overlap
+ok   1280x720 P1-1 no scroll/clipping: screen/panel/doc scrollHeight<=clientHeight+1, scrollTop 0, give-up center hits button
+ok   1280x720 P1-2 HUD icons visual 34×34 with ±20px hit area (all 5 points hit self, not neighbor)
+ok   1280x720 P1-2 HUD icon +20px real click hits button and toggles sound
+ok   1280x720 P1-2 codex close X visual 34×34 ±20px hit area; P2-1 touch hides codex key chips / desktop shows them
+ok   1280x720 P1-2 codex close X +20px real click closes panel
+ok   1280x720 P1-2 pause menu 5 buttons height≥44 & fully in viewport
+ok   1280x720 P1-2 settings privacy/clear/done buttons height≥44 & in viewport
+ok   1280x720 P1-3 privacy policy button text/aria/body sync (collapsed→expanded→collapsed), status font≥13px, buttons height≥44
+ok   1280x720 P1-2 privacy close X visual 34×34 ±20px hit area
+ok   1280x720 P1-2 privacy close X +20px real click closes panel
+ok   1280x720 P1-2 title secondary buttons height≥44 & in viewport (4 visible)
+ok   1280x720 no page errors during UED probe
+
+PROBE-UED REGRESS SUMMARY: {"total":60,"passed":60,"failed":0}
+EXIT=0

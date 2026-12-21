@@ -1,0 +1,87 @@
+==== LOG ====
+[0.0s] x=114 hp=120/120 fl=4 st=110 zone=zone_ash souls=0 kill=0 unlock=[ember_slash] pass=[] boss=-
+[event] poise_break acolyte @3.8
+[event] poise_break acolyte @3.8
+[5.0s] x=508 hp=118/120 fl=4 st=97 zone=zone_ash souls=34 kill=2 unlock=[ember_slash,flame_whirl] pass=[] boss=-
+[6.6s] 休息 @断桥祭坛 (CP2)
+[6.6s] x=678 hp=120/120 fl=4 st=92 zone=zone_ash souls=52 kill=3 unlock=[ember_slash,flame_whirl,fire_lance] pass=[] boss=-
+[event] poise_break husk @6.7
+[event] poise_break husk @6.7
+[10.0s] x=794 hp=120/120 fl=4 st=68 zone=zone_bridge souls=70 kill=4 unlock=[ember_slash,flame_whirl,fire_lance] pass=[] boss=-
+[15.0s] x=1027 hp=120/120 fl=4 st=78 zone=zone_bridge souls=122 kill=7 unlock=[ember_slash,flame_whirl,fire_lance] pass=[] boss=-
+[event] poise_break sentinel @15.3
+[event] poise_break sentinel @15.3
+[18.1s] 休息 @王座前厅 (CP3)
+[18.1s] x=1256 hp=120/120 fl=4 st=110 zone=zone_throne souls=192 kill=8 unlock=[ember_slash,flame_whirl,fire_lance,shadow_raid,skyfall] pass=[] boss=-
+[event] boss_start hp=330 max=330
+[event] poise_break boss @19.9
+[event] poise_break boss @19.9
+[20.0s] x=1470 hp=120/120 fl=4 st=71 zone=zone_throne souls=192 kill=8 unlock=[ember_slash,flame_whirl,fire_lance,shadow_raid,skyfall] pass=[] boss=242/330 p1
+[event] poise_break boss @22.3
+[event] poise_break boss @22.3
+[event] boss_roar hp=1
+[25.0s] x=1452 hp=120/120 fl=4 st=17 zone=zone_throne souls=192 kill=8 unlock=[ember_slash,flame_whirl,fire_lance,shadow_raid,skyfall] pass=[] boss=1/330 p1
+[event] boss_phase phase=2 hp=1
+==== RESULT ====
+{
+  "victory": true,
+  "simTime": 26.1,
+  "steps": 1771,
+  "god": false,
+  "zone": "zone_throne",
+  "x": 1488,
+  "hp": 144,
+  "checkpoint": 2,
+  "rests": 2,
+  "restDone": [
+    1,
+    2
+  ],
+  "stats": {
+    "kills": 9,
+    "deaths": 0,
+    "rests": 2,
+    "parries": 0,
+    "perfectDodges": 0,
+    "maxCombo": 12,
+    "adRevives": 0,
+    "adDropProtects": 0,
+    "adAltarBlessings": 0,
+    "rekindles": 0,
+    "executions": 0,
+    "burnKills": 0,
+    "playTimeSec": 25,
+    "bossAttempts": 1,
+    "bossDefeats": 1,
+    "quenchCount": 0,
+    "totalSoulsEarned": 342,
+    "flasksUsed": 0,
+    "hitsTaken": 2
+  },
+  "skills": [
+    "ember_slash",
+    "flame_whirl",
+    "fire_lance",
+    "shadow_raid",
+    "skyfall",
+    "finale"
+  ],
+  "passives": [
+    "ember_heart"
+  ],
+  "ach": [
+    "first_blood",
+    "combo_5",
+    "first_rest",
+    "combo_10",
+    "elite_sentinel",
+    "boss_slayer"
+  ],
+  "boss": {
+    "hp": 0,
+    "maxHp": 330,
+    "dead": true,
+    "phase": 2
+  }
+}
+EXIT=0 DURATION=0s CMD=node tests/qa/sim-playthrough.js

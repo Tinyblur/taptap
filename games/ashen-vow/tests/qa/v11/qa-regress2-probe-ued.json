@@ -1,0 +1,2333 @@
+{
+  "summary": {
+    "total": 60,
+    "passed": 60,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "844x390 consent close X visual 34×34 with ±20px hit area",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "l": 697,
+          "t": 23,
+          "r": 731,
+          "b": 57,
+          "w": 34,
+          "h": 34
+        },
+        "vis": true,
+        "pts": {
+          "c": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "t": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "b": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "l": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "r": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          }
+        }
+      }
+    },
+    {
+      "name": "844x390 consent policy button text/aria/body sync (collapsed→expanded→collapsed)",
+      "ok": true,
+      "detail": {
+        "consentPolicy0": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        },
+        "consentPolicy1": {
+          "text": "收起《隐私政策》全文",
+          "aria": "true",
+          "hidden": false,
+          "len": 2266
+        },
+        "consentPolicy2": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "name": "844x390 P0-1 joystick-zone right boundary = 328px (computed --joy-zone-right matches)",
+      "ok": true,
+      "detail": {
+        "left": 0,
+        "right": 328,
+        "width": 328,
+        "top": 64,
+        "bottom": 390,
+        "var": "328px",
+        "input": "touch"
+      }
+    },
+    {
+      "name": "844x390 P0-1 elementFromPoint: 6 skills + attack/dodge/guard/heavy/heal + interact centers all hit their button (not joystick-zone)",
+      "ok": true,
+      "detail": {
+        "missingHit": [],
+        "hitCenters": {
+          ".skill-btn[data-skill-id=\"ember_slash\"]": {
+            "x": 368,
+            "y": 302,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          ".skill-btn[data-skill-id=\"flame_whirl\"]": {
+            "x": 422,
+            "y": 302,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"fire_lance\"]": {
+            "x": 476,
+            "y": 302,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"shadow_raid\"]": {
+            "x": 368,
+            "y": 356,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"skyfall\"]": {
+            "x": 422,
+            "y": 356,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"finale\"]": {
+            "x": 476,
+            "y": 356,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          "#btn-attack": {
+            "x": 796,
+            "y": 344,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-dodge": {
+            "x": 728,
+            "y": 356,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-guard": {
+            "x": 796,
+            "y": 278,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-heavy": {
+            "x": 728,
+            "y": 302,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-heal": {
+            "x": 670,
+            "y": 356,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-interact": {
+            "x": 422,
+            "y": 24,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "B",
+            "id": "interact-label",
+            "cls": ""
+          },
+          "__zoneRight": 328,
+          "__skillLeft": 344
+        }
+      }
+    },
+    {
+      "name": "844x390 P0-1 zone right <= skillGrid.left - 16 (no overlap with skill column)",
+      "ok": true,
+      "detail": {
+        "zoneRight": 328,
+        "skillLeft": 344
+      }
+    },
+    {
+      "name": "844x390 P1-1 rekindle+carried: refire/banner visible, #death-sub hidden & empty, \"余火不灭\" appears exactly once",
+      "ok": true,
+      "detail": {
+        "refire": "true",
+        "banner": {
+          "l": 132,
+          "t": 91,
+          "r": 712,
+          "b": 139,
+          "w": 580,
+          "h": 48,
+          "vis": true
+        },
+        "subDisplay": "none",
+        "subHidden": true,
+        "subText": "",
+        "occ": 1,
+        "bannerText": "余火重燃\n第 3 次倒下 · 余火不灭\n满血 · 满精力 · 3 秒无敌 · 清除弹幕/落火/红圈"
+      }
+    },
+    {
+      "name": "844x390 P1-1 three buttons fully visible first screen, height≥44, give-up h≥44, no overlap",
+      "ok": true,
+      "detail": {
+        "rev": {
+          "l": 132,
+          "t": 189,
+          "r": 712,
+          "b": 240,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "drop": {
+          "l": 132,
+          "t": 243,
+          "r": 712,
+          "b": 294,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "give": {
+          "l": 132,
+          "t": 297,
+          "r": 712,
+          "b": 341,
+          "w": 580,
+          "h": 44,
+          "vis": true
+        },
+        "overlaps": [
+          0,
+          0,
+          0
+        ],
+        "vw": 844,
+        "vh": 390
+      }
+    },
+    {
+      "name": "844x390 P1-1 no scroll/clipping: screen/panel/doc scrollHeight<=clientHeight+1, scrollTop 0, give-up center hits button",
+      "ok": true,
+      "detail": {
+        "screen": {
+          "st": 0,
+          "sh": 390,
+          "ch": 390
+        },
+        "panel": {
+          "st": 0,
+          "sh": 302,
+          "ch": 302
+        },
+        "doc": {
+          "sh": 390,
+          "ch": 390
+        },
+        "giveHit": true
+      }
+    },
+    {
+      "name": "844x390 P1-2 HUD icons visual 34×34 with ±20px hit area (all 5 points hit self, not neighbor)",
+      "ok": true,
+      "detail": {
+        "#btn-sound": {
+          "rect": {
+            "l": 710,
+            "t": 8,
+            "r": 744,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "#btn-codex-hud": {
+          "rect": {
+            "l": 754,
+            "t": 8,
+            "r": 788,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "#btn-pause": {
+          "rect": {
+            "l": 798,
+            "t": 8,
+            "r": 832,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "844x390 P1-2 HUD icon +20px real click hits button and toggles sound",
+      "ok": true,
+      "detail": {
+        "sndBefore": true,
+        "sndAfter": false,
+        "sx": 747,
+        "sy": 25
+      }
+    },
+    {
+      "name": "844x390 P1-2 codex close X visual 34×34 ±20px hit area; P2-1 touch hides codex key chips / desktop shows them",
+      "ok": true,
+      "detail": {
+        "codexClose": {
+          "rect": {
+            "l": 762,
+            "t": 25,
+            "r": 796,
+            "b": 59,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "codexKeyVisible": 0,
+        "mobile": true
+      }
+    },
+    {
+      "name": "844x390 P1-2 codex close X +20px real click closes panel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "844x390 P1-2 pause menu 5 buttons height≥44 & fully in viewport",
+      "ok": true,
+      "detail": {
+        "out": {
+          "btn-resume": {
+            "w": 426,
+            "h": 44,
+            "l": 209,
+            "t": 125,
+            "r": 635,
+            "b": 169,
+            "vis": true
+          },
+          "btn-pause-codex": {
+            "w": 426,
+            "h": 44,
+            "l": 209,
+            "t": 172,
+            "r": 635,
+            "b": 216,
+            "vis": true
+          },
+          "btn-pause-help": {
+            "w": 426,
+            "h": 44,
+            "l": 209,
+            "t": 219,
+            "r": 635,
+            "b": 263,
+            "vis": true
+          },
+          "btn-pause-settings": {
+            "w": 426,
+            "h": 44,
+            "l": 209,
+            "t": 266,
+            "r": 635,
+            "b": 309,
+            "vis": true
+          },
+          "btn-pause-title": {
+            "w": 426,
+            "h": 44,
+            "l": 209,
+            "t": 312,
+            "r": 635,
+            "b": 356,
+            "vis": true
+          }
+        },
+        "vw": 844,
+        "vh": 390
+      }
+    },
+    {
+      "name": "844x390 P1-2 settings privacy/clear/done buttons height≥44 & in viewport",
+      "ok": true,
+      "detail": {
+        "out": {
+          "btn-settings-privacy": {
+            "w": 424,
+            "h": 48,
+            "l": 210,
+            "t": 211,
+            "r": 634,
+            "b": 259,
+            "vis": true
+          },
+          "btn-clear-save": {
+            "w": 123,
+            "h": 44,
+            "l": 435,
+            "t": 315,
+            "r": 559,
+            "b": 358,
+            "vis": true
+          },
+          "btn-settings-close": {
+            "w": 66,
+            "h": 44,
+            "l": 569,
+            "t": 315,
+            "r": 635,
+            "b": 358,
+            "vis": true
+          }
+        },
+        "vw": 844,
+        "vh": 390
+      }
+    },
+    {
+      "name": "844x390 P1-3 privacy policy button text/aria/body sync (collapsed→expanded→collapsed), status font≥13px, buttons height≥44",
+      "ok": true,
+      "detail": {
+        "priv0": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true,
+          "font": 13,
+          "toggleH": 48,
+          "policyH": 44
+        },
+        "priv1": {
+          "text": "收起《隐私政策》全文",
+          "aria": "true",
+          "hidden": false,
+          "len": 2266,
+          "sh": 1684,
+          "ch": 1684,
+          "scrollables": [
+            {
+              "cls": "panel wide-panel privacy-panel",
+              "sh": 1899,
+              "ch": 365
+            }
+          ]
+        },
+        "priv2": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "name": "844x390 P1-2 privacy close X visual 34×34 ±20px hit area",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "l": 742,
+          "t": 24,
+          "r": 776,
+          "b": 58,
+          "w": 34,
+          "h": 34
+        },
+        "vis": true,
+        "pts": {
+          "c": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "t": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "b": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "l": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "r": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          }
+        }
+      }
+    },
+    {
+      "name": "844x390 P1-2 privacy close X +20px real click closes panel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "844x390 P1-2 title secondary buttons height≥44 & in viewport (4 visible)",
+      "ok": true,
+      "detail": {
+        "vw": 844,
+        "vh": 390,
+        "list": [
+          {
+            "id": "btn-new-game",
+            "w": 59,
+            "h": 44,
+            "l": 51,
+            "t": 266,
+            "r": 110,
+            "b": 310
+          },
+          {
+            "id": "codex",
+            "w": 71,
+            "h": 44,
+            "l": 117,
+            "t": 266,
+            "r": 188,
+            "b": 310
+          },
+          {
+            "id": "settings",
+            "w": 47,
+            "h": 44,
+            "l": 195,
+            "t": 266,
+            "r": 242,
+            "b": 310
+          },
+          {
+            "id": "privacy",
+            "w": 83,
+            "h": 44,
+            "l": 249,
+            "t": 266,
+            "r": 332,
+            "b": 310
+          }
+        ]
+      }
+    },
+    {
+      "name": "844x390 no page errors during UED probe",
+      "ok": true,
+      "detail": {
+        "pe": [],
+        "ce": []
+      }
+    },
+    {
+      "name": "667x375 consent close X visual 34×34 with ±20px hit area",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "l": 609,
+          "t": 22,
+          "r": 643,
+          "b": 56,
+          "w": 34,
+          "h": 34
+        },
+        "vis": true,
+        "pts": {
+          "c": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "t": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "b": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "l": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "r": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          }
+        }
+      }
+    },
+    {
+      "name": "667x375 consent policy button text/aria/body sync (collapsed→expanded→collapsed)",
+      "ok": true,
+      "detail": {
+        "consentPolicy0": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        },
+        "consentPolicy1": {
+          "text": "收起《隐私政策》全文",
+          "aria": "true",
+          "hidden": false,
+          "len": 2266
+        },
+        "consentPolicy2": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "name": "667x375 P0-1 joystick-zone right boundary = 239.5px (computed --joy-zone-right matches)",
+      "ok": true,
+      "detail": {
+        "left": 0,
+        "right": 239.5,
+        "width": 239.5,
+        "top": 64,
+        "bottom": 375,
+        "var": "239.5px",
+        "input": "touch"
+      }
+    },
+    {
+      "name": "667x375 P0-1 elementFromPoint: 6 skills + attack/dodge/guard/heavy/heal + interact centers all hit their button (not joystick-zone)",
+      "ok": true,
+      "detail": {
+        "missingHit": [],
+        "hitCenters": {
+          ".skill-btn[data-skill-id=\"ember_slash\"]": {
+            "x": 280,
+            "y": 287,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          ".skill-btn[data-skill-id=\"flame_whirl\"]": {
+            "x": 334,
+            "y": 287,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"fire_lance\"]": {
+            "x": 388,
+            "y": 287,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"shadow_raid\"]": {
+            "x": 280,
+            "y": 341,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"skyfall\"]": {
+            "x": 334,
+            "y": 341,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"finale\"]": {
+            "x": 388,
+            "y": 341,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          "#btn-attack": {
+            "x": 619,
+            "y": 329,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-dodge": {
+            "x": 551,
+            "y": 341,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-guard": {
+            "x": 619,
+            "y": 263,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-heavy": {
+            "x": 551,
+            "y": 287,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-heal": {
+            "x": 493,
+            "y": 341,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-interact": {
+            "x": 334,
+            "y": 24,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "B",
+            "id": "interact-label",
+            "cls": ""
+          },
+          "__zoneRight": 239.5,
+          "__skillLeft": 255.5
+        }
+      }
+    },
+    {
+      "name": "667x375 P0-1 zone right <= skillGrid.left - 16 (no overlap with skill column)",
+      "ok": true,
+      "detail": {
+        "zoneRight": 239.5,
+        "skillLeft": 255.5
+      }
+    },
+    {
+      "name": "667x375 P0-1 667 left column real mouse cast ember_slash (cd>0, stamina 110→92)",
+      "ok": true,
+      "detail": {
+        "cd": 4.800099999999999,
+        "sta": 92,
+        "state": "skill"
+      }
+    },
+    {
+      "name": "667x375 P0-1 667 left column real touch cast shadow_raid (cd>0, stamina 110→93)",
+      "ok": true,
+      "detail": {
+        "cd": 4.299999999999997,
+        "sta": 93,
+        "state": "skill"
+      }
+    },
+    {
+      "name": "667x375 P1-1 rekindle+carried: refire/banner visible, #death-sub hidden & empty, \"余火不灭\" appears exactly once",
+      "ok": true,
+      "detail": {
+        "refire": "true",
+        "banner": {
+          "l": 44,
+          "t": 83,
+          "r": 624,
+          "b": 131,
+          "w": 580,
+          "h": 48,
+          "vis": true
+        },
+        "subDisplay": "none",
+        "subHidden": true,
+        "subText": "",
+        "occ": 1,
+        "bannerText": "余火重燃\n第 3 次倒下 · 余火不灭\n满血 · 满精力 · 3 秒无敌 · 清除弹幕/落火/红圈"
+      }
+    },
+    {
+      "name": "667x375 P1-1 three buttons fully visible first screen, height≥44, give-up h≥44, no overlap",
+      "ok": true,
+      "detail": {
+        "rev": {
+          "l": 44,
+          "t": 181,
+          "r": 624,
+          "b": 232,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "drop": {
+          "l": 44,
+          "t": 235,
+          "r": 624,
+          "b": 286,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "give": {
+          "l": 44,
+          "t": 289,
+          "r": 624,
+          "b": 333,
+          "w": 580,
+          "h": 44,
+          "vis": true
+        },
+        "overlaps": [
+          0,
+          0,
+          0
+        ],
+        "vw": 667,
+        "vh": 375
+      }
+    },
+    {
+      "name": "667x375 P1-1 no scroll/clipping: screen/panel/doc scrollHeight<=clientHeight+1, scrollTop 0, give-up center hits button",
+      "ok": true,
+      "detail": {
+        "screen": {
+          "st": 0,
+          "sh": 375,
+          "ch": 375
+        },
+        "panel": {
+          "st": 0,
+          "sh": 301,
+          "ch": 301
+        },
+        "doc": {
+          "sh": 375,
+          "ch": 375
+        },
+        "giveHit": true
+      }
+    },
+    {
+      "name": "667x375 P1-2 HUD icons visual 34×34 with ±20px hit area (all 5 points hit self, not neighbor)",
+      "ok": true,
+      "detail": {
+        "#btn-sound": {
+          "rect": {
+            "l": 533,
+            "t": 8,
+            "r": 567,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "#btn-codex-hud": {
+          "rect": {
+            "l": 577,
+            "t": 8,
+            "r": 611,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "#btn-pause": {
+          "rect": {
+            "l": 621,
+            "t": 8,
+            "r": 655,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "667x375 P1-2 HUD icon +20px real click hits button and toggles sound",
+      "ok": true,
+      "detail": {
+        "sndBefore": true,
+        "sndAfter": false,
+        "sx": 570,
+        "sy": 25
+      }
+    },
+    {
+      "name": "667x375 P1-2 codex close X visual 34×34 ±20px hit area; P2-1 touch hides codex key chips / desktop shows them",
+      "ok": true,
+      "detail": {
+        "codexClose": {
+          "rect": {
+            "l": 595,
+            "t": 25,
+            "r": 629,
+            "b": 59,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "codexKeyVisible": 0,
+        "mobile": true
+      }
+    },
+    {
+      "name": "667x375 P1-2 codex close X +20px real click closes panel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "667x375 P1-2 pause menu 5 buttons height≥44 & fully in viewport",
+      "ok": true,
+      "detail": {
+        "out": {
+          "btn-resume": {
+            "w": 436,
+            "h": 44,
+            "l": 115,
+            "t": 118,
+            "r": 552,
+            "b": 161,
+            "vis": true
+          },
+          "btn-pause-codex": {
+            "w": 436,
+            "h": 44,
+            "l": 115,
+            "t": 164,
+            "r": 552,
+            "b": 208,
+            "vis": true
+          },
+          "btn-pause-help": {
+            "w": 436,
+            "h": 44,
+            "l": 115,
+            "t": 211,
+            "r": 552,
+            "b": 255,
+            "vis": true
+          },
+          "btn-pause-settings": {
+            "w": 436,
+            "h": 44,
+            "l": 115,
+            "t": 258,
+            "r": 552,
+            "b": 302,
+            "vis": true
+          },
+          "btn-pause-title": {
+            "w": 436,
+            "h": 44,
+            "l": 115,
+            "t": 305,
+            "r": 552,
+            "b": 349,
+            "vis": true
+          }
+        },
+        "vw": 667,
+        "vh": 375
+      }
+    },
+    {
+      "name": "667x375 P1-2 settings privacy/clear/done buttons height≥44 & in viewport",
+      "ok": true,
+      "detail": {
+        "out": {
+          "btn-settings-privacy": {
+            "w": 434,
+            "h": 48,
+            "l": 116,
+            "t": 204,
+            "r": 551,
+            "b": 252,
+            "vis": true
+          },
+          "btn-clear-save": {
+            "w": 123,
+            "h": 44,
+            "l": 352,
+            "t": 307,
+            "r": 475,
+            "b": 351,
+            "vis": true
+          },
+          "btn-settings-close": {
+            "w": 66,
+            "h": 44,
+            "l": 485,
+            "t": 307,
+            "r": 552,
+            "b": 351,
+            "vis": true
+          }
+        },
+        "vw": 667,
+        "vh": 375
+      }
+    },
+    {
+      "name": "667x375 P1-3 privacy policy button text/aria/body sync (collapsed→expanded→collapsed), status font≥13px, buttons height≥44",
+      "ok": true,
+      "detail": {
+        "priv0": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true,
+          "font": 13,
+          "toggleH": 48,
+          "policyH": 44
+        },
+        "priv1": {
+          "text": "收起《隐私政策》全文",
+          "aria": "true",
+          "hidden": false,
+          "len": 2266,
+          "sh": 1308,
+          "ch": 1308,
+          "scrollables": [
+            {
+              "cls": "panel wide-panel privacy-panel",
+              "sh": 1935,
+              "ch": 351
+            }
+          ]
+        },
+        "priv2": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "name": "667x375 P1-2 privacy close X visual 34×34 ±20px hit area",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "l": 600,
+          "t": 23,
+          "r": 634,
+          "b": 57,
+          "w": 34,
+          "h": 34
+        },
+        "vis": true,
+        "pts": {
+          "c": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "t": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "b": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "l": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "r": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          }
+        }
+      }
+    },
+    {
+      "name": "667x375 P1-2 privacy close X +20px real click closes panel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "667x375 P1-2 title secondary buttons height≥44 & in viewport (4 visible)",
+      "ok": true,
+      "detail": {
+        "vw": 667,
+        "vh": 375,
+        "list": [
+          {
+            "id": "btn-new-game",
+            "w": 59,
+            "h": 44,
+            "l": 40,
+            "t": 258,
+            "r": 99,
+            "b": 302
+          },
+          {
+            "id": "codex",
+            "w": 71,
+            "h": 44,
+            "l": 106,
+            "t": 258,
+            "r": 177,
+            "b": 302
+          },
+          {
+            "id": "settings",
+            "w": 47,
+            "h": 44,
+            "l": 184,
+            "t": 258,
+            "r": 232,
+            "b": 302
+          },
+          {
+            "id": "privacy",
+            "w": 83,
+            "h": 44,
+            "l": 239,
+            "t": 258,
+            "r": 321,
+            "b": 302
+          }
+        ]
+      }
+    },
+    {
+      "name": "667x375 no page errors during UED probe",
+      "ok": true,
+      "detail": {
+        "pe": [],
+        "ce": []
+      }
+    },
+    {
+      "name": "1280x720 consent close X visual 34×34 with ±20px hit area",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "l": 915,
+          "t": 92,
+          "r": 949,
+          "b": 126,
+          "w": 34,
+          "h": 34
+        },
+        "vis": true,
+        "pts": {
+          "c": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "t": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "b": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "l": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "r": {
+            "tag": "BUTTON",
+            "id": "btn-consent-close",
+            "cls": "icon-btn consent-close",
+            "isSelf": true,
+            "inSelf": true
+          }
+        }
+      }
+    },
+    {
+      "name": "1280x720 consent policy button text/aria/body sync (collapsed→expanded→collapsed)",
+      "ok": true,
+      "detail": {
+        "consentPolicy0": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        },
+        "consentPolicy1": {
+          "text": "收起《隐私政策》全文",
+          "aria": "true",
+          "hidden": false,
+          "len": 2266
+        },
+        "consentPolicy2": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "name": "1280x720 P0-1 joystick-zone right boundary = 532px (computed --joy-zone-right matches)",
+      "ok": true,
+      "detail": {
+        "left": 0,
+        "right": 532,
+        "width": 532,
+        "top": 64,
+        "bottom": 720,
+        "var": "532px",
+        "input": "keyboard"
+      }
+    },
+    {
+      "name": "1280x720 P0-1 elementFromPoint: 6 skills + attack/dodge/guard/heavy/heal + interact centers all hit their button (not joystick-zone)",
+      "ok": true,
+      "detail": {
+        "missingHit": [],
+        "hitCenters": {
+          ".skill-btn[data-skill-id=\"ember_slash\"]": {
+            "x": 576,
+            "y": 612,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          ".skill-btn[data-skill-id=\"flame_whirl\"]": {
+            "x": 640,
+            "y": 612,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"fire_lance\"]": {
+            "x": 704,
+            "y": 612,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"shadow_raid\"]": {
+            "x": 576,
+            "y": 676,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"skyfall\"]": {
+            "x": 640,
+            "y": 676,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          ".skill-btn[data-skill-id=\"finale\"]": {
+            "x": 704,
+            "y": 676,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "lock"
+          },
+          "#btn-attack": {
+            "x": 1222,
+            "y": 662,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-dodge": {
+            "x": 1142,
+            "y": 676,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-guard": {
+            "x": 1222,
+            "y": 584,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-heavy": {
+            "x": 1142,
+            "y": 612,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-heal": {
+            "x": 1074,
+            "y": 676,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "SPAN",
+            "id": "",
+            "cls": "glyph"
+          },
+          "#btn-interact": {
+            "x": 640,
+            "y": 26,
+            "hit": true,
+            "isSelf": true,
+            "isZone": false,
+            "tag": "B",
+            "id": "interact-label",
+            "cls": ""
+          },
+          "__zoneRight": 532,
+          "__skillLeft": 548
+        }
+      }
+    },
+    {
+      "name": "1280x720 P0-1 zone right <= skillGrid.left - 16 (no overlap with skill column)",
+      "ok": true,
+      "detail": {
+        "zoneRight": 532,
+        "skillLeft": 548
+      }
+    },
+    {
+      "name": "1280x720 P2-3 mouse drag on joystick keeps data-input=keyboard (not switched to touch)",
+      "ok": true,
+      "detail": {
+        "before": "keyboard",
+        "after": "keyboard"
+      }
+    },
+    {
+      "name": "1280x720 P1-1 rekindle+carried: refire/banner visible, #death-sub hidden & empty, \"余火不灭\" appears exactly once",
+      "ok": true,
+      "detail": {
+        "refire": "true",
+        "banner": {
+          "l": 350,
+          "t": 208,
+          "r": 930,
+          "b": 284,
+          "w": 580,
+          "h": 76,
+          "vis": true
+        },
+        "subDisplay": "none",
+        "subHidden": true,
+        "subText": "",
+        "occ": 1,
+        "bannerText": "余火重燃\n第 3 次倒下 · 余火不灭\n满血 · 满精力 · 3 秒无敌 · 清除弹幕/落火/红圈"
+      }
+    },
+    {
+      "name": "1280x720 P1-1 three buttons fully visible first screen, height≥44, give-up h≥44, no overlap",
+      "ok": true,
+      "detail": {
+        "rev": {
+          "l": 350,
+          "t": 356,
+          "r": 930,
+          "b": 423,
+          "w": 580,
+          "h": 67,
+          "vis": true
+        },
+        "drop": {
+          "l": 350,
+          "t": 429,
+          "r": 930,
+          "b": 495,
+          "w": 580,
+          "h": 67,
+          "vis": true
+        },
+        "give": {
+          "l": 350,
+          "t": 501,
+          "r": 930,
+          "b": 551,
+          "w": 580,
+          "h": 50,
+          "vis": true
+        },
+        "overlaps": [
+          0,
+          0,
+          0
+        ],
+        "vw": 1280,
+        "vh": 720
+      }
+    },
+    {
+      "name": "1280x720 P1-1 no scroll/clipping: screen/panel/doc scrollHeight<=clientHeight+1, scrollTop 0, give-up center hits button",
+      "ok": true,
+      "detail": {
+        "screen": {
+          "st": 0,
+          "sh": 720,
+          "ch": 720
+        },
+        "panel": {
+          "st": 0,
+          "sh": 485,
+          "ch": 485
+        },
+        "doc": {
+          "sh": 720,
+          "ch": 720
+        },
+        "giveHit": true
+      }
+    },
+    {
+      "name": "1280x720 P1-2 HUD icons visual 34×34 with ±20px hit area (all 5 points hit self, not neighbor)",
+      "ok": true,
+      "detail": {
+        "#btn-sound": {
+          "rect": {
+            "l": 1146,
+            "t": 8,
+            "r": 1180,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-sound",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "#btn-codex-hud": {
+          "rect": {
+            "l": 1190,
+            "t": 8,
+            "r": 1224,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-codex-hud",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "#btn-pause": {
+          "rect": {
+            "l": 1234,
+            "t": 8,
+            "r": 1268,
+            "b": 42,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "btn-pause",
+              "cls": "icon-btn",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "1280x720 P1-2 HUD icon +20px real click hits button and toggles sound",
+      "ok": true,
+      "detail": {
+        "sndBefore": true,
+        "sndAfter": false,
+        "sx": 1183,
+        "sy": 25
+      }
+    },
+    {
+      "name": "1280x720 P1-2 codex close X visual 34×34 ±20px hit area; P2-1 touch hides codex key chips / desktop shows them",
+      "ok": true,
+      "detail": {
+        "codexClose": {
+          "rect": {
+            "l": 1014,
+            "t": 87,
+            "r": 1048,
+            "b": 121,
+            "w": 34,
+            "h": 34
+          },
+          "vis": true,
+          "pts": {
+            "c": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "t": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "b": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "l": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            },
+            "r": {
+              "tag": "BUTTON",
+              "id": "",
+              "cls": "icon-btn close-x",
+              "isSelf": true,
+              "inSelf": true
+            }
+          }
+        },
+        "codexKeyVisible": 6,
+        "mobile": false
+      }
+    },
+    {
+      "name": "1280x720 P1-2 codex close X +20px real click closes panel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "1280x720 P1-2 pause menu 5 buttons height≥44 & fully in viewport",
+      "ok": true,
+      "detail": {
+        "out": {
+          "btn-resume": {
+            "w": 417,
+            "h": 44,
+            "l": 432,
+            "t": 292,
+            "r": 848,
+            "b": 336,
+            "vis": true
+          },
+          "btn-pause-codex": {
+            "w": 417,
+            "h": 44,
+            "l": 432,
+            "t": 346,
+            "r": 848,
+            "b": 389,
+            "vis": true
+          },
+          "btn-pause-help": {
+            "w": 417,
+            "h": 44,
+            "l": 432,
+            "t": 399,
+            "r": 848,
+            "b": 443,
+            "vis": true
+          },
+          "btn-pause-settings": {
+            "w": 417,
+            "h": 44,
+            "l": 432,
+            "t": 453,
+            "r": 848,
+            "b": 497,
+            "vis": true
+          },
+          "btn-pause-title": {
+            "w": 417,
+            "h": 44,
+            "l": 432,
+            "t": 507,
+            "r": 848,
+            "b": 551,
+            "vis": true
+          }
+        },
+        "vw": 1280,
+        "vh": 720
+      }
+    },
+    {
+      "name": "1280x720 P1-2 settings privacy/clear/done buttons height≥44 & in viewport",
+      "ok": true,
+      "detail": {
+        "out": {
+          "btn-settings-privacy": {
+            "w": 415,
+            "h": 48,
+            "l": 433,
+            "t": 378,
+            "r": 847,
+            "b": 426,
+            "vis": true
+          },
+          "btn-clear-save": {
+            "w": 123,
+            "h": 44,
+            "l": 649,
+            "t": 487,
+            "r": 772,
+            "b": 531,
+            "vis": true
+          },
+          "btn-settings-close": {
+            "w": 66,
+            "h": 44,
+            "l": 782,
+            "t": 487,
+            "r": 848,
+            "b": 531,
+            "vis": true
+          }
+        },
+        "vw": 1280,
+        "vh": 720
+      }
+    },
+    {
+      "name": "1280x720 P1-3 privacy policy button text/aria/body sync (collapsed→expanded→collapsed), status font≥13px, buttons height≥44",
+      "ok": true,
+      "detail": {
+        "priv0": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true,
+          "font": 13,
+          "toggleH": 48,
+          "policyH": 44
+        },
+        "priv1": {
+          "text": "收起《隐私政策》全文",
+          "aria": "true",
+          "hidden": false,
+          "len": 2266,
+          "sh": 1731,
+          "ch": 1731,
+          "scrollables": [
+            {
+              "cls": "panel wide-panel privacy-panel",
+              "sh": 1970,
+              "ch": 675
+            }
+          ]
+        },
+        "priv2": {
+          "text": "查看《隐私政策》全文",
+          "aria": "false",
+          "hidden": true
+        }
+      }
+    },
+    {
+      "name": "1280x720 P1-2 privacy close X visual 34×34 ±20px hit area",
+      "ok": true,
+      "detail": {
+        "rect": {
+          "l": 955,
+          "t": 56,
+          "r": 989,
+          "b": 90,
+          "w": 34,
+          "h": 34
+        },
+        "vis": true,
+        "pts": {
+          "c": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "t": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "b": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "l": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          },
+          "r": {
+            "tag": "BUTTON",
+            "id": "",
+            "cls": "icon-btn close-x",
+            "isSelf": true,
+            "inSelf": true
+          }
+        }
+      }
+    },
+    {
+      "name": "1280x720 P1-2 privacy close X +20px real click closes panel",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "1280x720 P1-2 title secondary buttons height≥44 & in viewport (4 visible)",
+      "ok": true,
+      "detail": {
+        "vw": 1280,
+        "vh": 720,
+        "list": [
+          {
+            "id": "btn-new-game",
+            "w": 66,
+            "h": 44,
+            "l": 77,
+            "t": 465,
+            "r": 143,
+            "b": 509
+          },
+          {
+            "id": "codex",
+            "w": 79,
+            "h": 44,
+            "l": 150,
+            "t": 465,
+            "r": 229,
+            "b": 509
+          },
+          {
+            "id": "settings",
+            "w": 54,
+            "h": 44,
+            "l": 236,
+            "t": 465,
+            "r": 290,
+            "b": 509
+          },
+          {
+            "id": "privacy",
+            "w": 92,
+            "h": 44,
+            "l": 297,
+            "t": 465,
+            "r": 388,
+            "b": 509
+          }
+        ]
+      }
+    },
+    {
+      "name": "1280x720 no page errors during UED probe",
+      "ok": true,
+      "detail": {
+        "pe": [],
+        "ce": []
+      }
+    }
+  ]
+}

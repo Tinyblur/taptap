@@ -1,0 +1,77 @@
+== QA UED-regression scan / package evidence 2026-12-21T10:04:28Z ==
+-- environment --
+v25.9.0
+Python 3.12.4
+Google Chrome 159.0.8154.112 
+-- repo HEAD --
+9b9020cc52a97a1bb0a57ad9f95c3ddc228b4dbf UED: 余火誓约 v1.1 Wave3 P0/P1 修复复查并同步 02 规范 r2 数值
+-- source parity temp copy /tmp/qa-v11-regress2 vs repo --
+(no diff lines above = identical)
+-- candidate package (new d9679ee) --
+        0  12-21-2026 17:52   ashen-vow/src/audio/
+     9874  12-21-2026 17:52   ashen-vow/src/audio/audio.js
+---------                     -------
+   709101                     29 files
+      29
+      21
+e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72  release/taptap-v1.1/ashen-vow-h5-v1.1.zip
+95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962  release/taptap-store/ashen-vow-h5-store.zip
+No errors detected in compressed data of release/taptap-v1.1/ashen-vow-h5-v1.1.zip.
+{"zip":{"file":"release/taptap-v1.1/ashen-vow-h5-v1.1.zip","bytes":186987,"sha256":"e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72"},"fileCount":21,"excluded":["src/core/mock-ad.js"],"oldArchive":{"path":"release/taptap-store/ashen-vow-h5-store.zip","sha256":"95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962","unchanged":true},"entry":"ashen-vow/index.html"}
+-- old archive git diff (expected empty) --
+-- old build guard (expected exit 1) --
+已冻结：scripts/build-store-package.js 仅用于历史归档参考，禁止重建 release/taptap-store/。
+v1.1 候选包请使用：node scripts/build-taptap-v1.1-package.js（输出 release/taptap-v1.1/）。
+guard_exit=1
+-- dev index/src forbidden ad copy (exclude mock-ad.js; expected NO_MATCH) --
+NO_MATCH
+-- candidate stage forbidden scan (only legal history sentence allowed) --
+release/taptap-v1.1/ashen-vow/index.html:358:            <p>本政策版本为 v1.0。如发生重大变更（新增广告服务、第三方 SDK、信息类型或用途变化），我们将通过游戏内弹窗/公告、商店页更新说明等方式提前告知，并在必要时重新征得你的同意；你不同意变更的，可撤回同意并停止使用相关服务，核心玩法不受影响。历史版本 v1（无广告版）在含广告版本生效后由本版本替代。</p>
+-- candidate timing scan (expected NO_MATCH) --
+NO_MATCH
+-- candidate main.js debug handle check --
+NO_MATCH
+-- temp build check summary (/tmp/qa-v11-build2) --
+{
+  "stage": "release/taptap-v1.1/ashen-vow",
+  "fileCount": 21,
+  "excluded": [
+    "src/core/mock-ad.js"
+  ],
+  "zip": {
+    "file": "release/taptap-v1.1/ashen-vow-h5-v1.1.zip",
+    "bytes": 186987,
+    "sha256": "acb52502fca8f7c6140a25fd35e026280cf70eb8fd0340897cdd59d5b5afa02d"
+  },
+  "oldArchive": {
+    "path": "release/taptap-store/ashen-vow-h5-store.zip",
+    "sha256": "95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962",
+    "unchanged": true
+  }
+}
+EXIT=0
+-- rebuilt zip unzip content diff vs committed zip --
+ZIP_CONTENT_IDENTICAL
+-- docs BUG-V11-04 (PRD 3e1adbb) --
+10:- **2026-12-21 Wave3 勘误（修复 BUG-V11-04 文档口径）**：按实现基线 `f0f87fc`（H5 修复）与 QA 回归 `7ad8637` 核对后更新——§1.5/§6.2 明确击杀数量与验收口径（`stats.kills` 含休息重置后重复击杀，`sim=9`、浏览器双端 `=11` 属正常计数，**不作为硬性验收数**）；§5 补充首启 60s「会话计时 + 持久化 `ads.firstLaunchAt`」最严合并口径与最终字段名；§7.4 更新未决项/落地事实状态（含「受击无敌 0.60s 已在 `f0f87fc` 生效」「可选 P1 余火庇护本期未做」）。其余数值目标与实现事实不变。详见 `docs/v1.1/06-implementation.md`、`docs/v1.1/07-qa-report.md`、`docs/qa-bug-list.md` BUG-V11-04。
+27:- 自动模拟 Bot（`tests/qa/sim-playthrough.js`）无广告：`victory=true`、**死亡 ≤2 次**（v1 为 0 次，v1.1 允许 0–2 次但不得 >2）、6 技能全解锁、`adRevives=0`、Boss `phase=2`（二阶段不可跳过）；击杀数 `kills` 随休息重置重复计（实测 `sim=9`、浏览器双端 `=11`，配置为 7 普通/精英 + 1 Boss = 8 个），**不作为硬性验收数**（见 §1.5、§6.2 C7）。
+177:- **击杀计数口径（2026-12-21 Wave3 勘误，修复 BUG-V11-04 文档口径）**：`config.world.enemySpawns` 固定为 7 个普通/精英（烬骸×4、投火侍从×2、灰铠哨兵×1）+ Boss 1 个 = **8 个配置**（不是 11 个）。`stats.kills` 按每次击杀事件累计，回祭坛休息会重置普通敌人、重复击杀照常计入，因此无广告模拟 `tests/qa/sim-playthrough.js` 实测 `kills=9`（休息 2 次）、浏览器 `tests/e2e/playthrough.js` 桌面/移动双端实测 `kills=11`（休息后重清）均属正常计数差异，**不是配置数量变化**；`kills` 不写入硬性验收数（硬性验收见 §6.2 C7），消除“配置 8 / 表格写 11”的口径矛盾。
+513:7. `node tests/qa/sim-playthrough.js`（**2026-12-21 Wave3 勘误，修复 BUG-V11-04 文档口径**）：硬性验收为 `victory=true`、`deaths` 0–2（读 RESULT JSON 的 `stats.deaths`；实测 `deaths=0`）、`skills` 含全部 6 个、`adRevives=0`、Boss `phase=2`（二阶段不可跳过）、无广告事件；**`kills` 不作为硬性验收数**——配置固定 8 个（7 普通/精英 + 1 Boss），`stats.kills` 含休息重置后重复击杀，实测 `sim=9`、浏览器双端 `=11` 均正常（详见 §1.5 口径说明）。若 >2 次死亡按 §1.5 调参后回归（接受调参迭代，不接受放宽验收为 >2）。
+593:### 7.4 未决项与最终落地状态（2026-12-21 Wave3 更新，修复 BUG-V11-04 文档口径）
+606:| 击杀数 `kills` 口径 | §1.5 曾写“11 击杀”，与配置 8 个矛盾 | **本次已勘误（修复 BUG-V11-04 文档口径）**：配置 7 普通/精英 + 1 Boss = 8 个；`stats.kills` 含休息重置重复击杀（sim=9、浏览器双端=11）；不作硬性验收数，硬性验收见 §6.2 C7 | **已勘误** |
+621:10. **BUG-V11-04（文档口径）**：本文件已按 Wave3 勘误修订（§1.5/§6.2/§7.4），待 QA/lead 复核后归档关闭。
+-- docs BUG-V11-06 (04 r2 52cd6b1 / UED 02 old placeholders scan) --
+NO_OLD_NUMERIC_PLACEHOLDER_MATCH
+4:- 修订：r2（2026-12-21，法务终稿同步）——按 lead 对 Wave1 冲突的最终裁定 C1–C14 与 `01-prd.md`/`src/config.js` 实际落地值，更新本文件中 2.5s/15s/3s 占位描述为最终值：**常规复活 60%+2.0s、余火重燃 3.0s、请求冷却 20s、加载超时 8000ms、关闭兜底 120000ms、Boss 常规 ≤2 次 + 重燃额外 ≤1 次（每场总 ≤3 次，计入每局 ≤5 次）、首启 60s 采用「会话启动 60s + 持久化 firstLaunchAt 60s」最严合并口径、祝祷 = 伤害 +15% 且受到伤害 ×0.9（-10%）**；对应最终实现复核见 `08-compliance-final.md`。
+92:> 数值基线为 `00-lead-plan.md` §2.D/§2.E + lead 最终裁定 C1–C14 + `01-prd.md` / `src/config.js`：**冷却 20s、加载超时 8000ms、关闭兜底 120000ms、首启 60s（会话+持久化合并最严口径）、每局复活 ≤5、Boss 战常规 ≤2 + 重燃额外 ≤1（每场总 ≤3）、每局守护余火 ≤2、每祭坛周期祝祷 ≤1、常规复活 60%+2.0s、余火重燃满血+3.0s**。若后续调整宽于本表（复活/旅程 >5 次、Boss 常规 >2 次或总 >3 次、请求间隔 <20s、守护余火/旅程 >2 次、祭坛祝祷/周期 >1 次），须重新送法务复核并与 config/文案同步。所有上限/倒计时必须持久化本地（防刷新绕过），且文案中的数字/奖励必须与 `config` 和实际发奖完全一致。
+428:4. **频控数值（已定稿）**：复活 ≤5/旅程、Boss 战常规 ≤2 + 重燃额外 ≤1（总 ≤3）、冷却 20s、加载超时 8000ms、关闭兜底 120000ms、守护余火 ≤2/旅程、祝祷 1/祭坛周期、首启 60s 会话+持久化合并口径；后续放宽须回法务复核。
+178:- 基线：`18b3b5f`（含 UED 走查报告 `10-ued-final.md`；UED 走查源码/候选包基线 `f0f87fc` / `95825893…6eb3a`）；依据 `10-ued-final.md` §1/§2 与 §3 玩家视角复盘，修复 P0-1 与 P1-1/P1-2/P1-3，并顺手完成低风险 P2-1/P2-2/P2-3 与 P2-7 部分。
+180:- **QA/UED 基线提示**：上一轮候选包 `95825893…6eb3a`（`f0f87fc`）被新候选包 `e2b17244…5df72` 取代；`10-ued-final.md` 的 P0-1/P1-1/P1-2/P1-3 走查结论需按本提交复测更新；QA 已关闭的 BUG-V11-01/02 行为未回退（ad-flows 含原断言且 70/70 通过）。
+182:### 9.1 P0-1（必须）摇杆区宽度回退值过大覆盖左列战技
+191:### 9.2 P1-1（必须）重燃态+携带余火死亡面板溢出/免费按钮被裁切
+201:### 9.3 P1-2（必须）次级触控目标 <44px
+210:### 9.4 P1-3（必须）隐私面板政策按钮文案/状态一致
+218:  - 同意弹窗：初始折叠「查看」/false → 展开「收起」/true/正文 2266+ 字 → 再点恢复（因政策按钮在折叠线下方，测试显式滚入视口后真实点击；见遗留 P2-5）。
+237:| 6 | `node tests/e2e/layout-audit.js` | exit 0；**pass=88 / fail=0**（原 24 + P0-1/P1-1/P1-2/P1-3/P2 共 64 项/三分辨率断言） | `tests/qa/v11/layout-audit-v11.log` |
+244:- **是否影响既有断言/性能**：原有断言仅更新 2 处预期（余温单测已在 §8 适配；ad-flows 重燃态断言适配 P1-1 隐藏 `#death-sub`，改断言横幅含「余火不灭」且全屏仅出现 1 次）；QA 已关闭的 BUG-V11-01/02 断言保持不变并全部通过；无广告通关/deaths 0/6 技能/广告入口/同意/重燃/祝祷全部回归通过；性能在 headless 软件渲染波动范围内（专用 perf-mobile 全场景 avg ≥59.2，6 技能/Boss P2 60.2；playthrough 移动端瞬时 fps 50 属单点采样波动，无渲染改动）。
+246:### 9.7 遗留 P2 清单（未阻塞，供后续排期）

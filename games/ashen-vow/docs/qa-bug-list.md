@@ -114,13 +114,15 @@
 
 ---
 
-# v1.1 缺陷 / 观察项（QA 测试工程师 · Wave 3 独立验收 + 修复回归，2026-12-21）
+# v1.1 缺陷 / 观察项（QA 测试工程师 · Wave 3 独立验收 + 修复/UED 走查回归，2026-12-21）
 
-> **修复回归更新（2026-12-21，H5 commit `f0f87fc`）**：BUG-V11-01、BUG-V11-02 已由 H5 修复并经 QA 独立回归通过（**Closed**）；验收基线更新为 `f0f87fc`，候选包更新为 185,473 B / SHA-256 `958258934d7c425ec8f2cf6885c58b90747dbf55ddc63239632106395176eb3a`。原 Wave3 基线 `fca3e9b`/`7aca27b` 与旧候选包 `f5fc5c61…` 的历史记录保留于本段文末与 `docs/v1.1/07-qa-report.md §8`。
+> **UED 走查修复回归更新（2026-12-21，H5 commit `d9679ee`）**：UED P0-1/P1-1/P1-2/P1-3 已由 H5 修复并经 QA 独立探针 60/60 回归通过（**Closed：BUG-V11-07~10**）；BUG-V11-04（PRD `3e1adbb` 勘误）与 BUG-V11-06（法务 `52cd6b1` 04 r2 + `08-compliance-final` + UED 02 无旧占位）经 QA 复核 **Closed**；BUG-V11-01/02 保持 Closed（本轮 core 102/102、ad-flows 70/70 仍通过）。验收基线更新为 `d9679ee`，候选包更新为 186,987 B / SHA-256 `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`。历史基线 `f0f87fc`/`7ad8637`、`fca3e9b`/`7aca27b` 记录保留于本段文末与 `docs/v1.1/07-qa-report.md §8`。
+>
+> **前次修复回归更新（f0f87fc，保留）**：BUG-V11-01/02 已修复关闭；候选包 185,473 B / `95825893…6eb3a`。
 
-- 验收基线（修复回归）：`f0f87fc22647261ef6cd5b0a80127d429550b432`（父 `7aca27b`；原 Wave3 基线 `fca3e9b2cb28e6955d609c4382caa6653e365ba5`）；报告：`docs/v1.1/07-qa-report.md`；本次证据：`tests/qa/v11/qa-regress-*`（旧 `qa-*` 保留未覆盖）
-- 范围：仅列 v1.1 独立验收/修复回归发现；旧 v1 记录（BUG-QA-01~04 等）保持原样不删。
-- **结论（f0f87fc）：未发现 P0/P1 产品缺陷；P0=0、P1=0。BUG-V11-01/02 已修复关闭；剩余 P2 为 BUG-V11-03（测试债）/BUG-V11-06（文档同步），P3 为 BUG-V11-04/05，观察/外部项 OBS-V11-07/08/09（见文末修复回归复核与报告 §5）。**
+- 验收基线（UED 走查修复回归）：`d9679ee`（父 `3e1adbb` = PM PRD 勘误；父 `18b3b5f` = UED 走查；历史 `f0f87fc`、`fca3e9b`）；报告：`docs/v1.1/07-qa-report.md`；本次证据：`tests/qa/v11/qa-regress2-*`（旧 `qa-*`/`qa-regress-*` 保留未覆盖）
+- 范围：仅列 v1.1 独立验收/回归发现；旧 v1 记录（BUG-QA-01~04 等）保持原样不删。
+- **结论（d9679ee）：未发现 P0/P1 产品缺陷；P0=0、P1=0。UED P0-1/P1-1/P1-2/P1-3 已修复关闭（BUG-V11-07~10）；BUG-V11-01/02/04/06 Closed；剩余非阻塞：BUG-V11-03（测试债）、UED 遗留 P2-4/5/6/7/8（OBS-V11-13）、BUG-V11-05（范围说明）、OBS-V11-08/09；外部未覆盖 OBS-V11-07（详见文末 UED 走查修复回归复核与报告 §5）。**
 - 全部结论有真实命令/输出支撑；本 Bot 未修改游戏源码/测试脚本/构建脚本/候选包，仅写报告、本段与 `tests/qa/v11/qa-*` 证据。
 
 ## 速览
@@ -130,14 +132,21 @@
 | BUG-V11-01 | P2（已关闭） | `hurtInvuln` 0.60s 受击无敌未在受击入口生效 | 否（已修复） | **Closed（H5 已修复 f0f87fc；QA 回归通过）** |
 | BUG-V11-02 | P2（已关闭） | 祭坛面板 500ms ticker 重复上报 `ad_offer_show`，本地广告展示数虚高 | 否（已修复） | **Closed（H5 已修复 f0f87fc；QA 回归通过）** |
 | BUG-V11-03 | P2（测试债，非产品缺陷） | 旧 v1 `run-e2e.js`/`qa-ad-policy.js` 未迁移，对 v1.1 失败；部分旧 UI 回归自动覆盖缺失 | 否（新 v1.1 套件 + QA 独立探针已覆盖关键路径） | Open（测试债） |
-| BUG-V11-04 | P3（口径/文档） | 模拟通关 `kills=9` 与 PRD §1.5「11 击杀」不一致，PRD 表构成自身合计 8 | 否 | Open（PM 澄清） |
-| BUG-V11-05 | P3（范围说明，非缺陷） | 可选 P1「余火庇护（asylum）」未实现，仅预留 config/存档字段、无入口/文案 | 否（PRD 明示可选不阻塞） | Accepted（范围说明） |
-| BUG-V11-06 | P2（外部/文档同步） | 法务 §4.4/UED 文档仍留 2.5s/15s/3s 旧占位；代码/候选包实际 3.0s/20s/8000ms 且文案一致 | 否（提审前法务/UED 终稿需同步） | Open（文档） |
+| BUG-V11-04 | P3（已关闭） | 模拟通关 `kills=9` 与 PRD §1.5「11 击杀」不一致，PRD 表构成自身合计 8 | 否（已关闭） | **Closed（PM `3e1adbb` 修订 PRD；QA 复核通过）** |
+| BUG-V11-05 | P3（范围说明，非缺陷） | 可选 P1「余火庇护（asylum）」未实现，仅预留 config/存档字段、无入口/文案（PRD 3e1adbb 确认本期未做） | 否（PRD 明示可选不阻塞） | Accepted（范围说明） |
+| BUG-V11-06 | P2（已关闭） | 法务 §4.4/UED 文档 2.5s/15s/3s 旧占位 | 否（已关闭） | **Closed（法务 `52cd6b1` 04 r2 + `08-compliance-final` + UED 02 无旧占位；QA 复核通过）** |
+| BUG-V11-07 | UED P0（已关闭） | 摇杆区宽度回退值过大覆盖左列战技（UED 走查 P0-1） | 否（已修复） | **Closed（H5 修复 d9679ee；QA UED 探针 60/60 回归通过）** |
+| BUG-V11-08 | UED P1（已关闭） | 重燃态+携带余火死亡面板溢出/免费按钮裁切（UED 走查 P1-1） | 否（已修复） | **Closed（H5 修复 d9679ee；QA 三档回归通过）** |
+| BUG-V11-09 | UED P1（已关闭） | 次级触控目标 <44px（HUD/关闭 X/暂停/标题/设置，UED 走查 P1-2） | 否（已修复） | **Closed（H5 修复 d9679ee；QA 三档 ±20px/≥44 回归通过）** |
+| BUG-V11-10 | UED P1（已关闭） | 隐私政策按钮文案/aria/正文状态相反（UED 走查 P1-3） | 否（已修复） | **Closed（H5 修复 d9679ee；QA 三档同步回归通过）** |
 | OBS-V11-07 | P3（外部未覆盖） | 真实 TapTap 宿主/真机/广告填充/平台开通/隐私声明/广告位审批/提审/真人体验未验证 | 不阻塞本轮内部验收；**上线/提审外部门禁** | 外部未覆盖项 |
 | OBS-V11-08 | P3（新观察，统计口径边缘） | 死亡面板冷却中打开后，等冷却到期按钮变可用时不补记 `ad_offer_show`（祭坛会补记 1 次 eligible=true；无重复/无玩法影响） | 否 | Open（P3 非阻塞观察） |
-| OBS-V11-09 | P3（测试环境观察，非产品缺陷） | 首次独立跑 headless `playthrough.js 844 390 1 declined` 时页面因 `visibilitychange` 自动暂停、脚本未处理 pause 覆盖层而超时；清理后重跑 exit 0/verdict=true | 否 | Open（测试脚本健壮性建议） |
+| OBS-V11-09 | P3（测试环境观察，非产品缺陷） | 首次独立跑 headless `playthrough.js 844 390 1 declined` 时页面因 `visibilitychange` 自动暂停、脚本未处理 pause 覆盖层而超时；清理后重跑 exit 0/verdict=true | 否 | Open（测试脚本健壮性建议；d9679ee 本轮 pt-mobile 一次通过，未复现） |
+| OBS-V11-13 | P2/P3（UED 遗留非阻塞） | UED 遗留 P2-4（短屏隐私/同意正文 12.5px、844 隐私两列）、P2-5（同意政策链接折叠线下需滚动）、P2-6（设置→隐私关闭回游戏，规范二选一可接受）、P2-7 余部（旧废弃 CSS 保留）、P2-8（9px 标签未目视） | 否 | Open（非阻塞；按 06-implementation §9.7 排期） |
 
-> 本轮（f0f87fc 修复回归）必跑命令全部通过：unit **188/188**、sim `victory=true/deaths=0/kills=9/6技能`、playthrough 桌面/移动 `verdict=true`（kills=11/deaths=0；移动首次 flake 后重跑通过）、ad-flows **69/69**、layout-audit 24/24、perf-mobile 29/29（六场景 avg 60.2–60.5）、store-v11-smoke 27/27、旧 store-smoke 19/19；旧构建脚本冻结 exit 1（预期）；`build --check-archive`（临时副本）exit 0 且重建内容一致。QA 独立探针：core **102/102**（含 BUG-V11-01 专项 12 项）、browser 56/56（祭坛静置 1.7s offer delta 0）、ad-offer **10/10**、extra 8/8。
+> 本轮（d9679ee UED 走查修复回归）必跑命令全部通过：unit **190/190**、sim `victory=true/deaths=0/kills=9/6技能/Boss phase2`、playthrough 桌面/移动 `verdict=true`（bootMs 110/113、fps 60/60、kills=11/deaths=0、0 广告事件）、ad-flows **70/70**、layout-audit **88/88**、perf-mobile 29/29（六场景 avg 60.1–60.6/minBucket 60）、store-v11 27/27、旧 store 19/19；旧构建脚本冻结 exit 1（预期）；`build --check-archive`（临时副本）exit 0 且重建内容一致、旧归档未变。QA 独立探针：**UED P0/P1 专项 60/60**、core **102/102**、browser 56/56（祭坛静置 1.7s offer delta 0）、ad-offer 10/10（OBS-V11-08 deltaReady=0 仍在）、extra 8/8。
+>
+> f0f87fc 修复回归历史（7ad8637，旧包 95825893…）：unit 188/188、ad-flows 69/69、layout 24/24、core 102/102、browser 56/56、ad-offer 10/10、extra 8/8；Bug-V11-01/02 Closed。
 >
 > Wave3 历史（fca3e9b/7aca27b，旧候选包 f5fc…）：unit 185/185、ad-flows 64/64、core 90/91（唯一失败 BUG-V11-01）、browser 56/56、extra 8/8；当时 BUG-V11-01/02 Open，其余记录保留于下文与报告 §8。
 
@@ -200,7 +209,7 @@
 - **影响**：不影响通关/解锁/难度目标（deaths 0–2 达标）；仅验收口径/文档不一致，易在后续复验中引发歧义。
 - **证据**：`tests/qa/v11/qa-sim.log`、`qa-pt-desktop.log`、`qa-pt-mobile.log`；`src/config.js` `world.enemySpawns`；`docs/v1.1/01-prd.md` §1.5/§6.2 C7。
 - **建议**：PM 修订 PRD §1.5 的「11 击杀」口径（建议写 8 配置/单轮 8 击杀或说明含休息重置），并在验收标准中固定是否断言 kills。
-- **状态**：**Open（P3，PM 澄清）**。
+- **状态**：**Closed —— PM 已修订 PRD（`3e1adbb`，2026-12-21）；QA 复核通过**。PRD 头部 Wave3 勘误 + §1.5/§6.2 C7/§7.4 明确：配置 7 普通/精英 + 1 Boss = 8；`stats.kills` 含休息重置重复击杀（sim=9、浏览器双端=11）属正常计数，**不作硬性验收数**；硬性验收为 victory/deaths 0–2/6 技能/adRevives=0/Boss phase=2/无广告事件。证据：`qa-regress2-scan.log`（PRD grep）、`qa-regress2-sim.log`、`qa-regress2-pt-desktop.log`/`pt-mobile.log`。
 
 ---
 
@@ -221,7 +230,7 @@
 - **影响**：不影响游戏运行/发奖/商店候选包；但法务/运营若按旧文档对外复核或更新隐私/商店文案可能产生不一致；属提审前外部文档门禁。
 - **证据**：`tests/qa/v11/qa-scan.log`（candidate timing scan `NO_MATCH`、config 20000/60000/8000/3000）；`docs/v1.1/04-compliance-ads.md §4.4`、`02-ued-mobile-controls.md`；`06-implementation.md §6.3`。
 - **建议**：法务将 §4.4 文案改为 3.0 秒/20 秒/8000ms（或动态派生 config）；UED 文案同步；`04-compliance-ads` 与游戏内/候选包文案终稿一致性由法务书面确认。
-- **状态**：**Open（P2 文档同步，外部/法务）**。
+- **状态**：**Closed —— 法务 `52cd6b1`（04 r2）+ `8097f68`（08-compliance-final）+ UED 02 当前文档无旧数值占位；QA 复核通过（2026-12-21）**。`04-compliance-ads.md` 顶部 r2 已更新为常规 60%+2.0s/重燃 3.0s/冷却 20s/加载 8000ms/关闭兜底 120000ms/Boss 常规≤2+重燃额外≤1/首启 60s 会话+持久化最严口径/祝祷 +15%/-10%；`08-compliance-final.md` 标注最终复核状态；`02-ued-mobile-controls.md` 扫描无 `2.5 秒/15 秒/180 秒` 旧数值占位（仅禁用话术/红线说明与终稿 3 秒/20 秒）；游戏/候选包无旧时长文案。证据：`qa-regress2-scan.log`。
 
 ---
 
@@ -268,3 +277,50 @@
 - **BUG-V11-05 [P3 范围说明]**：可选 P1 余火庇护未做，Accepted（PRD 明示可选不阻塞）。
 - **BUG-V11-06 [P2 文档同步]**：法务/UED 2.5s/15s/3s 旧占位保持 Open；游戏/候选包实际 3.0s/20s/8000ms 且扫描无旧时长文案；提审前法务/UED 终稿同步。
 - **OBS-V11-07 [P3 外部未覆盖]**：真实 TapTap 宿主/真机/广告填充/平台开通/隐私声明/广告位审批/提审/真人体验仍未验证（外部门禁；不纳入本轮通过范围）。
+
+---
+
+## UED 走查修复回归复核（H5 commit `d9679ee`，2026-12-21）
+
+- 基线：`d9679ee`（父 `3e1adbb` = PM PRD 勘误，父 `18b3b5f` = UED 走查 `10-ued-final.md`）；本轮 QA 只读源码/候选包，在源码一致临时副本 `/tmp/qa-v11-regress2` 独立复跑（`diff -qr` 0 差异），证据 `tests/qa/v11/qa-regress2-*`。
+- 新候选包：`release/taptap-v1.1/ashen-vow-h5-v1.1.zip` **186,987 B**，SHA-256 **`e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**；`unzip -t` 无错；29 zip 项 / 21 文件；无 `mock-ad.js`/Mock/本地测试/测试开关/`window.AshenVow`/`AV_STORE_RELEASE_QA`/「10 秒」；唯一「无广告」为法务历史说明句；`build-info.json` 一致；旧归档 SHA-256 `95018b24…f962` 未变、`git diff` 为空；旧 build 冻结 exit 1；临时副本 `build --check-archive` exit 0（重建 zip 因时间戳元数据哈希 `acb52502…`，解压内容与仓库包 `diff -qr` 完全一致）。
+- 必跑回归实测：unit **190/190** exit 0（856.7ms）；sim exit 0（victory=true/deaths=0/kills=9/6 技能/adRevives=0/Boss phase=2/simTime=26.1）；playthrough 桌面 1280 granted 与移动 844 declined 均 exit 0/verdict=true（bootMs 110/113、fps 60/60、kills=11、deaths=0、0 广告事件）；ad-flows **70/70** exit 0；layout-audit **88/88** exit 0；perf-mobile **29/29** exit 0（6 场景 avg 60.1–60.6、minBucket 全 60、bootMs 109–113ms、清理全过）；store-v11 27/27；旧 store 19/19。
+- QA 独立探针：**UED P0/P1 专项 60/60**（见下）；core 102/102（BUG-V11-01 仍通过）；browser 56/56（BUG-V11-02 祭坛 delta 0）；ad-offer 10/10；extra 8/8。
+
+### BUG-V11-07（UED P0-1）回归验证 → Closed
+
+- **修复确认**：`ui.js` 新增 `_layoutJoystickZone()` 仅在 `#touch-controls` 可见且 `#skill-grid` 有布局时写 `--joy-zone-right=min(0.42W, skillGrid.left−16)`，隐藏/未布局时移除内联值回落 CSS 公式；`syncChrome`/`onResize` 重算并同步摇杆测量；CSS `#joystick-zone` z-index 25→20，`.ctrl-btn/#skill-grid` z-index 26，几何相邻时按钮优先命中。
+- **QA 独立验证（三档 844×390 / 667×375 / 1280×720 全过）**：`#joystick-zone` 右边界实测 **328 / 239.5 / 532 px**（computed `--joy-zone-right` 与 rect.right 匹配 ±0.6px，left=0）；`zone.right <= skillGrid.left−16`；6 个 `.skill-btn` 中心 + `#btn-attack/#btn-dodge/#btn-guard/#btn-heavy/#btn-heal` 中心 + `#btn-interact` 中心 `elementFromPoint` 全部命中按钮自身/后代，无一命中 `#joystick-zone`。**667×375 左列真实点击**：鼠标点击 `ember_slash` 中心 → 冷却>0、精力 110→92；触屏点击 `shadow_raid` 中心（受控解锁后）→ 冷却>0、精力 110→93。另 1280 鼠标拖动摇杆后 `data-input` 保持 `keyboard`（P2-3）。
+- **状态**：**Closed（H5 已修复 d9679ee；QA 回归通过）**。证据：`qa-regress2-probe-ued.log`/`.json`、`qa-regress2-layout-audit.log`。
+
+### BUG-V11-08（UED P1-1）回归验证 → Closed
+
+- **修复确认**：重燃态 `#death-sub` 加 `.is-hidden` 并清空（去掉与横幅重复的「第 N 次倒下 · 余火不灭」）；短屏 `@media (max-height:500px)` 压缩死亡面板但三按钮（revive/drop_protect/give-up）均保持 ≥44px；1280 桌面保持原尺寸/footer。
+- **QA 独立验证（三档均构造 `deathsThisJourney=2` 再死 + 携带余火 12 + fake tap 同意/宿主/60s 门控）**：`#screen-death[data-refire="true"]`、重燃横幅可见且含「第 3 次倒下 · 余火不灭」；`#death-sub` 为 `display:none`/`.is-hidden` 且文本为空；整屏「余火不灭」出现次数=1；三按钮全部可见、高度均 ≥44px（give-up≥44）、均在视口内、两两重叠=0；`#screen-death`/`.death-panel`/document `scrollTop=0` 且 `scrollHeight<=clientHeight+1`（首屏无需滚动，无裁切）；give-up 中心 `elementFromPoint` 命中按钮本身。
+- **状态**：**Closed（H5 已修复 d9679ee；QA 回归通过）**。证据：`qa-regress2-probe-ued.log`/`.json`、`qa-regress2-layout-audit.log`。
+
+### BUG-V11-09（UED P1-2）回归验证 → Closed
+
+- **修复确认**：`.icon-btn` 视觉保留 34×34、通过 `::after{inset:-5px}` 扩到 44×44 命中区且去 clip-path（视觉由 `::before` 承载）；`.hud-right` gap 5→10 防命中区重叠；暂停菜单/标题次级/设置清除完成等按钮最小高度提升至 44px。
+- **QA 独立验证（三档全过）**：`#btn-consent-close`、HUD 三图标（sound/codex/pause）、`#panel-codex .close-x`、`#panel-privacy .close-x` 视觉均 34×34，中心+上下左右 ±20px `elementFromPoint` 5/5 命中按钮自身（非邻居/画布）；HUD 音效图标中心 +20px 真实鼠标/触摸点击切换声音状态；codex/隐私关闭 X +20px 真实点击成功关闭；暂停 5 按钮、设置隐私/清除/完成 3 按钮、标题 4 个可见次级按钮高度均 ≥44px 且在视口内（含 667×375）。另 P2-1 触屏余火殿堂 `.codex-key` 可见数 0（桌面 6）。
+- **状态**：**Closed（H5 已修复 d9679ee；QA 回归通过）**。证据：`qa-regress2-probe-ued.log`/`.json`、`qa-regress2-layout-audit.log`。
+
+### BUG-V11-10（UED P1-3）回归验证 → Closed
+
+- **修复确认**：`privacyPolicyExpanded` 默认 `false`；新增 `_syncPrivacyPolicyUi()` 统一同步按钮文案/`aria-expanded`/正文显隐（init/populatePrivacy/toggle 共用）；`#privacy-policy-body` 初始加 `is-hidden`；旧 `.privacy-status 12px !important` 改为 13px。
+- **QA 独立验证（三档全过）**：隐私面板初始「查看《隐私政策》全文」/`aria-expanded=false`/正文隐藏；点击→「收起《隐私政策》全文」/true/正文可见（>1000 字）；再点→「查看」/false/隐藏；`#privacy-status` 计算字号 13px；隐私 toggle 48px、policy 44px；同意弹窗 `#btn-consent-policy` 同样 查看(false/隐藏)↔收起(true/可见) 同步（844/667 需先滚入视口，属遗留 P2-5）。
+- **状态**：**Closed（H5 已修复 d9679ee；QA 回归通过）**。证据：`qa-regress2-probe-ued.log`/`.json`、`qa-regress2-layout-audit.log`。
+
+### 文档闭环复核（BUG-V11-04 / BUG-V11-06）
+
+- **BUG-V11-04 Closed**：PM `3e1adbb` 修订 `01-prd.md`（§1.5/§6.2 C7/§7.4 + 头部勘误）：配置 7 普通/精英 + 1 Boss = 8；`stats.kills` 含休息重置重复击杀（实测 sim=9、浏览器双端=11）属正常计数、不作硬性验收数；硬性验收 victory/deaths 0–2/6 技能/adRevives=0/Boss phase=2/无广告事件。QA 实测与勘误一致（`qa-regress2-sim.log`/`pt-*.log`）。
+- **BUG-V11-06 Closed**：法务 `52cd6b1` 更新 `04-compliance-ads.md` r2（2.5s/15s/3s 占位→常规 60%+2.0s、重燃 3.0s、冷却 20s、加载 8000ms、关闭兜底 120000ms、Boss 常规≤2+重燃额外≤1、首启 60s 会话+持久化最严口径、祝祷 +15%/-10%）；`08-compliance-final.md`（`8097f68`）记录最终复核状态；`02-ued-mobile-controls.md` 无 `2.5 秒/15 秒/180 秒` 旧数值占位；游戏/候选包扫描无旧时长文案（`qa-regress2-scan.log`）。
+
+### 本轮新增/保留观察（非阻塞）
+
+- **OBS-V11-13 [P2/P3，UED 遗留]**：UED 走查遗留 P2-4（≤500 高隐私/同意正文仍 12.5px；844×390 隐私仍两列）、P2-5（同意弹窗「查看《隐私政策》全文」在 844/667 折叠线下需滚动；主选择按钮 sticky 首屏可见）、P2-6（设置→隐私关闭回游戏而非返回设置，规范二选一可接受）、P2-7 余部（旧 `.move-pad/.skill-bar/.action-pad` 废弃 CSS 仍保留，`.interact-wrap` 已变量化）、P2-8（主键/动作/战技第二行 9px 标签未目视截图确认）。均非阻塞，按 `06-implementation.md §9.7` 排期。
+- **OBS-V11-08 [P3，保留]**：本轮 ad-offer 探针仍复现：死亡面板冷却中打开后仅等冷却到期不补记 `ad_offer_show`（deltaReady=0；祭坛同场景 +1）；无重复、无玩法影响。
+- **OBS-V11-09 [P3，保留]**：本轮 regress2 `playthrough 844 declined` 一次通过（60s exit0/verdict=true），headless visibility 自动暂停未复现；保留测试脚本健壮性建议。
+- **BUG-V11-03 [P2 测试债，保留 Open]**：旧 v1 `run-e2e.js`/`qa-ad-policy.js` 未迁移；extra 8/8 已验证殿堂/设置/存档刷新/清档/旧档迁移功能正常。
+- **BUG-V11-05 [P3，保持 Accepted]**：PRD `3e1adbb` 确认可选 P1 余火庇护本期未做；仅 config/存档预留字段、无 UI/残留文案。
+- **OBS-V11-07 [外部未覆盖，保持]**：真实 TapTap 宿主/真机/广告填充/平台开通/隐私声明/广告位审批/提审/真人体验仍未验证（外部门禁；不纳入本轮通过范围）。

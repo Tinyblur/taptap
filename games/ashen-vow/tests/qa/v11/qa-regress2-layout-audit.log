@@ -1,0 +1,98 @@
+
+== desktop-1280x720 ==
+  ok  desktop-1280x720 同意弹窗：面板在视口内、两选项等权且高度 ≥48、关闭按钮可见
+  ok  desktop-1280x720 P1-2 同意关闭 X 命中区：中心及 ±20px elementFromPoint 命中按钮（44px hit）
+  ok  desktop-1280x720 P1-3 同意弹窗政策按钮：初始折叠「查看」aria=false → 展开「收起」aria=true → 再点恢复，正文可读
+  ok  desktop-1280x720 标题：主按钮可见 ≥44、标题区/页脚在视口内、次级按钮全部高度 ≥44 且在视口内
+  ok  desktop-1280x720 教学面板：内容与关闭按钮在视口内、按钮 ≥44
+  ok  desktop-1280x720 触屏键位：普攻 84px（≥1.4× 战技 56px）、无键帽
+  ok  desktop-1280x720 输入类型：桌面 data-input=keyboard
+  ok  desktop-1280x720 P1-2 HUD 图标命中区：音效/殿堂/暂停 视觉 34×34，中心与 ±20px 均命中自身（44 hit）
+  ok  desktop-1280x720 P1-2 HUD 图标 ±20px 点击生效：音效中心+20 切换状态并恢复
+  ok  desktop-1280x720 P0-1 摇杆区右边界 = min(0.42W, skillGrid.left-16) = 532px（非回退值 0.42W）
+  ok  desktop-1280x720 P0-1 命中：6 战技 + 普攻/闪避/格挡/重击/饮药/交互中心 elementFromPoint 均命中按钮本身（非 joystick-zone）
+  ok  desktop-1280x720 P0-1 摇杆区与全部常驻控件 AABB 零交集；最右缘不命中战技/饮药
+  ok  desktop-1280x720 P0-1 浮动底座最大范围不压战技栏（拖到摇杆区最右缘仍 < skillGrid.left-16）
+  ok  desktop-1280x720 P2 鼠标拖动摇杆不把 data-input 从 keyboard 切到 touch
+  ok  desktop-1280x720 P0-1 左列余烬斩中心真实鼠标点击可施放（冷却启动/精力扣除）
+  ok  desktop-1280x720 P0-1 左列影袭中心真实鼠标点击可施放（667 左列遮挡回归）
+  ok  desktop-1280x720 P2 余火殿堂键位 chip：桌面显示
+  ok  desktop-1280x720 P1-2 余火殿堂关闭 X：中心与 ±20px 命中自身
+  ok  desktop-1280x720 P1-2 暂停面板：5 按钮均在视口内、高度 ≥44
+  ok  desktop-1280x720 P1-2 设置面板：隐私入口/清除/完成按钮在视口内、高度 ≥44
+  ok  desktop-1280x720 P1-2 设置关闭 X：中心与 ±20px 命中自身
+  ok  desktop-1280x720 P1-3 隐私面板初始：政策默认折叠、「查看《隐私政策》全文」、aria-expanded=false；状态字号 ≥13px
+  ok  desktop-1280x720 P1-3 展开：文案切为「收起《隐私政策》全文」、aria-expanded=true、正文可见且可读/可滚动
+  ok  desktop-1280x720 P1-3 再点收起：文案恢复「查看《隐私政策》全文」、aria-expanded=false、正文隐藏（三者一致）
+  ok  desktop-1280x720 隐私面板：状态/操作按钮在视口内、高度 ≥44
+  ok  desktop-1280x720 P1-2 隐私关闭 X：中心与 ±20px 命中自身
+  ok  desktop-1280x720 P1-2 关闭 X 真实点击（中心 +20px 命中扩展区）可关闭隐私面板
+  ok  desktop-1280x720 P1-1 重燃态+携带余火：面板为重燃态、横幅可见、#death-sub 隐藏且无重复「余火不灭」
+  ok  desktop-1280x720 P1-1 死亡结算三按钮首屏可见：revive/drop_protect/give-up 均在视口内、无重叠、高 ≥44（give-up 完整可点）
+  ok  desktop-1280x720 P1-1 死亡面板无需滚动即可见三按钮（panel/screen scrollTop=0 且内容不溢出）
+
+== mobile-844x390 ==
+  ok  mobile-844x390 同意弹窗：面板在视口内、两选项等权且高度 ≥48、关闭按钮可见
+  ok  mobile-844x390 P1-2 同意关闭 X 命中区：中心及 ±20px elementFromPoint 命中按钮（44px hit）
+  ok  mobile-844x390 P1-3 同意弹窗政策按钮：初始折叠「查看」aria=false → 展开「收起」aria=true → 再点恢复，正文可读
+  ok  mobile-844x390 标题：主按钮可见 ≥44、标题区/页脚在视口内、次级按钮全部高度 ≥44 且在视口内
+  ok  mobile-844x390 教学面板：内容与关闭按钮在视口内、按钮 ≥44
+  ok  mobile-844x390 触屏键位：普攻 72px（≥1.4× 战技 48px）、无键帽
+  ok  mobile-844x390 输入类型：触屏 data-input=touch
+  ok  mobile-844x390 P1-2 HUD 图标命中区：音效/殿堂/暂停 视觉 34×34，中心与 ±20px 均命中自身（44 hit）
+  ok  mobile-844x390 P1-2 HUD 图标 ±20px 点击生效：音效中心+20 切换状态并恢复
+  ok  mobile-844x390 P0-1 摇杆区右边界 = min(0.42W, skillGrid.left-16) = 328px（非回退值 0.42W）
+  ok  mobile-844x390 P0-1 命中：6 战技 + 普攻/闪避/格挡/重击/饮药/交互中心 elementFromPoint 均命中按钮本身（非 joystick-zone）
+  ok  mobile-844x390 P0-1 摇杆区与全部常驻控件 AABB 零交集；最右缘不命中战技/饮药
+  ok  mobile-844x390 P0-1 浮动底座最大范围不压战技栏（拖到摇杆区最右缘仍 < skillGrid.left-16）
+  ok  mobile-844x390 P0-1 左列余烬斩中心真实鼠标点击可施放（冷却启动/精力扣除）
+  ok  mobile-844x390 P0-1 左列影袭中心真实鼠标点击可施放（667 左列遮挡回归）
+  ok  mobile-844x390 P2 余火殿堂键位 chip：触屏隐藏（display:none）
+  ok  mobile-844x390 P1-2 余火殿堂关闭 X：中心与 ±20px 命中自身
+  ok  mobile-844x390 P1-2 暂停面板：5 按钮均在视口内、高度 ≥44
+  ok  mobile-844x390 P1-2 设置面板：隐私入口/清除/完成按钮在视口内、高度 ≥44
+  ok  mobile-844x390 P1-2 设置关闭 X：中心与 ±20px 命中自身
+  ok  mobile-844x390 P1-3 隐私面板初始：政策默认折叠、「查看《隐私政策》全文」、aria-expanded=false；状态字号 ≥13px
+  ok  mobile-844x390 P1-3 展开：文案切为「收起《隐私政策》全文」、aria-expanded=true、正文可见且可读/可滚动
+  ok  mobile-844x390 P1-3 再点收起：文案恢复「查看《隐私政策》全文」、aria-expanded=false、正文隐藏（三者一致）
+  ok  mobile-844x390 隐私面板：状态/操作按钮在视口内、高度 ≥44
+  ok  mobile-844x390 P1-2 隐私关闭 X：中心与 ±20px 命中自身
+  ok  mobile-844x390 P1-2 关闭 X 真实点击（中心 +20px 命中扩展区）可关闭隐私面板
+  ok  mobile-844x390 P1-1 重燃态+携带余火：面板为重燃态、横幅可见、#death-sub 隐藏且无重复「余火不灭」
+  ok  mobile-844x390 P1-1 死亡结算三按钮首屏可见：revive/drop_protect/give-up 均在视口内、无重叠、高 ≥44（give-up 完整可点）
+  ok  mobile-844x390 P1-1 死亡面板无需滚动即可见三按钮（panel/screen scrollTop=0 且内容不溢出）
+
+== mobile-667x375 ==
+  ok  mobile-667x375 同意弹窗：面板在视口内、两选项等权且高度 ≥48、关闭按钮可见
+  ok  mobile-667x375 P1-2 同意关闭 X 命中区：中心及 ±20px elementFromPoint 命中按钮（44px hit）
+  ok  mobile-667x375 P1-3 同意弹窗政策按钮：初始折叠「查看」aria=false → 展开「收起」aria=true → 再点恢复，正文可读
+  ok  mobile-667x375 标题：主按钮可见 ≥44、标题区/页脚在视口内、次级按钮全部高度 ≥44 且在视口内
+  ok  mobile-667x375 教学面板：内容与关闭按钮在视口内、按钮 ≥44
+  ok  mobile-667x375 触屏键位：普攻 72px（≥1.4× 战技 48px）、无键帽
+  ok  mobile-667x375 输入类型：触屏 data-input=touch
+  ok  mobile-667x375 P1-2 HUD 图标命中区：音效/殿堂/暂停 视觉 34×34，中心与 ±20px 均命中自身（44 hit）
+  ok  mobile-667x375 P1-2 HUD 图标 ±20px 点击生效：音效中心+20 切换状态并恢复
+  ok  mobile-667x375 P0-1 摇杆区右边界 = min(0.42W, skillGrid.left-16) = 239.5px（非回退值 0.42W）
+  ok  mobile-667x375 P0-1 命中：6 战技 + 普攻/闪避/格挡/重击/饮药/交互中心 elementFromPoint 均命中按钮本身（非 joystick-zone）
+  ok  mobile-667x375 P0-1 摇杆区与全部常驻控件 AABB 零交集；最右缘不命中战技/饮药
+  ok  mobile-667x375 P0-1 浮动底座最大范围不压战技栏（拖到摇杆区最右缘仍 < skillGrid.left-16）
+  ok  mobile-667x375 P0-1 左列余烬斩中心真实鼠标点击可施放（冷却启动/精力扣除）
+  ok  mobile-667x375 P0-1 左列影袭中心真实鼠标点击可施放（667 左列遮挡回归）
+  ok  mobile-667x375 P2 余火殿堂键位 chip：触屏隐藏（display:none）
+  ok  mobile-667x375 P1-2 余火殿堂关闭 X：中心与 ±20px 命中自身
+  ok  mobile-667x375 P1-2 暂停面板：5 按钮均在视口内、高度 ≥44
+  ok  mobile-667x375 P1-2 设置面板：隐私入口/清除/完成按钮在视口内、高度 ≥44
+  ok  mobile-667x375 P1-2 设置关闭 X：中心与 ±20px 命中自身
+  ok  mobile-667x375 P1-3 隐私面板初始：政策默认折叠、「查看《隐私政策》全文」、aria-expanded=false；状态字号 ≥13px
+  ok  mobile-667x375 P1-3 展开：文案切为「收起《隐私政策》全文」、aria-expanded=true、正文可见且可读/可滚动
+  ok  mobile-667x375 P1-3 再点收起：文案恢复「查看《隐私政策》全文」、aria-expanded=false、正文隐藏（三者一致）
+  ok  mobile-667x375 隐私面板：状态/操作按钮在视口内、高度 ≥44
+  ok  mobile-667x375 P1-2 隐私关闭 X：中心与 ±20px 命中自身
+  ok  mobile-667x375 P1-2 关闭 X 真实点击（中心 +20px 命中扩展区）可关闭隐私面板
+  ok  mobile-667x375 P1-1 重燃态+携带余火：面板为重燃态、横幅可见、#death-sub 隐藏且无重复「余火不灭」
+  ok  mobile-667x375 P1-1 死亡结算三按钮首屏可见：revive/drop_protect/give-up 均在视口内、无重叠、高 ≥44（give-up 完整可点）
+  ok  mobile-667x375 P1-1 死亡面板无需滚动即可见三按钮（panel/screen scrollTop=0 且内容不溢出）
+
+==== LAYOUT-AUDIT v1.1 SUMMARY ====
+pass=88 fail=0
+EXIT=0 DURATION=42s CMD=node tests/e2e/layout-audit.js

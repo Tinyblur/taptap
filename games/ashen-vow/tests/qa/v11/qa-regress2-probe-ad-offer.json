@@ -1,0 +1,957 @@
+{
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "death panel open: ad_offer_show recorded once each for revive+drop (delta 2 exactly, eligible true), both visible/armed",
+      "ok": true,
+      "detail": {
+        "preDeath": {
+          "ad_offer_show": 0,
+          "ad_offer_show:revive": 0,
+          "ad_offer_show:drop_protect": 0,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": []
+        },
+        "cDead0": {
+          "ad_offer_show": 2,
+          "ad_offer_show:revive": 1,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "deathVisible": {
+          "reviveHidden": false,
+          "dropHidden": false,
+          "reviveDisabled": false,
+          "dropDisabled": false,
+          "offerTotal": 2
+        }
+      }
+    },
+    {
+      "name": "death panel static 1.7s: no repeat ad_offer_show (total/revive/drop deltas 0)",
+      "ok": true,
+      "detail": {
+        "cDead0": {
+          "ad_offer_show": 2,
+          "ad_offer_show:revive": 1,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cDead1": {
+          "ad_offer_show": 2,
+          "ad_offer_show:revive": 1,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "death panel with cooldown: open records at most once per visible placement; static 0.6s no extra; after cooldown cleared button enabled and static no duplicates",
+      "ok": true,
+      "detail": {
+        "cCD0": {
+          "ad_offer_show": 3,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            }
+          ]
+        },
+        "cCD1": {
+          "ad_offer_show": 3,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            }
+          ]
+        },
+        "cCD2": {
+          "ad_offer_show": 3,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            }
+          ]
+        },
+        "cdUi0": {
+          "disabled": true,
+          "reason": "cooldown",
+          "last": 1797847641630,
+          "now": 1797847647857
+        },
+        "cdUi1": {
+          "disabled": false,
+          "reason": ""
+        }
+      }
+    },
+    {
+      "name": "altar panel open: ad_offer_show total +1 & altar_blessing +1 & blessing_offer_show +1 (eligible true), button ready/armed",
+      "ok": true,
+      "detail": {
+        "cDead1": {
+          "ad_offer_show": 2,
+          "ad_offer_show:revive": 1,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 0,
+          "blessing_offer_show": 0,
+          "blessing_offer_show:altar_blessing": 0,
+          "ad_offer_eligible:altar_blessing": 0,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cAlt0": {
+          "ad_offer_show": 4,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 1,
+          "blessing_offer_show": 1,
+          "blessing_offer_show:altar_blessing": 1,
+          "ad_offer_eligible:altar_blessing": 1,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "altUi0": {
+          "state": "ready",
+          "disabled": false,
+          "armed": "true",
+          "hidden": false
+        }
+      }
+    },
+    {
+      "name": "altar panel static 1.7s: ad_offer_show / altar_blessing / blessing_offer_show deltas all 0",
+      "ok": true,
+      "detail": {
+        "cAlt0": {
+          "ad_offer_show": 4,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 1,
+          "blessing_offer_show": 1,
+          "blessing_offer_show:altar_blessing": 1,
+          "ad_offer_eligible:altar_blessing": 1,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cAlt1": {
+          "ad_offer_show": 4,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 1,
+          "blessing_offer_show": 1,
+          "blessing_offer_show:altar_blessing": 1,
+          "ad_offer_eligible:altar_blessing": 1,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "altar close+reopen: exactly +1 ad_offer_show/altar +1 blessing_offer_show; static 1.2s 0",
+      "ok": true,
+      "detail": {
+        "cAlt1": {
+          "ad_offer_show": 4,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 1,
+          "blessing_offer_show": 1,
+          "blessing_offer_show:altar_blessing": 1,
+          "ad_offer_eligible:altar_blessing": 1,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cAltR": {
+          "ad_offer_show": 5,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 2,
+          "blessing_offer_show": 2,
+          "blessing_offer_show:altar_blessing": 2,
+          "ad_offer_eligible:altar_blessing": 2,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cAltR2": {
+          "ad_offer_show": 5,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 2,
+          "blessing_offer_show": 2,
+          "blessing_offer_show:altar_blessing": 2,
+          "ad_offer_eligible:altar_blessing": 2,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "altar cooldown open: one ad_offer_show eligible=false recorded, no blessing_offer_show yet, button disabled with cooldown reason; static 1.2s no repeat",
+      "ok": true,
+      "detail": {
+        "cAltR2": {
+          "ad_offer_show": 5,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 2,
+          "blessing_offer_show": 2,
+          "blessing_offer_show:altar_blessing": 2,
+          "ad_offer_eligible:altar_blessing": 2,
+          "ad_offer_ineligible:altar_blessing": 0,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cTr0": {
+          "ad_offer_show": 6,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 3,
+          "blessing_offer_show": 2,
+          "blessing_offer_show:altar_blessing": 2,
+          "ad_offer_eligible:altar_blessing": 2,
+          "ad_offer_ineligible:altar_blessing": 1,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847653560,
+              "placement": "altar_blessing",
+              "eligible": false,
+              "reason": "cooldown"
+            }
+          ]
+        },
+        "cTr1": {
+          "ad_offer_show": 6,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 3,
+          "blessing_offer_show": 2,
+          "blessing_offer_show:altar_blessing": 2,
+          "ad_offer_eligible:altar_blessing": 2,
+          "ad_offer_ineligible:altar_blessing": 1,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847653560,
+              "placement": "altar_blessing",
+              "eligible": false,
+              "reason": "cooldown"
+            }
+          ]
+        },
+        "trUi0": {
+          "state": "unavailable",
+          "disabled": true,
+          "reason": "cooldown",
+          "msg": "广告冷却中，还剩 00:20"
+        }
+      }
+    },
+    {
+      "name": "altar cooldown→ready transition exact: +1 offer / +1 blessing_offer once, button ready, static 1.3s no extra",
+      "ok": true,
+      "detail": {
+        "cTr1": {
+          "ad_offer_show": 6,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 3,
+          "blessing_offer_show": 2,
+          "blessing_offer_show:altar_blessing": 2,
+          "ad_offer_eligible:altar_blessing": 2,
+          "ad_offer_ineligible:altar_blessing": 1,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "revive",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847653560,
+              "placement": "altar_blessing",
+              "eligible": false,
+              "reason": "cooldown"
+            }
+          ]
+        },
+        "cTr2": {
+          "ad_offer_show": 7,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 4,
+          "blessing_offer_show": 3,
+          "blessing_offer_show:altar_blessing": 3,
+          "ad_offer_eligible:altar_blessing": 3,
+          "ad_offer_ineligible:altar_blessing": 1,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847653560,
+              "placement": "altar_blessing",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847655563,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cTr3": {
+          "ad_offer_show": 7,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 4,
+          "blessing_offer_show": 3,
+          "blessing_offer_show:altar_blessing": 3,
+          "ad_offer_eligible:altar_blessing": 3,
+          "ad_offer_ineligible:altar_blessing": 1,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847653560,
+              "placement": "altar_blessing",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847655563,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "trUi1": {
+          "state": "ready",
+          "disabled": false,
+          "armed": "true",
+          "reason": ""
+        }
+      }
+    },
+    {
+      "name": "declined consent + altar panel: button hidden, ad_offer_show and blessing_offer_show deltas 0",
+      "ok": true,
+      "detail": {
+        "cHid0": {
+          "ad_offer_show": 7,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 4,
+          "blessing_offer_show": 3,
+          "blessing_offer_show:altar_blessing": 3,
+          "ad_offer_eligible:altar_blessing": 3,
+          "ad_offer_ineligible:altar_blessing": 1,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847653560,
+              "placement": "altar_blessing",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847655563,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "cHid1": {
+          "ad_offer_show": 7,
+          "ad_offer_show:revive": 2,
+          "ad_offer_show:drop_protect": 1,
+          "ad_offer_show:altar_blessing": 4,
+          "blessing_offer_show": 3,
+          "blessing_offer_show:altar_blessing": 3,
+          "ad_offer_eligible:altar_blessing": 3,
+          "ad_offer_ineligible:altar_blessing": 1,
+          "ad_click": 0,
+          "ad_request": 0,
+          "events": [
+            {
+              "t": 1797847644088,
+              "placement": "drop_protect",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847646632,
+              "placement": "revive",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847648880,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847651461,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            },
+            {
+              "t": 1797847653560,
+              "placement": "altar_blessing",
+              "eligible": false,
+              "reason": "cooldown"
+            },
+            {
+              "t": 1797847655563,
+              "placement": "altar_blessing",
+              "eligible": true,
+              "reason": null
+            }
+          ]
+        },
+        "hidUi": {
+          "hidden": true,
+          "disabled": true
+        }
+      }
+    },
+    {
+      "name": "no page errors during ad-offer regression",
+      "ok": true,
+      "detail": {
+        "pe": [],
+        "ce": []
+      }
+    }
+  ]
+}
