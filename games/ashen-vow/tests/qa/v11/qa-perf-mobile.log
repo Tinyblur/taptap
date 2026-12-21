@@ -1,0 +1,45 @@
+
+== 1280×720 桌面布局与性能 ==
+  ok  1280×720：控件全部在视口内
+  ok  1280×720：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠
+  ok  1280×720：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 128px
+  ok  1280×720：无 .keycap 键帽、触屏按钮文案不含字母键帽
+  ok  1280×720：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）
+  ok  1280×720：战技 6 键顺序与图标字正确（烬旋枪影陨薪）
+  · 1280x720 dpr1 | 标题画面（静态渲染） | avgFps=60.7 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 1280x720 dpr1 | 游玩（6 技能连发 + 多段/火线/清屏特效） | avgFps=60.2 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 1280x720 dpr1 | Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效） | avgFps=60.2 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  ok  1280×720：标题/6 技能/Boss P2 采样平均 FPS ≥ 55 且帧数充足
+  ok  1280×720：Boss 进入 phase 2 且无页面/console 错误
+
+== 844×390（dpr2, mobile）布局/摇杆/性能 ==
+  ok  844×390：页面就绪 bootMs < 3000
+  ok  844×390：触屏/桌面说明分流 data-input=touch（教学隐藏 key-grid、无键盘键位）
+  ok  844×390：触屏教学含摇杆/战技/互动、不含键盘键位说明
+  ok  844×390：控件全部在视口内
+  ok  844×390：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠
+  ok  844×390：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 112px
+  ok  844×390：无 .keycap 键帽、触屏按钮文案不含字母键帽
+  ok  844×390：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）
+  ok  844×390：战技 6 键顺序与图标字正确（烬旋枪影陨薪）
+  ok  844×390 摇杆死区：5px 拖动 → axis=0（死区 15%）
+  ok  844×390 摇杆拖动 40px：axis=1、满推 full、角色右移跑动、knob 平移
+  ok  844×390 多点触控：摇杆 axis=1 同时按普攻触发攻击
+  ok  844×390 抬起右指后摇杆保持 axis=1、普攻释放
+  ok  844×390 松手回中：axis=0、active=false、transform 复位、状态 returning/idle
+  · 844x390 dpr2 | 游玩待机 | avgFps=60.5 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 844x390 dpr2 | 游玩（6 技能特效连发） | avgFps=60.2 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  · 844x390 dpr2 | Boss 战第二阶段（粒子/技能特效） | avgFps=60.3 minBucket=60 appFps=60 frameMsAvg=16.7 tickAvg=0
+  ok  844×390 dpr2：待机/6 技能/Boss P2 平均 FPS ≥ 55 且无页面错误
+
+== 667×375 小屏布局 ==
+  ok  667×375：控件全部在视口内
+  ok  667×375：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠
+  ok  667×375：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 112px
+  ok  667×375：无 .keycap 键帽、触屏按钮文案不含字母键帽
+  ok  667×375：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）
+  ok  667×375：战技 6 键顺序与图标字正确（烬旋枪影陨薪）
+
+==== PERF-MOBILE v1.1 SUMMARY ====
+pass=29 fail=0; results -> /private/tmp/qa-v11-work/tests/qa/qa-perf-mobile-results.json
+EXIT=0 DURATION=44s CMD=node tests/e2e/perf-mobile.js

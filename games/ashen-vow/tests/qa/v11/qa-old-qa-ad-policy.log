@@ -1,0 +1,40 @@
+  ✗ [POL-1] cooldownMs=180000 :: 20000
+  ✗ [POL-1] limits={1,1,2} :: {"perRun":5,"perBoss":2,"perCheckpoint":0,"perRunDropProtect":2,"perCycleBlessing":1}
+  ✗ [POL-1] CONFIG.ads 与任务一致
+FAIL  POL-1  配置与默认限额：180000ms、每祭坛 1 / 每 Boss 1 / 每局 2  (1/4)
+  ✗ [POL-2] beginRequest 成功并写 lastRequestAt=t0 :: {"req":{"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""},"st":{"lastRequestAt":0,"runRevives":0,"checkpointCycleRevives":0,"bossReviveUsed":0}}
+  ✗ [POL-2] +1ms：reason=cooldown 且 remainingMs=179999 :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-2] remainingMs ∈ (0,180000] 且 message 含 03:00 :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-2] +179999ms：仍 cooldown，remainingMs=1 :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-2] +180000ms：放行 ok=true :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-2] +180001ms：放行 :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+FAIL  POL-2  180s 冷却边界：now=+1ms → cooldown 且 remainingMs∈(0,180000]；+179999 仍冷却；+180000 放行  (0/6)
+  ✗ [POL-3] checkpointCycleRevives=1 → checkpoint_limit, remainingMs=0, 消息含祭坛周期 :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-3] bossActive 且 bossReviveUsed=1（其他 0）→ boss_limit :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-3] 非 Boss 战（bossActive=false）时 bossReviveUsed=1 不拦截 :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-3] runRevives=2 → run_limit :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-3] 全部命中时优先 checkpoint_limit（当前实现顺序，Boss 战复活同时 +checkpointCycleRevives 会导致 boss_limit 被遮蔽） :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-3] checkpoint=0/boss=1/run=2 → 优先 boss_limit
+  ✗ [POL-3] run=2 且冷却中 → 优先 run_limit
+FAIL  POL-3  次数限制：checkpoint_limit / boss_limit / run_limit 与优先级  (0/7)
+  ✗ [POL-4] 不满足条件时 beginRequest.ok=false 且 lastRequestAt 保持 0 :: {"bad":{"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""},"st":{"lastRequestAt":0,"runRevives":0,"checkpointCycleRevives":1,"bossReviveUsed":0}}
+  ✗ [POL-4] 满足条件时 beginRequest.ok=true 并写 lastRequestAt
+  ✗ [POL-4] 请求后失败/取消：仅冷却生效（cooldown），不扣 run/checkpoint/boss 次数 :: {"afterFail":{"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""},"st2":{"lastRequestAt":0,"runRevives":0,"checkpointCycleRevives":0,"bossReviveUsed":0}}
+  ✗ [POL-4] 冷却已过且从未成功：仍可再次请求（失败不占次数） :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+FAIL  POL-4  beginRequest 原子性：次数不足时不写 lastRequestAt；失败/取消只计冷却不扣次数  (0/4)
+  ✗ [POL-5] 普通战：run=1 cp=1 boss=0 :: {"lastRequestAt":0,"runRevives":1,"checkpointCycleRevives":0,"bossReviveUsed":0}
+  ✗ [POL-5] Boss 战：run=2 cp=2 boss=1 :: {"lastRequestAt":0,"runRevives":2,"checkpointCycleRevives":0,"bossReviveUsed":1}
+  ✗ [POL-5] Boss 战首次：bossReviveUsed=1；随后 canRequest → checkpoint_limit（因 cp=1） :: {"lastRequestAt":0,"runRevives":1,"checkpointCycleRevives":0,"bossReviveUsed":1}
+FAIL  POL-5  applyReviveSuccess：run+1、checkpointCycle+1、仅 Boss 战 bossReviveUsed+1  (0/3)
+  ✗ [POL-6] 携带余火 0 → no_souls :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-6] 携带 18 余火 → 可请求，lastRequestAt=now
+  ✗ [POL-6] applyDropProtectSuccess 不改变 run/checkpoint/boss 计数 :: {"lastRequestAt":0,"runRevives":0,"checkpointCycleRevives":0,"bossReviveUsed":0,"runDropProtects":1}
+  ✗ [POL-6] 守护余火请求后：复活同样受共享 180s 冷却（cooldown） :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+  ✗ [POL-6] 复活配额用尽时仍可守护余火（不与复活配额共享次数） :: {"ok":false,"reason":"first_launch_gate","remainingMs":60000,"message":""}
+FAIL  POL-6  守护余火（drop_protect）：需携带余火、不占复活配额、与复活共享 180s 冷却、applyDropProtectSuccess 不改计数  (1/6)
+  ✗ [MOCK-1] threw: TypeError: AV2.MockAdService is not a constructor
+FAIL  MOCK-1  MockAdService（无 DOM 路径）：complete→onSuccess；fail→onFail；cancel→onCancel；unavailable→onFail(UNAVAILABLE)  (0/0)
+
+SUMMARY: tests passed=0 failed=7 | checks passed=2 failed=28
+results -> /private/tmp/qa-v11-work/tests/qa/qa-ad-policy-results.json
+EXIT=1

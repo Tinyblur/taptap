@@ -1,0 +1,10 @@
+ok   desktop tutorial: keyboard copy shows key grid incl 1/2 and A/D/J/K/空格/L/H/W/Esc
+ok   codex: 4 tabs switch; skills tab lists 6 skills incl 炽焰回旋/贯日炎枪/未觉醒; passives/achievements/lore tabs render
+ok   codex Esc closes and restores playing
+ok   settings sound/haptics toggles write to save
+ok   refresh persists save: consent stays declined (no modal), title "继续旅程", saved souls/cp/settings retained
+ok   continue journey resumes at checkpoint and keeps progress
+ok   clear save: confirm cancel keeps save; confirm ok clears localStorage/consent, resets save, shows consent modal at title
+ok   v1 save in browser: consent key granted wins over save.consent=declined; migrates v2, keeps skills/stats, auto-grants flame_whirl+fire_lance, ads defaults
+
+PROBE-EXTRA SUMMARY: {"total":8,"passed":8,"failed":0}

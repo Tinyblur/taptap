@@ -1,0 +1,138 @@
+{
+  "summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "desktop tutorial: keyboard copy shows key grid incl 1/2 and A/D/J/K/空格/L/H/W/Esc",
+      "ok": true,
+      "detail": {
+        "text": "FIELD NOTES\n\n余火笔记\n\n余火将熄。记住这些，然后去把王冠熄灭。\n\nA / D 或 ← / → 移动，W 与祭坛、碑文互动。\nJ 普攻（可三连）· K 重击 · 空格闪避 · 按住 L 格挡、在命中瞬间按下弹反。\nQ 余烬斩 · 1 炽焰回旋 · 2 贯日炎枪 · E 影袭 · R 归烬·天陨 · F 终式·薪火（未觉醒无效）· H 饮用余火露 · Esc 暂停。\n死亡会掉落未花费的余火；回祭坛休息可恢复状态并重置普通敌人。观看激励视频只是可选助力，不看也能完整通关。\n格挡与弹反：按住 L 是格挡；在敌人攻击命中前的一瞬按下 L 触发弹反，使敌人露出破绽并强化你的下一击。\n死亡后余火会留在倒下处（与旧余火堆合并）；观看激励视频只是可选助力，不看也能完整通关；所有技能与印记都只能靠游戏内成就、强敌与挑战解锁。\nA\nD\n/\n←\n→\n移动\nJ\n普攻（可三连）\nK\n重击\n空格\n闪避（完美闪避返还精力）\nL\n按住格挡 · 命中瞬间按下弹反\nQ\n余烬斩 ·\n1\n炽焰回旋 ·\n2\n贯日炎枪\nE\n影袭 ·\nR\n归烬·天陨 ·\nF\n终式·薪火\nH\n饮用余火露\nW\n祭坛 / 碑文互动\nEsc\n暂停\n踏入余烬",
+        "keyGridVisible": true,
+        "dataInput": "keyboard"
+      }
+    },
+    {
+      "name": "codex: 4 tabs switch; skills tab lists 6 skills incl 炽焰回旋/贯日炎枪/未觉醒; passives/achievements/lore tabs render",
+      "ok": true,
+      "detail": {
+        "tabs": 4,
+        "skillsHead": "烬\n余烬斩\nQ\n已觉醒\n\n向前突进并斩出炽焰弧光，造成 32 点伤害；突进瞬间无敌，命中回复 6 精力。\n\n已满足解锁条件\n精力 18\n冷却 5s\n伤害 32\n旋\n炽焰回旋\n1\n未觉醒\n\n以自身为中心旋出 360° 烈焰火轮，两段各造成 2",
+        "passivesHead": "心\n余火之心\n未觉醒\n\n最大生命 +24，全部伤害 +10%。\n\n解锁条件：首次击败 Boss「无冠者·厄瑞波斯」\n逆\n逆火之躯\n未觉醒\n\n弹反成功时回复 10",
+        "achHead": "灭\n初次熄灭\nfirst_blood\n击败任意 1 名敌人\n0/1\n焰\n五连烈焰\ncombo_5\n单次连击达到 5\n0/5\n憩\n余火小憩\nfirst_rest\n",
+        "loreHead": "未发现的余火碑文\n\n在残城的某个角落，还有一段没说完的誓约。\n\n未发现的余火碑文\n\n在残城的某个角落，还有一段没说完的誓约。\n\n未发现的余火碑文\n\n在残城的某个"
+      }
+    },
+    {
+      "name": "codex Esc closes and restores playing",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "settings sound/haptics toggles write to save",
+      "ok": true,
+      "detail": {
+        "sound": false,
+        "haptics": false
+      }
+    },
+    {
+      "name": "refresh persists save: consent stays declined (no modal), title \"继续旅程\", saved souls/cp/settings retained",
+      "ok": true,
+      "detail": {
+        "beforeReload": {
+          "cp": 1,
+          "souls": 25,
+          "sound": false
+        },
+        "title": {
+          "consentOpen": false,
+          "primary": "继续旅程",
+          "newGameHidden": false,
+          "savedSouls": 25,
+          "savedCp": 1,
+          "savedSound": false
+        }
+      }
+    },
+    {
+      "name": "continue journey resumes at checkpoint and keeps progress",
+      "ok": true,
+      "detail": {
+        "mode": "playing",
+        "cp": 1,
+        "souls": 25,
+        "x": 678
+      }
+    },
+    {
+      "name": "clear save: confirm cancel keeps save; confirm ok clears localStorage/consent, resets save, shows consent modal at title",
+      "ok": true,
+      "detail": {
+        "confirmShown": true,
+        "cancelled": {
+          "confirmHidden": true,
+          "souls": 25
+        },
+        "cleared": {
+          "consentOpen": true,
+          "saveKey": null,
+          "consentKey": null,
+          "souls": 0,
+          "started": false,
+          "adSvc": null,
+          "provider": "none",
+          "screenTitleVisible": true
+        }
+      }
+    },
+    {
+      "name": "v1 save in browser: consent key granted wins over save.consent=declined; migrates v2, keeps skills/stats, auto-grants flame_whirl+fire_lance, ads defaults",
+      "ok": true,
+      "detail": {
+        "mig0": {
+          "consentOpen": false,
+          "consentKey": "granted",
+          "provider": "mock",
+          "ver": 2,
+          "skills": [
+            "ember_slash",
+            "shadow_raid",
+            "skyfall",
+            "finale"
+          ],
+          "primary": "继续旅程"
+        },
+        "mig1": {
+          "version": 2,
+          "skills": [
+            "ember_slash",
+            "shadow_raid",
+            "skyfall",
+            "finale",
+            "flame_whirl",
+            "fire_lance"
+          ],
+          "souls": 10,
+          "ads": {
+            "firstLaunchAt": 1797844233640,
+            "lastRequestAt": 0,
+            "runRevives": 0,
+            "bossReviveUsed": 0,
+            "bossRekindleUsed": 0,
+            "runDropProtects": 0,
+            "checkpointBlessingUsed": 0,
+            "deathsThisJourney": 0,
+            "bossFightId": 0,
+            "checkpointCycleRevives": 0,
+            "bossReviveUsedLegacy": 0
+          },
+          "sound": true,
+          "haptics": false
+        }
+      }
+    }
+  ]
+}

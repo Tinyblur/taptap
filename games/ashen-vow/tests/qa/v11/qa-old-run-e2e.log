@@ -1,0 +1,91 @@
+static server: http://127.0.0.1:8140 (pid 74660, python3 -m http.server)
+
+[E2E-A1] A1 启动与无外网：__ASHEN_READY__、bootMs、无异常/console error、全部请求为本地静态资源 (#1)
+      · bootMs(ms) :: 195
+      · 请求数 :: 21
+  => PASSED (9/9) 22ms
+
+[E2E-A2] A2 首次同意弹窗：两个等权按钮、未选择不能进入、Esc/遮罩不可绕过、拒绝后 adProvider=none (#2)
+      ✗ 按钮1 含「同意并启用激励广告」 :: "同意并开启激励视频 仅在主动点击时加载，完整观看后发放奖励"
+      ✗ 同意说明包含「拒绝不影响通关」「不自动播放/不强制」 :: "✕ BEFORE YOU ENTER 隐私与广告说明 欢迎来到《余火誓约》。开始前，请阅读以下说明： 本地游玩：核心玩法无需联网、无需账号；进度、设置与统计仅保存在本机浏览器存储中，本游戏不会上传你的个人信息。 激励视频广告（TapTap "
+  => FAILED (14/16) 1862ms
+
+[E2E-A3] A3 标题界面（无存档）：主按钮=踏入余烬、#btn-new-game 隐藏、无溢出、按钮在视口内（1280×720） (#3)
+  => PASSED (6/6) 567ms
+
+[E2E-B4a] B4a 新游戏/教学/真实键盘移动/真实 J 轻击命中并击杀烬骸、增长余火 (#4)
+      ✗ 真实 J 轻击对烬骸造成 13~22 伤害 :: {"before":46,"after":{"hp":21,"dead":false}}
+      ✗ 普通击杀不弹出技能解锁面板 :: {"overlay":"unlock","mode":"unlock"}
+  => FAILED (11/13) 7699ms
+
+[E2E-B4b] B4b 真实键盘：空格闪避耗精力、按住 L 格挡/弹反、K 重击、H 饮药 (#5)
+      ✗ 空格进入闪避状态 :: "attack"
+      ✗ 闪避消耗精力约 18 :: 100
+      ✗ 闪避产生位移（朝面向方向） :: {"before":376,"after":376}
+      ✗ 闪避结束回到可操作状态
+      ✗ 按住 L 进入格挡且弹反窗口内受击判定为 parried :: {"outcome":"timeout","pstate":"idle","parryTimer":0,"waitMs":1502}
+      ✗ 弹反计数 +1 并获得反击窗口（counterTimer≈1.25） :: {"before":0}
+      ✗ 弹反使敌人进入硬直
+      ✗ 弹反回复精力（不超上限 100） :: {}
+      ✗ 超过弹反窗口的按住 L 为普通格挡（outcome=blocked） :: {"outcome":"hit","sta":100,"hp":88,"pstate":"hitstun"}
+      ✗ 格挡消耗精力约 11 且承受少量削血（hp=98） :: {"outcome":"hit","sta":100,"hp":88,"pstate":"hitstun"}
+      ✗ 真实 K 重击造成 ≥32 伤害 :: {"before":900,"after":900}
+      ✗ 重击消耗精力 22（扣减后 76~80） :: 100
+      ✗ 真实 H 饮药：0.5s 后回复 40 生命并消耗 1 瓶 :: {"hp":40,"flasks":3,"used":0,"state":"idle"}
+  => FAILED (1/14) 11131ms
+
+[E2E-B5] B5 祭坛（CP2）：真实 W 交互 → 关闭不重置 → 休息保存 checkpointIndex=1/满状态/周期清零 (#6)
+      ✗ 执行未抛异常 :: "Error: waitFor timeout: bonfire target cp2 last=null |     at Cdp.waitFor (/private/tmp/qa-v11-work/tests/e2e/harness.js:115:11) |     at async /private/tmp/qa-v11-work/tests/e2e/run-e2e.js:357:7 |     at async test (/private/tmp/qa-v11-work/tests/e2e/run-e2e.js:46:9)"
+  => FAILED (0/1) 2507ms
+
+[E2E-C17a] C17a 拒绝同意后死亡：复活/守护按钮禁用并说明未开启广告，无广告覆盖层，可放弃回祭坛且无惩罚 (#7)
+      ✗ 执行未抛异常 :: "Error: waitFor timeout: mode=dead last=false |     at Cdp.waitFor (/private/tmp/qa-v11-work/tests/e2e/harness.js:115:11) |     at async Object.waitDead (/private/tmp/qa-v11-work/tests/qa/qa-helpers.js:332:3) |     at async /private/tmp/qa-v11-work/tests/e2e/run-e2e.js:394:7"
+  => FAILED (1/2) 9060ms
+
+[E2E-B6] B6 余火殿堂 #btn-codex-hud：四 tab 切换、已解锁/未解锁展示、碑文、Esc 关闭恢复游戏、无「看广告解锁」文案 (#8)
+      ✗ 执行未抛异常 :: "Error: waitFor timeout: codex open last=false |     at Cdp.waitFor (/private/tmp/qa-v11-work/tests/e2e/harness.js:115:11) |     at async /private/tmp/qa-v11-work/tests/e2e/run-e2e.js:434:7 |     at async test (/private/tmp/qa-v11-work/tests/e2e/run-e2e.js:46:9)"
+  => FAILED (0/1) 2606ms
+
+[E2E-B7] B7 暂停（Esc/#btn-pause/P）、设置音效/震动/ad-mode 可改并写入存档、关闭后恢复 (#9)
+      ✗ 执行未抛异常 :: "Error: waitFor timeout: pause overlay last=false |     at Cdp.waitFor (/private/tmp/qa-v11-work/tests/e2e/harness.js:115:11) |     at async /private/tmp/qa-v11-work/tests/e2e/run-e2e.js:474:7 |     at async test (/private/tmp/qa-v11-work/tests/e2e/run-e2e.js:46:9)"
+  => FAILED (0/1) 2025ms
+
+[E2E-B8a] B8a 本地存档：刷新页面 → 标题「继续旅程」/#btn-new-game，回到 CP2 并保留余火堆/成就/统计/设置 (#10)
+      ✗ 刷新前 localStorage 存在 ashen_vow_save_v1 :: {"cp":0}
+      · 刷新到 __ASHEN_READY__ 耗时 ms :: 100
+      ✗ 主按钮副标题展示检查点/周目/余火 :: "残火营火 · 灰烬回廊 · 第 1 周目 · 余火 18"
+      ✗ save-summary 展示技能/成就进度 :: "本地存档已就绪：残火营火 · 已觉醒 2 / 6 战技 · 成就 1 / 10"
+      ✗ 继续旅程回到对应检查点 CP2 重生点（x=678） :: {"cp":0,"x":112}
+      ✗ 保留余火堆（死亡处的 18 余火）与余火/统计 :: {"corpse":null,"stats":{"kills":1,"deaths":0,"rests":0,"parries":0,"perfectDodges":0,"maxCombo":3,"adRevives":0,"adDropProtects":0,"adAltarBlessings":0,"rekindles":0,"executions":0,"burnKills":0,"playTimeSec":2,"bossAttempts":0,"bossDefeats":0,"quenchCount":0,"totalSoulsEarned":18,"flasksUsed":0,"hitsTaken":0}}
+      ✗ 保留成就（first_blood/first_rest）与技能（ember_slash） :: {"ach":["first_blood"],"skills":["ember_slash","flame_whirl"]}
+      ✗ 保留设置（sound=true, haptics=false） :: {"sound":true,"haptics":true}
+  => FAILED (6/13) 6223ms
+
+[E2E-B8b] B8b 清档：#btn-clear-save 经确认取消/确认 → 清 localStorage 并回到首次同意流程 (#11)
+  => PASSED (9/9) 31423ms
+
+[E2E-C10] C10 死亡弹窗文案与防误触：余火已熄/观看广告复活/放弃并回祭坛、瞬时禁用 ~450ms、焦点不在广告按钮、无自动播放 (#12)
+      ✗ 测试布置：真实 J 击杀烬骸获得 18 余火 :: {"dead":false,"souls":0,"kills":0}
+      ✗ 执行未抛异常 :: "Error: waitFor timeout: mode=dead last=false |     at Cdp.waitFor (/private/tmp/qa-v11-work/tests/e2e/harness.js:115:11) |     at async Object.waitDead (/private/tmp/qa-v11-work/tests/qa/qa-helpers.js:332:3) |     at async /private/tmp/qa-v11-work/tests/e2e/run-e2e.js:593:7"
+  => FAILED (1/3) 20786ms
+
+[E2E-C11] C11 复活成功（完整观看）：Mock 覆盖层/倒计时/领取 → HP=50%maxHp、精力满、1.5s 无敌、原位、次数+1、余火与旧余火堆恢复 (#13)
+      ✗ 测试布置：再真实击杀一只烬骸，携带余火 18 :: {"dead":false,"souls":0}
+      ✗ 死亡时保存 oldCorpse 并在死亡处生成新余火堆（18） :: {"pd":{"x":900,"carriedSouls":0,"oldCorpse":null,"newCorpse":null,"bossActive":false},"corpse":null}
+      ✗ 复活按钮可用（首次请求、无冷却） :: {"ok":false,"reason":"first_launch_gate","remainingMs":31668,"message":""}
+      ✗ 执行未抛异常 :: "Error: click target not visible: #btn-revive |     at Cdp.mouseClick (/private/tmp/qa-v11-work/tests/e2e/harness.js:139:19) |     at async Object.openMockAd (/private/tmp/qa-v11-work/tests/qa/qa-helpers.js:341:3) |     at async /private/tmp/qa-v11-work/tests/e2e/run-e2e.js:644:23"
+  => FAILED (1/5) 1891ms
+
+[E2E-C11b] C11b 同一祭坛周期立刻再死：复活按钮禁用（冷却/周期原因）；放弃不重置周期；休息后重置周期可再复活且 runRevives=2 (#14)
+      ✗ 禁用原因为 checkpoint_limit 或 cooldown :: {"code":"first_launch_gate","reason":"","eligibility":{"ok":false,"reason":"first_launch_gate","remainingMs":31664,"message":""}}
+      ✗ eligibility.ok=false 且 remainingMs=0（命中次数限制） :: {"ok":false,"reason":"first_launch_gate","remainingMs":31664,"message":""}
+      ✗ #revive-reason 显示周期/冷却说明文案 :: ""
+      · 首次复活后立刻再死的实际禁用原因 :: {"code":"first_launch_gate","reason":"","eligibility":{"ok":false,"reason":"first_launch_gate","remainingMs":31664,"message":""}}
+      ✗ 点击禁用的复活按钮不会打开广告/不会复活
+      ✗ 放弃回祭坛不重置 checkpointCycleRevives（仍为 1），也不扣 runRevives（仍为 1） :: {"firstLaunchAt":1797844091428,"lastRequestAt":1797843936873,"runRevives":0,"bossReviveUsed":0,"bossRekindleUsed":0,"runDropProtects":0,"checkpointBlessingUsed":0,"deathsThisJourney":1,"bossFightId":0,"checkpointCycleRevives":0,"bossReviveUsedLegacy":0}
+      ✗ 回拨 180s 冷却后、未休息：禁用原因仍为 checkpoint_limit（不是 cooldown） :: {"eligibility":{"ok":false,"reason":"first_launch_gate","remainingMs":24706,"message":""},"reason":""}
+      ✗ 执行未抛异常 :: "Error: waitFor timeout: bonfire target cp0 last=null |     at Cdp.waitFor (/private/tmp/qa-v11-work/tests/e2e/harness.js:115:11) |     at async restAtCp0 (/private/tmp/qa-v11-work/tests/e2e/run-e2e.js:152:3) |     at async /private/tmp/qa-v11-work/tests/e2e/run-e2e.js:720:7"
+  => FAILED (2/9) 14836ms
+
+[E2E-C14] C14 180s 冷却：请求后 eligibility=cooldown 且 remainingMs∈(0,180000]，按钮禁用并显示倒计时；回拨后可请求；lastRequestAt 随存档持久化 (#15)
+      ✗ 测试布置：击杀获得 18 余火

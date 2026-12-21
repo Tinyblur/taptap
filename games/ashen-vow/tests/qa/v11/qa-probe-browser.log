@@ -1,0 +1,60 @@
+ok   old save consent=granted without ashen_vow_consent_v1 → re-prompts consent (save.consent null)
+ok   consent buttons equal-ish & height≥48; ad buttons not default focus
+ok   decline: key=declined, provider none, no ad service, 0 tap calls
+ok   grant with fake window.tap: key=granted, provider=taptap, no eager create/load/show
+ok   death arming: immediately disabled, focus not on ad buttons, no auto request
+ok   first-launch <60s: ad entries hidden, no reward copy, only free path visible
+ok   persisted firstLaunchAt <60s: still hidden even when session uptime ≥60s
+ok   after 60s + 450ms arm: revive visible, enabled, copy "观看激励视频" / reward desc, no 10秒
+ok   revive isEnded=true: 60% hp ceil 72, stamina 110, invuln≈2s, runRevives=1, no mock overlay
+ok   fake tap call: create once with {} (no adUnitId), load=1, show=1, singleton
+ok   20s cooldown active right after request: button disabled with cooldown reason/remaining
+ok   cancel (onClose isEnded=false): no reward, counts/resources unchanged, stays dead, fixed notCompleted message, lastRequestAt written
+ok   onError (no fill): no reward, stays dead, unavailable message, cooldown timestamp written
+ok   onClose missing arg: no reward, stays dead, notCompleted message
+ok   onClose isEnded string "true": no reward, stays dead, notCompleted message
+ok   give up to checkpoint: playing, full hp, runRevives unchanged
+ok   3rd death: refire banner visible, button "余火重燃", description full/3s/clear hazards
+ok   rekindle reward: full hp/stamina, 3.0s invuln, clears projectiles/delayedAoEs, no flask refill, stats.rekindles=1, toast
+ok   drop_protect visible when carried souls >0 (16) and armed
+ok   drop_protect reward: 16 souls returned, no corpse created, runDropProtects=1, runRevives unchanged, at checkpoint full hp
+ok   drop_protect hidden when carriedSouls=0
+ok   altar blessing: button ready/armed in bonfire; success sets blessing (+15% dmg, ×0.9 taken), used=1, chip visible, button used/disabled
+INFO ad_offer_show during 1.7s bonfire panel: {"offersBefore":12,"offersAfter":15,"delta":3}
+ok   rest clears blessing and resets checkpointBlessingUsed=0
+ok   after rest, blessing available again (data-state=ready, enabled)
+ok   withdraw consent via privacy UI: key=declined, provider none, ad service released/destroyed, status updated
+ok   re-enable consent via privacy UI: granted, provider taptap, service recreated
+ok   844x390 consent buttons in viewport & height≥48 (touch)
+ok   844x390 touch tutorial copy: 摇杆/普攻/战技/互动, no keyboard keys (A/D, Q/E/R/F, 空格, Esc)
+ok   844x390 layout: all controls visible, no overflow/overlap, no center-55% intrusion
+ok   844x390 touch sizes: attack≥72 & ≥1.4× skill, others/swords ≥44, joystick 112, order 6
+ok   844x390 no .keycap / no letter keycaps in touch controls
+ok   844x390 touch input detected (#app[data-input=touch])
+ok   844x390 joystick: deadzone 5px → axis 0; 20px → 0.55<axis<1; 40px → axis=1, runs right; release → axis 0/knob reset/idle
+ok   844x390 multi-touch: joystick axis=1 + second finger attack triggers, right release keeps axis, joystick release zeroes axis
+ok   844x390 joystick abnormal release: pointercancel zeroes axis; window blur zeroes axis & state idle
+ok   844x390 death panel (declined): give-up available, in viewport; height check recorded
+INFO 844x390 give-up rect: {"l":132,"t":225,"r":712,"b":269,"w":580,"h":44}
+ok   667x375 consent buttons in viewport & height≥48 (touch)
+ok   667x375 touch tutorial copy: 摇杆/普攻/战技/互动, no keyboard keys (A/D, Q/E/R/F, 空格, Esc)
+ok   667x375 layout: all controls visible, no overflow/overlap, no center-55% intrusion
+ok   667x375 touch sizes: attack≥72 & ≥1.4× skill, others/swords ≥44, joystick 112, order 6
+ok   667x375 no .keycap / no letter keycaps in touch controls
+ok   667x375 touch input detected (#app[data-input=touch])
+ok   667x375 joystick: deadzone 5px → axis 0; 20px → 0.55<axis<1; 40px → axis=1, runs right; release → axis 0/knob reset/idle
+ok   667x375 multi-touch: joystick axis=1 + second finger attack triggers, right release keeps axis, joystick release zeroes axis
+ok   667x375 joystick abnormal release: pointercancel zeroes axis; window blur zeroes axis & state idle
+ok   667x375 death panel (declined): give-up available, in viewport; height check recorded
+INFO 667x375 give-up rect: {"l":44,"t":218,"r":624,"b":262,"w":580,"h":44}
+ok   store package boots without QA handle, no Mock component/script, consent modal shown, store flag, no test setting row
+ok   store real package: declined → touch enter game, no keycaps, ad entries hidden, no QA handle, no Mock/10秒 copy
+ok   store real package: no external network requests, no page errors
+ok   store temp+QA+fake tap: storeRelease=true, provider=taptap, no Mock component, 0 eager tap calls
+ok   store temp+fake tap: alive host + consent + 60s → revive visible and armed (no Mock overlay)
+ok   store temp+fake tap: isEnded=false → no reward, stays dead, notCompleted message
+ok   store temp+fake tap: isEnded=true revive 60% hp 72, runRevives=1, singleton create=1/load=show=2, create arg {}
+ok   store temp consented but no window.tap: entries hidden, give-up usable, host=false, never mock
+
+PROBE-BROWSER SUMMARY: {"total":56,"passed":56,"failed":0}
+EXIT=0

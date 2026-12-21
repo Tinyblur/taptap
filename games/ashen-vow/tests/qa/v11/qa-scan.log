@@ -1,0 +1,40 @@
+== QA independent scan / package evidence 2026-12-21T09:11:34Z ==
+-- environment --
+v25.9.0
+Python 3.12.4
+Google Chrome 159.0.8154.112 
+-- repo HEAD (tested source copy) --
+fca3e9b2cb28e6955d609c4382caa6653e365ba5 研发: 余火誓约 v1.1 实现报告（06-implementation.md）
+-- source parity: temp copy vs repo (src/index/css/scripts/tests/e2e/tests/unit) --
+(no diff lines above = identical)
+-- candidate package --
+     9874  12-21-2026 16:53   ashen-vow/src/audio/audio.js
+---------                     -------
+   701574                     29 files
+      29
+      21
+f5fc5c61b21d3aec9a60a8120f737d6609d583d2b7bbccc36d2177e4967a1b88  release/taptap-v1.1/ashen-vow-h5-v1.1.zip
+95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962  release/taptap-store/ashen-vow-h5-store.zip
+No errors detected in compressed data of release/taptap-v1.1/ashen-vow-h5-v1.1.zip.
+{"zip":{"file":"release/taptap-v1.1/ashen-vow-h5-v1.1.zip","bytes":184758,"sha256":"f5fc5c61b21d3aec9a60a8120f737d6609d583d2b7bbccc36d2177e4967a1b88"},"fileCount":21,"excluded":["src/core/mock-ad.js"],"oldArchive":{"path":"release/taptap-store/ashen-vow-h5-store.zip","sha256":"95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962","unchanged":true},"entry":"ashen-vow/index.html"}
+-- old archive git diff (expected empty) --
+-- old build script guard (expected exit 1 + refusal) --
+已冻结：scripts/build-store-package.js 仅用于历史归档参考，禁止重建 release/taptap-store/。
+v1.1 候选包请使用：node scripts/build-taptap-v1.1-package.js（输出 release/taptap-v1.1/）。
+guard_exit=1
+-- dev index/src forbidden ad copy (exclude mock-ad.js; expected no match) --
+NO_MATCH
+-- candidate stage forbidden scan (only legal historical v1 no-ad sentence allowed) --
+release/taptap-v1.1/ashen-vow/index.html:358:            <p>本政策版本为 v1.0。如发生重大变更（新增广告服务、第三方 SDK、信息类型或用途变化），我们将通过游戏内弹窗/公告、商店页更新说明等方式提前告知，并在必要时重新征得你的同意；你不同意变更的，可撤回同意并停止使用相关服务，核心玩法不受影响。历史版本 v1（无广告版）在含广告版本生效后由本版本替代。</p>
+-- candidate game timing scan (expected no 2.5s/15s/180s/10s copy) --
+NO_MATCH
+-- candidate main.js debug handle check (expected no match) --
+NO_MATCH
+-- dev build Mock references (dev-only expected) --
+      34
+   2 index.html
+   1 src/audio/audio.js
+   6 src/core/ads.js
+  19 src/core/mock-ad.js
+   1 src/game/game.js
+   5 src/ui/ui.js
