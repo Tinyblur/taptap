@@ -8,7 +8,7 @@
 2. **写任务卡**：按 `factory/handoff-template.md` 写明目标、输入、输出、允许修改文件、接口依赖、验收标准、时间盒；涉及发布/外部写入必须注明 owner 授权与真实回执要求。
 3. **选持久 Bot 派工**：按角色发给 `bot:<角色名>`（`orca orchestration send --to bot:H5游戏研发 --type handoff ...`）。不要为常规任务新建一次性 worker；不要群发交接。
 4. **Bot 开工前**：读 `FACTORY.md`、`factory/projects.md`、`factory/workflow.md`、目标项目 README/docs，以及自己 MEMORY 最新条目（其中记录了 2026-12-21 仓库迁移）。
-5. **执行与提交**：只改任务卡允许的文件；完成即 commit（message 以角色/类型开头）并 push；推送前同步远端，推送后以 `git ls-remote` 或回读核实；不要把未提交/未推送说成已完成。
+5. **执行与提交**：只改任务卡允许的文件；完成即 commit（message 以角色/类型开头）并 push；推送前同步远端，推送后以 `git ls-remote` 或回读核实；不要把未提交/未推送说成已完成。**项目验收通过后直接 push 到 `origin/main`**（无需额外请示 owner）；推送前必须运行 `python3 factory/check-secrets.py --staged`（全仓 `python3 factory/check-secrets.py --all`），确认变更文件不含密钥/token/账号凭据/`.env`/私钥等敏感内容（公司电脑安全红线）。
 6. **交接/回复**：用 `--type handoff` 给下游角色，说明做了什么、看哪个文件/提交、下一步；用 `--type question` 提问；结论/证据落项目 docs 或 `factory/`。
 7. **验收**：QA/发起人按验证标准复跑；真实 bug 记录并回归，非阻塞观察项如实保留。发布类任务按 `factory/release-gate.md` 与平台回执验收。
 
@@ -18,10 +18,12 @@
 - 多 Bot 可能在不同 worktree/分支或同一 main 上工作：写前读最新、提交前 `git fetch`/rebase、推送后 `git ls-remote` 核实；若推送被拒，先整合最新 main 再推，不 force push。
 - 不要覆盖另一个 Bot 正在改的文件；任务卡按文件所有权切分。共享文件（`factory/`、根 README/FACTORY、`.gitignore`）只由 lead 或被明确授权的任务修改。
 - 报告/日志/截图/回执放项目 `docs/` 或 `tests/qa/` 对应目录；旧《消消星球》的运营/法务冻结文件不因新项目任务改动。
+- **安全红线**：严禁把密钥、token、账号凭据、`.env`、私钥、`credentials.json`、带密钥的配置/日志提交或推送到 git；推送前检查 `git status`/`git diff --cached` 并用 `factory/check-secrets.py` 扫描（只输出文件名/行号，不输出敏感值）；发现误提交立即停止、移除并轮换凭据。
 
 ## 3. Bot 记忆与角色维护
 
 - 每个 Bot 的持久身份在 `~/.orca/bots/<home>/{SOUL.md,MEMORY.md}`；SOUL 定义角色与当前工厂使命，MEMORY 按“最新在前”记录事实与决策。备份在 `factory/archive/bots-<date>/`。
+- 注意：Bot 记忆保存在当前电脑本机，**不会随 git 仓库自动同步到另一台 Mac**；换机时需把 `~/.orca/bots/<home>/` 按安全方式迁移（或使用同一 Orca 运行环境），迁移/备份前检查不得带出密钥与凭据。
 - 开始新项目时，不重写旧记忆；在 MEMORY 顶部追加一行（日期、项目、关键路径/决策/来源）。需要作废旧事实时用 `orca bot memory forget`。
 - 角色使命已统一扩展为服务整个工厂；如某角色需要新的长期专长（如战斗/数值/投放），由 owner 同意后用 `orca bot create --offer` 新建持久 Bot，并在 `factory/bots.md` 登记。不要重复创建已有角色。
 - 所有 Bot 默认模型保持一致（当前 **`bitto/deepseek-v4.1-flash-local`**，2026-12-21 按 owner 指示统一设置）；owner 改模型时同步 `factory/bots.md`。
