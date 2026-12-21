@@ -24,7 +24,7 @@
 - 每个 Bot 的持久身份在 `~/.orca/bots/<home>/{SOUL.md,MEMORY.md}`；SOUL 定义角色与当前工厂使命，MEMORY 按“最新在前”记录事实与决策。备份在 `factory/archive/bots-<date>/`。
 - 开始新项目时，不重写旧记忆；在 MEMORY 顶部追加一行（日期、项目、关键路径/决策/来源）。需要作废旧事实时用 `orca bot memory forget`。
 - 角色使命已统一扩展为服务整个工厂；如某角色需要新的长期专长（如战斗/数值/投放），由 owner 同意后用 `orca bot create --offer` 新建持久 Bot，并在 `factory/bots.md` 登记。不要重复创建已有角色。
-- 所有 Bot 默认模型保持一致（当前 `bitto/deepseek-v4.1-flash`）；owner 改模型时同步 `factory/bots.md`。
+- 所有 Bot 默认模型保持一致（当前 **`bitto/deepseek-v4.1-flash-local`**，2026-12-21 按 owner 指示统一设置）；owner 改模型时同步 `factory/bots.md`。
 
 ## 4. 一次性 worker 的边界
 

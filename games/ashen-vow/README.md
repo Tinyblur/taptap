@@ -160,7 +160,7 @@ games/ashen-vow/
 
 ## 7. 关键设计口径（与实现一致）
 
-- 所有 Bot 统一使用 **bitto 平台上的 deepseek v4.1 flash**（Orca `worker-start --agent dsh --model bitto/deepseek-v4.1-flash`；回执记录见 `docs/bot-execution-log.md`）。
+- Bot 模型：v1 历史一次性 worker 使用 `bitto/deepseek-v4.1-flash`（回执见 `docs/bot-execution-log.md`）；**2026-12-21 起 7 个持久 Bot 的默认模型按 owner 指示统一为 `bitto/deepseek-v4.1-flash-local`**（Orca `orca bot set --bot <name> --model bitto/deepseek-v4.1-flash-local`，见 `factory/bots.md`）。
 - v1.1 广告数据字段位于 `save.ads = {firstLaunchAt, lastRequestAt, runRevives, bossReviveUsed, bossRekindleUsed, runDropProtects, checkpointBlessingUsed, deathsThisJourney, bossFightId}`；`AdPolicy` 为唯一频次规则实现；`ReviveFSM` 为复活/祝祷流程状态守卫；同意以独立键 `ashen_vow_consent_v1` 为准（`granted`/`declined`，缺失=未决定；`save.consent` 仅镜像）。
 - 技能/被动/成就解锁只通过 `Progression.refreshUnlocks`（初始/精英/成就/Boss/挑战），不读取任何广告字段；淬火只消耗游戏内余火。
 - `save.ads.lastRequestAt` 在发出广告请求时即写入并立刻保存（失败/取消/超时也计 20s 冷却，但不扣次数/资源）。不请求广告正常回祭坛，无额外惩罚。

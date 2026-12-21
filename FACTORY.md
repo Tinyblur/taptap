@@ -36,7 +36,7 @@
 - 派工地址：`orca orchestration send --to bot:<角色名>`（例如 `bot:H5游戏研发`）；需要回复用 `--type question`，交接/派工用 `--type handoff`，普通同步可省略。
 - 每个角色开始新项目任务前必须读：根 `FACTORY.md`、`factory/projects.md`、`factory/workflow.md`，以及项目 README/docs 与自己的 MEMORY 最新条目。
 - 角色记忆按“最新在前”写入 `MEMORY.md`；项目细节写项目 docs，不把新游戏细节混入旧游戏文档。
-- 模型统一使用 bitto `deepseek-v4.1-flash`；如果某个 Bot 被切换模型，先在 `orca bot list`/`orca bot chats` 中核实再派工，并在 `factory/bots.md` 记录。
+- 模型统一使用 bitto **`deepseek-v4.1-flash-local`**（model id：`bitto/deepseek-v4.1-flash-local`，2026-12-21 按 owner 指示统一设置）；如果某个 Bot 被切换模型，先在 `orca bot list`/`orca bot chats` 中核实再派工，并在 `factory/bots.md` 记录。
 
 ## 4. 标准链路
 

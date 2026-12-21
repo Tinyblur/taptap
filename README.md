@@ -72,16 +72,18 @@ node tests/e2e/store-v11-smoke.js                  # v1.1 候选包冒烟（27 c
 
 | Bot | 职责 | 模型 |
 |---|---|---|
-| 游戏产品经理 | 玩法、数值、版本规划、需求优先级 | bitto / deepseek-v4.1-flash |
-| UED交互设计师 | 交互流程、UI 布局与规范、操作反馈 | bitto / deepseek-v4.1-flash |
-| 游戏美术 | 程序化视觉资产、图标、启动图、商店素材、配色 | bitto / deepseek-v4.1-flash |
-| H5游戏研发 | H5 实现、集成、性能、包体 | bitto / deepseek-v4.1-flash |
-| QA测试工程师 | 测试计划、E2E/性能/移动端、bug 跟踪 | bitto / deepseek-v4.1-flash |
-| 法务合规专员 | 版权/隐私/未成年人/平台/广告法/合规清单 | bitto / deepseek-v4.1-flash |
-| 资深游戏运营 | 商店页、上线节奏、社区/活动、数据复盘 | bitto / deepseek-v4.1-flash |
+| 游戏产品经理 | 玩法、数值、版本规划、需求优先级 | bitto / deepseek-v4.1-flash-local |
+| UED交互设计师 | 交互流程、UI 布局与规范、操作反馈 | bitto / deepseek-v4.1-flash-local |
+| 游戏美术 | 程序化视觉资产、图标、启动图、商店素材、配色 | bitto / deepseek-v4.1-flash-local |
+| H5游戏研发 | H5 实现、集成、性能、包体 | bitto / deepseek-v4.1-flash-local |
+| QA测试工程师 | 测试计划、E2E/性能/移动端、bug 跟踪 | bitto / deepseek-v4.1-flash-local |
+| 法务合规专员 | 版权/隐私/未成年人/平台/广告法/合规清单 | bitto / deepseek-v4.1-flash-local |
+| 资深游戏运营 | 商店页、上线节奏、社区/活动、数据复盘 | bitto / deepseek-v4.1-flash-local |
 
 完整地址、ID、home 与调用方式见 **[`factory/bots.md`](factory/bots.md)**；协作约定见 **[`factory/workflow.md`](factory/workflow.md)**。
 > 2026-12-21 已把 7 个 Bot 的 SOUL 使命更新为“服务整个 TapTap H5 游戏工厂（消消星球 + 余火誓约 + 后续项目）”，在 MEMORY 顶部记录了迁移，并把默认模型统一设回 `bitto/deepseek-v4.1-flash`；旧 SOUL/MEMORY 备份在 `factory/archive/bots-2026-12-21/`。
+>
+> 2026-12-21（owner 指示）：7 个持久 Bot 的默认模型已全部切换为 **`bitto/deepseek-v4.1-flash-local`**（逐个 `orca bot set --bot <name> --model bitto/deepseek-v4.1-flash-local` 并核对返回 `launch.model`），后续新聊天/自动化统一使用该模型。
 
 ## 工厂红线（两个游戏都适用）
 
