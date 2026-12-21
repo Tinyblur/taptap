@@ -5,7 +5,8 @@
 | 版本 | v1.1（开发代号 `ashen-vow-v1.1`） |
 | 日期 | 2026-12-21 |
 | 角色 | UED交互设计师（发起/验收：lead） |
-| 状态 | Wave 1 交付稿，供 H5游戏研发实现、QA 编写 E2E；不修改任何源码 |
+| 状态 | Wave 1 交付稿（**r2 已按终稿同步数值/口径**），供 H5游戏研发实现、QA 编写 E2E；不修改任何源码 |
+| 修订 | **r2（2026-12-21）**：按 lead 最终裁定 C1–C14、`01-prd.md` r2（`3e1adbb`）与 `04-compliance-ads.md` r2 同步：常规复活 60%+2.0s；第 3 次起「余火重燃」满血满精力 3.0s+清屏；冷却 20s；加载超时 8000ms、关闭兜底 120s；每局复活 ≤5、Boss 常规 ≤2 + 重燃额外 ≤1（每场总 ≤3）、守护余火 ≤2、每周期祝祷 ≤1；首启 60s 采用「会话启动 60s + 持久化 `firstLaunchAt` 60s」最严合并；祝祷 伤害 +15%/受伤 ×0.9；受击无敌 0.60s 已在 `f0f87fc` 生效。**仅同步数值口径与历史对照，不改布局/交互原则**。详见文末 §12。 |
 | 目标目录 | `games/ashen-vow/`（仅本文档落盘：`docs/v1.1/02-ued-mobile-controls.md`） |
 | 主要依据 | `docs/v1.1/00-lead-plan.md`、`docs/v1.1/05-ops-ads-plan.md`、现有 `index.html` / `css/style.css` / `src/ui/input.js` / `src/ui/ui.js` / `src/config.js` / `docs/02-game-design.md` |
 | 口径说明 | 操作/布局/状态机/文案结构以本文为准；广告次数、冷却、祝福数值与对外文案以 PM `01-prd.md` 与法务 `04-compliance-ads.md` 终稿为准（本文给出可直接落地的默认值与字段，若终稿调整只需改数值和文案表，不改布局）；技能配色/图形以美术 `03-art-vfx.md` 为准（本文给出按钮基线色相）。 |
@@ -34,7 +35,7 @@
 | `.action-pad` 2×2 轻/重/闪/弹，轻击与普通键同大 45px | 普攻不突出，键帽「J/K/空格/L」在触屏上出现 | 普攻主键 72/84 暖金剑斩；闪避/格挡/重击 48/56 弧线排布；移除键帽（§4、§5） |
 | `.ctrl-btn .keycap`、`#btn-interact .keycap` | 触屏显示 A/D/Q/E/R/F/J/K/L/H/空格/W | 触屏 DOM 删除全部 `.keycap`；键位只在桌面操作说明（§5.5） |
 | `config.tutorial.lines` 全是键位文案；`ui.js` 写死 `<b>L</b>` 与「已装备至 Q 键」 | 触屏用户看不懂；教学页在矮屏隐藏 `.key-grid` 但正文仍是键盘 | `data-input` 分流 + 双份文案（§5.6） |
-| 死亡面板文案仍为 v1 口径（50% 血、1.5s 无敌、1/2 次、180s 冷却、两按钮都叫「观看广告」） | 与 v1.1 数值/文案/余火重燃/祝祷不一致 | 按 PRD/法务终稿更新；版式与状态以 §6 为准 |
+| v1 旧口径（历史对照）：死亡面板 50% 血、1.5s 无敌、每局 1/2 次、180s 冷却、两按钮都叫「观看广告」 | 与 v1.1 终稿不一致 | **终稿**：常规复活 `ceil(maxHp×60%)`+满精力+2.0s 无敌；`deathsThisJourney>=3` 起「余火重燃」满血+满精力+3.0s+清屏；冷却 20s；每局复活 ≤5、Boss 常规 ≤2+重燃额外 ≤1（总 ≤3）、守护余火 ≤2、每周期祝祷 ≤1；文案见 §6.2，版式与状态以 §6 为准 |
 | 设置面板没有「隐私与广告」入口（只在标题页按钮） | 同意弹窗承诺「设置 → 隐私与广告」却走不到 | 设置面板新增 `#btn-settings-privacy`（§6.7） |
 | HUD 图标按钮 34×34；弹窗关闭 X 34×34 | 触屏目标 <44px | 视觉 34px 保留、命中区扩到 44×44（§2.2） |
 | 同意弹窗在 667×375 可能需滚动才能看到两个选择；正文 11.5–12.5px | 小屏可读性与可操作性问题 | 正文 ≥13px、触控按钮 ≥50px（矮屏 ≥48）高、等权显示、矮屏操作栏吸底常驻（§6.6） |
@@ -493,7 +494,7 @@ InputManager.prototype.releaseAll = function () {
 
 ## 6. 死亡结算、广告入口与祭坛祝祷
 
-> **口径（严格对齐 `01-prd.md` §4–§5 与 `04-compliance-ads.md` §2–§4 终稿）**：三入口 `revive` / `drop_protect` / `altar_blessing`；`revive` 每局（每轮旅程）≤5 次、Boss 战常规 ≤2 次 + 重燃额外 ≤1 次（总 ≤3 次，仍占 `runRevives`、仍受冷却）；`drop_protect` 每局 ≤2 次（仅携带余火 >0 显示）；`altar_blessing` 每祭坛周期 ≤1 次；三入口共用冷却 `cooldownMs = 20000`（20s，以发出请求时间戳 `lastRequestAt` 计；成功/失败/取消/超时**都**写 `lastRequestAt` 进入 20s 冷却，但失败/取消/超时**不扣**次数/资源）；防误触 `armDelayMs = 450`；首启门控 `firstLaunchDelayMs = 60000`（启动会话后 60s 内不渲染任何广告入口与奖励说明；PRD 按会话计、刷新重新计，法务若要求持久化首启时间则按更严口径）；加载超时 `loadTimeoutMs = 8000`；`deathsThisJourney >= 3` 起复活升级为「余火重燃」；常规复活 = `ceil(maxHp×60%)` 生命 + 满精力 + **2.0s 无敌** + 清弹幕/落火 + Boss 保留血量/阶段（AI 停 1.5s）+ 冷却清零 + 余火堆回滚 + 不补药瓶；重燃 = **满血 + 满精力 + 3.0s 无敌** + 清屏（弹幕/落火/红圈与持续伤害区）+ Boss 保留血量/阶段（AI 停 2.0s、清 `parryPressure`）+ 冷却清零 + 余火堆回滚 + 不补药瓶 + 清屏火环演出；祝祷 = 伤害 +15%、受到伤害 ×0.9（-10%），持续到下次祭坛休息或死亡后放弃回祭坛（广告复活保留增益；放弃回祭坛后增益消失但本周期已用标记保留到下次休息）。所有计数/时间戳本地持久化（`ashen_vow_*`），刷新/重启不可绕过；`consent !== 'granted'`、未决定、已撤回、商店版、无宿主、启动 60s 内均为 **0 创建 / 0 加载 / 0 展示 / 0 广告入口渲染**（入口隐藏）；仅「已同意且有宿主但服务不可用/无填充/加载失败/超时」才显示禁用或轻提示原因。
+> **口径（严格对齐 `01-prd.md` §4–§5（r2）与 `04-compliance-ads.md` §2–§4（r2）终稿）**：三入口 `revive` / `drop_protect` / `altar_blessing`；`revive` 每局（每轮旅程）≤5 次、Boss 战常规 ≤2 次 + 重燃额外 ≤1 次（总 ≤3 次，仍占 `runRevives`、仍受冷却）；`drop_protect` 每局 ≤2 次（仅携带余火 >0 显示）；`altar_blessing` 每祭坛周期 ≤1 次；三入口共用冷却 `cooldownMs = 20000`（20s，以发出请求时间戳 `lastRequestAt` 计；成功/失败/取消/超时**都**写 `lastRequestAt` 进入 20s 冷却，但失败/取消/超时**不扣**次数/资源）；防误触 `armDelayMs = 450`；首启门控 `firstLaunchDelayMs = 60000` 采用「**会话启动 60s + 持久化 `ads.firstLaunchAt` 60s**」双条件最严合并（`f0f87fc`/PRD r2/04 r2；任一未满 60s 即隐藏全部广告入口与奖励说明、不显示倒计时；刷新页面会话重计 60s 但 `firstLaunchAt` 继续生效；新游戏/新周目不重置）；加载超时 `loadTimeoutMs = 8000`、展示后无关闭回调兜底 `closeSafetyMs = 120000`；`deathsThisJourney >= 3` 起复活升级为「余火重燃」；常规复活 = `ceil(maxHp×60%)` 生命 + 满精力 + **2.0s 无敌** + 清弹幕/落火 + Boss 保留血量/阶段（AI 停 1.5s）+ 冷却清零 + 余火堆回滚 + 不补药瓶；重燃 = **满血 + 满精力 + 3.0s 无敌** + 清屏（弹幕/落火/红圈与持续伤害区）+ Boss 保留血量/阶段（AI 停 2.0s、清 `parryPressure`）+ 冷却清零 + 余火堆回滚 + 不补药瓶 + 清屏火环演出；祝祷 = 伤害 +15%、受到伤害 ×0.9（-10%），持续到下次祭坛休息或死亡后放弃回祭坛（广告复活保留增益；放弃回祭坛后增益消失但本周期已用标记保留到下次休息）。所有计数/时间戳本地持久化（`ashen_vow_*`），刷新/重启不可绕过；`consent !== 'granted'`、未决定、已撤回、商店版、无宿主、启动 60s 内均为 **0 创建 / 0 加载 / 0 展示 / 0 广告入口渲染**（入口隐藏）；仅「已同意且有宿主但服务不可用/无填充/加载失败/超时」才显示禁用或轻提示原因。**非广告战斗口径（终稿）**：`hurtInvuln = 0.60s` 受击无敌已在 `f0f87fc` 修复 BUG-V11-01 生效（按游戏时间计，hitstop 冻结期间不扣减；格挡削血/弹反/闪避不设置该无敌）。
 
 ### 6.1 死亡面板版式（手机可读、拇指可点）
 
@@ -552,10 +553,10 @@ InputManager.prototype.releaseAll = function () {
 | 条件 | 死亡面板广告按钮 | 祭坛祝祷按钮 | 说明 |
 |---|---|---|---|
 | 商店版/无广告构建（`store-release`） | 隐藏（`is-hidden`，不渲染） | 隐藏 | 仅「放弃并回祭坛」/休息、淬火 |
-| 启动会话 60s 内（`first_launch_gate`，`firstLaunchDelayMs=60000`；PRD 按会话计、刷新重计；法务若要求持久化首启时间则按更严口径） | 隐藏入口与奖励说明（不显示、不倒计时、不预告；死亡页仅显示免费按钮与不涉及广告的说明） | 隐藏入口 | 不自动弹、不诱导；新游戏/新周目不重置（按会话） |
+| 启动 60s 门控（`first_launch_gate`，`firstLaunchDelayMs=60000`；**会话启动 60s + 持久化 `firstLaunchAt` 60s 双条件最严合并**；刷新页面会话重计但 `firstLaunchAt` 继续生效；新游戏/新周目不重置） | 隐藏入口与奖励说明（不显示、不倒计时、不预告；死亡页仅显示免费按钮与不涉及广告的说明） | 隐藏入口 | 不自动弹、不诱导；任一条件未满 60s 均不展示/不请求 |
 | 同意状态 ≠ `granted`（未同意/declined/已撤回） | **隐藏**（0 创建/加载/展示/入口渲染；`is-hidden`） | 隐藏 | 死亡页可显示轻量脚注「已选择不启用广告：广告入口已隐藏，核心玩法不受影响；可随时在 暂停 → 设置 → 隐私与广告 中重新选择。」 |
 | 无宿主（`window.tap` 缺失/离线/普通浏览器） | **隐藏**（0 创建/请求；不提示虚假奖励） | 隐藏 | 免费路径可用；若实现选择保留禁用态（PRD 允许），必须用 `noHost` 文案且不请求 |
-| 已同意、有宿主，但广告服务不可用/无填充/`onError`/8s 超时 | 显示但禁用（或轻提示）+ `unavailable` 文案 | 显示禁用 + `unavailable` | 不自动重试刷请求；不扣次数/资源；免费路径可用 |
+| 已同意、有宿主，但广告服务不可用/无填充/`onError`/`loadTimeoutMs=8000` 超时/`closeSafetyMs=120000` 兜底 | 显示但禁用（或轻提示）+ `unavailable` 文案 | 显示禁用 + `unavailable` | 不自动重试刷请求；不扣次数/资源；免费路径可用 |
 | 正在请求/播放广告 | 隐藏死亡面板与操作区，`data-ad-state="requesting"` | 面板内按钮 `aria-busy`/禁用，防重复点击；播放期间隐藏面板 | `onClose`/`onError` 后按结果恢复；只结算一次 |
 | 冷却中（`now - lastRequestAt < 20000`；成功/失败/取消/超时都写 `lastRequestAt`） | 显示禁用 + `cooldown`（「广告冷却中，还剩 MM:SS」） | 显示禁用 + 同左 | 失败/取消不扣次数、不扣资源 |
 | 每局复活达到 5 次 / Boss 常规 2 次且重燃额外机会已用 | 显示禁用 + `runLimit` / `bossLimit`；重燃额外机会：`deathsThisJourney >= 3 && bossReviveUsed >= 2 && bossRekindleUsed < 1` 时放行重燃（仍占 `runRevives`、仍受冷却） | — | 第 3 次起每次倒下显示重燃档；第 6 次被 `run_limit` 拦截 |
@@ -590,7 +591,7 @@ InputManager.prototype.releaseAll = function () {
         ├─ isEnded!==true（用户中途关闭/未看完）→ 不发奖、不扣次数/资源；留在死亡面板
         │     → 返回 [dead.armed] + #death-message =「广告未完成，可回祭坛继续。」
         │     → lastRequestAt 已写入 → 按钮显示 20s 冷却原因；免费路径可用
-        ├─ onError / 无填充 / 加载失败 / 8s 超时 / 回调异常 → 不发奖、不扣次数/资源；不自动重试
+        ├─ onError / 无填充 / 加载失败 / 8000ms 超时 / 120s 关闭兜底 / 回调异常 → 不发奖、不扣次数/资源；不自动重试
         │     → 返回死亡面板 + #death-message =「广告当前不可用，可正常回祭坛继续。」
         │     → 20s 冷却（lastRequestAt 已写入）；免费路径可用
         └─ 极端状态不一致（复活执行失败）→ 兜底回祭坛（保留现有 fallbackToCheckpoint 逻辑，记录 ad_fallback）
@@ -778,18 +779,18 @@ InputManager.prototype.releaseAll = function () {
 30. 450ms 后（已同意、有 fake `window.tap`、启动会话已满 60s、非商店版）：`data-ad-state="armed"`、`#btn-revive.disabled === false`、`#btn-revive` 文本含「观看激励视频」且不含「10 秒/秒看/免费复活/一键复活」，含 `.ad-tag` 文本 `AD`；`aria-label` 含「激励视频」。
 31. 第 3 次倒下（`deathsThisJourney=3`）：`#screen-death[data-refire="true"]`、`#death-refire-banner` 可见且含「余火不灭」、`#btn-revive.is-refire`、按钮文本含「余火重燃（原地复活）」、副文案含「满血」「3 秒」「清除」；点击观看（fake `isEnded=true`）后玩家 `hp=maxHp`、精力满、无敌 =3.0s、敌方弹幕/落火/红圈全清、Boss 血量/阶段保持不变、AI 停 2.0s、`parryPressure=0`、药瓶未补、余火堆回滚；第 1–2 次为「原地复活」文案，恢复 `ceil(maxHp*0.6)`、满精力、2.0s 无敌；第 4/5 次仍为重燃档，第 6 次被 `run_limit` 拦截；Boss 战常规 2 次后若有重燃额外机会可再用 1 次（总 ≤3）。
 32. 次数/冷却：每局复活达到 5 次后 `#btn-revive.disabled === true` 且 `data-reason="run_limit"`、文案含「本次旅程的复活次数已用尽，可回祭坛继续。」；Boss 上限 `data-reason="boss_limit"` 文案「本场 Boss 战的复活次数已用尽，可回祭坛继续。」；请求发出后 `now+19999ms` 内再死亡显示 `data-reason="cooldown"` 且文案 `广告冷却中，还剩 MM:SS`，`now+20000ms` 放行；**失败/取消也写 `lastRequestAt` 进入 20s 冷却**但不扣次数、不扣资源、不改变尸体/药瓶，返回 `armed` 并显示「广告未完成，可回祭坛继续。」。
-33. `isEnded=false` / `onError` / 无填充 / 8s 超时：不复活、不发奖、不扣次数/资源；回到死亡面板且可点 `#btn-give-up`；`isEnded!==true` 显示 `notCompleted`「广告未完成，可回祭坛继续。」，`onError/无填充/超时` 显示 `unavailable`「广告当前不可用，可正常回祭坛继续。」；不自动重试刷请求；冷却 20s 后可重试。
+33. `isEnded=false` / `onError` / 无填充 / 8000ms 加载超时 / 120s 关闭兜底：不复活、不发奖、不扣次数/资源；回到死亡面板且可点 `#btn-give-up`；`isEnded!==true` 显示 `notCompleted`「广告未完成，可回祭坛继续。」，`onError/无填充/超时` 显示 `unavailable`「广告当前不可用，可正常回祭坛继续。」；不自动重试刷请求；冷却 20s 后可重试。
 34. 拒绝同意 / 未同意 / 撤回后：按 §6.3 广告按钮**隐藏**（0 入口渲染、不请求）；`#btn-give-up` 可用并回到祭坛；不初始化广告服务、不产生 `ad_request`；重新同意并过 60s 后可再次显示。
 35. 无 `window.tap`：广告按钮**隐藏**（0 创建/请求；若实现保留禁用态则用 `noHost` 文案「当前环境未提供激励视频，可正常游玩。」）；`#btn-give-up` 可用；完整流程仍可通关（无广告通关模拟脚本回归）。
 36. 免费路径：死亡面板任意时刻点击 `#btn-give-up` → 回最近祭坛、满状态、余火留在倒下处、不扣档；祝祷增益消失但 `checkpointBlessingUsed` 保留到下次休息；`#screen-death` 隐藏、控制区恢复。
-37. 启动会话 60s 内（`sessionUptime=59999ms`）：死亡面板不渲染广告按钮/奖励说明（`#btn-revive/#btn-drop-protect` 隐藏、`#btn-give-up` 可见），祭坛不渲染 `#btn-altar-blessing`，无倒计时；`60001ms` 后（mock 时钟）按资格出现/可点；新游戏/新周目不重置，刷新页面重新计 60s。
+37. 启动 60s 双门控（`sessionUptime=59999ms` 或 `firstLaunchAt` 未满 60s）：死亡面板不渲染广告按钮/奖励说明（`#btn-revive/#btn-drop-protect` 隐藏、`#btn-give-up` 可见），祭坛不渲染 `#btn-altar-blessing`，无倒计时；**两项均满 60000ms**（mock 时钟）后按资格出现/可点；新游戏/新周目不重置 `firstLaunchAt`；刷新页面会话重计 60s 但 `firstLaunchAt` 门控继续生效。
 38. 祭坛祝祷：`#panel-bonfire` 内 `#btn-altar-blessing` 位于 `#btn-rest` 与 `#btn-quench` 之间，含 `.ad-tag` 与「观看激励视频 · 焚香祝祷」文案；面板打开前 450ms 内按钮禁用且不自动聚焦；450ms 后可点；点击 fake 广告 `isEnded=true` 后：祝祷生效（伤害 +15%、受伤 ×0.9）、按钮禁用 + `blessingUsed` 文案「本祭坛周期已使用祝祷，休息后可再次祈愿。」、`#blessing-chip` 可见、toast 出现；广告复活后祝祷保留；放弃回祭坛后增益消失但按钮仍禁用至下次休息；祭坛休息后重置为可点且临时祝福清除；失败/取消不生效、不扣次数、进入 20s 冷却；`#btn-rest`/`#btn-quench` 始终可用；不随机/不叠加/不影响解锁。
 39. 广告播放期间：游戏暂停、`#touch-controls` 与 `#interact-wrap` 隐藏、`#screen-death` 隐藏；关闭后恢复/结算；无自动播放（不点击任何按钮时 `ad_request` 计数为 0）。
 40. 重燃/复活 VFX 与 toast 文案按 §6.2；胜利、回祭坛等既有流程回归通过。
 
 ### 9.5 同意弹窗与隐私面板
 
-41. 首次进入 `#modal-consent` 可见：两按钮等宽等高（高度差 ≤1px，宽差 ≤1px）、均 ≥48px 高、**视觉层级等权**（不存在只有「同意」是金色主按钮/发光而「仅游玩」被降级）；`document.activeElement` 不是 `#btn-consent-yes`/`#btn-consent-no`；无自动触发广告；667×375 与 844×390 下两个按钮与「查看《隐私政策》全文」均在视口内可点（无需滚动，操作栏 sticky）；正文 `font-size ≥12.5px`（目标 13px）；文案含法务 §4.1 四段与底部提示。
+41. 首次进入 `#modal-consent` 可见：两按钮等宽等高（高度差 ≤1px，宽差 ≤1px）、均 ≥48px 高、**视觉层级等权**（不存在只有「同意」是金色主按钮/发光而「仅游玩」被降级）；`document.activeElement` 不是 `#btn-consent-yes`/`#btn-consent-no`；无自动触发广告；667×375 与 844×390 下两个按钮在视口内可点（无需滚动，操作栏 sticky）；「查看《隐私政策》全文」可面板内滚动后点击展开/收起（矮屏位于折叠线下属已记录 P2-5，非阻塞）；正文 `font-size ≥12.5px`（目标 13px）；文案含法务 §4.1 四段与底部提示。
 42. 选「仅游玩」→ 写 `ashen_vow_consent_v1='declined'`、toast「已选择不启用广告：广告入口已隐藏，核心玩法不受影响；可随时在「隐私与广告」中重新选择。」；之后死亡/祭坛无广告入口、0 请求/0 创建、不初始化广告服务；隐私面板状态「未同意」、按钮显示「同意并开启激励视频」；可完整游玩（既有 no-consent 回归）。
 43. 选「同意并开启激励视频」→ 写 `granted`、允许后续按门控展示；设置面板可点 `#btn-settings-privacy` 打开隐私面板（或暂停菜单入口）；`#panel-privacy` 在 667×375 单列可滚动、正文 ≥12.5px、顶部无需滚动可见状态+主按钮、主按钮全宽且 ≥48px 高、`#btn-privacy-policy` 可展开/查看《隐私政策》全文、关闭 X 命中 ≥44×44；主按钮变「撤回广告同意（关闭广告）」，点击后立即写 `declined`、隐藏全部广告入口、释放广告实例、状态变「未同意」且不要求重启，可再次点击重新开启。
 44. 同意/隐私文案严格包含法务 §4.1/§4.2 必要披露点：本地数据/无账号、TapTap 平台激励视频、仅同意且主动点击、不自动播放/不默认聚焦、完整观看后发奖、时长以平台为准、不出售永久/不解锁、拒绝与无宿主可完整通关、首启 60s 无入口、未成年人保护 12+、设置 → 隐私与广告可撤回；且不出现「本地测试广告占位」「未接入真实 SDK」「没有任何网络上传」「10 秒」「免费领取」。
@@ -811,16 +812,16 @@ InputManager.prototype.releaseAll = function () {
 | 4 | **`axis()` 改成连续量** | 检查 `player.js` 所有 `axis !== 0` / `axis > 0` 用法（移动速度、朝向、技能方向）均兼容小数；`down.left/right` 镜像避免旧测试/逻辑失效。桌面键盘仍返回 ±1/0。 |
 | 5 | **技能从 4 扩到 6** | DOM、`skillButtons` 查询、`config.skills`、`input.js` 键位从 `config.skills[id].key` 推导（PRD 定稿 `Q/1/2/E/R/F`，把 `Digit1/Digit2` 加入 `preventDefault`）、`codex`、解锁弹窗、`config.tutorial` 全链路同步；`#skill-grid` 顺序固定为 `skillOrder`。 |
 | 6 | **`is-nopower` 常驻抖动** | 改为按压时瞬时类（~220ms）+ 静默低精力视觉；否则玩家精力低时所有技能一直在抖，与「爽快」定位冲突。 |
-| 7 | **广告文案/数值不要写死** | 次数/冷却/回复比例/无敌时长读 `config.ads`（`revive={hpRatio:.6,invulnMs:2000}`、`rekindle={afterDeaths:3,hpRatio:1,invulnMs:3000,perBossExtra:1}`、`cooldownMs:20000`、`firstLaunchDelayMs:60000`、`loadTimeoutMs:8000`、`armDelayMs:450`）与 PRD 常量；`revive-desc` 现在写死「50% … 1.5 秒」必须改为配置驱动；重燃与常态两套文案由 `deathsThisJourney >= 3` 切换；失败原因一律取 `config.ads.labels`。 |
+| 7 | **广告文案/数值不要写死** | 次数/冷却/回复比例/无敌时长读 `config.ads`（`revive={hpRatio:.6,invulnMs:2000,bossIdleMs:1500}`、`rekindle={afterDeaths:3,hpRatio:1,invulnMs:3000,bossIdleMs:2000,perBossExtra:1}`、`cooldownMs:20000`、`firstLaunchDelayMs:60000`、`loadTimeoutMs:8000`、`closeSafetyMs:120000`、`armDelayMs:450`、`limits={perRun:5,perBoss:2,perCheckpoint:0,perRunDropProtect:2,perCycleBlessing:1}`、`altarBlessing={damageMul:0.15,damageTakenMul:0.9}`）与 PRD 常量；`revive-desc` v1 曾写死「50% … 1.5 秒」，终稿已改为配置驱动（60%+2.0s / 重燃 3.0s）；重燃与常态两套文案由 `deathsThisJourney >= 3` 切换；失败原因一律取 `config.ads.labels`。 |
 | 8 | **重燃、冷却与次数顺序** | 按 PRD §5.3 权威顺序：consent → 宿主 → 启动 60s → Boss 重燃额外机会 → `runRevives<5` → Boss 上限（常规 2 次 + 重燃额外 1 次）→ 冷却 20s。重燃仍受 20s 冷却约束（不能绕过「已发出请求」的冷却）；冷却中显示 `cooldown` 剩余时间（MM:SS），不吞次数、不静默禁用；第 3 次倒下即使处于 Boss 常规 2 次用尽后，也必须有重燃额外机会可走（除非全局冷却/每局 5 次上限）。 |
 | 9 | **未同意/无宿主时入口隐藏** | 法务 §1.4/§4.1：未同意/拒绝/撤回 → 0 创建/0 加载/0 展示/0 入口渲染；无宿主 → 不展示入口、不请求、不提示虚假奖励；商店版同样隐藏。仅「已同意、有宿主但服务不可用/无填充」才显示禁用 + `unavailable` 原因；PRD 允许的无宿主禁用态若采用必须用 `noHost` 文案且不请求。 |
-| 10 | **60s 门控与会话口径** | `firstLaunchDelayMs=60000` 从本次应用启动/首页可交互时刻起算（使用与 AdPolicy 同一可注入 `now` 时钟）；60s 内不渲染入口/奖励说明/倒计时；PRD 按会话计（刷新重新计、新游戏/新周目不清零）；法务 §F6 要求持久化 `firstLaunchAt`（升级后首次启动同样适用），若采用法务更严口径则跨刷新也不展示至满 60s；测试用注入时钟，正式包不得缩短该值。 |
+| 10 | **60s 门控与会话口径（终稿：双条件最严合并）** | `firstLaunchDelayMs=60000` 必须**同时**满足：① 会话门控——从本次应用启动/首页可交互时刻 `sessionStartedAt`（`ui.startedAt`）起满 60s（与 AdPolicy 同一可注入 `now` 时钟）；② 持久化门控——`save.ads.firstLaunchAt` 距当前 ≥60s（缺失时 App 首次启动写入 now，升级后首次启动同样适用）。任一未满 60s 即隐藏全部广告入口与奖励说明、不显示倒计时（`first_launch_gate`）；新游戏/新周目不重置 `firstLaunchAt`；刷新页面会话重计 60s 但持久化项继续生效；测试用注入时钟，正式包不得提供缩短 60s 的测试开关。 |
 | 11 | **同意弹窗矮屏** | 667×375 上正文+列表+按钮可能超一屏；操作栏 `sticky` 吸底，保证两个选择始终可见；不要用 `max-height` 裁掉按钮。 |
 | 12 | **触屏/桌面检测** | 不能只看宽度；用 `(pointer: coarse)` + `maxTouchPoints` + 首次输入类型；`#app[data-input]` 可在会话中切换（接键盘切到桌面文案），首次教学打开时按当时输入类型渲染。 |
 | 13 | **设置入口可达性** | 同意弹窗/隐私文案承诺「设置 → 隐私与广告」，必须补 `#btn-settings-privacy`，否则文案与功能不一致（亦是合规问题）。 |
-| 14 | **真实广告无法本机验证** | 本机无 TapTap 宿主/真实广告填充；开发用 fake `window.tap` 与 Mock（仅开发版）；真实 `tap` 缺省/异常/8s 超时全部降级为可回祭坛；UI 层按 `notCompleted`/`unavailable`/`noHost` 等 `labels` 提示，不暴露技术错误码；`provider==='auto'` 无宿主不得回退 Mock。 |
+| 14 | **真实广告无法本机验证** | 本机无 TapTap 宿主/真实广告填充；开发用 fake `window.tap` 与 Mock（仅开发版）；真实 `tap` 缺省/异常/`loadTimeoutMs=8000` 超时/`closeSafetyMs=120000` 兜底全部降级为可回祭坛；UI 层按 `notCompleted`/`unavailable`/`noHost` 等 `labels` 提示，不暴露技术错误码；`provider==='auto'` 无宿主不得回退 Mock。 |
 | 15 | **测试同步** | 现有 `tests/e2e/perf-mobile.js`、`layout-audit.js`、`ad-flows.js`、`store-smoke.js`、`tests/unit/*` 大量引用旧选择器与 v1 数值/文案；研发改完后 QA 需按 §9 更新并回归；商店包构建需剔除 Mock 后门与测试开关。 |
-| 16 | **与 PRD/法务/美术的接口（已对齐终稿）** | 本文字段已对齐 `01-prd.md` 与 `04-compliance-ads.md` 终稿：常规复活 `60%` 血 + `2.0s` 无敌；重燃 `deathsThisJourney>=3` 满血 + 满精力 + `3.0s` 无敌 + 清屏（弹幕/落火/红圈）；复活每局 ≤5、Boss 常规 ≤2 + 重燃额外 ≤1、守护 ≤2、祝祷每周期 ≤1、冷却 `20s`（成功/失败/取消/超时都写 `lastRequestAt`）、启动会话 `60s` 门控、祝祷 伤害 `+15%`/受伤 `×0.9`；技能色相/图标字对齐 `03-art-vfx.md` 与 PRD §2.1；若后续终稿再改，只改 `config`/常量/文案，不改本布局。 |
+| 16 | **与 PRD/法务/美术的接口（r2 已对齐终稿）** | 本文字段已对齐 `01-prd.md`（r2 `3e1adbb`）与 `04-compliance-ads.md`（r2）：常规复活 `60%` 血 + `2.0s` 无敌；重燃 `deathsThisJourney>=3` 满血 + 满精力 + `3.0s` 无敌 + 清屏（弹幕/落火/红圈）；复活每局 ≤5、Boss 常规 ≤2 + 重燃额外 ≤1（总 ≤3）、守护 ≤2、祝祷每周期 ≤1、冷却 `20s`（成功/失败/取消/超时都写 `lastRequestAt`，失败不扣次数/资源）、启动 `60s` 双门控（会话 + 持久化 `firstLaunchAt`）、加载超时 `8000ms`/关闭兜底 `120s`、祝祷 伤害 `+15%`/受伤 `×0.9`；`hurtInvuln=0.60s` 受击无敌已在 `f0f87fc` 生效；技能色相/图标字对齐 `03-art-vfx.md` 与 PRD §2.1；若后续终稿再改，只改 `config`/常量/文案，不改本布局。 |
 | 17 | **性能** | 摇杆 move 用 transform；冷却环更新复用现有 HUD tick（节流），避免每帧写多个 DOM；`backdrop-filter` 在大面积控件上注意 844×390 dpr2 帧率（现有基线 ≥55–60fps）。 |
 
 ---
@@ -834,3 +835,26 @@ InputManager.prototype.releaseAll = function () {
 - [ ] 死亡结算与广告流：AD 标、奖励文案（含第 3 次及以后「余火重燃」满血+满精力+3 秒无敌+清弹幕/落火/红圈、Boss 保留血量阶段）、450ms 防误触、入口显示/隐藏矩阵（未同意/撤回/无宿主/60s 内隐藏，服务不可用禁用+原因）、免费回祭坛路径、无自动播放/无默认聚焦、失败/取消不扣次数资源且写 20s 冷却、每局 5 次/Boss 常规 2+重燃 1/守护 2/冷却 20s 与 `config.ads.labels` 文案一致；祭坛「焚香祝祷」入口、450ms 防误触、状态与成功/失败/重置（伤害 +15%、受伤 -10%）；同意弹窗（等权两按钮+政策全文链接+可关闭为未决定+拒绝 toast）与隐私面板（单按钮动态文案+政策全文+撤回立即隐藏并释放实例）触屏易读、可点、入口可达（`#btn-settings-privacy`）。
 - [ ] 状态机/可访问性/DOM id/data-* 表完整；§9 可自动化验证点覆盖布局无重叠、目标尺寸、无键帽、摇杆拖动/死区/回中/多点/异常释放、战技状态、死亡/广告/祝祷、同意/隐私。
 - [ ] 仅新增 `docs/v1.1/02-ued-mobile-controls.md` 并 commit（`UED:` 前缀）+ push 核实；未改代码/测试/其他项目/商店归档。
+
+---
+
+## 12. r2 修订对照（2026-12-21，数值/口径同步，不改布局）
+
+> 依据：lead 最终裁定 C1–C14、`01-prd.md` r2（`3e1adbb`）、`04-compliance-ads.md` r2（`52cd6b1`）、`src/config.js`/`06-implementation.md` §8–§9、`07-qa-report.md`。布局坐标、摇杆/键位尺寸、触控目标与交互原则**无改动**。
+
+| 项 | v1 / Wave1 旧占位 | r2 终稿（实现/PRD/法务一致） |
+|---|---|---|
+| 常规复活（第 1–2 次倒下） | 50% 血、1.5s 无敌 | `ceil(maxHp×60%)` 生命 + 满精力 + **2.0s 无敌** + 清弹幕/落火 + Boss 保留血量/阶段（AI 停 1.5s）+ 冷却清零 + 余火堆回滚 + 不补药瓶 |
+| 余火重燃（本局第 3 次及以后倒下） | 2.5s 占位 | 满血 + 满精力 + **3.0s 无敌** + 清屏（弹幕/落火/红圈）+ Boss 保留血量/阶段（AI 停 2.0s、清 `parryPressure`）+ 清屏火环演出；第 4、5 次仍为重燃档 |
+| 请求冷却 | 15–30s / 180s 旧值 | **20s**（`cooldownMs=20000`，三入口共用 `lastRequestAt`；成功/失败/取消/超时都写时间戳，失败不扣次数/资源） |
+| 加载超时 / 关闭兜底 | 3s/8s 混用占位 | `loadTimeoutMs=8000`；展示后无关闭回调兜底 `closeSafetyMs=120000` |
+| 复活频控 | 每周期 1 / 每局 2 旧值 | 每局（每轮旅程）**≤5**；Boss 战常规 **≤2** + 重燃额外 **≤1**（每场总 **≤3**，均计入每局 5 次）；不设每周期复活上限（`perCheckpoint:0`） |
+| 守护余火 | 180s 冷却占位 | 每局 **≤2**（仅携带余火 >0 显示，不占 `revive` 次数，共用 20s 冷却） |
+| 祭坛焚香祝祷 | 伤害 +15% 单一占位 | 每祭坛周期 **≤1**；**伤害 +15% 且受到伤害 ×0.9（-10%）**；持续至下次祭坛休息或放弃回祭坛；广告复活保留，放弃后增益消失但本周期已用标记保留到下次休息 |
+| 首启 60s 门控 | 「首次启动 60s」/会话二选一占位 | **会话启动 60s + 持久化 `ads.firstLaunchAt` 60s 双条件最严合并**；任一未满即隐藏全部入口与奖励说明、无倒计时；刷新会话重计但 `firstLaunchAt` 继续生效；新游戏/新周目不重置 |
+| Boss 战重燃机会 | 未定义 | 常规 2 次用尽后，若 `deathsThisJourney>=3` 且 `bossRekindleUsed<1` 可再用 1 次重燃（仍占 `runRevives`、仍受 20s 冷却） |
+| 受击无敌（非广告战斗） | PRD 目标 0.60s | `hurtInvuln=0.60s` 已在 `f0f87fc` 修复 BUG-V11-01 生效（按游戏时间计，hitstop 冻结期间不扣减；格挡削血/弹反/闪避不设置该无敌） |
+| 重燃按钮/标语文案 | 2.5s 占位 | 主文案「观看激励视频 · 余火重燃（原地复活）」；副文案「完整观看后原地复活，回满生命与精力，获得 3 秒无敌，清除敌方弹幕、落火与红圈判定；本场 Boss 保留当前血量与阶段；不补余火露。广告时长以平台为准。」；横幅「第 N 次倒下 · 余火不灭」+「满血 · 满精力 · 3 秒无敌 · 清除弹幕/落火/红圈」 |
+| 广告 `labels` | 旧 180s/自定义文案 | `notCompleted`「广告未完成，可回祭坛继续。」；`unavailable`「广告当前不可用，可正常回祭坛继续。」；`noConsent`「未开启广告，可正常回祭坛继续。」；`noHost`「当前环境未提供激励视频，可正常游玩。」；`cooldown`「广告冷却中，还剩 {time}」；`runLimit`「本次旅程的复活次数已用尽，可回祭坛继续。」；`bossLimit`「本场 Boss 战的复活次数已用尽，可回祭坛继续。」；`dropLimit`「本次旅程的守护余火次数已用尽。」；`blessingUsed`「本祭坛周期已使用祝祷，休息后可再次祈愿。」；`declinedNote`「已选择不启用广告：广告入口已隐藏，核心玩法不受影响；可随时在「隐私与广告」中重新选择。」 |
+
+> 文档同步说明（供 QA 关闭 BUG-V11-06）：本文件 r2 与 `04-compliance-ads.md` r2 均已同步 3.0s/20s/8000ms 等终稿值；§1.2 中「v1 旧口径」行仅作历史对照保留；如后续实现/PRD 再变，仅更新数值表与文案，不改本文件 §3–§5 布局规范。

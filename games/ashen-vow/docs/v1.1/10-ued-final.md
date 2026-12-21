@@ -264,3 +264,67 @@
 ---
 
 *本报告由 UED交互设计师于 2026-12-21 基于基线 `f0f87fc` 的只读源码、QA 修复回归日志与本机只读 headless 探针完成；所有实测数值均来自真实运行，未把 fake `window.tap`/headless 结果写成真机结论，未对截图做目视描述。*
+
+---
+
+## 6. Wave3 修复复查（d9679ee）
+
+> 本节为 2026-12-21 追加的修复复查记录，**保留 §0–§5 原走查报告作历史**（原 P0/P1/P2 编号与结论不变，对应基线 `f0f87fc`/`95825893…`）。复查基线：`d9679ee`（`研发: 修复 UED 走查 P0-1/P1-1/P1-2/P1-3 及低风险 P2，重建 v1.1 候选包`）；同一时期上游文档：`01-prd.md` r2（`3e1adbb`，kills 口径 + 首启 60s 最严口径 + 受击无敌生效）、`04-compliance-ads.md` r2（`52cd6b1`）、`06-implementation.md` §9。
+
+### 6.1 复查方法与证据边界
+
+- **只读范围**：`git show d9679ee -- index.html css/style.css src/ui/input.js src/ui/ui.js src/game/player.js`；`tests/qa/v11/*.log`（研发已按 d9679ee 重跑并覆盖：unit、sim、pt-desktop、pt-mobile、ad-flows、layout-audit、perf-mobile、store-v11-smoke、old-store-smoke、build）；候选包 hash 用 `shasum -a 256` 本地复核。
+- **独立探针**：本 Bot 在 `/tmp/ued_probe_fix.js` 用只读 headless Chrome（844×390@dpr2 / 667×375@dpr2 / 1280×720，不写仓库）重新测量摇杆区宽度/层级/命中、左列真实鼠标点击、重燃+携带余火死亡面板、HUD/关闭 X ±20px 命中、标题/暂停/设置按钮高度、隐私政策按钮三态、鼠标拖摇杆输入类型、交互胶囊位置等；同时读取更新后的 `layout-audit-v11.log` 88 项与 `ad-flows-v11.log` 70 项断言。
+- **候选包/旧归档复核**：`release/taptap-v1.1/ashen-vow-h5-v1.1.zip` = **186,987 B**，SHA-256 **`e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`**（与任务卡/H5 报告一致）；`release/taptap-store/ashen-vow-h5-store.zip` SHA-256 仍 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`（旧归档未动）。
+- **日志口径**（d9679ee 研发自测，见 `tests/qa/v11/`）：unit **190/190**、sim `victory=true / deaths=0 / adRevives=0 / 6 技能全解锁 / boss.phase=2`、playthrough 桌面 `1280×720 0 granted` 与移动 `844×390 1 declined` 均 `verdict=true` 且 0 广告事件（`pt-desktop.log`/`pt-mobile.log`；移动端瞬时 fps 50 属单点采样，专用 perf 全场景 60.2–60.5）、ad-flows **70/70**、layout-audit **88/88**、perf-mobile **29/29**、store-v11-smoke **27/27**、old-store-smoke **19/19**。
+- **边界（如实）**：① `tests/qa/v11/qa-regress-*.log`（QA 独立回归）目前仍对应 `f0f87fc` 基线；**d9679ee 的 88/70/190 为 H5 研发自测日志**，QA 独立复跑 d9679ee 新候选包尚未见落盘，建议 QA 按修复回归流程复跑并更新 `07-qa-report.md`/`qa-bug-list.md` 基线到 d9679ee 与候选包 `e2b17244…`；② 本 Bot 模型不支持图像输入，**仍未目视截图**（重建后的 `tests/qa/shots/audit-v11-*`、`ad11-*` 等请 lead/owner/QA 目视）；③ 真机/WebKit/真实 TapTap 宿主/真实广告填充/安全区 `env()` 仍未验证（同 §4.2/OBS-V11-07），本节的「Closed」指 **headless Chromium + fake `window.tap` + 代码/日志口径** 的闭环。
+
+### 6.2 逐项复查结论
+
+| 项 | 原级别 | 复查结论 | 代码/日志/探针证据 |
+|---|---|---|---|
+| **P0-1** 摇杆区宽度回退值过大/覆盖左列战技 | P0 必须修 | **Closed** | 代码：`ui.js:823-850 _layoutJoystickZone()` 仅当 `#touch-controls` 可见且 `#skill-grid` 有布局（left>0/width>0）时写 `--joy-zone-right = min(0.42W, grid.left-16)`，否则 `removeProperty` 回落 CSS 默认公式；`syncChrome()`（`ui.js:392`）与 `onResize()`（`ui.js:857-860`）+ rAF 重算；`css/style.css:876` 战斗按钮/`skill-grid` `z-index:26`、`css:882` `#joystick-zone z-index:20`。探针（三档）：摇杆区右边界 **328 / 239.5 / 532**（与公式精确一致，不再 354/280/538）、`z-index=20`；6 战技 + 普攻/闪避/格挡/重击/饮药中心 `elementFromPoint` 均命中按钮自身（不再 `joystick-zone`）；摇杆区与 6 战技+全部常驻按钮 AABB 交集 **0**；浮动底座拖至区最右缘后 `originX=264/175.5/460`、底座右沿 124/144，均不进入战技栏；667/844/1280 真实鼠标点击 `ember_slash`/`shadow_raid` 中心均施放（110→92 / 110→93，冷却 4.78/4.30s）。日志：`layout-audit-v11.log` 88/88 含三档右边界精确值、中心命中、左列鼠标施放、浮动底座不压战技等断言。真机 WebKit 仍按 §6.1 边界未验证，但几何/层级缺陷本身已消除。 |
+| **P1-1** 重燃+携带余火死亡面板溢出/免费按钮裁切 | P1 建议提审前修 | **Closed** | 代码：`ui.js:1044-1049` 重燃态隐藏并清空 `#death-sub`（不与横幅重复）；`css:1162-1194` `@media (max-height:500px)` 压缩死亡面板（padding/标题/stats/banner/按钮间距/副文案/AD 标/footer）。探针（重燃+携带 12 余火，三档）：`#death-sub display=none`、整屏「余火不灭」仅出现 **1 次**；死亡面板 `clientHeight == scrollHeight`（844 302/302、667 301/301、1280 485/485）、`scrollTop=0`；三按钮均在视口内且不重叠，`give-up` 底部 **341 / 333 / 551**（视口 390/375/720）、高 **44 / 44 / 50**；`revive`/`drop` 高 51/51（1280 67/67）≥44；无默认聚焦（`activeElement=BODY`），按钮副文案保留「完整观看后…广告时长以平台为准」。日志：`layout-audit-v11.log` 三档 P1-1 断言（首屏三按钮、无溢出、无重复文案、≥44）全过。**新观察 O-1（P3 可接受）**：≤500 高度下 `.death-foot` 被隐藏（`css:1193`），按钮副文案仍保留完整观看/平台时长与免费按钮，核心披露未丢，但「不看广告不会受到额外惩罚/次数上限」不再显示在矮屏首屏；可后续压缩成一行保留（非阻塞）。 |
+| **P1-2** 次级触控目标 <44px（HUD/关闭 X/暂停/标题/设置） | P1 建议提审前修 | **Closed** | 代码：`css:206-217` `.icon-btn` 改 `::before` 承载视觉 + `::after{inset:-5px}` 44×44 命中区，`.hud-right gap:10px`；`css:414/771` 标题次级、`css:793/1166` 暂停 `.panel-actions.vertical .btn`、`css:1158/1160` 设置操作按钮 `min-height:44px`；`.btn-give-up` 44。探针：同意关闭 X 中心与 ±20px 全命中 `btn-consent-close`；HUD 音效/暂停视觉 34×34 而中心与 ±20px 均命中自身；标题次级 44×71/47/83；暂停 5 按钮均高 **44** 且在视口内（667 y117–348、844 y125–356）；设置隐私 48、清除/完成 44；隐私关闭 X 中心/±20 命中自身。日志：`layout-audit-v11.log` 88 项含 HUD 音效 ±20px 点击生效、隐私关闭 X +20px 真实点击关闭、三档标题/暂停/设置高度/在视口内断言全过。**新观察 O-2（仅开发构建，P3）**：开发构建使用 Mock provider 时 `#setting-ad-mode-wrap` 行可见，667/844 下设置底部「清除存档/完成」会被挤到面板折叠线下需滚动（探针实测 bottom 402/417）；`layout-audit` 用 fake tap（tap provider 隐藏该行）故首屏通过；商店/真实 tap 构建不含该行，非用户路径，不影响 P1-2 关闭。 |
+| **P1-3** 隐私「查看全文」文案/aria/正文状态相反 | P1 建议提审前修 | **Closed** | 代码：`ui.js:70` `privacyPolicyExpanded=false`；`ui.js:1682-1696 _syncPrivacyPolicyUi()` 同步正文 `is-hidden`、`aria-expanded` 与按钮文案（查看/收起）；`init`/`populatePrivacy`/`togglePrivacyPolicy` 统一调用；`index.html:337` 政策正文初始 `is-hidden`；`css:552` 旧 `privacy-status` 改 13px !important。探针（三档）：初始「查看《隐私政策》全文」/`aria=false`/body `display:none`；点击后「收起《隐私政策》全文」/`aria=true`/body `display:block`（可滚动）；再点恢复查看/false/none；`#privacy-status` 计算字号 **13px**；同意弹窗政策按钮（`#btn-consent-policy`）默认折叠→展开「收起」→再点恢复。日志：`layout-audit-v11.log` 三档 P1-3 初始/展开/收起与同意政策按钮断言全过。 |
+| **P2-1** 触屏余火殿堂仍显示键位 chip | P2（原走查） | **Closed** | `css/style.css:1161` `#app[data-input="touch"] .codex-key { display:none; }`；`layout-audit-v11.log` 三档：桌面「键位 chip：桌面显示」、844/667「触屏隐藏（display:none）」均 ok。 |
+| **P2-2** 未觉醒首点只提示「技能尚未觉醒」 | P2（原走查） | **Closed** | `player.js:518-526`：首次 `_deny('技能尚未觉醒：' + unlock.short)`（如「击败无冠者」），`_unlockHintSeen[id]` 置位后再次简化为「技能尚未觉醒」；不扣精力/不进技能态。日志：`ad-flows-v11.log` 场景 4 新增两条「首次：飘字显示解锁条件『技能尚未觉醒：击败无冠者』」「再次：简化为『技能尚未觉醒』」通过；`unit-v11.log` 190 项含新增用例。 |
+| **P2-3** 鼠标拖摇杆把 data-input 切 touch | P2（原走查） | **Closed** | `input.js:311-312` 仅 `pointerType==='touch' \|\| 'pen'` 时 `onInputType('touch')`；本 Bot 1280 探针：鼠标在摇杆区 `pointerdown` 后 `data-input` 保持 `keyboard`（修复前 `keyboard→touch`）；`layout-audit-v11.log` 桌面项「鼠标拖动摇杆不把 data-input 从 keyboard 切到 touch」通过；`unit-v11.log` 含新增单测。 |
+| **P2-4** 隐私/同意小屏字号与两列长滚动 | P2（原走查） | **部分闭环（遗留 P2）** | 已修：`privacy-status` 12px !important → **13px**（`css:552`；三档探针 13px）；未改：≤500 高度同意列表/隐私正文仍 **12.5px**（探针 844/667 `listFs=12.5px`，展开隐私正文 `12.5px`；1280 为 13px）；844×390 隐私仍**两列**（探针 `gridTemplateColumns` 2 列、政策列窄、展开 scrollH=1684；667 单列 scrollH=1308）。属可读性优化，不阻塞提审；建议后续在 `(max-height:500px), (pointer:coarse)` 下单列并统一正文 13px。 |
+| **P2-5** 同意弹窗政策链接在折叠线下 | P2（原走查） | **Open（可接受，非阻塞）** | 探针三档：`#btn-consent-policy` y=**415**（844 视口 390、667 视口 375），仍需面板内滚动；主选择按钮 `.consent-actions` sticky 首屏可见（y305/290）、两按钮 290/295×55 等权；`layout-audit-v11.log` 明确先 `scrollIntoView` 再点政策链接（测试注释已说明），可滚动可达。法务核心要求（两选择首屏、政策全文可达）满足；建议后续把链接并入 sticky foot。 |
+| **P2-6** 设置→隐私关闭回游戏而非设置 | P2（原走查，规范「二选一，建议返回设置」） | **Open（可接受差异）** | `openOverlay/closeOverlay` 未保存来源，关闭隐私后仍回到游戏（`overlay=null, mode=playing`）；规范允许「关闭面板」为二选一可接受实现，不影响入口可达性。 |
+| **P2-7** 旧 CSS 残留 / interact 硬编码 | P2（原走查） | **部分闭环（遗留 P2）** | 已修：`.interact-wrap` 改用 `calc(var(--safe-b) + var(--ctl-bm) + (2*var(--ctl-btn) + var(--ctl-gap)) + var(--interact-gap))`（`css:1053-1056`，`--interact-gap` 8/12px，`css:858/868`），几何与旧值一致；`layout-audit` 摇杆审计含交互中心命中。未清：旧 `.move-pad/.skill-bar/.action-pad/.btn-interact` 废弃规则仍在（`css:271-337/410-430`），被新规则覆盖、不影响生效样式；建议后续清理。 |
+| **P2-8** 普攻/动作/战技第二行文字 9px | P2（原走查） | **Open（可接受，未目视截图）** | `css:970-973/995` 仍 9px；本轮未改、本 Bot 未目视截图，无法评价实际可读性；保留给 lead/owner/QA 看新截图确认；不阻塞。 |
+| 外部未覆盖项 | OBS-V11-07 | **仍未验证（外部硬门禁）** | 真实 TapTap 宿主/广告填充/时长/`onClose` 形态/切后台、真机 iOS/Android/WebKit/安全区 `env()`、平台广告能力开通/隐私声明/广告位审批/提审/真人 30–45 分钟与手感均未验证；候选包静态无 Mock/后门由 store-v11-smoke 27/27 与既有扫描佐证，但不得写成真机通过。 |
+
+**本轮复查小结**：原走查 **P0-1 / P1-1 / P1-2 / P1-3 全部 Closed**；顺手修复的 **P2-1 / P2-2 / P2-3 Closed**，**P2-7 部分闭环**，**P2-4 部分闭环**；仍遗留 **P2-4 余部（矮屏 12.5px/844 两列）、P2-5（同意政策链接折叠线下）、P2-6（可接受）、P2-7 余部（旧 CSS）、P2-8（9px 标签待目视）**，均非阻塞。新增两项低优先级观察：**O-1**（≤500 高死亡页隐藏 `.death-foot`，核心披露保留在按钮副文案）与 **O-2**（仅开发构建 Mock 行导致设置底部按钮需滚动，商店/tap 模式无该行）。未发现新 P0/P1。
+
+### 6.3 对 Owner 3 条反馈的最终 UX 结论
+
+1. **「手游摇杆与技能按钮是否顺手」——静态/headless 口径已顺手，真机手感待最后确认**
+   - **已消除 667×375 左列遮挡**：P0-1 修复后三档摇杆区宽度回到公式值（844=328 / 667=239.5 / 1280=532），按钮层级高于摇杆区（26 > 20），6 战技与动作/饮药/交互中心 `elementFromPoint` 全部命中按钮自身，667/844/1280 鼠标点击左列 `余烬斩`/`影袭` 均实际进入技能冷却并扣精力（探针 + layout-audit 88/88）；浮动底座拖到最右缘也不再压战技栏。667 左列技能从「中心被摇杆区接管」变为完全可点。
+   - 摇杆操作（常驻底座+左半屏浮动、15% 死区、0.55–1 模拟量、满推 ±1、120ms 回中、多点同时按普攻、pointercancel/blur/visibility 归零）保持原验证结果；右侧 72/84 暖金普攻+48/56 L 形动作+48/56 2×3 战技+饮药+交互布局与三档坐标不变。
+   - 次级触控目标补齐：HUD 三图标/关闭 X 以 34px 视觉 + 44px 透明命中（±20px 命中 + 真实点击生效）；标题次级、暂停菜单 5 按钮、设置清除/完成均 ≥44px；战斗主控件仍 48/72/84。
+   - **仍未验证**：真机 WebKit/Safari/Android WebView 的真实触摸命中（尤其原先 risk 最高的 iOS WKWebView）、手势冲突（边缘返回/长按/滚动）、触控延迟/跟手度、刘海安全区 `env()`、真实多点手感；headless Chromium 的 touch/mouse 结果不能替代真机。建议真机做 3 分钟「左手走位 + 右手 6 技能/普攻/闪避/格挡/饮药/暂停」盲操，重点看 667×375 左列、回中延迟与误触。
+2. **「普攻与技能是否一眼可辨」——层级与区分保持成立，余火殿堂触屏键帽已清，最终观感需截图目视**
+   - 大小（1.5× 暖金实心普攻 vs 深底技能色方键）、形状（圆/切角暖金+剑斩弧 vs 技能色方键）、文案（「斩/普攻」vs 烬/旋/枪/影/陨/薪+短名）、分组（竖排「战技」「生存」）、冷却环+整数秒、未觉醒「未觉醒」灰锁+抖动、精力不足仅按压瞬时抖动、格挡 `is-held`/`aria-pressed` 均未回退；`layout-audit` 三档复验普攻 72/84、≥1.4×、无键帽、6 技能顺序/图标字。
+   - P2-2 修复后，未觉醒首次点击飘字带解锁条件（如「技能尚未觉醒：击败无冠者」），再次简化；P2-1 修复后触屏余火殿堂不再显示 Q/1/2/E/R/F 键位 chip（桌面保留），与「触屏无键帽/键位只在桌面」口径一致；P2-3 修复后鼠标拖摇杆不会把桌面教学切回触屏。
+   - 未变项：主键/动作/战技小标签仍 9px（P2-8）；暖色 4 技能仍靠图标字/短名与战斗形体签名区分；**本 Bot 未目视截图/未真机听音，最终配色/打击感/可读性请 lead/owner/QA 看 `tests/qa/shots/audit-v11-*`、`ad11-*`、`qa-v11-*` 确认**。
+3. **「死亡后是否有继续动力/免费路径是否可见」——重燃态免费路径首屏可见，无广告通关保持**
+   - **P1-1 关闭**：第 3 次及以后「余火重燃」+携带余火（复活/守护/免费 3 按钮）在 844×390、667×375、1280×720 均首屏完整显示、无需滚动：面板 `scrollHeight == clientHeight`、`scrollTop=0`，免费「放弃并回祭坛」底部 341/333/551（视口 390/375/720）、高 44/44/50，完整可点；「余火不灭」全屏仅 1 次（`#death-sub` 重燃态隐藏，不再与横幅重复）；按钮副文案保留「完整观看后…广告时长以平台为准」与 60%+2s / 满血满精力 3s 清屏 / Boss 保留血量阶段 / 不补余火露等奖励说明。
+   - 机制与文案保持：常规 60%+2.0s、重燃满血满精力 3.0s+清屏（弹幕/落火/红圈）+Boss 保留（AI 停 2.0s、清 `parryPressure`）、守护余火每局 2 次、祭坛祝祷每周期 1 次（+15%/-10%，广告复活保留、放弃清除增益保留已用标记）、20s 冷却文案「还剩 MM:SS」、450ms 防误触、无自动播放/无默认聚焦、未同意/撤回/无宿主/60s 内/商店版入口隐藏。
+   - 无广告路线回归通过：sim `victory=true / deaths=0 / adRevives=0 / 6 技能全解锁 / Boss phase=2`；playthrough 桌面 `1280×720 0 granted`、移动 `844×390 1 declined` 均 `verdict=true`、0 广告请求/点击、deaths=0；ad-flows 70/70 覆盖失败/取消不扣次数、重燃、守护、祝祷、撤回/重开、拒绝/无宿主。
+   - 遗留/边界：≤500 高死亡页隐藏 `.death-foot`（O-1，核心披露已保留在按钮副文案）；真实 TapTap 广告填充/回调/真机切后台/真机难度与 30–45 分钟体验仍未验证。
+
+### 6.4 规范同步（`02-ued-mobile-controls.md` r2）
+
+- 已在 `02-ued-mobile-controls.md` 顶部标注 **r2（2026-12-21）**，并新增 §12「r2 修订对照」；同步内容：常规复活 60%+2.0s、重燃 3.0s、冷却 20s（失败/取消/超时也写 `lastRequestAt` 不扣次数/资源）、加载超时 8000ms + 关闭兜底 120s、每局复活 ≤5、Boss 常规 ≤2 + 重燃额外 ≤1（每场 ≤3）、守护 ≤2、每周期祝祷 ≤1、首启 60s 双条件最严合并（会话 60s + 持久化 `firstLaunchAt` 60s）、祝祷 +15%/-10%、`hurtInvuln=0.60s` 受击无敌已在 `f0f87fc` 生效、`config.ads.labels` 最终文案。
+- §1.2 的 v1 旧值行已改标为「v1 旧口径（历史对照）」并附终稿值；§9 同意弹窗测试项已如实说明矮屏政策链接需面板内滚动（与 P2-5 一致）。**布局坐标/摇杆键位尺寸/触控目标/交互原则未改**；`04-compliance-ads.md` r2 与 `01-prd.md` r2 已先行同步，BUG-V11-06 的 UED 文档部分可按 r2 复核关闭。
+
+### 6.5 本次复查自检
+
+- [x] P0-1 / P1-1 / P1-2 / P1-3 逐项给出 Closed 结论与代码/日志/探针证据；P2-1/2/3 Closed、P2-4/7 部分闭环、P2-5/6/8 遗留状态与 P 级均列出；新观察 O-1/O-2 已标注（§6.2）。
+- [x] 对 owner 3 条反馈给出最终 UX 结论并明确真机手感/截图目视仍未验证（§6.3）。
+- [x] 仅修改 `10-ued-final.md`（追加本节、保留原走查记录）与 `02-ued-mobile-controls.md`（r2 同步/§12），未改源码/测试/候选包/其他角色文档/旧归档；候选包 hash 与旧归档 hash 已本地复核。
+- [x] 未虚构真机/截图目视；明确 d9679ee 日志为 H5 研发自测、QA 独立回归（`qa-regress-*`）仍为 f0f87fc 基线，建议 QA 复跑后更新验收基线。
+- [x] git 本地 commit 前缀 `UED:`（commit hash 见回报）。
