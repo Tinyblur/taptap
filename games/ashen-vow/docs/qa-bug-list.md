@@ -422,3 +422,12 @@
 
 ### OBS-V12-07 [P3 · 外部]
 - 真实 TapTap 宿主/广告填充/时长/onClose/onError、真机 iOS/Android/WebKit/安全区/手势、平台广告能力/隐私声明/审核与提审、真人 60–90 分钟/手感/视觉观感未验证；上线/提审前门禁（已留 9 张修复轮截图供人工目视）。
+
+
+---
+
+## v1.2 P2 收尾关闭（H5 99f75ec/163607d + lead 独立复核，2026-12-22）
+
+- **BUG-V12-09 [P2] → Closed**：`adSimMode` 死字段/死 UI 已从 `storage/game/ui/index.html` 移除；旧档字段加载忽略；候选包源码 0 命中；构建静态门禁新增 `/adSimMode/`；`store-v12-smoke` 35/35、lead 独立复跑通过。
+- **BUG-V12-12 [P2/P3] → Closed**：新增 `save.ui.campSeen` 持久化；6 页签红点按可行动状态 key 与 seen 比较；标题/HUD/暂停菜单营地入口红点；`v12-flows` 21/21（新增 7 条红点/持久化断言）；访问/关闭后清除、刷新保持已读、签到领取后不重新冒点；lead 独立复跑通过。
+- 最终候选包：`release/taptap-v1.2/ashen-vow-h5-v1.2.zip`（239,346 B / SHA-256 `8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`）；详见 `docs/v1.2/18-final-status-v12.md`。

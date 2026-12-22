@@ -2,7 +2,7 @@
 
 > **v1.2「爽快远征版」迭代（2026-12-22，本地候选包已完成/修复，尚未上传提审）**
 > owner 反馈「技能在屏幕正中不符合横屏习惯 / 关卡少且千篇一律 / 皮肤武器技能特效做成长 / 连续签到送皮肤等活动 / 特效更夸张更爽」：6 章独立关卡（灰烬回廊/断誓长桥/熔炉深井/幽影墓道/霜烬高塔/无冠王座，含 2 中 Boss+新怪+机关+评级/首通/征程地图）、8 主动战技（新增炎龙破/余火壁垒，全技能 Lv1–5 升级+形态进化）、5 武器/6 皮肤（含签到限定血月誓约）/4 特效皮肤/4 材料、7 日签到（第 3 天限定特效/第 7 天限定皮肤，纯虚拟奖励、离线本地）、每日试炼、新手计划、连击 10「不熄之怒」/处决定格/技能连携/Boss 演出等夸张爽感；右侧拇指 4×2/3×3 战技轨（与 UED 02 终稿 ±0px，中央 CORE 零交集）、全屏营地+吸底操作栏+战技 Lv 角标/章节评级火焰/红点、隐私政策 v1.1（v1.2 本地数据+签到/广告解耦）。
-> - 文档：`docs/v1.2/00-lead-plan.md`…`13-fix-report.md`；实现 `src/config.js`（v3）/`core/activities.js`/`game/chapters.js` 等；候选包 `release/taptap-v1.2/ashen-vow-h5-v1.2.zip`（**238,381 B / SHA-256 `2c7e77772770c6f29e93c0f39dfba5d0decd021bea29c3b172fdf7cfe8c0e579`**，23 文件，无 Mock/无后门；v1.1/旧商店归档 hash 未变）。
+> - 文档：`docs/v1.2/00-lead-plan.md`…`13-fix-report.md`；实现 `src/config.js`（v3）/`core/activities.js`/`game/chapters.js` 等；候选包 `release/taptap-v1.2/ashen-vow-h5-v1.2.zip`（**239,346 B / SHA-256 `8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`**，23 文件，无 Mock/无后门；v1.1/旧商店归档 hash 未变）。
 > - 验证：单测 **216/216**、6 章模拟通关（A/A/S/A/S/S）、桌面/移动无广告通关通过（QA 独立复跑）、v12-flows **14/14**、ad-flows **71/71**、layout-audit **101/101**、perf **29/29**（avgFps≈60.2–60.4）、store-v12-smoke **35/35**；QA 终验报告 `docs/v1.2/07-qa-report.md`、`16-qa-closure-v12.md`：**P0=0、P1=0，BUG-V12-01~08/10/11 Closed**；平台现状回读 `17-platform-readback-v12.md`：**v1.1 `V-20261221` 已上线，平台另有新草稿 `V-20261221-1`**；**v1.2 未上传、未提审**，平台隐私声明口径 owner 决策/商店截图视频/提审授权待定。
 
 

@@ -16,6 +16,6 @@
 - v1.1 已上线，v1.2 发布不会再与 v1.1 审核冲突；但 v1.2 上传/提审仍需 owner 明确授权，并按 `docs/v1.2/11-legal-final-v12.md` / `16-qa-closure-v12.md` 完成平台门禁：
   1. 平台 H5 隐私声明口径（沿用 `no_processing` 或更新含 TapTap 平台激励视频说明）由 owner 书面决策/留证；
   2. 商店资料/更新公告/FAQ/截图视频按 `12-ops-copy-final.md` 更新并回读（当前商店截图/视频仍为旧素材）；
-  3. 新包上传（候选包 `release/taptap-v1.2/ashen-vow-h5-v1.2.zip`，238,381 B，SHA-256 `2c7e77772770c6f29e93c0f39dfba5d0decd021bea29c3b172fdf7cfe8c0e579`）、绑定草稿 `V-20261221-1`、小游戏广告开关、隐私/AI/适龄/备案 46899 核对、预检（blockers=[]、preaudit=passed）、提交审核（过审后立即上线）；
+  3. 新包上传（候选包 `release/taptap-v1.2/ashen-vow-h5-v1.2.zip`，239,346 B，SHA-256 `8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`）、绑定草稿 `V-20261221-1`、小游戏广告开关、隐私/AI/适龄/备案 46899 核对、预检（blockers=[]、preaudit=passed）、提交审核（过审后立即上线）；
   4. 发布前建议处理剩余 P2：`adSimMode` 死字段清理/构建门禁、红点 seen/入口、UED 增强项排期；真机/真实宿主联调。
 - 当前**未对 v1.2 做任何平台写操作**；上述门禁未闭环前不宣称已提审/已上线。

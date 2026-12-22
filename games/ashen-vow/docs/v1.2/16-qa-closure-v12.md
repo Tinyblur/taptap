@@ -1,5 +1,8 @@
 # 《余火誓约》v1.2「爽快远征版」· QA 修复轮复验与关闭报告（Wave3 终验）
 
+> **P2 收尾后更新（2026-12-22）**：H5 `99f75ec`/`163607d` 关闭 BUG-V12-09（`adSimMode` 移除+构建静态门禁）与 BUG-V12-12（入口红点+`save.ui.campSeen` 持久化），最终候选包更新为 **239,346 B / SHA-256 `8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`**；lead 已独立复跑 unit 216/216、v12-flows 21/21、store-v12 35/35、build 校验，H5 证据见 `tests/qa/v12/h5-p2-*`。详见 `18-final-status-v12.md`；本报告 P0=0/P1=0 结论不变。
+
+
 - 版本：v1.2（代号 `ashen-vow-v1.2`）
 - 角色：QA 测试工程师（独立复验；**只改 QA 文档与测试证据**，未改 `src/`、`tests/e2e/`、`tests/unit/`、`release/`、平台后台）
 - 日期：2026-12-22（Asia/Shanghai）
