@@ -1,0 +1,208 @@
+[0.0s real | 0.3s sim] mode=playing overlay=null x=108 hp=120/120 fl=4 kills=0 deaths=0 skills=1 boss=- fps=54
+[5.1s real | 5.1s sim] mode=playing overlay=null x=361 hp=112/120 fl=4 kills=1 deaths=0 skills=2 boss=- fps=60
+[10.2s real | 9.3s sim] mode=playing overlay=null x=699 hp=120/120 fl=4 kills=4 deaths=0 skills=2 boss=- fps=60
+[15.3s real | 14.0s sim] mode=playing overlay=null x=997 hp=118/120 fl=4 kills=6 deaths=0 skills=3 boss=- fps=60
+[20.4s real | 18.9s sim] mode=playing overlay=null x=620 hp=120/120 fl=4 kills=8 deaths=0 skills=3 boss=- fps=60
+[25.5s real | 23.4s sim] mode=playing overlay=null x=914 hp=114/120 fl=4 kills=11 deaths=0 skills=3 boss=- fps=60
+[30.5s real | 28.1s sim] mode=playing overlay=null x=927 hp=114/120 fl=4 kills=11 deaths=0 skills=3 boss=- fps=60
+[35.6s real | 32.8s sim] mode=playing overlay=null x=1146 hp=120/120 fl=4 kills=12 deaths=0 skills=4 boss=- fps=60
+[40.7s real | 36.8s sim] mode=playing overlay=null x=1275 hp=120/120 fl=4 kills=14 deaths=0 skills=4 boss=- fps=60
+[45.8s real | 41.7s sim] mode=playing overlay=null x=296 hp=120/120 fl=4 kills=15 deaths=0 skills=4 boss=- fps=60
+[50.9s real | 46.2s sim] mode=playing overlay=null x=435 hp=117/120 fl=4 kills=17 deaths=0 skills=4 boss=- fps=60
+[56.0s real | 50.5s sim] mode=playing overlay=null x=817 hp=120/120 fl=4 kills=18 deaths=0 skills=5 boss=- fps=60
+[61.1s real | 54.9s sim] mode=playing overlay=null x=1108 hp=108/120 fl=4 kills=22 deaths=0 skills=5 boss=- fps=60
+[66.4s real | 59.8s sim] mode=playing overlay=null x=1549 hp=106/120 fl=4 kills=23 deaths=0 skills=5 boss=210/240 p1 fps=60
+[71.4s real | 63.7s sim] mode=playing overlay=null x=1628 hp=106/120 fl=4 kills=23 deaths=0 skills=5 boss=1/240 p1 fps=60
+[76.5s real | 67.6s sim] mode=playing overlay=null x=401 hp=122/122 fl=4 kills=26 deaths=0 skills=6 boss=- fps=60
+[81.6s real | 72.1s sim] mode=playing overlay=null x=785 hp=122/122 fl=4 kills=29 deaths=0 skills=6 boss=- fps=60
+[86.7s real | 76.9s sim] mode=playing overlay=null x=1034 hp=119/122 fl=4 kills=30 deaths=0 skills=6 boss=155/210 p1 fps=60
+[91.8s real | 80.7s sim] mode=playing overlay=null x=1142 hp=114/122 fl=4 kills=31 deaths=0 skills=6 boss=- fps=60
+[96.8s real | 85.3s sim] mode=playing overlay=null x=1642 hp=112/122 fl=4 kills=31 deaths=0 skills=6 boss=- fps=60
+[101.9s real | 90.0s sim] mode=playing overlay=null x=421 hp=122/122 fl=4 kills=33 deaths=0 skills=6 boss=- fps=60
+[107.0s real | 94.5s sim] mode=playing overlay=null x=793 hp=112/122 fl=4 kills=34 deaths=0 skills=6 boss=- fps=60
+[112.1s real | 99.2s sim] mode=playing overlay=null x=1179 hp=122/122 fl=4 kills=38 deaths=0 skills=6 boss=- fps=60
+[117.2s real | 103.8s sim] mode=playing overlay=null x=1462 hp=112/122 fl=4 kills=39 deaths=0 skills=6 boss=- fps=60
+[122.3s real | 108.4s sim] mode=playing overlay=null x=1732 hp=112/122 fl=4 kills=39 deaths=0 skills=6 boss=142/260 p1 fps=60
+[127.4s real | 112.0s sim] mode=playing overlay=null x=1726 hp=122/122 fl=4 kills=40 deaths=0 skills=6 boss=- fps=60
+[132.5s real | 116.8s sim] mode=playing overlay=null x=472 hp=122/122 fl=4 kills=43 deaths=0 skills=7 boss=- fps=60
+[137.6s real | 121.6s sim] mode=playing overlay=null x=889 hp=122/122 fl=4 kills=45 deaths=0 skills=7 boss=- fps=60
+[142.7s real | 126.3s sim] mode=playing overlay=null x=1337 hp=122/122 fl=4 kills=45 deaths=0 skills=7 boss=274/330 p1 fps=60
+[147.7s real | 130.2s sim] mode=playing overlay=null x=1325 hp=111/122 fl=4 kills=45 deaths=0 skills=7 boss=90/330 p1 fps=60
+==== PLAYTHROUGH RESULT ====
+{
+  "ok": true,
+  "verdict": true,
+  "skills8": true,
+  "allCleared": true,
+  "noAdEvents": true,
+  "deathsOk": true,
+  "adRequests": 0,
+  "adClicks": 0,
+  "width": 844,
+  "height": 390,
+  "mobile": true,
+  "consent": "declined",
+  "bootMs": 104,
+  "fps": 58,
+  "rests": [
+    2,
+    2,
+    2,
+    2,
+    2,
+    2
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "progress": {
+    "bossDefeated": true,
+    "allCleared": true,
+    "eliteDefeated": true,
+    "skills": [
+      "ember_slash",
+      "flame_whirl",
+      "fire_lance",
+      "shadow_raid",
+      "skyfall",
+      "flame_wave",
+      "ember_aegis",
+      "finale"
+    ],
+    "passives": [
+      "ember_heart"
+    ],
+    "achievements": [
+      "first_blood",
+      "first_rest",
+      "combo_5",
+      "elite_sentinel",
+      "chapter_2_clear",
+      "combo_10",
+      "perfect_dodge_1",
+      "chapter_3_clear",
+      "chapter_4_clear",
+      "boss_slayer",
+      "chapter_6_clear"
+    ],
+    "chapters": {
+      "ch1": {
+        "cleared": true,
+        "bossDefeated": false,
+        "bestRank": "S",
+        "clearedAt": 1797926918503,
+        "sRewarded": true,
+        "playCount": 1
+      },
+      "ch2": {
+        "cleared": true,
+        "bossDefeated": true,
+        "bestRank": "A",
+        "clearedAt": 1797926944053,
+        "sRewarded": false,
+        "playCount": 1
+      },
+      "ch3": {
+        "cleared": true,
+        "bossDefeated": true,
+        "bestRank": "A",
+        "clearedAt": 1797926973686,
+        "sRewarded": false,
+        "playCount": 1
+      },
+      "ch4": {
+        "cleared": true,
+        "bossDefeated": true,
+        "bestRank": "A",
+        "clearedAt": 1797926998684,
+        "sRewarded": false,
+        "playCount": 1
+      },
+      "ch5": {
+        "cleared": true,
+        "bossDefeated": true,
+        "bestRank": "S",
+        "clearedAt": 1797927029131,
+        "sRewarded": true,
+        "playCount": 1
+      },
+      "ch6": {
+        "cleared": true,
+        "bossDefeated": true,
+        "bestRank": "S",
+        "clearedAt": 1797927050763,
+        "sRewarded": true,
+        "playCount": 1
+      }
+    },
+    "weapons": {
+      "owned": [
+        "ember_longsword",
+        "cinder_twins",
+        "rift_greatsword",
+        "shadow_katana",
+        "frost_lance"
+      ],
+      "level": {
+        "ember_longsword": 1,
+        "cinder_twins": 1,
+        "rift_greatsword": 1,
+        "shadow_katana": 1,
+        "frost_lance": 1
+      },
+      "equipped": "ember_longsword"
+    },
+    "skins": {
+      "owned": [
+        "ember_wanderer",
+        "ashen_wanderer",
+        "forge_warden",
+        "shadow_veil",
+        "frost_revenant"
+      ],
+      "equipped": "ember_wanderer"
+    },
+    "stats": {
+      "kills": 46,
+      "deaths": 0,
+      "rests": 6,
+      "parries": 0,
+      "perfectDodges": 2,
+      "maxCombo": 14,
+      "adRevives": 0,
+      "adDropProtects": 0,
+      "adAltarBlessings": 0,
+      "rekindles": 0,
+      "executions": 0,
+      "burnKills": 1,
+      "playTimeSec": 125,
+      "bossAttempts": 4,
+      "bossDefeats": 1,
+      "quenchCount": 0,
+      "totalSoulsEarned": 1399,
+      "flasksUsed": 0,
+      "hitsTaken": 19,
+      "chaptersCleared": 6,
+      "midBossDefeats": 3,
+      "trialClears": 0,
+      "trialAttempts": 0,
+      "signInTotal": 0,
+      "weaponUpgrades": 0,
+      "skillUpgrades": 0
+    }
+  },
+  "ads": {
+    "firstLaunchAt": 1797926898441,
+    "lastRequestAt": 0,
+    "runRevives": 0,
+    "bossReviveUsed": 0,
+    "bossRekindleUsed": 0,
+    "runDropProtects": 0,
+    "checkpointBlessingUsed": 0,
+    "deathsThisJourney": 0,
+    "bossFightId": 4,
+    "checkpointCycleRevives": 0,
+    "bossReviveUsedLegacy": 0
+  },
+  "errors": [],
+  "finalMode": null
+}

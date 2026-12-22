@@ -21,13 +21,13 @@ function createAdapter(initial) {
   };
 }
 const KEY = 'ashen_vow_save_v1';
-const emptyResult = () => ({ newSkills: [], newPassives: [], newAchievements: [], newMilestones: [], newChallenges: [] });
+const emptyResult = () => ({ newSkills: [], newPassives: [], newAchievements: [], newMilestones: [], newChallenges: [], newWeapons: [], newSkins: [], newFxSkins: [] });
 const zeroMods = () => ({ maxHp: 0, damageMul: 0, parryWindowMul: 0, parryStamina: 0, parryHeal: 0, perfectDodgeRefund: 0 });
 
 /* ---------------- defaultSave / normalizeSave ---------------- */
-test('defaultSave：v2 完整默认结构、版本 2、时间戳写入与非法 now 回退', () => {
+test('defaultSave：v3 完整默认结构、版本 3、时间戳写入与非法 now 回退', () => {
   const d = AV.defaultSave(0);
-  assert.equal(d.version, 2);
+  assert.equal(d.version, 3);
   assert.equal(d.createdAt, 0);
   assert.equal(d.updatedAt, 0);
   assert.equal(d.consent, null);
@@ -69,7 +69,7 @@ test('normalizeSave：非对象输入返回默认存档；空对象补默认', (
   }
   assert.deepEqual(AV.normalizeSave({}, 100), AV.defaultSave(100));
   const out = AV.normalizeSave({ progress: { souls: 42, started: true }, settings: { sound: false } }, 100);
-  assert.equal(out.version, 2);
+  assert.equal(out.version, 3);
   assert.equal(out.progress.souls, 42);
   assert.equal(out.progress.started, true);
   assert.deepEqual(out.ads, AV.defaultSave(0).ads);
@@ -77,9 +77,9 @@ test('normalizeSave：非对象输入返回默认存档；空对象补默认', (
   assert.equal(out.settings.asylum, false);
 });
 
-test('normalizeSave：完整 v2 合法存档保留字段并清洗/丢弃未知字段', () => {
+test('normalizeSave：完整 v3 合法存档保留字段并清洗/丢弃未知字段', () => {
   const full = {
-    version: 2, createdAt: 111, updatedAt: 222.5, consent: 'granted',
+    version: 3, createdAt: 111, updatedAt: 222.5, consent: 'granted',
     progress: {
       started: true, tutorialSeen: true, checkpointIndex: 1, checkpointCycleId: 4,
       bossDefeated: true, ngPlus: 2, eliteDefeated: true, souls: 321, quenchLevel: 3,
@@ -106,20 +106,30 @@ test('normalizeSave：完整 v2 合法存档保留字段并清洗/丢弃未知�
     meta: { sessions: 4, lastSessionAt: 9999 }, bogus: 'drop'
   };
   const out = AV.normalizeSave(full, 555);
-  assert.equal(out.version, 2);
+  assert.equal(out.version, 3);
   assert.equal(out.bogus, undefined);
-  const expectedFull = { ...full };
-  delete expectedFull.bogus;
-  assert.deepEqual(out, { ...expectedFull, version: 2 });
-  assert.equal(AV.normalizeSave({ version: 2, createdAt: 0, updatedAt: 0 }, 888).createdAt, 0);
-  assert.equal(AV.normalizeSave({ version: 2, updatedAt: 13.75 }, 888).updatedAt, 13.75);
+  assert.equal(out.consent, 'granted'); assert.equal(out.createdAt, 111); assert.equal(out.updatedAt, 222.5);
+  assert.equal(out.progress.souls, 321); assert.equal(out.progress.quenchLevel, 3);
+  assert.equal(out.progress.checkpointIndex, 1); assert.equal(out.progress.ngPlus, 2);
+  assert.deepEqual(out.progress.unlockedSkills, ['ember_slash', 'flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale']);
+  assert.deepEqual(out.progress.unlockedPassives, ['ember_heart', 'counter_ember', 'read_eye']);
+  assert.equal(out.progress.corpse.souls, 40); assert.equal(out.progress.stats.kills, 12);
+  assert.equal(out.ads.runRevives, 1); assert.equal(out.ads.deathsThisJourney, 4); assert.equal(out.ads.bossFightId, 2);
+  assert.deepEqual(out.blessing, { active: true, cycleId: 4 });
+  assert.deepEqual(out.settings, { sound: false, haptics: false, adSimMode: 'fail', asylum: true });
+  assert.deepEqual(out.meta, { sessions: 4, lastSessionAt: 9999 });
+  assert.equal(out.progress.chapters.ch1.cleared, false);
+  assert.deepEqual(out.progress.weapons.owned, ['ember_longsword']);
+  assert.equal(out.progress.skills.ember_slash, 1);
+  assert.equal(AV.normalizeSave({ version: 3, createdAt: 0, updatedAt: 0 }, 888).createdAt, 0);
+  assert.equal(AV.normalizeSave({ version: 3, updatedAt: 13.75 }, 888).updatedAt, 13.75);
   assert.equal(AV.normalizeSave({ consent: 'declined' }, 0).consent, 'declined');
   for (const mode of ['complete', 'fail', 'cancel']) assert.equal(AV.normalizeSave({ settings: { adSimMode: mode } }, 0).settings.adSimMode, mode);
 });
 
 test('normalizeSave：数值非法回退/clamp（stats/ads/blessing/quench/checkpoint/consent）', () => {
   const out = AV.normalizeSave({
-    version: 2,
+    version: 3,
     progress: {
       checkpointIndex: 99, checkpointCycleId: 0, quenchLevel: 99,
       stats: {
@@ -141,7 +151,8 @@ test('normalizeSave：数值非法回退/clamp（stats/ads/blessing/quench/check
   assert.deepEqual(out.progress.stats, {
     kills: 0, deaths: 0, rests: 0, parries: 0, perfectDodges: 3, maxCombo: 0,
     adRevives: 0, adDropProtects: 0, adAltarBlessings: 0, rekindles: 0, executions: 0, burnKills: 0,
-    playTimeSec: 12, bossAttempts: 0, bossDefeats: 0, quenchCount: 0, totalSoulsEarned: 0, flasksUsed: 4, hitsTaken: 0
+    playTimeSec: 12, bossAttempts: 0, bossDefeats: 0, quenchCount: 0, totalSoulsEarned: 0, flasksUsed: 4, hitsTaken: 0,
+    chaptersCleared: 0, midBossDefeats: 0, trialClears: 0, trialAttempts: 0, signInTotal: 0, weaponUpgrades: 0, skillUpgrades: 0
   });
   assert.equal(out.ads.lastRequestAt, 0);
   assert.equal(out.ads.runRevives, 0);
@@ -154,14 +165,14 @@ test('normalizeSave：数值非法回退/clamp（stats/ads/blessing/quench/check
   assert.deepEqual(out.meta, { sessions: 0, lastSessionAt: 0 });
 });
 
-test('normalizeSave：unlockedSkills 只保留合法 6 技能且必含 ember_slash、按 skillOrder 排序', () => {
-  const out = AV.normalizeSave({ version: 2, progress: { unlockedSkills: ['finale', 'ghost', 'fire_lance', 'ember_slash', 'fire_lance'] } }, 0);
+test('normalizeSave：unlockedSkills 只保留合法 8 技能且必含 ember_slash、按 skillOrder 排序', () => {
+  const out = AV.normalizeSave({ version: 3, progress: { unlockedSkills: ['finale', 'ghost', 'fire_lance', 'ember_slash', 'fire_lance'] } }, 0);
   assert.deepEqual(out.progress.unlockedSkills, ['ember_slash', 'fire_lance', 'finale']);
-  const out2 = AV.normalizeSave({ version: 2, progress: { unlockedSkills: ['ghost'] } }, 0);
+  const out2 = AV.normalizeSave({ version: 3, progress: { unlockedSkills: ['ghost'] } }, 0);
   assert.deepEqual(out2.progress.unlockedSkills, ['ember_slash']);
 });
 
-test('normalizeSave：passives / lore / achievements（10 个）/ milestones 清洗', () => {
+test('normalizeSave：passives / lore / achievements（14 个）/ milestones 清洗', () => {
   const out = AV.normalizeSave({
     version: 2,
     progress: {
@@ -181,11 +192,11 @@ test('normalizeSave：passives / lore / achievements（10 个）/ milestones 清
 
 test('normalizeSave：corpse 合法保留、非法置 null 且不共享引用', () => {
   const c = { x: 12.5, souls: 40, zone: '灰烬回廊' };
-  const out = AV.normalizeSave({ version: 2, progress: { corpse: c } }, 0);
+  const out = AV.normalizeSave({ version: 3, progress: { corpse: c } }, 0);
   assert.deepEqual(out.progress.corpse, c);
   assert.notEqual(out.progress.corpse, c);
   for (const bad of [null, {}, { x: 1, souls: 0, zone: 'a' }, { x: 'x', souls: 5, zone: 'a' }, { x: 1, souls: 5, zone: 3 }]) {
-    assert.equal(AV.normalizeSave({ version: 2, progress: { corpse: bad } }, 0).progress.corpse, null);
+    assert.equal(AV.normalizeSave({ version: 3, progress: { corpse: bad } }, 0).progress.corpse, null);
   }
 });
 
@@ -201,7 +212,7 @@ test('v1→v2 迁移：旧存档保留进度/技能/统计，ads 新字段补齐
     settings: { sound: false, adSimMode: 'fail' }
   };
   const out = AV.migrateSaveV1(v1);
-  assert.equal(out.version, 2);
+  assert.equal(out.version, 3);
   assert.equal(out.createdAt, 1234);
   assert.equal(out.updatedAt, 5678);
   assert.equal(out.progress.stats.kills, 12);
@@ -220,7 +231,7 @@ test('v1→v2 迁移：旧存档保留进度/技能/统计，ads 新字段补齐
   assert.equal(out.settings.asylum, false);
   // normalizeSave 对 version<2 自动迁移
   const viaNormalize = AV.normalizeSave(v1, 9999);
-  assert.equal(viaNormalize.version, 2);
+  assert.equal(viaNormalize.version, 3);
   assert.equal(viaNormalize.progress.stats.kills, 12);
   // 不修改入参
   assert.equal(v1.version, 1);
@@ -260,7 +271,7 @@ test('Storage：注入口适配器读写、更新 updatedAt、createdAt 保留�
   assert.equal(save.updatedAt, 1000);
   assert.deepEqual([...data.keys()], [KEY]);
   const stored = JSON.parse(data.get(KEY));
-  assert.equal(stored.version, 2);
+  assert.equal(stored.version, 3);
   assert.equal(stored.createdAt, 1000);
   clock = 2500;
   save.progress.souls = 77;
@@ -348,12 +359,12 @@ test('Storage：exportSave / importSave（normalize、持久化、损坏返回 n
   const sv = AV.defaultSave(0);
   sv.progress.souls = 55;
   const imported = s.importSave(JSON.stringify(sv));
-  assert.equal(imported.version, 2);
+  assert.equal(imported.version, 3);
   assert.equal(imported.progress.souls, 55);
   assert.equal(s.exportSave(), JSON.stringify(imported));
   // 旧 v1 字符串导入自动迁移
   const v1 = s.importSave(JSON.stringify({ version: 1, progress: { stats: { kills: 2 } } }));
-  assert.equal(v1.version, 2);
+  assert.equal(v1.version, 3);
   assert.equal(v1.progress.stats.kills, 2);
 });
 
@@ -402,7 +413,8 @@ test('buildMetrics：汇总 stats/进度/lore/quench 与 extra.bossParryCount', 
   }, { bossParryCount: 1 });
   assert.deepEqual(m, {
     kills: 5, rests: 2, perfectDodges: 1, maxCombo: 7, parries: 3,
-    eliteDefeated: 1, bossDefeated: 1, loreCount: 2, quenchLevel: 2, bossParryCount: 1
+    eliteDefeated: 1, bossDefeated: 1, loreCount: 2, quenchLevel: 2, bossParryCount: 1,
+    chaptersCleared: 0, skillCount: 0, trialClears: 0, signInTotal: 0, midBossDefeats: 0
   });
 });
 
@@ -519,13 +531,13 @@ test('applyQuench：扣余火升级并计数，失败不改数据；v1.1 每级 
   assert.equal(maxed.souls, 999);
 });
 
-test('listSkills / listPassives：按 CONFIG 顺序返回 6 技能/3 被动、含 unlocked、不修改 config', () => {
+test('listSkills / listPassives：按 CONFIG 顺序返回 8 技能/3 被动、含 unlocked、不修改 config', () => {
   const fresh = P.createProgress();
   const skills = P.listSkills(fresh);
-  assert.equal(skills.length, 6);
+  assert.equal(skills.length, 8);
   assert.deepEqual(skills.map((s) => s.id), CONFIG.skillOrder);
-  assert.deepEqual(skills.map((s) => s.unlocked), [true, false, false, false, false, false]);
-  assert.deepEqual(skills.map((s) => s.key), ['Q', '1', '2', 'E', 'R', 'F']);
+  assert.deepEqual(skills.map((s) => s.unlocked), [true, false, false, false, false, false, false, false]);
+  assert.deepEqual(skills.map((s) => s.key), ['Q', '1', '2', 'E', 'R', 'F', '3', '4']);
   skills.forEach((s, i) => {
     assert.equal(s.name, CONFIG.skills[CONFIG.skillOrder[i]].name);
     assert.equal(s.unlock.type, CONFIG.skills[CONFIG.skillOrder[i]].unlock.type);
@@ -541,9 +553,9 @@ test('listSkills / listPassives：按 CONFIG 顺序返回 6 技能/3 被动、�
   assert.notEqual(CONFIG.skills.ember_slash.name, 'HACK');
 });
 
-test('listAchievements：10 个成就按 CONFIG 顺序、value 封顶、progressText 与 unlocked', () => {
+test('listAchievements：14 个成就按 CONFIG 顺序、value 封顶、progressText 与 unlocked', () => {
   const list0 = P.listAchievements(P.createProgress());
-  assert.equal(list0.length, 10);
+  assert.equal(list0.length, 14);
   assert.deepEqual(list0.map((a) => a.id), CONFIG.achievements.map((a) => a.id));
   list0.forEach((item, i) => {
     assert.equal(item.name, CONFIG.achievements[i].name);
@@ -585,10 +597,11 @@ test('端到端：完成 Boss 战后的成长存档保存并原样读回（6 技
   progress.souls = 300;
   progress.eliteDefeated = true;
   progress.bossDefeated = true;
-  progress.checkpointIndex = 2;
+  for (const cid of ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6']) progress.chapters[cid].cleared = true;
+  progress.checkpointIndex = 1;
   progress.lore = ['lore_1', 'lore_2', 'lore_3'];
   let r = AV.Progression.refreshUnlocks(progress, { bossParryCount: 2 });
-  assert.deepEqual(r.newSkills, ['flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale']);
+  assert.deepEqual(r.newSkills, ['flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale', 'flame_wave', 'ember_aegis']);
   assert.deepEqual(r.newPassives, ['ember_heart', 'counter_ember', 'read_eye']);
   assert.deepEqual(AV.Progression.applyQuench(progress), { ok: true, cost: 80, level: 1 });
   assert.deepEqual(AV.Progression.applyQuench(progress), { ok: true, cost: 130, level: 2 });
@@ -597,7 +610,7 @@ test('端到端：完成 Boss 战后的成长存档保存并原样读回（6 技
   assert.equal(save.createdAt, 10000);
   clock = 20000;
   const loaded = storage.load();
-  assert.equal(loaded.version, 2);
+  assert.equal(loaded.version, 3);
   assert.equal(loaded.createdAt, 10000);
   assert.equal(loaded.progress.souls, 90);
   assert.deepEqual(loaded.progress.unlockedSkills, CONFIG.skillOrder.slice());

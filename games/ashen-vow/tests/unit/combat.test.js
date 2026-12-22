@@ -13,6 +13,9 @@ const AV = globalThis.AV;
 const C = AV.CONFIG;
 const DT = 1 / 60;
 
+function s_flameWaveUnlock() { return C.skills.flame_wave.unlock; }
+function s_emberAegisUnlock() { return C.skills.ember_aegis.unlock; }
+
 function FakeInput() { this.down = {}; this.pressed = {}; this.axisValue = 0; }
 FakeInput.prototype.consume = function (a) { if (this.pressed[a]) { this.pressed[a] = false; return true; } return false; };
 FakeInput.prototype.isDown = function (a) { return !!this.down[a]; };
@@ -160,11 +163,13 @@ test('config.enemies 数值 v1.1 断言（husk/acolyte/sentinel/boss）', () => 
   assert.equal(e.boss.attacks.ember_rain.hits[0].waveInterval, 0.34);
 });
 
-test('config.skills 6 技能与 skillOrder/slot/key/解锁断言', () => {
-  assert.deepEqual(C.skillOrder, ['ember_slash', 'flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale']);
-  assert.equal(Object.keys(C.skills).length, 6);
+test('config.skills 8 技能与 skillOrder/slot/key/解锁断言（v1.2）', () => {
+  assert.deepEqual(C.skillOrder, ['ember_slash', 'flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale', 'flame_wave', 'ember_aegis']);
+  assert.equal(Object.keys(C.skills).length, 8);
   C.skillOrder.forEach((id, i) => { assert.equal(C.skills[id].slot, i); });
-  assert.deepEqual(C.skillOrder.map((id) => C.skills[id].key), ['Q', '1', '2', 'E', 'R', 'F']);
+  assert.deepEqual(C.skillOrder.map((id) => C.skills[id].key), ['Q', '1', '2', 'E', 'R', 'F', '3', '4']);
+  assert.deepEqual(s_flameWaveUnlock(), { type: 'chapter', id: 'ch3', text: '通关第 3 章「熔炉深井」', short: '通关第 3 章' });
+  assert.deepEqual(s_emberAegisUnlock(), { type: 'chapter', id: 'ch5', text: '通关第 5 章「霜烬高塔」', short: '通关第 5 章' });
   const s = C.skills;
   assert.equal(s.ember_slash.damage, 32); assert.equal(s.ember_slash.stamina, 18); assert.equal(s.ember_slash.cooldown, 5);
   assert.equal(s.ember_slash.reach, 96); assert.equal(s.ember_slash.lunge, 62); assert.equal(s.ember_slash.iframe, 0.28);
@@ -186,8 +191,9 @@ test('config.skills 6 技能与 skillOrder/slot/key/解锁断言', () => {
   assert.equal(s.finale.stamina, 48); assert.equal(s.finale.cooldown, 15); assert.equal(s.finale.iframe, 0.68);
 });
 
-test('config.achievements 10 成就 / passives 数值 / ads 配置断言', () => {
-  assert.equal(C.achievements.length, 10);
+test('config.achievements 14 成就 / passives 数值 / ads 配置断言', () => {
+  assert.equal(C.achievements.length, 14);
+  assert.deepEqual(['chapter_2_clear', 'chapter_3_clear', 'chapter_4_clear', 'chapter_6_clear'].map((id) => C.achievements.find((a) => a.id === id).metric), ['chaptersCleared', 'chaptersCleared', 'chaptersCleared', 'chaptersCleared']);
   const combo5 = C.achievements.find((a) => a.id === 'combo_5');
   assert.deepEqual({ metric: combo5.metric, target: combo5.target, name: combo5.name, icon: combo5.icon }, { metric: 'maxCombo', target: 5, name: '五连烈焰', icon: '焰' });
   assert.equal(C.passives.ember_heart.effects.maxHp, 24);
@@ -584,6 +590,7 @@ test('skyfall：56 半径 88 AOE、耗 36/CD 11/无敌 0.55；finale：4×21+54�
     C.player.combo.milestones = [];
     game.combo.count = 0; game.combo.timer = 0;
     p.stamina = 110; p.staminaDelay = 0; game.hitstopMs = 0; game.slowmo = null;
+    p.lastSkillId = null; p.lastSkillTime = -99; // 隔离技能连携，单独断言 Lv1 基础总伤
     press(game, input, 'skill:finale');
     assert.equal(p.cooldowns.finale, 15);
     near(p.stamina, 110 - 48);
@@ -1192,14 +1199,19 @@ test('Boss 二阶段：HP≤50% 触发 roar（1.15s 不可打断/不破防），
   assert.ok(Math.abs(boss._attackDamageMul(game) - 1.08) < 1e-9);
 });
 
-test('sim-playthrough：无广告通关 victory=true、deaths 0–2、6 技能全解锁、adRevives=0、Boss 进入 phase 2', () => {
+test('sim-playthrough v1.2：6 章无广告通关 victory=true、8 技能全解锁、adRevives=0、allCleared、终 Boss 进入 phase 2', () => {
   const sim = require(path.join(__dirname, '..', 'qa', 'sim-playthrough.js'));
-  const r = sim.run({ maxSim: 900 });
+  const r = sim.run({ maxSim: 900, maxSimPerChapter: 420 });
   const p = r.game.progress;
   assert.equal(r.victory, true);
-  assert.ok(p.stats.deaths <= 2 && p.stats.deaths >= 0, 'deaths=' + p.stats.deaths);
-  assert.deepEqual(p.unlockedSkills.slice().sort(), ['ember_slash', 'finale', 'fire_lance', 'flame_whirl', 'shadow_raid', 'skyfall'].sort());
+  assert.equal(r.chapterResults.length, 6);
+  assert.ok(r.chapterResults.every((c) => c.cleared === true), JSON.stringify(r.chapterResults.map((c) => [c.chapter, c.cleared])));
+  assert.ok(p.stats.deaths <= 12, 'deaths=' + p.stats.deaths);
+  assert.deepEqual(p.unlockedSkills.slice().sort(), ['ember_slash', 'flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale', 'flame_wave', 'ember_aegis'].sort());
   assert.equal(p.stats.adRevives, 0);
   assert.equal(p.bossDefeated, true);
-  assert.ok(r.game.enemies.getBoss().phase === 2 || p.stats.bossDefeats >= 1);
+  assert.equal(p.allCleared, true);
+  assert.equal(p.stats.chaptersCleared, 6);
+  assert.equal(r.game.enemies.getBoss().phase, 2);
+  assert.equal(r.game.enemies.getBoss().maxHp, 330);
 });

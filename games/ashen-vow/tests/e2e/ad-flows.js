@@ -222,7 +222,7 @@ async function openBonfire(cdp) {
       check('BUG-V11-01 浏览器：受击无敌计时归零（>0.60s）后恢复命中（余温减伤后伤害 8，重新进入 0.60s 无敌）', hurt2.o3 === 'hit' && hurt2.dmg === 8 && hurt2.hp1 === hurt2.hp0 - 8 && near(hurt2.hi, 0.60, 0.02), hurt2);
       await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; p.hurtInvuln=0;p.warmthTimer=0;p.warmthCounterAvailable=false;p.hp=120;p.state='idle';p.action=null; return true;})()`);
       const k = await killHusk(cdp);
-      check('击杀烬骸获得 18 余火并解锁 flame_whirl', k.soulsAfter === 18 && await cdp.eval("AshenVow.game.hasSkill('flame_whirl')"), k);
+      check('击杀烬骸获得 18 余火（+ 新手计划 30）并解锁 flame_whirl', k.soulsAfter >= 18 && await cdp.eval("AshenVow.game.hasSkill('flame_whirl')"), k);
       // 常规复活（第 1 次倒下）
       await forceDeath(cdp, false);
       await waitDeadArmed(cdp, 'death1');
@@ -240,7 +240,7 @@ async function openBonfire(cdp) {
       const calls1 = await tapCalls(cdp);
       check('点击复活：create({}) 一次、无 adUnitId、load/show 各一次', calls1.create === preCalls.create + 1 && calls1.load === preCalls.load + 1 && calls1.show === preCalls.show + 1 && JSON.stringify(calls1.args) === JSON.stringify([{}]), calls1);
       check('常规复活奖励：60% 血(ceil 72) + 满精力 + 2.0s 无敌 + 原地 + 不补药瓶', post.mode === 'playing' && post.player.hp === Math.ceil(post.player.maxHp * 0.6) && post.player.hp === 72 && post.player.stamina === 110 && near(post.player.invuln, 2.0, 0.25) && post.player.flasks === pre.player.flasks, { pre: pre.player, post: post.player });
-      check('常规复活：余火返还、余火堆回滚、runRevives+1、Boss 未激活', post.progress.souls === 18 && post.progress.corpse === null && post.ads.runRevives === 1 && post.ads.deathsThisJourney === 1 && post.projectiles === 0 && post.delayedAoes === 0, { souls: post.progress.souls, corpse: post.progress.corpse, ads: post.ads });
+      check('常规复活：余火返还、余火堆回滚、runRevives+1、Boss 未激活', post.progress.souls === k.soulsAfter && post.progress.corpse === null && post.ads.runRevives === 1 && post.ads.deathsThisJourney === 1 && post.projectiles === 0 && post.delayedAoes === 0, { souls: post.progress.souls, corpse: post.progress.corpse, ads: post.ads });
       check('复活成功 toast 文案（无 10 秒/固定时长承诺）', /已原地复活/.test(await cdp.eval("document.getElementById('toast-stack').innerText")));
       // 冷却 20s：立刻再死 → 按钮禁用 cooldown + 剩余秒数；失败/取消也写冷却
       await forceDeath(cdp, false);
@@ -277,7 +277,7 @@ async function openBonfire(cdp) {
       await tapMode(cdp, 'complete');
       // 第 3 次倒下余火重燃（Boss 战保留血量阶段 + AI 停 2.0s）
       await clearAdState(cdp, { runRevives: 2, deathsThisJourney: 2, bossReviveUsed: 0, bossRekindleUsed: 0, runDropProtects: 0, checkpointBlessingUsed: 0 });
-      await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; g.startBossEncounter(); g.bossActive=true; const b=g.enemies.getBoss(); b.hp=160; b.phase=2; b.broken=true; p.x=1420; p.flasks=1; p.stamina=10; g.projectiles.push({x:1,y:1,vx:0,vy:0,faction:'enemy',radius:5,life:3}); g.delayedAoes.push({x:1,y:1,radius:30,delay:1}); return true;})()`);
+      await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; g.loadChapter('ch6',{checkpointIndex:1}); p.invuln=0; p.hurtInvuln=0; p.x=1420; g.startBossEncounter(); g.bossActive=true; const b=g.enemies.getBoss(); b.hp=160; b.phase=2; b.broken=true; p.flasks=1; p.stamina=10; g.projectiles.push({x:1,y:1,vx:0,vy:0,faction:'enemy',radius:5,life:3}); g.delayedAoes.push({x:1,y:1,radius:30,delay:1}); return true;})()`);
       await forceDeath(cdp, true);
       await waitDeadArmed(cdp, 'death-rekindle');
       const ref = JSON.parse(await cdp.eval(`JSON.stringify({refire:document.getElementById('screen-death').dataset.refire,bannerVisible:!document.getElementById('death-refire-banner').classList.contains('is-hidden'),banner:document.getElementById('death-refire-banner').innerText,btnClass:document.getElementById('btn-revive').className,btnText:document.getElementById('btn-revive').innerText,desc:document.getElementById('revive-desc').textContent,sub:document.getElementById('death-sub').textContent,subHidden:document.getElementById('death-sub').classList.contains('is-hidden'),subDisplay:getComputedStyle(document.getElementById('death-sub')).display,screenText:document.getElementById('screen-death').innerText})`));
@@ -323,7 +323,7 @@ async function openBonfire(cdp) {
       await cdp.mouseClick('#btn-give-up');
       await cdp.waitFor("window.AshenVow.mode === 'playing'", 4000, 'giveup runlimit');
       // boss_limit：Boss 战常规 2 次用尽、deaths<3（startBossEncounter 会重置 Boss 计数，先开战再设计数）
-      await cdp.eval(`(()=>{const g=AshenVow.game; g.startBossEncounter(); g.bossActive=true; const b=g.enemies.getBoss(); b.hp=200; b.phase=1; g.player.x=1420; return true;})()`);
+      await cdp.eval(`(()=>{const g=AshenVow.game; g.loadChapter('ch6',{checkpointIndex:1}); g.player.invuln=0; g.player.hurtInvuln=0; g.player.x=1420; g.startBossEncounter(); g.bossActive=true; const b=g.enemies.getBoss(); b.hp=200; b.phase=1; return true;})()`);
       await clearAdState(cdp, { runRevives: 2, deathsThisJourney: 1, bossReviveUsed: 2, bossRekindleUsed: 0 });
       await forceDeath(cdp, true);
       await waitDeadArmed(cdp, 'boss-limit');
@@ -430,7 +430,7 @@ async function openBonfire(cdp) {
       await cdp.waitFor("window.AshenVow.overlay === 'tutorial'", 5000, 'tutorial');
       await sleep(150);
       const tut = JSON.parse(await cdp.eval(`JSON.stringify({text:document.getElementById('tutorial-lines').innerText,keyGridDisplay:getComputedStyle(document.querySelector('.key-grid')).display})`));
-      check('触屏教学文案：含摇杆/战技/互动，不含键盘键位/空格/Esc，.key-grid 隐藏', /摇杆/.test(tut.text) && /战技/.test(tut.text) && /互动/.test(tut.text) && !/A \/ D|Q \/ E|空格|Esc/.test(tut.text) && tut.keyGridDisplay === 'none', tut);
+      check('触屏教学文案：含摇杆/战技/互动，不含键盘键位/空格/Esc，.key-grid 隐藏', /摇杆/.test(tut.text) && /八个战技/.test(tut.text) && /营地/.test(tut.text) && /互动/.test(tut.text) && !/A \/ D|Q \/ E|空格|Esc/.test(tut.text) && tut.keyGridDisplay === 'none', tut);
       await cdp.touchTap('#btn-tutorial-close');
       await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing');
       await bypassGate(cdp);
@@ -454,7 +454,11 @@ async function openBonfire(cdp) {
       check('844×390 布局：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠', layout.overlaps.length === 0, layout.overlaps);
       check('844×390 控件尺寸：普攻 72≥1.4×战技 48，其余 ≥44；摇杆底座 112；无键帽/字母键名', layout.rects['#btn-attack'].w === 72 && layout.rects['#btn-attack'].h === 72 && layout.attackOverSkills >= 1.4 && layout.skills.every(s=>s.w>=44&&s.h>=44) && layout.rects['#joystick-base'].w === 112 && layout.text.length > 0 && !/\b(A|D|Q|E|R|F|J|K|L|H|W)\b|空格/.test(layout.text), { atk: layout.rects['#btn-attack'], sk: layout.skills[0], joy: layout.rects['#joystick-base'], text: layout.text.slice(0,80) });
       check('844×390 核心视野：普攻主键与摇杆常驻底座均不侵入中央 55% 矩形', layout.attackMidOverlap === 0 && layout.joyMidOverlap === 0, { atk: layout.attackMidOverlap, joy: layout.joyMidOverlap });
-      check('战技顺序固定 skillOrder 且短名/图标正确', JSON.stringify(layout.skills.map(s=>s.id)) === JSON.stringify(['ember_slash','flame_whirl','fire_lance','shadow_raid','skyfall','finale']) && layout.skills.map(s=>s.glyph).join('') === '烬旋枪影陨薪', layout.skills);
+      check('战技 8 键顺序固定 skillOrder 且短名/图标正确（烬旋枪影陨薪龙垒）', JSON.stringify(layout.skills.map(s=>s.id)) === JSON.stringify(['ember_slash','flame_whirl','fire_lance','shadow_raid','skyfall','finale','flame_wave','ember_aegis']) && layout.skills.map(s=>s.glyph).join('') === '烬旋枪影陨薪龙垒', layout.skills);
+      const skillCenterBad = layout.skills.filter(s => { const cx = s.l + s.w / 2; return cx > layout.vw * 0.40 && cx < layout.vw * 0.60; });
+      const skillLeftOfRightZone = layout.skills.filter(s => s.l < layout.vw * 0.74 - 1);
+      const coreBad = layout.skills.filter(s => { const core = { l: layout.vw * 0.26, t: layout.vh * 0.20, r: layout.vw * 0.74, b: layout.vh * 0.82 }; return !(s.l >= core.r || s.l + s.w <= core.l || s.t >= core.b || s.t + s.h <= core.t); });
+      check('v1.2 战技键全部移出屏幕中央（UED CORE）：中心不在 40%–60% 区间、左缘 ≥0.74W、整键与 CORE 零交集', skillCenterBad.length === 0 && skillLeftOfRightZone.length === 0 && coreBad.length === 0 && layout.skills.every(s => s.l + s.w / 2 > layout.vw * 0.60), { centerBad: skillCenterBad, leftOfZone: skillLeftOfRightZone, coreBad });
       // 摇杆真实触摸：拖动 → axis 连续量、移动、满推、dataset full/active；松手回中
       const zoneRect = await cdp.rect('#joystick-zone');
       const jx = 150, jy = 200;

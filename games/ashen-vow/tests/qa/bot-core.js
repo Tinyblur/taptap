@@ -32,8 +32,8 @@
     for (var i = 0; i < enemies.length; i++) {
       var e = enemies[i];
       if (e.dead || !e.attackInfo) continue;
-      if (e.type === 'boss' && !snap.bossActive) continue;
-      if (e.type !== 'boss' && !(e.aggro || e.x > p.x - 40 || e.state === 'attack')) {
+      if (e.isBoss && !snap.bossActive) continue;
+      if (!e.isBoss && !(e.aggro || e.x > p.x - 40 || e.state === 'attack')) {
         // 未警戒的巡逻敌人不构成威胁
         if (e.x - p.x > 190) continue;
       }
@@ -113,7 +113,7 @@
     var nearest = inside[0];
     for (var k = 1; k < inside.length; k++) if (Math.abs(p.x - inside[k].x) < Math.abs(p.x - nearest.x)) nearest = inside[k];
     var dir = p.x >= nearest.x ? 1 : -1;
-    var bounds = snap.bossActive ? (global.AV.CONFIG.world.bossArena) : { left: 30, right: global.AV.CONFIG.world.width - 30 };
+    var bounds = snap.bossActive ? ((snap.chapter && snap.chapter.arena) || global.AV.CONFIG.world.bossArena) : { left: 30, right: ((snap.chapter && snap.chapter.width) || global.AV.CONFIG.world.width) - 30 };
     if (p.x + dir * 60 < bounds.left + 6 || p.x + dir * 60 > bounds.right - 6) dir = -dir;
     return { inside: inside, urgent: urgent, dir: dir };
   }
@@ -137,19 +137,19 @@
       var e = enemies[i];
       if (e.dead) continue;
       if (bossFight) {
-        if (e.type !== 'boss') continue;
-      } else if (e.type === 'boss') continue;
+        if (!(e.isBoss || e.isMidBoss)) continue;
+      } else if (e.isBoss || e.isMidBoss) continue;
       var d = abs(e.x - p.x);
       var active = bossFight || e.aggro || e.state === 'attack' || (e.x > p.x && d <= 165) || d <= 135;
       if (!active) continue;
       if (d < best) { best = d; target = e; }
     }
-    if (bossFight && !target) target = enemies.filter(function (x) { return x.type === 'boss'; })[0] || null;
+    if (bossFight && !target) target = enemies.filter(function (x) { return x.isBoss; })[0] || null;
     // 有仇恨的敌人优先于仅靠近的巡逻敌人
     if (target && !bossFight && !target.aggro && target.state !== 'attack') {
       for (var j = 0; j < enemies.length; j++) {
         var aj = enemies[j];
-        if (aj.dead || aj.type === 'boss') continue;
+        if (aj.dead || aj.isBoss) continue;
         if (aj.aggro && abs(aj.x - p.x) < 240) { target = aj; best = abs(aj.x - p.x); break; }
       }
     }
@@ -192,7 +192,7 @@
         // 朝远离攻击来源的方向闪避（若远离会撞墙则朝中心）
         var srcX = u.enemy ? u.enemy.x : (u.proj ? u.proj.x : p.x);
         var away = p.x >= srcX ? 1 : -1;
-        var bounds = bossFight ? cfg.world.bossArena : { left: 26, right: cfg.world.width - 26 };
+        var bounds = bossFight ? ((snap.chapter && snap.chapter.arena) || cfg.world.bossArena) : { left: 26, right: ((snap.chapter && snap.chapter.width) || cfg.world.width) - 26 };
         if (p.x + away * 68 < bounds.left + 6 || p.x + away * 68 > bounds.right - 6) away = -away;
         if (away > 0) out.right = true; else out.left = true;
         out.taps.push('dodge');
@@ -200,7 +200,7 @@
       }
       // 精力不足：尝试用带无敌帧的技能顶招（优先 E/Q，R 也可），否则举盾
       var iframeSkill = null;
-      var order = ['shadow_raid', 'flame_whirl', 'fire_lance', 'ember_slash', 'skyfall', 'finale'];
+      var order = ['shadow_raid', 'flame_whirl', 'fire_lance', 'flame_wave', 'ember_slash', 'skyfall', 'finale', 'ember_aegis'];
       for (var si = 0; si < order.length; si++) {
         var sid = order[si];
         if (skills.indexOf(sid) < 0) continue;
@@ -252,9 +252,9 @@
     }
     var dxT = target.x - p.x;
     var dT = abs(dxT);
-    var isBoss = target.type === 'boss';
+    var isBoss = !!(target.isBoss || target.isMidBoss);
     var half = isBoss ? 15 : (target.type === 'sentinel' ? 12 : 9);
-    var desired = isBoss ? 46 : (target.type === 'acolyte' ? 34 : (target.type === 'sentinel' ? 50 : 36));
+    var desired = isBoss ? 46 : (target.type === 'acolyte' || target.type === 'ice_warlock' || target.type === 'ember_priest' || target.type === 'wind_bolter' ? 34 : (target.type === 'sentinel' || target.type === 'shadow_knight' ? 50 : (target.type === 'forge_golem' || target.type === 'frost_guard' ? 40 : 36)));
     var staggered = target.state === 'poisebreak' || target.state === 'stagger' || target.state === 'roar' || target.state === 'hurt';
     var faceDir = sign(dxT) || p.facing || 1;
 
@@ -311,9 +311,16 @@
       if (canSkill('flame_whirl') && hitDist <= 78) {
         out.taps.push('skill:flame_whirl'); return out;
       }
-      // 中距离直线：贯日炎枪（穿透 180）
+      // 中距离直线：贯日炎枪（穿透 180）/ 炎龙破（穿透 220）
+      if (canSkill('flame_wave') && hitDist <= 200 && hitDist > 34) {
+        out.taps.push('skill:flame_wave'); return out;
+      }
       if (canSkill('fire_lance') && hitDist <= 168 && hitDist > 30) {
         out.taps.push('skill:fire_lance'); return out;
+      }
+      // 余火壁垒：血量不满或有护盾需求时开盾
+      if (canSkill('ember_aegis') && !p.aegis && hitDist <= 96 && p.hp < p.maxHp * 0.95) {
+        out.taps.push('skill:ember_aegis'); return out;
       }
       // 终结技 / 天陨 / 影袭 / 余烬斩
       if (canSkill('finale') && hitDist <= 118) { out.taps.push('skill:finale'); return out; }

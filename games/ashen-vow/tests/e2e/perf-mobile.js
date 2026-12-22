@@ -83,7 +83,7 @@ async function checkLayout(cdp, tag, opts) {
   ok(tag + '：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 ' + (opts.joy || 112) + 'px', L.rects['#btn-attack'] && L.rects['#btn-attack'].w >= (opts.atk || 72) && L.atkRatio >= 1.4 && L.skills.every(s => s.rect && s.rect.w >= 44 && s.rect.h >= 44) && L.rects['#joystick-base'] && L.rects['#joystick-base'].w === (opts.joy || 112), { atk: L.rects['#btn-attack'], ratio: L.atkRatio, joy: L.rects['#joystick-base'], sk: L.skills[0] && L.skills[0].rect });
   ok(tag + '：无 .keycap 键帽、触屏按钮文案不含字母键帽', L.keycaps === 0 && !/\b(A|D|Q|E|R|F|J|K|L|H|W)\b|空格/.test(L.touchText), { keycaps: L.keycaps, text: L.touchText.slice(0, 100) });
   ok(tag + '：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）', L.centerHit.length === 0, L.centerHit);
-  ok(tag + '：战技 6 键顺序与图标字正确（烬旋枪影陨薪）', L.skills.length === 6 && JSON.stringify(L.skills.map(s => s.id)) === JSON.stringify(['ember_slash', 'flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale']) && L.skills.map(s => s.glyph).join('') === '烬旋枪影陨薪', L.skills.map(s => s.glyph).join(''));
+  ok(tag + '：战技 8 键顺序与图标字正确（烬旋枪影陨薪龙垒）且全部位于右侧热区（中心 x > 60% 视口宽、不侵入中央 55%）', L.skills.length === 8 && JSON.stringify(L.skills.map(s => s.id)) === JSON.stringify(['ember_slash', 'flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale', 'flame_wave', 'ember_aegis']) && L.skills.map(s => s.glyph).join('') === '烬旋枪影陨薪龙垒' && L.skills.every(s => s.rect && (s.rect.l + s.rect.r) / 2 > L.vw * 0.60 && s.rect.l >= L.vw * 0.74 - 1 && !(s.rect.l < L.vw * 0.74 && s.rect.r > L.vw * 0.26 && s.rect.t < L.vh * 0.82 && s.rect.b > L.vh * 0.20)), L.skills.map(s => ({ id: s.id, g: s.glyph, l: s.rect && s.rect.l })));
   return L;
 }
 
@@ -110,8 +110,7 @@ async function checkLayout(cdp, tag, opts) {
     const play = await playPromise;
     row('1280x720 dpr1', '游玩（6 技能连发 + 多段/火线/清屏特效）', play);
     // Boss P2 性能
-    await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; g.progress.unlockedSkills=AV.CONFIG.skillOrder.slice(); p.x=1300; p.hp=p.maxHp; p.invuln=0; p.state='idle'; p.action=null; p.buffer=null; g.hitstopMs=0; g.slowmo=null; return true;})()`);
-    await cdp.hold('KeyD', 340);
+    await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; g.progress.unlockedSkills=AV.CONFIG.skillOrder.slice(); g.loadChapter('ch6',{checkpointIndex:1}); p.hp=p.maxHp; p.invuln=0; p.state='idle'; p.action=null; p.buffer=null; p.x=1320; g.hitstopMs=0; g.slowmo=null; return true;})()`);
     await cdp.waitFor('AshenVow.game.bossActive === true', 3500, 'bossActive');
     await cdp.eval("(()=>{const g=AshenVow.game; const b=g.enemies.getBoss(); b.hp=150;})()");
     await cdp.waitFor('AshenVow.game.enemies.getBoss().phase === 2', 9000, 'boss phase2');
@@ -180,8 +179,9 @@ async function checkLayout(cdp, tag, opts) {
     }
     const mplay = await mp;
     row('844x390 dpr2', '游玩（6 技能特效连发）', mplay);
-    await cdp.eval("(()=>{const g=AshenVow.game,p=g.player; p.x=1300; p.hp=p.maxHp; p.invuln=0; p.state='idle'; p.action=null; g.bossActive=true;})()");
-    await cdp.eval("(function(){var g=AshenVow.game; g.startBossEncounter(); g.bossActive=true; var b=g.enemies.getBoss(); b.hp=150; g.player.x=1330; g.player.invuln=40;})()");
+    await cdp.eval("(()=>{const g=AshenVow.game,p=g.player; g.loadChapter('ch6',{checkpointIndex:1}); p.hp=p.maxHp; p.invuln=0; p.state='idle'; p.action=null; p.x=1330; g.hitstopMs=0; })()");
+    await cdp.waitFor('AshenVow.game.bossActive === true', 3500, 'mobile bossActive');
+    await cdp.eval("(function(){var g=AshenVow.game; var b=g.enemies.getBoss(); b.hp=150; g.player.x=1330; g.player.invuln=40;})()");
     await cdp.waitFor('AshenVow.game.enemies.getBoss().phase === 2', 9000, 'mobile boss phase2');
     await sleep(350);
     const mboss = await sampleFps(cdp, 2400, '移动端BossP2');
