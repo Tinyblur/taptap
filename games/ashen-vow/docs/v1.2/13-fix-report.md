@@ -40,12 +40,12 @@
 | `node tests/e2e/ad-flows.js all` | **71 / 71 通过**（含隐私 v1.1 全文与签到/广告解耦条款；广告全矩阵不回归） |
 | `node tests/e2e/store-v12-smoke.js` | **35 / 35 通过**（候选包隐私 v1.1/无 Mock/无后门/旧归档 hash 不变/fake window.tap 复活） |
 | `node tests/e2e/perf-mobile.js` | **29 / 29 通过**；844×390 dpr2 采样 avgFps 60.2–60.4（目标≥55/60），无页面错误 |
-| `node scripts/build-taptap-v1.2-package.js --check-archive` | 23 文件；zip `ashen-vow-h5-v1.2.zip` **238,307 B**、SHA-256 **`0c86e2101b0122e788ff5e6061da2726432517fc642e4cea7b30b4bd03495315`**；v1.1 zip `e2b17244…` 与旧商店 zip `95018b24…` 均未变 |
+| `node scripts/build-taptap-v1.2-package.js --check-archive` | 23 文件；zip `ashen-vow-h5-v1.2.zip` **238,381 B**、SHA-256 **`2c7e77772770c6f29e93c0f39dfba5d0decd021bea29c3b172fdf7cfe8c0e579`**；v1.1 zip `e2b17244…` 与旧商店 zip `95018b24…` 均未变 |
 | 桌面/移动无广告 playthrough | lead 以 180s 外部 timeout 复跑时未跑完（脚本需 ~200s+，非失败；QA 已在临时副本独立跑完并记录）；建议 QA 终验用 ≥300s 复核 |
 
 ## 4. 最终候选包与发布边界
 
-- 候选包：`release/taptap-v1.2/ashen-vow/`（23 文件）+ `ashen-vow-h5-v1.2.zip`（238,307 B，SHA-256 `0c86e2101b0122e788ff5e6061da2726432517fc642e4cea7b30b4bd03495315`）+ `build-info.json` + `README.md`。
+- 候选包：`release/taptap-v1.2/ashen-vow/`（23 文件）+ `ashen-vow-h5-v1.2.zip`（238,381 B，SHA-256 `2c7e77772770c6f29e93c0f39dfba5d0decd021bea29c3b172fdf7cfe8c0e579`）+ `build-info.json` + `README.md`。
 - 旧归档未动：v1.1 zip `e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72`；旧商店 zip `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`。
 - **平台侧未做**：本轮未上传 TapTap、未提审、未改平台后台；平台 H5 隐私声明 `no_processing` 是否更新仍需 owner 明确决策；商店截图/视频仍为旧素材（`12-ops-copy-final.md` 已列重拍建议）；小游戏备案 `filing_id=46899` 状态以平台回执为准。
 - 结论：代码/候选包维度的法务 P1-1 与 UED P0 四项、运营 P2-1 已关闭；剩余 P2/P1 非阻断项已如实列出；可进入 QA 终验与 owner 发布决策（未授权前不上传/不提审）。

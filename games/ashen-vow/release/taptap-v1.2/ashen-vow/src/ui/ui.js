@@ -1036,10 +1036,10 @@
     this._refreshCampBadges();
     // 资源栏
     var mats = AV.CONFIG.materials || {};
-    var resHtml = '<span class="camp-res"><i style="background:#ff8a3d">烬</i>余火 <b>' + (p.souls || 0) + '</b></span>';
+    var resHtml = '<span class="camp-res"><i style="background:#ff8a3d">烬</i><span class="camp-res-label">余火</span> <b>' + (p.souls || 0) + '</b></span>';
     for (var mid in mats) {
       if (!Object.prototype.hasOwnProperty.call(mats, mid)) continue;
-      resHtml += '<span class="camp-res"><i style="background:' + mats[mid].color + '">' + esc(mats[mid].icon) + '</i>' + esc(mats[mid].name) + ' <b>' + ((p.materials && p.materials[mid]) || 0) + '</b></span>';
+      resHtml += '<span class="camp-res"><i style="background:' + mats[mid].color + '">' + esc(mats[mid].icon) + '</i><span class="camp-res-label">' + esc(mats[mid].name) + '</span> <b>' + ((p.materials && p.materials[mid]) || 0) + '</b></span>';
     }
     this.el['camp-resources'].innerHTML = resHtml;
     var html = '';
