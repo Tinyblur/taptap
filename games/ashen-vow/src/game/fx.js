@@ -427,9 +427,18 @@
     return s;
   };
 
+  FXSystem.prototype.setFxSkin = function (colors) {
+    this.fxSkin = colors || null;
+  };
+
   FXSystem.prototype.spawnSlash = function (x, y, opts) {
-    opts = opts || {};
+    opts = Object.assign({}, opts || {});
     var style = opts.style || 'light';
+    // 特效皮肤：仅覆盖玩家刀光（light/技能），不改敌人预警与受击颜色
+    if (this.fxSkin && (style.indexOf('light') === 0 || style === 'heavy' || style.indexOf('skill_') === 0) && !opts.keepColor) {
+      if (!opts.color) opts.color = (style === 'light2' || style === 'skill_whirl' || style === 'skill_finale') ? (this.fxSkin.slash2 || this.fxSkin.slash) : this.fxSkin.slash;
+      if (!opts.innerColor) opts.innerColor = this.fxSkin.core || '#fff3c4';
+    }
     var pre = SLASH_STYLES[style] || SLASH_STYLES.light;
     var facing = (opts.facing !== undefined && opts.facing !== null && opts.facing < 0) ? -1 : 1;
     var radius = opts.radius !== undefined && opts.radius !== null ? opts.radius : pre.radius;

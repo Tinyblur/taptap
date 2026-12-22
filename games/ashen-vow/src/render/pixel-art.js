@@ -163,6 +163,17 @@
     if (!pose) return;
     opts = opts || {};
     var base = PLAYER_PAL;
+    if (pose.skinId && AV.CONFIG && AV.CONFIG.skins && AV.CONFIG.skins[pose.skinId] && !AV.CONFIG.skins[pose.skinId].default) {
+      var sc = AV.CONFIG.skins[pose.skinId].colors || {};
+      base = Object.assign({}, PLAYER_PAL, {
+        cloakDark: sc.cloak2 || PLAYER_PAL.cloakDark, cloak: sc.cloak || PLAYER_PAL.cloak,
+        cloakLight: sc.cloak || PLAYER_PAL.cloakLight,
+        ember: sc.ember || PLAYER_PAL.ember, emberHot: sc.ember || PLAYER_PAL.emberHot,
+        eye: sc.trim || PLAYER_PAL.eye, gold: sc.trim || PLAYER_PAL.gold,
+        scarf: sc.trim || PLAYER_PAL.scarf, scarfLight: sc.ember || PLAYER_PAL.scarfLight,
+        bladeGlow: sc.ember || PLAYER_PAL.bladeGlow
+      });
+    }
     var pal = opts.ghost ? makeGhost(base, opts.tint || '#66e6ff') : (opts.flash ? makeFlash(base) : base);
     var o = playerPoseCalc(pose);
     var t = pose.animT || 0;

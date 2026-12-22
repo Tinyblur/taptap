@@ -118,8 +118,17 @@
       stats: {
         kills: 0, deaths: 0, rests: 0, parries: 0, perfectDodges: 0, maxCombo: 0,
         adRevives: 0, adDropProtects: 0, playTimeSec: 0, bossAttempts: 0, bossDefeats: 0,
-        quenchCount: 0, totalSoulsEarned: 0, flasksUsed: 0, hitsTaken: 0
-      }
+        quenchCount: 0, totalSoulsEarned: 0, flasksUsed: 0, hitsTaken: 0,
+        chaptersCleared: 0, midBossDefeats: 0, trialClears: 0, trialAttempts: 0, signInTotal: 0, weaponUpgrades: 0, skillUpgrades: 0
+      },
+      chapters: {}, activeChapter: 'ch1', emberTier: 0,
+      weapons: { owned: ['ember_longsword'], level: { ember_longsword: 1 }, equipped: 'ember_longsword' },
+      skins: { owned: ['ember_wanderer'], equipped: 'ember_wanderer' },
+      fxSkins: { owned: ['fx_ember_gold'], equipped: 'fx_ember_gold' },
+      skills: { ember_slash: 1 }, materials: { ember_crystal: 0, shadow_dust: 0, frost_shard: 0, skill_shard: 0 },
+      signIn: { lastDate: '', streak: 0, claimed: [], makeupWeek: '', makeupUsed: 0, totalDays: 0 },
+      trials: { date: '', attemptsUsed: 0, clearsToday: 0, lastClearDate: '' },
+      novicePlan: { done: {} }
     };
   }
 
@@ -183,8 +192,30 @@
       bossDefeated: p.bossDefeated === true ? 1 : 0,
       loreCount: Array.isArray(p.lore) ? p.lore.length : 0,
       quenchLevel: toNonNegInt(p.quenchLevel, 0),
-      bossParryCount: toNonNegInt(ex.bossParryCount, 0)
+      bossParryCount: toNonNegInt(ex.bossParryCount, 0),
+      chaptersCleared: countChaptersCleared(p),
+      skillCount: Array.isArray(p.unlockedSkills) ? p.unlockedSkills.length : 0,
+      trialClears: toNonNegInt(stats.trialClears, 0),
+      signInTotal: toNonNegInt(stats.signInTotal, 0),
+      midBossDefeats: toNonNegInt(stats.midBossDefeats, 0)
     };
+  }
+  function chapterIdsOf() {
+    var cfg = config();
+    return Array.isArray(cfg.chapterOrder) ? cfg.chapterOrder : Object.keys(isObject(cfg.chapters) ? cfg.chapters : {});
+  }
+  function chapterCleared(p, id) {
+    var ch = isObject(p) && isObject(p.chapters) ? p.chapters[id] : null;
+    return !!(isObject(ch) && ch.cleared === true);
+  }
+  function countChaptersCleared(p) {
+    var ids = chapterIdsOf(); var n = 0;
+    for (var i = 0; i < ids.length; i++) if (chapterCleared(p, ids[i])) n++;
+    return n;
+  }
+  function chapterBossDefeated(p, id) {
+    var ch = isObject(p) && isObject(p.chapters) ? p.chapters[id] : null;
+    return !!(isObject(ch) && ch.bossDefeated === true);
   }
 
   /* ------------------------------------------------------------------ *
@@ -205,9 +236,18 @@
       case 'initial':
         return true;
       case 'elite':
+        if (unlock.id === 'shadow_knight') return chapterBossDefeated(progress, 'ch4');
         return progress.eliteDefeated === true;
       case 'boss':
         return progress.bossDefeated === true;
+      case 'chapter':
+        return typeof unlock.id === 'string' && chapterCleared(progress, unlock.id);
+      case 'midboss':
+        if (unlock.id === 'forge_warden') return chapterBossDefeated(progress, 'ch3');
+        if (unlock.id === 'frost_knight') return chapterBossDefeated(progress, 'ch5');
+        return false;
+      case 'signin':
+        return false;
       case 'achievement':
         return typeof unlock.id === 'string' && progress.achievements[unlock.id] === true;
       case 'challenge':
@@ -240,6 +280,22 @@
     if (typeof progress.eliteDefeated !== 'boolean') progress.eliteDefeated = false;
     if (typeof progress.bossDefeated !== 'boolean') progress.bossDefeated = false;
     if (!isFiniteNumber(progress.quenchLevel) || progress.quenchLevel < 0) progress.quenchLevel = 0;
+    if (!isObject(progress.chapters)) progress.chapters = {};
+    var chIds = chapterIdsOf();
+    for (var ci = 0; ci < chIds.length; ci++) {
+      if (!isObject(progress.chapters[chIds[ci]])) progress.chapters[chIds[ci]] = { cleared: false, bossDefeated: false, bestRank: null, clearedAt: 0, sRewarded: false, playCount: 0 };
+    }
+    if (!isObject(progress.weapons)) progress.weapons = { owned: ['ember_longsword'], level: { ember_longsword: 1 }, equipped: 'ember_longsword' };
+    if (!Array.isArray(progress.weapons.owned)) progress.weapons.owned = ['ember_longsword'];
+    if (!isObject(progress.weapons.level)) progress.weapons.level = {};
+    if (!isObject(progress.skins)) progress.skins = { owned: ['ember_wanderer'], equipped: 'ember_wanderer' };
+    if (!Array.isArray(progress.skins.owned)) progress.skins.owned = ['ember_wanderer'];
+    if (!isObject(progress.fxSkins)) progress.fxSkins = { owned: ['fx_ember_gold'], equipped: 'fx_ember_gold' };
+    if (!Array.isArray(progress.fxSkins.owned)) progress.fxSkins.owned = ['fx_ember_gold'];
+    if (!isObject(progress.skills)) progress.skills = {};
+    if (!isObject(progress.materials)) progress.materials = { ember_crystal: 0, shadow_dust: 0, frost_shard: 0, skill_shard: 0 };
+    if (progress.skills.ember_slash === undefined) progress.skills.ember_slash = 1;
+    progress.stats.chaptersCleared = countChaptersCleared(progress);
 
     /* 里程碑 awaken：缺失则补上（初始已解锁，不算“新获得”以外的情况时仍如实上报） */
     if (progress.milestones.awaken !== true) {
@@ -298,6 +354,12 @@
       }
     }
 
+    /* 章节/中 Boss 解锁的武器/皮肤/特效（游戏内路径；广告不参与） */
+    var coll = syncCollectionUnlocks(progress);
+    result.newWeapons = coll.weapons;
+    result.newSkins = coll.skins;
+    result.newFxSkins = coll.fxSkins;
+
     /* 被动：按 CONFIG.passiveOrder 定义顺序 */
     var passiveMap = isObject(cfg.passives) ? cfg.passives : {};
     var passiveIds = orderKeys(passiveMap, cfg.passiveOrder);
@@ -312,6 +374,229 @@
     }
 
     return result;
+  }
+
+  function addOwned(list, id) { if (list.indexOf(id) < 0) { list.push(id); return true; } return false; }
+
+  /* 依据游戏内进度补全武器/皮肤/特效拥有权（章节首通、中 Boss、精英） */
+  function syncCollectionUnlocks(progress) {
+    var cfg = config();
+    var out = { weapons: [], skins: [], fxSkins: [] };
+    if (!isObject(progress)) return out;
+    var wmap = isObject(cfg.weapons) ? cfg.weapons : {};
+    var wids = Array.isArray(cfg.weaponOrder) ? cfg.weaponOrder : Object.keys(wmap);
+    var i;
+    for (i = 0; i < wids.length; i++) {
+      var w = wmap[wids[i]];
+      if (!isObject(w) || !isObject(w.unlock)) continue;
+      if (conditionMet(w.unlock, progress, {}, null) && addOwned(progress.weapons.owned, wids[i])) {
+        out.weapons.push(wids[i]);
+        if (progress.weapons.level[wids[i]] === undefined) progress.weapons.level[wids[i]] = 1;
+      }
+    }
+    var smap = isObject(cfg.skins) ? cfg.skins : {};
+    var sids = Array.isArray(cfg.skinOrder) ? cfg.skinOrder : Object.keys(smap);
+    for (i = 0; i < sids.length; i++) {
+      var sk = smap[sids[i]];
+      if (!isObject(sk) || !isObject(sk.unlock)) continue;
+      if (sk.unlock.type === 'signin') continue; // 签到限定只由签到发放
+      if (conditionMet(sk.unlock, progress, {}, null) && addOwned(progress.skins.owned, sids[i])) out.skins.push(sids[i]);
+    }
+    var fmap = isObject(cfg.fxSkins) ? cfg.fxSkins : {};
+    var fids = Array.isArray(cfg.fxSkinOrder) ? cfg.fxSkinOrder : Object.keys(fmap);
+    for (i = 0; i < fids.length; i++) {
+      var fx = fmap[fids[i]];
+      if (!isObject(fx) || !isObject(fx.unlock)) continue;
+      if (fx.unlock.type === 'signin') continue;
+      if (conditionMet(fx.unlock, progress, {}, null) && addOwned(progress.fxSkins.owned, fids[i])) out.fxSkins.push(fids[i]);
+    }
+    // 装备兜底
+    if (progress.weapons.owned.indexOf(progress.weapons.equipped) < 0) progress.weapons.equipped = 'ember_longsword';
+    if (progress.skins.owned.indexOf(progress.skins.equipped) < 0) progress.skins.equipped = 'ember_wanderer';
+    if (progress.fxSkins.owned.indexOf(progress.fxSkins.equipped) < 0) progress.fxSkins.equipped = 'fx_ember_gold';
+    return out;
+  }
+
+  function getSkillLevel(progress, id) {
+    var p = isObject(progress) ? progress : {};
+    var lv = (isObject(p.skills) && hasOwn(p.skills, id)) ? toNonNegInt(p.skills[id], 1) : 1;
+    var max = (isObject(config().skillLevels) && isFiniteNumber(config().skillLevels.maxLevel)) ? config().skillLevels.maxLevel : 5;
+    if (lv < 1) lv = 1; if (lv > max) lv = max;
+    return lv;
+  }
+  function getSkillStats(id, level) {
+    var cfg = config();
+    var def = isObject(cfg.skills) ? cfg.skills[id] : null;
+    if (!isObject(def)) return null;
+    var lv = Math.max(1, Math.min(5, toNonNegInt(level, 1) || 1));
+    var table = isObject(cfg.skillLevels) && isObject(cfg.skillLevels.levels) ? cfg.skillLevels.levels[id] : null;
+    var lvl = Array.isArray(table) ? table[lv - 1] : null;
+    var out = {};
+    var k;
+    for (k in def) if (hasOwn(def, k)) out[k] = cloneValue(def[k]);
+    if (isObject(lvl)) for (k in lvl) if (hasOwn(lvl, k)) {
+      if (k === 'burn' && isObject(lvl[k]) && isObject(out[k])) out[k] = Object.assign(cloneValue(out[k]), cloneValue(lvl[k]));
+      else out[k] = cloneValue(lvl[k]);
+    }
+    out.level = lv;
+    return out;
+  }
+  function skillUpgradeInfo(progress, id) {
+    var cfg = config();
+    var p = isObject(progress) ? progress : {};
+    var lv = getSkillLevel(p, id);
+    var max = (isObject(cfg.skillLevels) && isFiniteNumber(cfg.skillLevels.maxLevel)) ? cfg.skillLevels.maxLevel : 5;
+    if (lv >= max) return { id: id, level: lv, maxLevel: max, maxed: true, canUpgrade: false, reason: 'max', cost: null };
+    var costCfg = null;
+    var costs = isObject(cfg.skillLevels) && Array.isArray(cfg.skillLevels.cost) ? cfg.skillLevels.cost : [];
+    for (var i = 0; i < costs.length; i++) if (costs[i].from === lv) { costCfg = costs[i]; break; }
+    if (!costCfg) return { id: id, level: lv, maxLevel: max, maxed: true, canUpgrade: false, reason: 'max', cost: null };
+    var matId = isObject(cfg.skillLevels) && isObject(cfg.skillLevels.skillMat) ? cfg.skillLevels.skillMat[id] : 'ember_crystal';
+    var cost = { souls: costCfg.souls || 0, skill_shard: costCfg.skill_shard || 0 };
+    if (costCfg.mat) cost[matId || 'ember_crystal'] = costCfg.mat;
+    if (costCfg.frost_shard) cost.frost_shard = costCfg.frost_shard;
+    var can = true, reason = null;
+    if (toNonNegNumber(p.souls, 0) < cost.souls) { can = false; reason = 'souls'; }
+    for (var key in cost) {
+      if (!hasOwn(cost, key) || key === 'souls') continue;
+      if (toNonNegInt(isObject(p.materials) ? p.materials[key] : 0, 0) < cost[key]) { can = false; reason = reason || key; }
+    }
+    if (!hasSkill(p, id)) { can = false; reason = 'locked'; }
+    return { id: id, level: lv, nextLevel: lv + 1, maxLevel: max, maxed: false, cost: cost, canUpgrade: can, reason: reason };
+  }
+  function applySkillUpgrade(progress, id) {
+    if (!isObject(progress)) return { ok: false, reason: 'invalid' };
+    var info = skillUpgradeInfo(progress, id);
+    if (!info.canUpgrade) return { ok: false, reason: info.reason };
+    progress.souls = toNonNegNumber(progress.souls, 0) - info.cost.souls;
+    for (var key in info.cost) {
+      if (!hasOwn(info.cost, key) || key === 'souls') continue;
+      progress.materials[key] = Math.max(0, toNonNegInt(progress.materials[key], 0) - info.cost[key]);
+    }
+    if (!isObject(progress.skills)) progress.skills = {};
+    progress.skills[id] = info.nextLevel;
+    if (isObject(progress.stats)) progress.stats.skillUpgrades = toNonNegInt(progress.stats.skillUpgrades, 0) + 1;
+    return { ok: true, level: info.nextLevel, cost: info.cost };
+  }
+  function weaponLevelRow(level) {
+    var rows = Array.isArray(config().weaponLevels) ? config().weaponLevels : [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].level === level) return rows[i];
+    return rows[0] || { level: 1, souls: 0, mat: 0, dmgMul: 0, startupReduce: 0, poiseMul: 0, crit: 0 };
+  }
+  function weaponUpgradeInfo(progress, id) {
+    var cfg = config();
+    var p = isObject(progress) ? progress : {};
+    var owned = isObject(p.weapons) && Array.isArray(p.weapons.owned) ? p.weapons.owned : [];
+    if (owned.indexOf(id) < 0) return { id: id, owned: false, canUpgrade: false, reason: 'locked', cost: null, level: 0 };
+    var level = toNonNegInt(isObject(p.weapons) && isObject(p.weapons.level) ? p.weapons.level[id] : 1, 1);
+    if (level < 1) level = 1;
+    if (level >= 5) return { id: id, owned: true, level: 5, maxLevel: 5, maxed: true, canUpgrade: false, reason: 'max', cost: null };
+    var row = weaponLevelRow(level + 1);
+    var wdef = isObject(cfg.weapons) ? cfg.weapons[id] : null;
+    var matId = (isObject(wdef) && typeof wdef.material === 'string') ? wdef.material : 'ember_crystal';
+    var cost = { souls: row.souls || 0 };
+    if (row.mat) cost[matId] = row.mat;
+    if (row.shadow_dust) cost.shadow_dust = row.shadow_dust;
+    if (row.frost_shard) cost.frost_shard = row.frost_shard;
+    var can = true, reason = null;
+    if (toNonNegNumber(p.souls, 0) < cost.souls) { can = false; reason = 'souls'; }
+    for (var key in cost) {
+      if (!hasOwn(cost, key) || key === 'souls') continue;
+      if (toNonNegInt(isObject(p.materials) ? p.materials[key] : 0, 0) < cost[key]) { can = false; reason = reason || key; }
+    }
+    return { id: id, owned: true, level: level, nextLevel: level + 1, maxLevel: 5, maxed: false, cost: cost, canUpgrade: can, reason: reason, levelRow: row };
+  }
+  function applyWeaponUpgrade(progress, id) {
+    if (!isObject(progress)) return { ok: false, reason: 'invalid' };
+    var info = weaponUpgradeInfo(progress, id);
+    if (!info.canUpgrade) return { ok: false, reason: info.reason };
+    progress.souls = toNonNegNumber(progress.souls, 0) - info.cost.souls;
+    for (var key in info.cost) {
+      if (!hasOwn(info.cost, key) || key === 'souls') continue;
+      progress.materials[key] = Math.max(0, toNonNegInt(progress.materials[key], 0) - info.cost[key]);
+    }
+    progress.weapons.level[id] = info.nextLevel;
+    if (isObject(progress.stats)) progress.stats.weaponUpgrades = toNonNegInt(progress.stats.weaponUpgrades, 0) + 1;
+    return { ok: true, level: info.nextLevel, cost: info.cost };
+  }
+  function computeSkinBonus(progress) {
+    var cfg = config();
+    var caps = isObject(cfg.skinBonusCaps) ? cfg.skinBonusCaps : {};
+    var smap = isObject(cfg.skins) ? cfg.skins : {};
+    var owned = isObject(progress) && isObject(progress.skins) && Array.isArray(progress.skins.owned) ? progress.skins.owned : [];
+    var out = { soulsGainPct: 0, maxHpPct: 0, burnDmgPct: 0, perfectDodgeRefund: 0 };
+    for (var i = 0; i < owned.length; i++) {
+      var sk = smap[owned[i]];
+      if (!isObject(sk) || !isObject(sk.bonus)) continue;
+      for (var k in sk.bonus) {
+        if (!hasOwn(sk.bonus, k) || !isFiniteNumber(sk.bonus[k])) continue;
+        out[k] = (out[k] || 0) + sk.bonus[k];
+      }
+    }
+    for (var c in caps) {
+      if (hasOwn(caps, c) && isFiniteNumber(caps[c]) && isFiniteNumber(out[c]) && out[c] > caps[c]) out[c] = caps[c];
+    }
+    return out;
+  }
+  function listWeapons(progress) {
+    var cfg = config(); var wmap = isObject(cfg.weapons) ? cfg.weapons : {};
+    var ids = Array.isArray(cfg.weaponOrder) ? cfg.weaponOrder : Object.keys(wmap);
+    var p = isObject(progress) ? progress : {};
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      var w = wmap[ids[i]]; if (!isObject(w)) continue;
+      var e = cloneValue(w); e.id = ids[i];
+      e.owned = !!(isObject(p.weapons) && Array.isArray(p.weapons.owned) && p.weapons.owned.indexOf(ids[i]) >= 0);
+      e.level = e.owned ? toNonNegInt(isObject(p.weapons.level) ? p.weapons.level[ids[i]] : 1, 1) : 0;
+      e.equipped = !!(isObject(p.weapons) && p.weapons.equipped === ids[i]);
+      e.upgrade = weaponUpgradeInfo(p, ids[i]);
+      out.push(e);
+    }
+    return out;
+  }
+  function listSkins(progress) {
+    var cfg = config(); var smap = isObject(cfg.skins) ? cfg.skins : {};
+    var ids = Array.isArray(cfg.skinOrder) ? cfg.skinOrder : Object.keys(smap);
+    var p = isObject(progress) ? progress : {};
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      var s = smap[ids[i]]; if (!isObject(s)) continue;
+      var e = cloneValue(s); e.id = ids[i];
+      e.owned = !!(isObject(p.skins) && Array.isArray(p.skins.owned) && p.skins.owned.indexOf(ids[i]) >= 0);
+      e.equipped = !!(isObject(p.skins) && p.skins.equipped === ids[i]);
+      out.push(e);
+    }
+    return out;
+  }
+  function listFxSkins(progress) {
+    var cfg = config(); var fmap = isObject(cfg.fxSkins) ? cfg.fxSkins : {};
+    var ids = Array.isArray(cfg.fxSkinOrder) ? cfg.fxSkinOrder : Object.keys(fmap);
+    var p = isObject(progress) ? progress : {};
+    var out = [];
+    for (var i = 0; i < ids.length; i++) {
+      var f = fmap[ids[i]]; if (!isObject(f)) continue;
+      var e = cloneValue(f); e.id = ids[i];
+      e.owned = !!(isObject(p.fxSkins) && Array.isArray(p.fxSkins.owned) && p.fxSkins.owned.indexOf(ids[i]) >= 0);
+      e.equipped = !!(isObject(p.fxSkins) && p.fxSkins.equipped === ids[i]);
+      out.push(e);
+    }
+    return out;
+  }
+  function equipItem(progress, kind, id) {
+    if (!isObject(progress)) return { ok: false, reason: 'invalid' };
+    if (kind === 'weapon') {
+      if (!isObject(progress.weapons) || progress.weapons.owned.indexOf(id) < 0) return { ok: false, reason: 'locked' };
+      progress.weapons.equipped = id; return { ok: true, equipped: id };
+    }
+    if (kind === 'skin') {
+      if (!isObject(progress.skins) || progress.skins.owned.indexOf(id) < 0) return { ok: false, reason: 'locked' };
+      progress.skins.equipped = id; return { ok: true, equipped: id };
+    }
+    if (kind === 'fx') {
+      if (!isObject(progress.fxSkins) || progress.fxSkins.owned.indexOf(id) < 0) return { ok: false, reason: 'locked' };
+      progress.fxSkins.equipped = id; return { ok: true, equipped: id };
+    }
+    return { ok: false, reason: 'kind' };
   }
 
   /* ------------------------------------------------------------------ *
@@ -558,6 +843,20 @@
     listSkills: listSkills,
     listPassives: listPassives,
     listAchievements: listAchievements,
-    milestoneSteps: milestoneSteps
+    milestoneSteps: milestoneSteps,
+    chapterCleared: chapterCleared,
+    countChaptersCleared: countChaptersCleared,
+    syncCollectionUnlocks: syncCollectionUnlocks,
+    getSkillLevel: getSkillLevel,
+    getSkillStats: getSkillStats,
+    skillUpgradeInfo: skillUpgradeInfo,
+    applySkillUpgrade: applySkillUpgrade,
+    weaponUpgradeInfo: weaponUpgradeInfo,
+    applyWeaponUpgrade: applyWeaponUpgrade,
+    computeSkinBonus: computeSkinBonus,
+    listWeapons: listWeapons,
+    listSkins: listSkins,
+    listFxSkins: listFxSkins,
+    equipItem: equipItem
   };
 })(typeof window !== 'undefined' ? window : globalThis);

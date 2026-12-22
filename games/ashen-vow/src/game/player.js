@@ -28,6 +28,9 @@
     this.invuln = 0;
     this.reviveInvuln = 0;
     this.hurtInvuln = 0;
+    this.burstTimer = 0;
+    this.aegis = null;
+    this.coldTimer = 0;
     this.staminaDelay = 0;
     this.buffer = null;
     this.chainNext = null;
@@ -49,6 +52,13 @@
     this.actionSerial = 0;
     this.warmthTimer = 0;
     this.warmthCounterAvailable = false;
+    this.burstTimer = 0;
+    this.aegis = null;
+    this.coldTimer = 0;
+    this.slowTimer = 0;
+    this.lastSkillId = null;
+    this.lastSkillTime = -99;
+    this._lastPostExecAt = -99;
     this.times = { lastHitTakenAt: -99, lastParryAt: -99, lastDodgeAt: -99, lastAttackAt: -99 };
     this.resetCooldowns();
   }
@@ -71,16 +81,119 @@
       perfectDodgeRefund: mods.perfectDodgeRefund || 0
     };
     var quench = (this.game.progress && this.game.progress.quenchLevel) || 0;
-    // 淬火每级：最大生命 +8、伤害 +4%（与余火之心等被动加算）
-    this.maxHp = this.cfg.maxHp + this.mods.maxHp + quench * AV.CONFIG.upgrade.hpPerLevel;
+    var skin = (AV.Progression && AV.Progression.computeSkinBonus) ? AV.Progression.computeSkinBonus(this.game.progress) : { maxHpPct: 0 };
+    // 皮肤收藏加成只放大基础生命（不放大被动/淬火）
+    var baseHp = Math.round(this.cfg.maxHp * (1 + (skin.maxHpPct || 0)));
+    this.maxHp = baseHp + this.mods.maxHp + quench * AV.CONFIG.upgrade.hpPerLevel;
+    this.skinBonus = skin;
     this.parryDuration = this.cfg.parryWindow * (1 + this.mods.parryWindowMul);
     this.attackMul = 1 + this.mods.damageMul + quench * AV.CONFIG.upgrade.damagePerLevel;
+    if (this.game && this.game.trialMods && this.game.trialMods.playerMaxHpMul) {
+      this.maxHp = Math.max(1, Math.round(this.maxHp * this.game.trialMods.playerMaxHpMul));
+    }
     if (opts.healDelta) {
       var delta = Math.max(0, this.maxHp - oldMax);
       this.hp = Math.min(this.maxHp, this.hp + delta);
     }
     if (this.hp > this.maxHp) this.hp = this.maxHp;
     return this;
+  };
+
+  /* ---------- v1.2 成长/外观读取 ---------- */
+  Player.prototype.weapon = function () {
+    var p = this.game && this.game.progress;
+    var id = (p && p.weapons && p.weapons.equipped) || 'ember_longsword';
+    return (AV.CONFIG.weapons && AV.CONFIG.weapons[id]) || (AV.CONFIG.weapons && AV.CONFIG.weapons.ember_longsword) || null;
+  };
+  Player.prototype.weaponLevel = function () {
+    var p = this.game && this.game.progress;
+    var id = (p && p.weapons && p.weapons.equipped) || 'ember_longsword';
+    var lv = (p && p.weapons && p.weapons.level && p.weapons.level[id]) || 1;
+    return Math.max(1, Math.min(5, lv));
+  };
+  Player.prototype.weaponRow = function () {
+    var rows = AV.CONFIG.weaponLevels || [];
+    var lv = this.weaponLevel();
+    for (var i = 0; i < rows.length; i++) if (rows[i].level === lv) return rows[i];
+    return rows[0] || { level: 1, dmgMul: 0, startupReduce: 0, poiseMul: 0, crit: 0 };
+  };
+  Player.prototype.skinDef = function () {
+    var p = this.game && this.game.progress;
+    var id = (p && p.skins && p.skins.equipped) || 'ember_wanderer';
+    return (AV.CONFIG.skins && AV.CONFIG.skins[id]) || (AV.CONFIG.skins && AV.CONFIG.skins.ember_wanderer) || null;
+  };
+  Player.prototype.fxSkinDef = function () {
+    var p = this.game && this.game.progress;
+    var id = (p && p.fxSkins && p.fxSkins.equipped) || 'fx_ember_gold';
+    return (AV.CONFIG.fxSkins && AV.CONFIG.fxSkins[id]) || (AV.CONFIG.fxSkins && AV.CONFIG.fxSkins.fx_ember_gold) || null;
+  };
+  Player.prototype.getCosmetics = function () {
+    return { skin: this.skinDef(), fx: this.fxSkinDef(), weapon: this.weapon() };
+  };
+  Player.prototype.skillStats = function (id) {
+    var prog = this.game && this.game.progress;
+    if (AV.Progression) {
+      var lv = AV.Progression.getSkillLevel(prog, id);
+      var st = AV.Progression.getSkillStats(id, lv);
+      if (st) return this._applyWeaponSkillBonus(st);
+    }
+    var def = AV.CONFIG.skills[id];
+    return def ? this._applyWeaponSkillBonus(def) : null;
+  };
+  Player.prototype._applyWeaponSkillBonus = function (stats) {
+    var w = this.weapon();
+    var b = (w && w.skillBonus) ? w.skillBonus : null;
+    var out = stats;
+    if (!b) return out;
+    if (b.cooldownMul) out.cooldown = Math.round(out.cooldown * (1 - b.cooldownMul) * 10) / 10;
+    if (b.damageMul) out.damage = Math.round(out.damage * (1 + b.damageMul));
+    if (b.poiseMul) out.poise = Math.round((out.poise || 0) * (1 + b.poiseMul));
+    if (b.rangeMul && out.range) out.range = Math.round(out.range * (1 + b.rangeMul));
+    if (b.critChance) out.critChanceBonus = (out.critChanceBonus || 0) + b.critChance;
+    return out;
+  };
+  Player.prototype.getBurnDmgMul = function () {
+    var skin = (AV.Progression && AV.Progression.computeSkinBonus) ? AV.Progression.computeSkinBonus(this.game.progress) : null;
+    var mul = 1;
+    if (skin && skin.burnDmgPct) mul *= (1 + skin.burnDmgPct);
+    if (this.game.trialMods && this.game.trialMods.burnDmgMul) mul *= this.game.trialMods.burnDmgMul;
+    return mul;
+  };
+  Player.prototype.tryPostExecuteInvuln = function (sec, cd) {
+    var now = this.animT;
+    var lastAt = (this._lastPostExecAt === undefined || this._lastPostExecAt === null) ? -99 : this._lastPostExecAt;
+    if (now - lastAt < (cd || 2.0)) return false;
+    this._lastPostExecAt = now;
+    this.invuln = Math.max(this.invuln, sec || 0.4);
+    return true;
+  };
+  Player.prototype._attackSpeedMul = function () {
+    var mul = 1;
+    var burst = AV.CONFIG.comboBurst || {};
+    if (this.burstTimer > 0) mul *= (1 + (burst.attackSpeedMul || 0.15));
+    if (this.game.trialMods && this.game.trialMods.playerAttackSpeedMul) mul *= this.game.trialMods.playerAttackSpeedMul;
+    if (this.coldTimer > 0) mul *= 0.85;
+    return mul;
+  };
+  Player.prototype._moveSpeedMul = function () {
+    var mul = 1;
+    var burst = AV.CONFIG.comboBurst || {};
+    if (this.burstTimer > 0) mul *= (1 + (burst.moveSpeedMul || 0.10));
+    if (this.game.trialMods && this.game.trialMods.playerSpeedMul) mul *= this.game.trialMods.playerSpeedMul;
+    if (this.coldTimer > 0) mul *= 0.85;
+    return mul;
+  };
+  Player.prototype._tryDodgeCancel = function (a) {
+    var dc = AV.CONFIG.dodgeCancel || {};
+    if (!dc.recoveryCancel || !a || a.cancelUsed) return false;
+    if (a.recoveryStart === undefined || a.t < a.recoveryStart) return false;
+    if (this.dodgeCooldown > 0 || this.stamina < this.cfg.dodge.cost) return false;
+    if (!(this.buffer && this.buffer.action === 'dodge')) return false;
+    this.buffer = null;
+    a.cancelUsed = true;
+    this._startDodge();
+    if (this.game.emit) this.game.emit('dodge_cancel', { from: a.type });
+    return true;
   };
 
   Player.prototype.getDrawPose = function () {
@@ -93,7 +206,9 @@
       guardFlash: this.guardFlash, parryActive: this.parryTimer > 0,
       reviving: this.reviveInvuln > 0, invulnerable: this.invuln > 0 || this.reviveInvuln > 0,
       counterTimer: this.counterTimer, perfectBuff: this.perfectBuffTimer > 0,
-      hitstun: this.state === 'hitstun', warmth: this.warmthTimer > 0
+      hitstun: this.state === 'hitstun', warmth: this.warmthTimer > 0,
+      burst: this.burstTimer > 0, aegis: !!this.aegis, cold: this.coldTimer > 0,
+      skinId: (this.skinDef() || {}).id || null, fxId: (this.fxSkinDef() || {}).id || null
     };
   };
 
@@ -156,6 +271,9 @@
     this.stamina = this.maxStamina;
     this.invuln = 0;
     this.hurtInvuln = 0;
+    this.burstTimer = 0;
+    this.aegis = null;
+    this.coldTimer = 0;
     var invulnMs = invulnSec === undefined ? ads.revive.invulnMs : invulnSec * 1000;
     this.reviveInvuln = invulnMs / 1000;
     this.staminaDelay = 0;
@@ -218,6 +336,12 @@
     if (this.counterTimer > 0) this.counterTimer = Math.max(0, this.counterTimer - dt);
     if (this.perfectBuffTimer > 0) this.perfectBuffTimer = Math.max(0, this.perfectBuffTimer - dt);
     if (this.warmthTimer > 0) this.warmthTimer = Math.max(0, this.warmthTimer - dt);
+    if (this.coldTimer > 0) this.coldTimer = Math.max(0, this.coldTimer - dt);
+    if (this.slowTimer > 0) this.slowTimer = Math.max(0, this.slowTimer - dt);
+    if (this.aegis) {
+      this.aegis.remaining -= dt;
+      if (this.aegis.remaining <= 0) this._expireAegis(true);
+    }
     if (this.chainTimer > 0) {
       this.chainTimer = Math.max(0, this.chainTimer - dt);
       if (this.chainTimer <= 0 && this.state === 'idle') this.chainNext = null;
@@ -289,7 +413,7 @@
     if (axis !== 0) {
       this.facing = axis > 0 ? 1 : -1;
       var b = this.getBounds();
-      this.x = clamp(this.x + axis * cfg.speed * dt, b.left, b.right);
+      this.x = clamp(this.x + axis * cfg.speed * this._moveSpeedMul() * dt, b.left, b.right);
       this.state = 'run';
       this.stepTimer -= dt;
       if (this.stepTimer <= 0) {
@@ -311,12 +435,12 @@
     if (action === 'dodge') return this.stamina >= this.cfg.dodge.cost;
     if (action === 'heal') return this.flasks > 0 && this.hp < this.maxHp;
     if (action.indexOf('skill:') === 0) {
-      var id = action.slice(6);
-      var def = AV.CONFIG.skills[id];
-      if (!def) return false;
-      if (!this.game.hasSkill(id)) return false;
-      if ((this.cooldowns[id] || 0) > 0) return false;
-      return this.stamina >= def.stamina;
+      var sid = action.slice(6);
+      var sdef = this.skillStats(sid);
+      if (!sdef) return false;
+      if (!this.game.hasSkill(sid)) return false;
+      if ((this.cooldowns[sid] || 0) > 0) return false;
+      return this.stamina >= sdef.stamina;
     }
     return false;
   };
@@ -349,20 +473,40 @@
 
   /* ---------- 轻击 / 重击 ---------- */
   Player.prototype._startAttack = function (attackId) {
-    var def = AV.CONFIG.attacks[attackId];
-    if (!def) return;
-    if (this.stamina < def.stamina) {
+    var base = AV.CONFIG.attacks[attackId];
+    if (!base) return;
+    if (this.stamina < base.stamina) {
       this._deny('精力不足');
       this._toIdle();
       return;
     }
-    this.stamina -= def.stamina;
+    var w = this.weapon();
+    var row = this.weaponRow();
+    var speed = this._attackSpeedMul();
+    var startupMul = (w && w.startupMul && w.startupMul[attackId]) || 1;
+    var recoveryMul = (w && w.recoveryMul && w.recoveryMul[attackId]) || 1;
+    var atkMul = (w && w.attackMul && w.attackMul[attackId]) || 1;
+    var startup = (base.startup * startupMul) * (1 - (row.startupReduce || 0)) / speed;
+    var recovery = (base.recovery * recoveryMul) * (1 - (row.startupReduce || 0)) / speed;
+    var def = {
+      id: base.id, label: base.label, startup: startup, active: base.active, recovery: recovery,
+      damage: base.damage * atkMul * (1 + (row.dmgMul || 0)),
+      stamina: base.stamina, reach: base.reach * ((w && w.reachMul) || 1) + (attackId === 'heavy' ? ((w && w.heavyReachBonus) || 0) : 0),
+      lunge: base.lunge, poise: base.poise * (attackId === 'heavy' ? ((w && w.heavyPoiseMul) || 1) : 1) * (1 + (row.poiseMul || 0)),
+      knockback: (attackId === 'heavy' && w && w.heavyKnockback) ? w.heavyKnockback : base.knockback,
+      hitstop: base.hitstop, shake: base.shake, hitstun: base.hitstun,
+      slashStyle: base.slashStyle, slashRadius: base.slashRadius, next: base.next,
+      critBonus: (base.critBonus || 0) + ((w && w.critChanceBonus) || 0) + (row.crit || 0) + (attackId === 'heavy' ? ((w && w.heavyCritBonus) || 0) : 0)
+    };
+    this.stamina -= base.stamina;
     this.staminaDelay = this.cfg.staminaRegenDelay;
     this.facing = this.input && this.input.axis() !== 0 ? (this.input.axis() > 0 ? 1 : -1) : this.facing;
     this.actionSerial++;
     this.state = 'attack';
+    var hitsTotal = (attackId === 'heavy' && w && w.heavyHits) ? w.heavyHits : 1;
     this.action = {
       type: 'attack', id: attackId, def: def, t: 0, hitDone: false, serial: this.actionSerial,
+      hitsTotal: hitsTotal, hitsDone: 0, recoveryStart: def.startup + def.active,
       duration: def.startup + def.active + def.recovery
     };
     this.times.lastAttackAt = this.animT;
@@ -379,6 +523,8 @@
     var input = this.input;
     var axis = input ? input.axis() : 0;
 
+    if (this._tryDodgeCancel(a)) return;
+
     if (!a.hitDone && a.t >= activeAt - 0.0001) {
       a.hitDone = true;
       // 挥砍时的小步突进
@@ -386,20 +532,26 @@
         var b = this.getBounds();
         this.x = clamp(this.x + this.facing * def.lunge, b.left, b.right);
       }
-      var bonus = this._currentBonusMul();
-      var res = this.game.resolvePlayerMelee({
-        source: 'attack', attackId: def.id, hitIndex: 0, shape: 'front',
-        baseDamage: def.damage, bonusMul: bonus, critChance: AV.CONFIG.player.crit.chance + (def.critBonus || 0),
-        critMul: AV.CONFIG.player.crit.multiplier, reach: def.reach,
-        poise: def.poise, knockback: def.knockback, hitstun: def.hitstun,
-        hitstop: def.hitstop, shake: def.shake,
-        skillId: null, isSkill: false
-      });
-      var hitCount = res && res.hits ? res.hits.length : 0;
-      if (hitCount > 0) {
-        if (this.counterTimer > 0) this.counterTimer = 0;
+      var wdef = this.weapon();
+      var wBurn = (def.id !== 'heavy' || !wdef || !wdef.burn) ? ((wdef && wdef.burn) || null) : wdef.burn;
+      var totalHits = a.hitsTotal || 1;
+      for (var hh = 0; hh < totalHits; hh++) {
+        var bonus = this._currentBonusMul();
+        var res = this.game.resolvePlayerMelee({
+          source: 'attack', attackId: def.id, hitIndex: hh, shape: 'front',
+          baseDamage: def.damage, bonusMul: bonus, critChance: AV.CONFIG.player.crit.chance + (def.critBonus || 0),
+          critMul: AV.CONFIG.player.crit.multiplier, reach: def.reach,
+          poise: def.poise, knockback: def.knockback, hitstun: def.hitstun,
+          hitstop: def.hitstop, shake: def.shake,
+          skillId: null, isSkill: false,
+          executeHpPct: (wdef && wdef.executeHpPct) || undefined,
+          burn: wBurn
+        });
+        var hitCount = res && res.hits ? res.hits.length : 0;
+        if (hitCount > 0 && this.counterTimer > 0) this.counterTimer = 0;
       }
       this.game.spawnSlash(this.x, this.y - 24, def.slashStyle || 'light', this.facing, def.slashRadius || 44);
+      if (totalHits > 1) this.game.spawnSlash(this.x + this.facing * 8, this.y - 30, def.slashStyle || 'light', -this.facing, (def.slashRadius || 44) * 0.85);
       this.game.sfx(def.id === 'heavy' ? 'heavy' : 'light');
     }
     // 后摇阶段可轻微转向，便于调整下一击
@@ -501,12 +653,13 @@
     if (axis !== 0) {
       var b = this.getBounds();
       this.facing = axis > 0 ? 1 : -1;
-      this.x = clamp(this.x + axis * this.cfg.speed * this.cfg.flaskMoveFactor * dt, b.left, b.right);
+      this.x = clamp(this.x + axis * this.cfg.speed * this.cfg.flaskMoveFactor * this._moveSpeedMul() * dt, b.left, b.right);
     }
     if (a.t >= a.duration) {
       if (!a.applied && this.flasks > 0) {
         this.flasks -= 1;
-        this.hp = Math.min(this.maxHp, this.hp + this.cfg.flaskHeal);
+        var healAmt = this.cfg.flaskHeal * ((this.game.trialMods && this.game.trialMods.flaskHealMul) || 1);
+        this.hp = Math.min(this.maxHp, this.hp + healAmt);
         a.applied = true;
         this.game.emitHeal(this.x, this.y);
       }
@@ -516,7 +669,7 @@
 
   /* ---------- 技能 ---------- */
   Player.prototype._startSkill = function (id) {
-    var def = AV.CONFIG.skills[id];
+    var def = this.skillStats(id);
     if (!def) return;
     if (!this.game.hasSkill(id)) {
       var short = (def.unlock && def.unlock.short) ? def.unlock.short : '';
@@ -534,6 +687,30 @@
     this.cooldowns[id] = def.cooldown;
     this.chainNext = null;
     this.chainTimer = 0;
+    // 技能连携：1.2s 内连续释放两个不同主动技能，第二段伤害 ×1.08
+    var chainCfg = AV.CONFIG.skillChain || {};
+    var chainMul = 1;
+    if (this.lastSkillId && (this.game.time - this.lastSkillTime) <= (chainCfg.window || 1.2)) {
+      if (!chainCfg.distinctOnly || this.lastSkillId !== id) chainMul = 1 + (chainCfg.damageMul || 0.08);
+    }
+    this.lastSkillId = id;
+    this.lastSkillTime = this.game.time;
+    // 余火壁垒：施放即获得护盾
+    if (id === 'ember_aegis') {
+      var absorb = Math.ceil(this.maxHp * (def.shieldPct || 0.20));
+      var prev = this.aegis;
+      this.aegis = {
+        remaining: def.shieldDuration || 5,
+        absorbs: Math.max(absorb, prev ? prev.absorbs : 0),
+        maxAbsorbs: Math.max(absorb, prev ? prev.maxAbsorbs : 0),
+        radius: def.radius || 70, burst: def.damage || 18, poise: def.poise || 16,
+        knockback: def.knockback || 30, finalDamage: def.finalDamage || 14,
+        lastBurstAt: prev ? prev.lastBurstAt : -99
+      };
+      if (this.game.fx) this.game.fx.spawnShockwave(this.x, this.y - 24, { radius: (def.radius || 70) * 0.8, life: 0.4, color: '#ffd166', width: 3, flattened: 0.72 });
+      this.game.sfx('blessing');
+      this.game.emit('aegis_start', { absorbs: this.aegis.absorbs });
+    }
 
     var duration;
     var firstHitAt = 0.06;
@@ -544,10 +721,12 @@
     else if (id === 'skyfall') { duration = def.leapTime + 0.12 + def.recover; firstHitAt = def.leapTime; }
     else { duration = (def.hits - 1) * def.hitInterval + 0.08 + def.recover; firstHitAt = 0.06; }
 
+    if (id === 'flame_wave') { duration = 0.16 + def.recover; firstHitAt = 0.12; }
+    if (id === 'ember_aegis') { duration = 0.22 + def.recover; firstHitAt = 0.06; }
     this.action = {
       type: 'skill', skillId: id, def: def, t: 0, duration: duration,
       nextHit: 0, hitFlags: {}, iframeSet: false, ghostT: 0, dashDone: false,
-      lungeTarget: 0, hitAny: false, success: false, recoveryStart: 0
+      lungeTarget: 0, hitAny: false, success: false, recoveryStart: 0, chainMul: chainMul
     };
     if (id === 'ember_slash') {
       this.action.hitAt = firstHitAt; this.action.recoveryStart = 0.16;
@@ -563,6 +742,11 @@
     } else if (id === 'skyfall') {
       this.action.slamAt = def.leapTime;
       this.action.recoveryStart = def.leapTime + 0.12;
+    } else if (id === 'flame_wave') {
+      this.action.hitAt = firstHitAt;
+      this.action.recoveryStart = 0.16 + 0.04;
+    } else if (id === 'ember_aegis') {
+      this.action.recoveryStart = 0.22;
     } else {
       this.action.firstHitAt = firstHitAt;
       this.action.recoveryStart = (def.hits - 1) * def.hitInterval + 0.06 + 0.08;
@@ -599,7 +783,10 @@
       hitstop: opts.hitstop !== undefined ? opts.hitstop : def.hitstop,
       shake: opts.shake !== undefined ? opts.shake : def.shake,
       skillIdForLog: id, isSkill: true, skillHitIndex: hitIndex,
-      burn: opts.burn || def.burn
+      burn: opts.burn || def.burn,
+      chainMul: a.chainMul || 1,
+      chillS: (this.weapon() && this.weapon().skillBonus && this.weapon().skillBonus.chillOnHit) ? this.weapon().skillBonus.chillOnHit.duration : 0,
+      executeHpPct: (this.weapon() && this.weapon().executeHpPct) || undefined
     });
     var hits = res && res.hits ? res.hits : [];
     if (hits.length > 0) {
@@ -620,7 +807,31 @@
     var input = this.input;
     var axis = input ? input.axis() : 0;
 
-    if (id === 'ember_slash') {
+    if (this._tryDodgeCancel(a)) return;
+
+    if (id === 'ember_aegis') {
+      // 护盾已在施放瞬间生效；动作仅做收招
+    } else if (id === 'flame_wave') {
+      if (a.t <= 0.16 && def.lunge) {
+        this.x = clamp(this.x + this.facing * (def.lunge / 0.16) * dt, b.left, b.right);
+      }
+      a.ghostT -= dt;
+      if (a.ghostT <= 0) {
+        a.ghostT = 0.045;
+        this.game.spawnPlayerAfterimage(this.getDrawPose(), { tint: def.color || '#ff7b2c', life: 0.26, alpha: 0.55 });
+      }
+      if (!a.hitFlags[0] && a.t >= a.hitAt) {
+        a.hitFlags[0] = true;
+        this._skillHit(a, 0, {
+          shape: 'line', reach: def.range, width: def.width,
+          poise: def.poise, knockback: def.knockback, hitstop: def.hitstop, shake: def.shake
+        });
+        if (this.game.spawnLanceFx) this.game.spawnLanceFx(this.x, this.y, this.facing, def);
+        else this.game.spawnSlash(this.x, this.y - 24, 'skill_lance', this.facing, 130);
+        this.game.sfx('lance');
+        this.game.shake(0.5);
+      }
+    } else if (id === 'ember_slash') {
       if (a.t <= 0.16) {
         var step = (def.lunge / 0.16) * dt;
         this.x = clamp(this.x + this.facing * step, b.left, b.right);
@@ -732,6 +943,12 @@
         this.airOffset = 0;
         this.game.spawnSkyfallFx(this.x, this.y, this.facing);
         this._skillHit(a, 0, { shape: 'aoe', radius: def.radius, centerX: this.x, poise: def.poise, knockback: def.knockback, hitstop: def.hitstop, shake: def.shake });
+        var extraMeteors = Math.max(0, (def.meteors || 1) - 1);
+        for (var mi = 0; mi < extraMeteors; mi++) {
+          var offX = this.x + (mi % 2 === 0 ? 1 : -1) * (56 + mi * 18);
+          this._skillHit(a, 10 + mi, { shape: 'aoe', radius: def.subRadius || 56, centerX: offX, baseDamage: Math.round(def.damage * (def.subMul || 0.5)), poise: 20, knockback: 30, hitstop: 60, shake: 0.5 });
+          if (this.game.fx) this.game.fx.spawnExplosion(offX, this.y - 6, { radius: def.subRadius || 56, count: 18, colors: ['#fff3c4', '#ffd166', '#ff5d3a'], life: 0.4 });
+        }
         this.game.sfx('explosion');
       }
       if (a.t >= a.recoveryStart && this.airOffset !== 0) this.airOffset = 0;
@@ -751,9 +968,10 @@
         var fi = a.nextHit;
         a.nextHit++;
         var last = fi === def.hits - 1;
+        var extraIdx = def.hits === 6 ? 4 : -1;
         var r2 = this._skillHit(a, fi, {
           shape: last ? 'aoe' : 'front',
-          baseDamage: last ? def.finalDamage : def.damage,
+          baseDamage: last ? def.finalDamage : (fi === extraIdx ? (def.extraHit || Math.round(def.damage * 0.85)) : def.damage),
           radius: last ? (def.finalRadius || 98) : 0, centerX: last ? this.x : undefined,
           reach: def.reach, hitstop: last ? def.finalHitstop : def.hitstop,
           poise: last ? def.poise : 18, knockback: last ? def.knockback : 14,
@@ -801,6 +1019,46 @@
    * attack: { damage, sourceX, parryable, hitstun, knockback, unblockable? }
    * 返回 { outcome: 'hit'|'blocked'|'parried'|'dodged'|'invulnerable'|'dead', damage, perfectDodge?, guardBroken? }
    */
+  Player.prototype._expireAegis = function (explode) {
+    if (!this.aegis) return;
+    var a = this.aegis;
+    this.aegis = null;
+    if (explode && this.game && this.game.aegisBurst) {
+      this.game.aegisBurst(this, a.radius, a.finalDamage, a.poise, a.knockback, { final: true });
+      if (this.game.emit) this.game.emit('aegis_end', {});
+    }
+  };
+  Player.prototype._absorbAegis = function (attack) {
+    var a = this.aegis;
+    if (!a || a.absorbs <= 0) return null;
+    var dmg = Math.max(1, Math.round(attack.damage || 1));
+    a.absorbs -= dmg;
+    if (this.game.registerPlayerHurt) {
+      // 仍给一次受击反馈，但不掉血/不进入余温/受击无敌
+      this.game.sfx('guard');
+      this.game.shake(0.16);
+      if (this.game.fx) this.game.fx.spawnShockwave(this.x, this.y - 22, { radius: a.radius * 0.7, life: 0.25, color: '#ffd166', width: 2, flattened: 0.72 });
+    }
+    if (this.game.time - (a.lastBurstAt || -99) >= (AV.CONFIG.skills.ember_aegis.burstInterval || 0.5)) {
+      a.lastBurstAt = this.game.time;
+      this.game.aegisBurst(this, a.radius, a.burst, a.poise, a.knockback, {});
+    }
+    var hpLoss = 0;
+    if (a.absorbs < 0) {
+      hpLoss = -a.absorbs;
+      a.absorbs = 0;
+      this.hp -= hpLoss;
+      if (this.hp <= 0) {
+        this.hp = 0;
+        this.state = 'dead';
+        this.action = null;
+        return { outcome: 'dead', damage: hpLoss };
+      }
+      this._expireAegis(true);
+    }
+    return { outcome: 'aegis', damage: 0, absorbed: dmg - hpLoss, hpLoss: hpLoss };
+  };
+
   Player.prototype.receiveAttack = function (attack) {
     attack = attack || {};
     var cfg = this.cfg;
@@ -891,6 +1149,12 @@
     // 优先级：死亡 → invuln/reviveInvuln → 闪避 i 帧 → 格挡/弹反/破防 → hurtInvuln → 普通受击。
     if (this.hurtInvuln > 1e-6) {
       return { outcome: 'invulnerable', damage: 0, hurtInvuln: true };
+    }
+
+    // 余火壁垒护盾：优先吸收实际命中（不掉血、不置受击无敌、不触发余温）
+    if (this.aegis && this.aegis.absorbs > 0 && !attack.ignoreAegis) {
+      var ab = this._absorbAegis(attack);
+      if (ab) return ab;
     }
 
     // 普通受击（余温减伤只作用于本次受击之后的伤害；当次触发不给自己减伤）

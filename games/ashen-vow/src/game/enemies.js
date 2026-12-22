@@ -28,14 +28,18 @@
     this.uid = uid;
     this.x = spawn.x;
     this.homeX = spawn.x;
-    this.y = AV.CONFIG.world.groundY;
+    this.y = (game && game.world && game.world.groundY) || AV.CONFIG.world.groundY;
     this.facing = -1;
     this.patrol = spawn.patrol !== undefined ? spawn.patrol : (def.patrol || 0);
     this.patrolDir = 1;
     this._rng = rng(hash(uid) || 7);
     this.animT = this._rng() * 3;
     this.isBoss = !!def.boss;
+    this.isMidBoss = !!def.midBoss;
     this.isElite = !!def.elite;
+    this.wave = spawn.wave || 0;
+    this._halfNoticed = false;
+    this._halfHpMul = 1;
     this.permanent = !!def.permanent;
     this.dead = false;
     this.deathT = 0;
@@ -67,8 +71,9 @@
     this._applyScaling(game);
     this._forceFullHp = false;
     this.hp = this.maxHp;
-    if (this.isBoss) {
-      this.x = AV.CONFIG.world.bossArena.bossX;
+    if (this.isBoss || this.isMidBoss) {
+      var bsp = (game && game.world && game.world.bossArena) || AV.CONFIG.world.bossArena;
+      if (!(def.arena && spawn && typeof spawn.x === 'number')) this.x = bsp.bossX;
       this.homeX = this.x;
     }
   }
@@ -76,16 +81,27 @@
   Enemy.prototype._applyScaling = function (game) {
     var ng = (game && game.progress && game.progress.ngPlus) || 0;
     var hpMul = 1;
-    if (this.isBoss) hpMul = 1 + ng * AV.CONFIG.newGamePlus.bossHpMul;
-    this.maxHp = Math.round(this.def.maxHp * hpMul);
+    if (this.isBoss || this.isMidBoss) hpMul = 1 + ng * AV.CONFIG.newGamePlus.bossHpMul;
+    var world = game && game.world;
+    if (world && world.enemyHpMul && !this.isBoss && !this.isMidBoss) hpMul *= world.enemyHpMul;
+    var tier = (game && game.progress && game.progress.emberTier) ? 1 : 0;
+    var cfg = AV.CONFIG.emberTier || {};
+    if (tier && (this.isBoss || this.isMidBoss)) hpMul *= 1 + (cfg.bossHpMul || 0.2);
+    this.maxHp = Math.max(1, Math.round(this.def.maxHp * hpMul));
     if (this.hp > this.maxHp || this.hp <= 0 || this._forceFullHp) this.hp = this.maxHp;
+    var poiseMul = (world && world.enemyPoiseMul) ? world.enemyPoiseMul : 1;
+    if (game && game.trialMods && game.trialMods.enemyPoiseMul) poiseMul *= game.trialMods.enemyPoiseMul;
+    this.maxPoise = Math.round((this.def.poise || 0) * poiseMul);
     this.poise = this.maxPoise;
   };
 
   Enemy.prototype.getBounds = function () {
-    if (this.isBoss) return AV.CONFIG.world.bossArena;
+    var world = (this.game && this.game.world) || AV.CONFIG.world;
+    var arena = (world && world.bossArena) || AV.CONFIG.world.bossArena;
+    if (this.isMidBoss && this.def.arena) return this.def.arena;
+    if (this.isBoss) return arena;
     if (this.def.arena) return this.def.arena;
-    return { left: 24, right: AV.CONFIG.world.bossArena.gateX - 14 };
+    return { left: 24, right: Math.min(world.width - 24, arena.trigger ? arena.trigger - 14 : world.width - 24) };
   };
 
   Enemy.prototype.getCenterY = function () {
@@ -123,7 +139,9 @@
     this.burn = null;
     this.encounterActive = false;
     this._aiBusyAttack = false;
-    if (this.isBoss) {
+    this._halfNoticed = false;
+    this._halfHpMul = 1;
+    if (this.isBoss || this.isMidBoss) {
       this.ai = null;
       this.x = this.homeX;
     }
@@ -221,7 +239,7 @@
 
   /* ---------- 开始遭遇（Boss） ---------- */
   Enemy.prototype.beginBossEncounter = function (game) {
-    var arena = AV.CONFIG.world.bossArena;
+    var arena = (this.isMidBoss && this.def.arena) ? this.def.arena : ((game && game.world && game.world.bossArena) || AV.CONFIG.world.bossArena);
     this.encounterActive = true;
     this.aggro = true;
     this.state = 'idle';
@@ -319,6 +337,10 @@
   Enemy.prototype._attackDamageMul = function (game) {
     var ng = (game.progress && game.progress.ngPlus) || 0;
     var mul = 1 + ng * AV.CONFIG.newGamePlus.enemyDamageMul;
+    if (game.world && game.world.enemyDamageMul) mul *= game.world.enemyDamageMul;
+    if (game.trialMods && game.trialMods.enemyDamageMul) mul *= game.trialMods.enemyDamageMul;
+    if (game.progress && game.progress.emberTier) mul *= 1 + ((AV.CONFIG.emberTier && AV.CONFIG.emberTier.enemyDamageMul) || 0.25);
+    if (this._halfHpMul && this._halfHpMul !== 1) mul *= this._halfHpMul;
     if (this.isBoss && this.phase >= 2) mul *= this.def.phase2DamageMul || 1.08;
     if (this.def.id === 'sentinel') {
       var enr = this._enrage();
@@ -666,6 +688,16 @@
       this.poise = Math.min(this.maxPoise, this.poise + (this.def.poiseRegen || 8) * dt);
     }
 
+    if (this.def.halfHp && !this._halfNoticed && this.hp > 0 && this.hp <= this.maxHp * 0.5) {
+      this._halfNoticed = true;
+      var hh = this.def.halfHp;
+      if (hh.speedMul && this.def.ai) {
+        if (this.ai) this.ai.speedScale = (this.ai.speedScale || 1) * hh.speedMul;
+        this._halfHpMul = hh.speedMul;
+      }
+      if (hh.cooldownMul && this.ai) this.ai.cooldownScale = (this.ai.cooldownScale || 1) * hh.cooldownMul;
+      if (game && game.onMidBossHalfHp) game.onMidBossHalfHp(this, hh);
+    }
     if (this.isBoss) { this._updateBoss(dt, game); return; }
 
     if (this.state === 'attack') { this._updateAttack(game, dt); return; }
@@ -862,26 +894,84 @@
   }
 
   EnemyManager.prototype._build = function () {
-    var world = AV.CONFIG.world;
+    var world = (this.game && this.game.world) || AV.CONFIG.world;
     this.list = [];
     var i;
-    for (i = 0; i < world.enemySpawns.length; i++) {
-      var sp = world.enemySpawns[i];
-      var def = AV.CONFIG.enemies[sp.type];
-      if (!def) continue;
-      this.list.push(new Enemy(this.game, def, sp, 'e_' + (sp.id || (sp.type + '_' + i))));
+    if (Array.isArray(world.waves)) {
+      // 章节波次：仅构建第 0 波；后续波次在玩家到达触发点时动态 spawn
+      var w0 = world.waves[0];
+      var s0 = (w0 && w0.spawns) || [];
+      for (i = 0; i < s0.length; i++) {
+        var sp0 = Object.assign({ wave: 0 }, s0[i]);
+        var def0 = AV.CONFIG.enemies[sp0.type];
+        if (!def0) continue;
+        this.list.push(new Enemy(this.game, def0, sp0, 'e_' + (sp0.id || (sp0.type + '_' + i))));
+      }
+    } else {
+      for (i = 0; i < world.enemySpawns.length; i++) {
+        var sp = world.enemySpawns[i];
+        var def = AV.CONFIG.enemies[sp.type];
+        if (!def) continue;
+        this.list.push(new Enemy(this.game, def, sp, 'e_' + (sp.id || (sp.type + '_' + i))));
+      }
     }
-    var bs = world.bossSpawn;
-    var bdef = AV.CONFIG.enemies[bs.type];
-    this.list.push(new Enemy(this.game, bdef, bs, 'e_' + bs.id));
+    var bs = world.bossSpawn || (world.chapterId ? null : ((AV.CONFIG.world && AV.CONFIG.world.bossSpawn) || null));
+    if (bs) {
+      var bdef = AV.CONFIG.enemies[bs.type];
+      if (bdef) this.list.push(new Enemy(this.game, bdef, bs, 'e_' + bs.id));
+    }
+    if (world.midBossSpawn) {
+      var ms = world.midBossSpawn;
+      var mdef = AV.CONFIG.enemies[ms.type];
+      if (mdef) this.list.push(new Enemy(this.game, mdef, ms, 'e_' + ms.id));
+    }
+  };
+
+  EnemyManager.prototype.spawn = function (spawn) {
+    if (!spawn) return null;
+    var def = AV.CONFIG.enemies[spawn.type];
+    if (!def) return null;
+    var e = new Enemy(this.game, def, spawn, 'e_' + (spawn.id || (spawn.type + '_' + this.list.length + '_' + Math.floor(Math.random() * 1e6))));
+    this.list.push(e);
+    return e;
+  };
+
+  EnemyManager.prototype.removeWaveEnemies = function () {
+    this.list = this.list.filter(function (e) { return e.isBoss || e.isMidBoss || e.permanent; });
+  };
+
+  EnemyManager.prototype.resetBosses = function (game) {
+    var p = (game && game.progress) || {};
+    var chapters = p.chapters || {};
+    for (var i = 0; i < this.list.length; i++) {
+      var e = this.list[i];
+      if (!(e.isBoss || e.isMidBoss)) continue;
+      var permDead = false;
+      if (e.type === 'boss') permDead = p.bossDefeated === true;
+      else if (e.type === 'forge_warden') permDead = !!(chapters.ch3 && chapters.ch3.bossDefeated);
+      else if (e.type === 'frost_knight') permDead = !!(chapters.ch5 && chapters.ch5.bossDefeated);
+      else if (e.type === 'shadow_knight') permDead = !!(chapters.ch4 && chapters.ch4.bossDefeated);
+      else if (e.type === 'sentinel') permDead = p.eliteDefeated === true;
+      e.resetForCheckpoint(game, { permanentDead: permDead });
+    }
   };
 
   EnemyManager.prototype.getBoss = function () {
-    for (var i = 0; i < this.list.length; i++) if (this.list[i].isBoss) return this.list[i];
+    for (var i = 0; i < this.list.length; i++) if (this.list[i].isBoss && !this.list[i].isMidBoss) return this.list[i];
+    return null;
+  };
+
+  EnemyManager.prototype.getMidBoss = function () {
+    for (var i = 0; i < this.list.length; i++) if (this.list[i].isMidBoss) return this.list[i];
     return null;
   };
 
   EnemyManager.prototype.resetForCheckpoint = function (game, opts) {
+    var world = (game && game.world) || AV.CONFIG.world;
+    if (world && Array.isArray(world.waves)) {
+      this.resetBosses(game);
+      return;
+    }
     for (var i = 0; i < this.list.length; i++) {
       var e = this.list[i];
       var permDead = false;

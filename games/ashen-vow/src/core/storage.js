@@ -1,6 +1,6 @@
 /*!
- * 《余火誓约 EMBER VOW》本地存档模块（v2，兼容 v1 平滑迁移）
- * 导出：AV.defaultSave / AV.normalizeSave / AV.migrateSaveV1 / AV.Storage / AV.ConsentStore
+ * 《余火誓约 EMBER VOW》本地存档模块（v3，兼容 v1/v2 平滑迁移）
+ * 导出：AV.defaultSave / AV.normalizeSave / AV.migrateSaveV1 / AV.migrateSaveV3 / AV.Storage / AV.ConsentStore
  * 说明：只做本地单槽存档（localStorage 或内存兜底）；consent 独立键 ashen_vow_consent_v1 为权威，save.consent 仅镜像。
  */
 (function (global) {
@@ -8,7 +8,7 @@
 
   var AV = global.AV = global.AV || {};
 
-  var SAVE_VERSION = 2;
+  var SAVE_VERSION = 3;
   var DEFAULT_SAVE_KEY = 'ashen_vow_save_v1';
   var DEFAULT_CONSENT_KEY = 'ashen_vow_consent_v1';
   var CONSENT_VALUES = { granted: true, declined: true };
@@ -16,8 +16,14 @@
   var STAT_KEYS = [
     'kills', 'deaths', 'rests', 'parries', 'perfectDodges', 'maxCombo', 'adRevives', 'adDropProtects',
     'adAltarBlessings', 'rekindles', 'executions', 'burnKills',
-    'playTimeSec', 'bossAttempts', 'bossDefeats', 'quenchCount', 'totalSoulsEarned', 'flasksUsed', 'hitsTaken'
+    'playTimeSec', 'bossAttempts', 'bossDefeats', 'quenchCount', 'totalSoulsEarned', 'flasksUsed', 'hitsTaken',
+    'chaptersCleared', 'midBossDefeats', 'trialClears', 'trialAttempts', 'signInTotal', 'weaponUpgrades', 'skillUpgrades'
   ];
+  var CHAPTER_IDS = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6'];
+  var WEAPON_IDS = ['ember_longsword', 'cinder_twins', 'rift_greatsword', 'shadow_katana', 'frost_lance'];
+  var SKIN_IDS = ['ember_wanderer', 'ashen_wanderer', 'forge_warden', 'shadow_veil', 'frost_revenant', 'blood_moon_lord'];
+  var FX_SKIN_IDS = ['fx_ember_gold', 'fx_blood_moon', 'fx_frost_azure', 'fx_sacred_gold'];
+  var MATERIAL_IDS = ['ember_crystal', 'shadow_dust', 'frost_shard', 'skill_shard'];
 
   function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
   function isObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
@@ -112,9 +118,23 @@
     return {
       kills: 0, deaths: 0, rests: 0, parries: 0, perfectDodges: 0, maxCombo: 0,
       adRevives: 0, adDropProtects: 0, adAltarBlessings: 0, rekindles: 0, executions: 0, burnKills: 0,
-      playTimeSec: 0, bossAttempts: 0, bossDefeats: 0, quenchCount: 0, totalSoulsEarned: 0, flasksUsed: 0, hitsTaken: 0
+      playTimeSec: 0, bossAttempts: 0, bossDefeats: 0, quenchCount: 0, totalSoulsEarned: 0, flasksUsed: 0, hitsTaken: 0,
+      chaptersCleared: 0, midBossDefeats: 0, trialClears: 0, trialAttempts: 0, signInTotal: 0, weaponUpgrades: 0, skillUpgrades: 0
     };
   }
+  function defaultChapters() {
+    var out = {};
+    for (var i = 0; i < CHAPTER_IDS.length; i++) {
+      out[CHAPTER_IDS[i]] = { cleared: false, bossDefeated: false, bestRank: null, clearedAt: 0, sRewarded: false, playCount: 0 };
+    }
+    return out;
+  }
+  function defaultWeapons() { return { owned: ['ember_longsword'], level: { ember_longsword: 1 }, equipped: 'ember_longsword' }; }
+  function defaultSkins() { return { owned: ['ember_wanderer'], equipped: 'ember_wanderer' }; }
+  function defaultFxSkins() { return { owned: ['fx_ember_gold'], equipped: 'fx_ember_gold' }; }
+  function defaultMaterials() { return { ember_crystal: 0, shadow_dust: 0, frost_shard: 0, skill_shard: 0 }; }
+  function defaultSignIn() { return { lastDate: '', streak: 0, claimed: [], makeupWeek: '', makeupUsed: 0, totalDays: 0 }; }
+  function defaultTrials() { return { date: '', attemptsUsed: 0, clearsToday: 0, lastClearDate: '' }; }
   function defaultProgress() {
     return {
       started: false, tutorialSeen: false,
@@ -123,7 +143,11 @@
       souls: 0, quenchLevel: 0,
       unlockedSkills: ['ember_slash'], unlockedPassives: [],
       achievements: {}, milestones: { awaken: true }, lore: [], corpse: null,
-      stats: defaultStats()
+      stats: defaultStats(),
+      chapters: defaultChapters(), activeChapter: 'ch1', emberTier: 0, allCleared: false,
+      weapons: defaultWeapons(), skins: defaultSkins(), fxSkins: defaultFxSkins(),
+      skills: { ember_slash: 1 }, materials: defaultMaterials(),
+      signIn: defaultSignIn(), trials: defaultTrials(), novicePlan: { done: {} }
     };
   }
   function defaultAds() {
@@ -167,6 +191,99 @@
     if (typeof raw.zone !== 'string') return null;
     return { x: raw.x, souls: soulsInt, zone: raw.zone };
   }
+  function normalizeChapterIds(raw) {
+    var out = defaultChapters();
+    if (!isObject(raw)) return out;
+    for (var i = 0; i < CHAPTER_IDS.length; i++) {
+      var id = CHAPTER_IDS[i]; var src = isObject(raw[id]) ? raw[id] : null;
+      if (!src) continue;
+      out[id].cleared = toBool(src.cleared, false);
+      out[id].bossDefeated = toBool(src.bossDefeated, false);
+      out[id].bestRank = (src.bestRank === 'S' || src.bestRank === 'A' || src.bestRank === 'B') ? src.bestRank : null;
+      out[id].clearedAt = toNonNegNumber(src.clearedAt, 0);
+      out[id].sRewarded = toBool(src.sRewarded, false);
+      out[id].playCount = toNonNegInt(src.playCount, 0);
+    }
+    return out;
+  }
+  function normalizeWeapons(raw) {
+    var out = defaultWeapons();
+    if (!isObject(raw)) return out;
+    var owned = [];
+    for (var i = 0; i < WEAPON_IDS.length; i++) {
+      var id = WEAPON_IDS[i];
+      if (Array.isArray(raw.owned) && raw.owned.indexOf(id) >= 0) owned.push(id);
+    }
+    if (owned.indexOf('ember_longsword') < 0) owned.unshift('ember_longsword');
+    out.owned = owned;
+    out.level = {};
+    for (var j = 0; j < owned.length; j++) {
+      var lid = owned[j];
+      var lv = (isObject(raw.level) && hasOwn(raw.level, lid)) ? toNonNegInt(raw.level[lid], 1) : 1;
+      if (lv < 1) lv = 1; if (lv > 5) lv = 5;
+      out.level[lid] = lv;
+    }
+    out.equipped = (typeof raw.equipped === 'string' && owned.indexOf(raw.equipped) >= 0) ? raw.equipped : 'ember_longsword';
+    return out;
+  }
+  function normalizeLook(raw, ids, defaultId) {
+    var out = { owned: [defaultId], equipped: defaultId };
+    if (!isObject(raw)) return out;
+    var owned = [];
+    for (var i = 0; i < ids.length; i++) if (Array.isArray(raw.owned) && raw.owned.indexOf(ids[i]) >= 0) owned.push(ids[i]);
+    if (owned.indexOf(defaultId) < 0) owned.unshift(defaultId);
+    out.owned = owned;
+    out.equipped = (typeof raw.equipped === 'string' && owned.indexOf(raw.equipped) >= 0) ? raw.equipped : defaultId;
+    return out;
+  }
+  function normalizeMaterials(raw) {
+    var out = defaultMaterials();
+    if (!isObject(raw)) return out;
+    for (var i = 0; i < MATERIAL_IDS.length; i++) out[MATERIAL_IDS[i]] = toNonNegInt(raw[MATERIAL_IDS[i]], 0);
+    return out;
+  }
+  function normalizeSkillLevels(raw, unlocked) {
+    var cfg = getConfig();
+    var valid = skillMapOf(cfg);
+    var out = {};
+    for (var i = 0; i < unlocked.length; i++) {
+      var id = unlocked[i];
+      var lv = (isObject(raw) && hasOwn(raw, id)) ? toNonNegInt(raw[id], 1) : 1;
+      if (lv < 1) lv = 1;
+      var max = (isObject(cfg.skillLevels) && isFiniteNumber(cfg.skillLevels.maxLevel)) ? cfg.skillLevels.maxLevel : 5;
+      if (lv > max) lv = max;
+      out[id] = lv;
+    }
+    if (!hasOwn(out, 'ember_slash')) out.ember_slash = 1;
+    return out;
+  }
+  function normalizeSignIn(raw) {
+    var out = defaultSignIn();
+    if (!isObject(raw)) return out;
+    out.lastDate = (typeof raw.lastDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastDate)) ? raw.lastDate : '';
+    out.streak = Math.min(7, toNonNegInt(raw.streak, 0));
+    out.claimed = Array.isArray(raw.claimed) ? raw.claimed.filter(function (d) { return isFiniteNumber(d) && d >= 1 && d <= 7; }).map(function (d) { return Math.floor(d); }) : [];
+    out.makeupWeek = (typeof raw.makeupWeek === 'string' && /^\d{4}-W\d{2}$/.test(raw.makeupWeek)) ? raw.makeupWeek : '';
+    out.makeupUsed = toNonNegInt(raw.makeupUsed, 0);
+    out.totalDays = toNonNegInt(raw.totalDays, 0);
+    return out;
+  }
+  function normalizeTrials(raw) {
+    var out = defaultTrials();
+    if (!isObject(raw)) return out;
+    out.date = (typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)) ? raw.date : '';
+    out.attemptsUsed = toNonNegInt(raw.attemptsUsed, 0);
+    out.clearsToday = toNonNegInt(raw.clearsToday, 0);
+    out.lastClearDate = (typeof raw.lastClearDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastClearDate)) ? raw.lastClearDate : '';
+    return out;
+  }
+  function normalizeNovicePlan(raw) {
+    var out = { done: {} };
+    if (!isObject(raw) || !isObject(raw.done)) return out;
+    var cfg = getConfig(); var goals = (isObject(cfg.activities) && isObject(cfg.activities.novicePlan) && Array.isArray(cfg.activities.novicePlan.goals)) ? cfg.activities.novicePlan.goals : [];
+    for (var i = 0; i < goals.length; i++) if (goals[i] && raw.done[goals[i].id]) out.done[goals[i].id] = true;
+    return out;
+  }
   function normalizeProgress(raw) {
     var cfg = getConfig(); var src = isObject(raw) ? raw : {};
     var cpCount = checkpointCountOf(cfg);
@@ -194,7 +311,19 @@
       milestones: normalizeMilestones(src.milestones),
       lore: normalizeLoreIds(src.lore),
       corpse: normalizeCorpse(src.corpse),
-      stats: normalizeStats(src.stats)
+      stats: normalizeStats(src.stats),
+      chapters: normalizeChapterIds(src.chapters),
+      activeChapter: (typeof src.activeChapter === 'string' && CHAPTER_IDS.indexOf(src.activeChapter) >= 0) ? src.activeChapter : 'ch1',
+      emberTier: toNonNegInt(src.emberTier, 0) ? 1 : 0,
+      allCleared: toBool(src.allCleared, false),
+      weapons: normalizeWeapons(src.weapons),
+      skins: normalizeLook(src.skins, SKIN_IDS, 'ember_wanderer'),
+      fxSkins: normalizeLook(src.fxSkins, FX_SKIN_IDS, 'fx_ember_gold'),
+      skills: normalizeSkillLevels(src.skills, normalizeSkillIds(src.unlockedSkills)),
+      materials: normalizeMaterials(src.materials),
+      signIn: normalizeSignIn(src.signIn),
+      trials: normalizeTrials(src.trials),
+      novicePlan: normalizeNovicePlan(src.novicePlan)
     };
   }
   function normalizeAds(raw) {
@@ -277,6 +406,73 @@
     };
   }
 
+  /* v1/v2 → v3：保留既有进度，按已通章节补发解锁与折算材料（幂等：仅 version<3 时执行一次） */
+  function migrateSaveV3(raw) {
+    if (!isObject(raw)) return defaultSave(0);
+    var nowVal = toNonNegNumber(raw.updatedAt, 0);
+    var base = {
+      version: SAVE_VERSION,
+      createdAt: toNonNegNumber(raw.createdAt, 0),
+      updatedAt: nowVal,
+      consent: toConsent(raw.consent),
+      progress: normalizeProgress(raw.progress),
+      ads: normalizeAds(raw.ads),
+      blessing: normalizeBlessing(raw.blessing),
+      settings: normalizeSettings(raw.settings),
+      meta: normalizeMeta(raw.meta)
+    };
+    var p = base.progress;
+    var oldBoss = p.bossDefeated === true;
+    var clearedCount = 0;
+    var i;
+    if (oldBoss) {
+      for (i = 0; i < CHAPTER_IDS.length; i++) {
+        p.chapters[CHAPTER_IDS[i]].cleared = true;
+        p.chapters[CHAPTER_IDS[i]].bossDefeated = true;
+      }
+      clearedCount = 6;
+    } else {
+      if (p.checkpointIndex >= 1) { p.chapters.ch1.cleared = true; clearedCount = 1; }
+      if (p.eliteDefeated) { p.chapters.ch2.cleared = true; clearedCount = Math.max(clearedCount, 2); }
+    }
+    function addOwned(list, id) { if (list.indexOf(id) < 0) list.push(id); }
+    function unlockFor(n) {
+      if (n >= 1) { addOwned(p.weapons.owned, 'cinder_twins'); p.weapons.level.cinder_twins = p.weapons.level.cinder_twins || 1; }
+      if (n >= 2) addOwned(p.skins.owned, 'ashen_wanderer');
+      if (n >= 3) {
+        addOwned(p.weapons.owned, 'rift_greatsword'); p.weapons.level.rift_greatsword = p.weapons.level.rift_greatsword || 1;
+        p.chapters.ch3.bossDefeated = p.chapters.ch3.bossDefeated || oldBoss;
+        addOwned(p.skins.owned, 'forge_warden');
+        if (p.unlockedSkills.indexOf('flame_wave') < 0) p.unlockedSkills.push('flame_wave');
+      }
+      if (n >= 4) {
+        addOwned(p.weapons.owned, 'shadow_katana'); p.weapons.level.shadow_katana = p.weapons.level.shadow_katana || 1;
+        addOwned(p.skins.owned, 'shadow_veil');
+        p.chapters.ch4.bossDefeated = p.chapters.ch4.bossDefeated || oldBoss;
+      }
+      if (n >= 5) {
+        addOwned(p.weapons.owned, 'frost_lance'); p.weapons.level.frost_lance = p.weapons.level.frost_lance || 1;
+        addOwned(p.skins.owned, 'frost_revenant');
+        addOwned(p.fxSkins.owned, 'fx_frost_azure');
+        p.chapters.ch5.bossDefeated = p.chapters.ch5.bossDefeated || oldBoss;
+        if (p.unlockedSkills.indexOf('ember_aegis') < 0) p.unlockedSkills.push('ember_aegis');
+      }
+      if (n >= 6) addOwned(p.fxSkins.owned, 'fx_sacred_gold');
+    }
+    unlockFor(clearedCount);
+    if (p.unlockedSkills.indexOf('finale') >= 0) p.materials.skill_shard += 20;
+    if (clearedCount > 0) {
+      p.materials.ember_crystal += 30 * Math.min(clearedCount, 3);
+      p.materials.shadow_dust += 40 * Math.max(0, Math.min(clearedCount - 3, 1));
+      p.materials.frost_shard += 40 * Math.max(0, clearedCount - 4);
+      p.materials.skill_shard += 5 * clearedCount;
+    }
+    p.stats.chaptersCleared = clearedCount;
+    p.allCleared = clearedCount >= 6;
+    p.activeChapter = clearedCount >= 6 ? 'ch6' : ('ch' + Math.min(6, clearedCount + 1));
+    return base;
+  }
+
   function normalizeSave(raw, now) {
     var t = safeNow(now);
     if (!isObject(raw)) return defaultSave(t);
@@ -286,7 +482,13 @@
         var migrated = migrateSaveV1(raw);
         migrated.createdAt = migrated.createdAt || t;
         migrated.updatedAt = migrated.updatedAt || t;
-        return migrated;
+        return migrateSaveV3(migrated);
+      }
+      if (version < 3) {
+        var migrated3 = migrateSaveV3(raw);
+        migrated3.createdAt = migrated3.createdAt || t;
+        migrated3.updatedAt = migrated3.updatedAt || t;
+        return migrated3;
       }
       return {
         version: SAVE_VERSION,
@@ -441,6 +643,7 @@
   AV.defaultSave = defaultSave;
   AV.normalizeSave = normalizeSave;
   AV.migrateSaveV1 = migrateSaveV1;
+  AV.migrateSaveV3 = migrateSaveV3;
   AV.Storage = Storage;
   AV.ConsentStore = ConsentStore;
   AV.CONSENT_VALUES = CONSENT_VALUES;

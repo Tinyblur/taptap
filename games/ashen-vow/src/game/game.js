@@ -17,7 +17,12 @@
     this.storage = opts.storage || null;
     this.analytics = opts.analytics || null;
     this.cfg = AV.CONFIG;
-    this.world = AV.CONFIG.world;
+    this.useChapters = !!opts.chapters;
+    this.chapterId = opts.chapterId || null;
+    this.world = (this.useChapters && AV.Chapters) ? (AV.Chapters.buildWorld(opts.chapterId || 'ch1') || AV.CONFIG.world) : AV.CONFIG.world;
+    if (this.chapterId) this.world = (AV.Chapters && AV.Chapters.buildWorld(this.chapterId)) || this.world;
+    this.hazards = [];
+    this._hazardSeq = 0;
     this.clock = opts.clock || function () { return Date.now(); };
     this.adPolicy = opts.adPolicy || (AV.AdPolicy ? new AV.AdPolicy({
       cooldownMs: AV.CONFIG.ads.cooldownMs, limits: AV.CONFIG.ads.limits, now: this.clock
@@ -58,6 +63,7 @@
     this.projectiles = [];
     this.delayedAoes = [];
     this.bossActive = false;
+    this.activeBoss = null;
     this.bossParryCount = 0;
     this.pendingDeath = null;
     this.pendingVictory = false;
@@ -68,6 +74,11 @@
     this._autosaveT = 0;
     this._stepBannerT = 0;
     this.run = { startedAt: this.clock(), deathCount: 0, adFailStreak: 0 };
+    this.chapterRun = { chapterId: this.chapterId, startedAt: 0, deaths: 0, hits: 0, playTime: 0 };
+    this.trial = null;
+    this.pendingChapterClear = null;
+    this._waveTriggered = {};
+    this._halfNoticed = {};
     this.snapCamera();
   }
 
@@ -132,6 +143,7 @@
         if (m > mul) mul = m;
       }
     }
+    if (this.trialMods && this.trialMods.comboBonusAdd && c.count >= 3) mul += this.trialMods.comboBonusAdd;
     return mul;
   };
   Game.prototype.clearEnemyHazards = function () {
@@ -273,10 +285,17 @@
       maxHp: 0, damageMul: 0, parryWindowMul: 0, parryStamina: 0, parryHeal: 0, perfectDodgeRefund: 0
     };
     this.player.applyModifiers(mods, { healDelta: !!healDelta });
+    if (this.fx && this.fx.setFxSkin) {
+      var fxp = this.progress && this.progress.fxSkins ? this.progress.fxSkins.equipped : null;
+      var fxd = (fxp && AV.CONFIG.fxSkins && AV.CONFIG.fxSkins[fxp]) || null;
+      this.fx.setFxSkin(fxd && !fxd.default ? fxd.colors : null);
+    }
   };
   Game.prototype.getPlayerBounds = function () {
     if (this.bossActive) {
-      var a = this.world.bossArena;
+      var ab = this.getActiveBoss ? this.getActiveBoss() : null;
+      var a = (ab && ab.def && ab.def.arena) || this.world.bossArena;
+      if (!a || !(a.right > a.left)) a = { left: 22, right: this.world.width - 22 };
       return { left: a.left + 8, right: a.right - 8 };
     }
     return { left: 22, right: this.world.width - 22 };
@@ -284,6 +303,211 @@
   Game.prototype.getBossArena = function () { return this.world.bossArena; };
 
   /* ---------- 旅程启停 ---------- */
+  /* ---------- v1.2 章节加载 / 波次 / 机关 ---------- */
+  Game.prototype.loadChapter = function (chapterId, opts) {
+    opts = opts || {};
+    var ch = AV.Chapters ? AV.Chapters.get(chapterId) : null;
+    if (!ch) return false;
+    this.chapterId = ch.id;
+    this.world = AV.Chapters.buildWorld(ch);
+    if (opts.trialMods && opts.trialMods.enemyCountMul && opts.trialMods.enemyCountMul > 1 && Array.isArray(this.world.waves) && this.world.waves[0]) {
+      var w0 = this.world.waves[0];
+      var extraCount = Math.floor(w0.spawns.length * (opts.trialMods.enemyCountMul - 1));
+      var baseCopy = w0.spawns.slice();
+      for (var ei = 0; ei < extraCount; ei++) {
+        var sp = Object.assign({}, baseCopy[ei % baseCopy.length]);
+        sp.id = (sp.id || sp.type) + '_extra' + ei;
+        sp.x = Math.min(this.world.width - 80, (sp.x || 200) + 40 + ei * 26);
+        w0.spawns.push(sp);
+      }
+    }
+    this.trialTimer = (opts.trialMods && opts.trialMods.timerSec) || 0;
+    if (!opts.trial) this.progress.activeChapter = ch.id;
+    this.enemies = new AV.EnemyManager(this);
+    this.player.world = this.world;
+    this._resetRuntime();
+    this._initHazards();
+    this._waveTriggered = {};
+    this._halfNoticed = {};
+    this._activateWave(0);
+    var cpIndex = clamp(opts.checkpointIndex || 0, 0, this.world.checkpoints.length - 1);
+    this.progress.checkpointIndex = cpIndex;
+    this._placeAtCheckpoint(cpIndex, { invuln: opts.invuln === undefined ? 0.8 : opts.invuln });
+    this.chapterRun = { chapterId: ch.id, startedAt: this.time, deaths: 0, hits: 0, playTime: 0 };
+    this.pendingChapterClear = null;
+    this.trial = opts.trial || null;
+    this.trialMods = opts.trialMods || null;
+    this.emit('chapter_start', { chapter: ch });
+    this.track('chapter_start', { chapter: ch.id, replay: AV.Progression ? AV.Progression.chapterCleared(this.progress, ch.id) : false });
+    this.saveProgress('chapter_start');
+    return true;
+  };
+
+  Game.prototype.chapterCfg = function () {
+    return (AV.Chapters && this.chapterId) ? AV.Chapters.get(this.chapterId) : null;
+  };
+
+  Game.prototype._initHazards = function () {
+    this.hazards = [];
+    var list = (this.world && this.world.hazards) || [];
+    for (var i = 0; i < list.length; i++) {
+      var h = list[i];
+      var rt = {};
+      for (var k in h) if (Object.prototype.hasOwnProperty.call(h, k)) rt[k] = h[k];
+      rt.id = 'hz_' + (i + 1);
+      rt.t = 0; rt.nextAt = (rt.interval || 4) * 0.5;
+      rt.activeUntil = 0; rt.lastColdAt = -999;
+      if (rt.kind === 'poison_mist' || rt.kind === 'slippery') { rt.zones = rt.zones || null; rt.mistList = []; }
+      this.hazards.push(rt);
+    }
+  };
+
+  Game.prototype._activateWave = function (idx) {
+    if (!this.world || !Array.isArray(this.world.waves)) return;
+    var w = this.world.waves[idx];
+    if (!w) return;
+    this._waveTriggered[idx] = true;
+    var spawns = w.spawns || [];
+    for (var i = 0; i < spawns.length; i++) {
+      var sp = Object.assign({}, spawns[i]);
+      sp.wave = idx;
+      this.enemies.spawn(sp);
+    }
+    if (spawns.length) this.emit('wave_spawn', { index: idx, count: spawns.length });
+  };
+
+  Game.prototype._updateWaves = function () {
+    if (!this.world || !Array.isArray(this.world.waves)) return;
+    var px = this.player.x;
+    for (var i = 0; i < this.world.waves.length; i++) {
+      if (this._waveTriggered[i]) continue;
+      var w = this.world.waves[i];
+      if (px >= (w.trigger || 0)) this._activateWave(i);
+    }
+  };
+
+  Game.prototype._resetWaves = function () {
+    if (!this.world || !Array.isArray(this.world.waves)) return;
+    this._waveTriggered = {};
+    this.enemies.removeWaveEnemies();
+    this.enemies.resetBosses(this);
+    this._activateWave(0);
+  };
+
+  Game.prototype._hazardSource = function (h) {
+    return { x: this.player.x, y: this.world.groundY, type: 'hazard', isBoss: false, isElite: false, def: { soulValue: 0 }, onParried: function () {}, _hazard: h };
+  };
+
+  Game.prototype._hazardDamage = function (h, x) {
+    var src = this._hazardSource(h);
+    src.x = x;
+    this.enemyStrike(src, { damage: h.damage || 8, sourceX: x, parryable: false, hitstun: 0.25, knockback: 18 }, { kind: 'hazard', attackId: h.kind });
+  };
+
+  Game.prototype._updateHazards = function (dt) {
+    if (!this.hazards || !this.hazards.length) return;
+    if (this.state !== 'playing' || this.player.isDead()) return;
+    var px = this.player.x;
+    var p = this.player;
+    for (var i = 0; i < this.hazards.length; i++) {
+      var h = this.hazards[i];
+      h.t += dt;
+      if (h.kind === 'ember_rain' || h.kind === 'ice_spikes' || h.kind === 'shadow_spikes' || h.kind === 'throne_fire') {
+        if (h.t >= h.nextAt) {
+          h.nextAt = h.t + (h.interval || 4);
+          var count = h.count || 1;
+          for (var c = 0; c < count; c++) {
+            var x;
+            if (h.kind === 'throne_fire') {
+              x = (h.sides && h.sides.length) ? h.sides[(this._hazardSeq++) % h.sides.length] : px;
+            } else if (h.kind === 'ice_spikes' || h.kind === 'shadow_spikes') {
+              x = px + ((this._hazardSeq % 2) ? 40 : -40) * (1 + (this._hazardSeq % 3));
+              x = clamp(x, h.minX || 40, h.maxX || (this.world.width - 40));
+            } else {
+              x = (h.minX || 40) + this._rng01() * Math.max(1, (h.maxX || (this.world.width - 40)) - (h.minX || 40));
+            }
+            this._hazardSeq++;
+            this.scheduleDelayedAoe({
+              x: x, radius: h.radius || 26, delay: h.warn || 0.7, total: h.warn || 0.7,
+              damage: h.damage || 10, owner: this._hazardSource(h), sourceX: x, parryable: false,
+              hitstun: 0.3, knockback: 20, color: h.kind === 'ice_spikes' ? '#7df9ff' : (h.kind === 'shadow_spikes' ? '#9b6bff' : '#ff5d3a'),
+              kind: h.kind
+            });
+          }
+          if (this.fx) this.fx.spawnEmbers(px, this.world.groundY - 100, 4, { colors: ['#ffb347', '#ff5d3a'], spread: 30, rise: 10, life: 0.7, size: 1 });
+        }
+      } else if (h.kind === 'fire_vents') {
+        var vents = h.vents || [px];
+        if (h.t >= h.nextAt) {
+          h.nextAt = h.t + (h.interval || 2.5);
+          var vent = vents[(this._hazardSeq++) % vents.length];
+          var delay = h.warn || 0.8;
+          this.scheduleDelayedAoe({ x: vent, radius: h.radius || 34, delay: delay, total: delay, damage: h.damage || 12, owner: this._hazardSource(h), sourceX: vent, parryable: false, hitstun: 0.32, knockback: 22, color: '#ff5a3c', kind: 'fire_vent' });
+          if (this.fx) this.fx.spawnScorch(vent, this.world.groundY, { radius: 30, life: 1.0, color: '#ff5a3c' });
+        }
+      } else if (h.kind === 'crosswind') {
+        if (h.t >= h.nextAt) {
+          h.nextAt = h.t + (h.interval || 5);
+          var lanes = h.lanes || [190];
+          var lane = lanes[(this._hazardSeq++) % lanes.length];
+          this.spawnProjectile({
+            x: (h.minX || 600) + (h.maxX || this.world.width) - (h.minX || 600), y: lane - 30, vx: -(h.speed || 150), vy: 0,
+            faction: 'enemy', damage: h.damage || 8, radius: h.radius || 7, life: 6, color: '#ff9b3a',
+            parryable: true, reflectDamage: 20, reflectSpeed: 220, kind: 'crosswind'
+          });
+        }
+      } else if (h.kind === 'poison_mist') {
+        if (h.t >= h.nextAt) {
+          h.nextAt = h.t + (h.interval || 6);
+          for (var m = 0; m < (h.count || 2); m++) {
+            var mx = clamp(px + (m === 0 ? -70 : 80) + (this._rng01() * 30 - 15), h.minX || 60, h.maxX || (this.world.width - 60));
+            this.scheduleDelayedAoe({ x: mx, radius: h.radius || 40, delay: 0.1, total: 0.1, damage: 0, owner: this._hazardSource(h), sourceX: mx, parryable: false, color: '#5a8a3a', kind: 'poison_spawn' });
+            h.mistList.push({ x: mx, until: this.time + (h.duration || 4), nextTick: this.time + 0.5, nextDamageAt: this.time + 0.5 });
+          }
+        }
+        for (var mi = h.mistList.length - 1; mi >= 0; mi--) {
+          var mist = h.mistList[mi];
+          if (this.time > mist.until) { h.mistList.splice(mi, 1); continue; }
+          if (this.time >= mist.nextDamageAt) {
+            mist.nextDamageAt = this.time + (h.tickInterval || 0.5);
+            if (Math.abs(px - mist.x) <= (h.radius || 40)) {
+              this.enemyStrike(this._hazardSource(h), { damage: h.tickDamage || 3, sourceX: mist.x, parryable: false, hitstun: 0.1, knockback: 0 }, { kind: 'poison' });
+              if (p && h.slowMul) p.slowTimer = Math.max(p.slowTimer || 0, 0.6);
+            }
+          }
+        }
+      } else if (h.kind === 'cold_wave') {
+        if (h.t >= h.nextAt) {
+          h.nextAt = h.t + (h.interval || 12);
+          var nearBrazier = false;
+          var brs = h.braziers || [];
+          for (var b = 0; b < brs.length; b++) if (Math.abs(px - brs[b]) <= (h.immuneRadius || 30)) { nearBrazier = true; break; }
+          if (!nearBrazier) {
+            p.coldTimer = Math.max(p.coldTimer || 0, h.duration || 3);
+            this.flashScreen('#7df9ff', 0.22, 0.5);
+            this.shake(0.25);
+            this.emit('cold_wave', { duration: h.duration || 3 });
+          }
+        }
+      } else if (h.kind === 'slippery') {
+        // 冰面：玩家经过时提高惯性（由 player 读取 world 判断，这里只做视觉）
+        var zones = h.zones || [];
+        for (var z = 0; z < zones.length; z++) {
+          if (Math.abs(px - zones[z].x) < zones[z].width / 2 && this._rng01() < dt * 3) {
+            if (this.fx) this.fx.spawnEmbers(px, this.world.groundY - 2, 1, { colors: ['#c8f5f0'], spread: 8, rise: 6, life: 0.3, size: 1 });
+          }
+        }
+      }
+    }
+  };
+
+  Game.prototype._rng01 = function () {
+    this.rngState ^= this.rngState << 13; this.rngState >>>= 0;
+    this.rngState ^= this.rngState >>> 17;
+    this.rngState ^= this.rngState << 5; this.rngState >>>= 0;
+    return this.rngState / 4294967296;
+  };
+
   Game.prototype._resetRuntime = function () {
     this.projectiles = [];
     this.delayedAoes = [];
@@ -309,7 +533,8 @@
     cpIndex = clamp(cpIndex | 0, 0, cps.length - 1);
     var cp = cps[cpIndex];
     this._resetRuntime();
-    this.enemies.resetForCheckpoint(this, {
+    if (this.world && Array.isArray(this.world.waves)) this._resetWaves();
+    else this.enemies.resetForCheckpoint(this, {
       eliteDefeated: this.progress.eliteDefeated,
       bossDefeated: this.progress.bossDefeated
     });
@@ -338,7 +563,13 @@
     this.ads.bossReviveUsed = 0;
     this.ads.bossRekindleUsed = 0;
     this.pendingVictory = false;
-    this._placeAtCheckpoint(this.progress.checkpointIndex, { invuln: 0.8 });
+    if (this.useChapters && AV.Chapters) {
+      var chId = (this.progress.activeChapter && AV.Chapters.get(this.progress.activeChapter)) ? this.progress.activeChapter : 'ch1';
+      if (mode === 'new') this.progress.checkpointIndex = 0;
+      this.loadChapter(chId, { checkpointIndex: this.progress.checkpointIndex, invuln: 0.8 });
+    } else {
+      this._placeAtCheckpoint(this.progress.checkpointIndex, { invuln: 0.8 });
+    }
     this.track('game_start', { mode: mode, ngPlus: this.progress.ngPlus || 0 });
     this._checkProgress();
     this.saveProgress('begin');
@@ -362,7 +593,17 @@
     this.blessing = { active: false, cycleId: this.progress.checkpointCycleId };
     this.save.blessing = this.blessing;
     this.pendingVictory = false;
-    this._placeAtCheckpoint(0, { invuln: 0.8 });
+    if (this.progress.chapters) {
+      for (var cid in this.progress.chapters) if (Object.prototype.hasOwnProperty.call(this.progress.chapters, cid)) {
+        this.progress.chapters[cid].bossDefeated = false;
+      }
+    }
+    if (this.useChapters && AV.Chapters) {
+      this.progress.activeChapter = 'ch1';
+      this.loadChapter('ch1', { checkpointIndex: 0, invuln: 0.8 });
+    } else {
+      this._placeAtCheckpoint(0, { invuln: 0.8 });
+    }
     this.track('game_start', { mode: 'ngplus', ngPlus: this.progress.ngPlus });
     this.emit('ngplus_start', { ngPlus: this.progress.ngPlus });
     this._checkProgress();
@@ -472,7 +713,9 @@
     this.pendingVictory = false;
     this._syncPlayerMods(false);
     this._resetRuntime();
-    this.enemies.resetForCheckpoint(this, {
+    this._initHazards();
+    if (this.world && Array.isArray(this.world.waves)) this._resetWaves();
+    else this.enemies.resetForCheckpoint(this, {
       eliteDefeated: this.progress.eliteDefeated,
       bossDefeated: this.progress.bossDefeated
     });
@@ -533,7 +776,19 @@
     var warmthBonus = player.warmthCounterAvailable ? ((cfg.emberWarmth && cfg.emberWarmth.counterDamageMul) || 0.15) : 0;
     var blessingBonus = this.getBlessingBonus();
     var comboBonus = this.getComboDamageMul();
+    var burstCfg = AV.CONFIG.comboBurst || {};
+    var burstMul = (player.burstTimer > 0) ? (1 + (burstCfg.damageMul || 0.15)) : 1;
+    var chainMul = params.chainMul || 1;
     var tempBonus = (params.bonusMul || 0) + warmthBonus + blessingBonus;
+    var execPct = params.executeHpPct !== undefined ? params.executeHpPct : exe.executeHpPct;
+    var burnDef = params.burn ? Object.assign({}, params.burn) : null;
+    if (burnDef && player.getBurnDmgMul) {
+      var bm = player.getBurnDmgMul();
+      if (bm !== 1) {
+        burnDef.tickDamage = Math.max(1, Math.round((burnDef.tickDamage || 3) * bm));
+        burnDef.dps = (burnDef.dps || 6) * bm;
+      }
+    }
     var consumedWarmth = false;
     var executedAny = false;
     for (var i = 0; i < list.length; i++) {
@@ -559,7 +814,7 @@
       if (!inRange) continue;
       var broken = !!(en.broken || en.state === 'poisebreak');
       var canExecute = exe.executeNonBossOnly !== false ? (!en.isBoss) : true;
-      var willExecute = !!(exe.executeHpPct && broken && canExecute && en.hp / en.maxHp <= exe.executeHpPct);
+      var willExecute = !!(execPct && broken && canExecute && en.hp / en.maxHp <= execPct);
       var breakMul = 1;
       if (broken) {
         if (willExecute) breakMul = 1;
@@ -574,10 +829,17 @@
         executedAny = true;
         hitstopMs = exe.executeHitstopMs !== undefined ? exe.executeHitstopMs : 140;
         shakeAmt = exe.executeShake !== undefined ? exe.executeShake : 0.9;
-        if (exe.executeSlowmo) this.triggerSlowmo(exe.executeSlowmo, 0.35);
+        var efx = AV.CONFIG.executeFx || {};
+        if (efx.freezeHitstopMs) this.hitstop(efx.freezeHitstopMs);
+        if (efx.freezeSlowmo) this.triggerSlowmo(efx.freezeSlowmo, efx.freezeSlowmoTimeScale || 0.25);
+        this.flashScreen('#ffb347', 0.42, 0.2);
+        this.shake(0.9);
+        this.zoomPulse(0.06);
+        if (player.tryPostExecuteInvuln) player.tryPostExecuteInvuln(efx.postExecuteInvuln || 0.4, efx.postExecuteInvulnCooldown || 2.0);
+        this.emit('cutin', { text: '处决', style: 'execute' });
       } else {
         crit = this._critRoll() < critChance;
-        amount = Math.max(1, Math.round(base * player.attackMul * (1 + tempBonus) * (1 + comboBonus) * breakMul * (crit ? critMul : 1)));
+        amount = Math.max(1, Math.round(base * player.attackMul * (1 + tempBonus) * (1 + comboBonus) * breakMul * burstMul * chainMul * (crit ? critMul : 1)));
       }
       var takeOpts = {
         poise: (params.poise || 0) + (broken && exe.extraPoise ? exe.extraPoise : 0),
@@ -591,7 +853,8 @@
         if (this.fx) this.fx.spawnText(en.x, en.getCenterY() - 42, '破防', { color: '#fff3c4', scale: 1, life: 0.8, vy: -26 });
         this.emit('poise_break', { enemy: en, reason: 'hit' });
       }
-      if (params.burn && !res.killed && typeof en.applyBurn === 'function') en.applyBurn(this, params.burn, player);
+      if (burnDef && !res.killed && typeof en.applyBurn === 'function') en.applyBurn(this, burnDef, player);
+      if (params.chillS && !res.killed) en.chillTimer = Math.max(en.chillTimer || 0, params.chillS);
       hits.push({
         uid: en.uid, type: en.type, amount: amount, crit: crit, killed: !!res.killed,
         brokePoise: !!res.brokePoise, executed: willExecute, broken: broken, comboBonus: comboBonus
@@ -622,6 +885,7 @@
       if (this.fx) this.fx.spawnText(player.x, player.y - 58, '余温反击', { color: '#ffd166', scale: 1, life: 0.6, vy: -24 });
     }
     if (hits.length > 0) {
+      if (params.chainMul && params.chainMul > 1) this.emit('skill_chain', { mul: params.chainMul, skillId: params.skillId });
       this._checkProgress();
     }
     return { hits: hits, executed: executedAny, comboBonus: comboBonus };
@@ -640,6 +904,25 @@
         this.sfx(c.count >= 10 ? 'unlock' : 'pickup');
       }
     }
+    // v1.2 不熄之怒：连击达到 10 的倍数触发/刷新爆发态（Boss roar 期间不刷新不延长）
+    var burst = AV.CONFIG.comboBurst || {};
+    var th = burst.threshold || 10;
+    var boss = this.getActiveBoss ? this.getActiveBoss() : (this.enemies ? this.enemies.getBoss() : null);
+    var roaring = !!(boss && !boss.dead && boss.state === 'roar');
+    if (th > 0 && c.count >= th && c.count % th === 0 && !roaring) {
+      var pl = this.player;
+      if (pl) {
+        pl.burstTimer = burst.duration || 6.0;
+        c.window = burst.comboWindow || 4.0;
+        this._burstCount = (this._burstCount || 0) + 1;
+        if (this.fx && this.fx.spawnRebirthNova) this.fx.spawnRebirthNova(pl.x, pl.y - 24, { color: '#ffd166', radius: 64 });
+        this.flashScreen('#ffd166', 0.24, 0.2);
+        this.shake(0.35);
+        this.sfx('rekindle');
+        this.emit('combo_burst', { count: c.count, duration: pl.burstTimer });
+        this.track('combo_burst', { count: c.count });
+      }
+    }
   };
 
   Game.prototype._updateCombo = function (dt) {
@@ -648,12 +931,24 @@
       c.timer -= dt;
       if (c.timer <= 0) { c.count = 0; c.timer = 0; this.emit('combo_reset'); }
     }
+    if (this.player && this.player.burstTimer > 0) {
+      this.player.burstTimer = Math.max(0, this.player.burstTimer - dt);
+      if (this.player.burstTimer <= 0) {
+        c.window = AV.CONFIG.player.combo.window;
+        this.emit('combo_burst_end');
+      }
+    }
+    if (this._burstFade > 0) this._burstFade = Math.max(0, this._burstFade - dt);
   };
 
   /* ---------- 击倒处理 ---------- */
   Game.prototype.handleEnemyKilled = function (en) {
     var stats = this.progress.stats;
     var val = en.def.soulValue || 0;
+    var skinBonus = AV.Progression ? AV.Progression.computeSkinBonus(this.progress) : null;
+    if (skinBonus && skinBonus.soulsGainPct) val = Math.round(val * (1 + skinBonus.soulsGainPct));
+    if (this.trialMods && this.trialMods.soulsGainMul) val = Math.round(val * this.trialMods.soulsGainMul);
+    if (this.progress.emberTier) val = Math.round(val * (((AV.CONFIG.emberTier && AV.CONFIG.emberTier.dropMul) || 1.3)));
     stats.kills = (stats.kills || 0) + 1;
     stats.totalSoulsEarned = (stats.totalSoulsEarned || 0) + val;
     this.progress.souls = (this.progress.souls || 0) + val;
@@ -671,7 +966,11 @@
       if (onk) {
         var tier = en.isBoss ? onk.boss : (en.isElite ? onk.elite : onk.normal);
         if (tier) {
-          var healAmt = Math.max(1, Math.ceil(this.player.maxHp * (tier.hpPct || 0)));
+          var hpPct = tier.hpPct || 0;
+          var burstCfg2 = AV.CONFIG.comboBurst || {};
+          if (this.player.burstTimer > 0) hpPct *= (burstCfg2.killHealMul || 1.5);
+          if (this.trialMods && this.trialMods.killHealMul) hpPct *= this.trialMods.killHealMul;
+          var healAmt = Math.max(1, Math.ceil(this.player.maxHp * hpPct));
           var healed = this.player.heal(healAmt);
           this.player.stamina = Math.min(this.player.maxStamina, this.player.stamina + (tier.stamina || 0));
           if (this.fx) {
@@ -689,6 +988,7 @@
 
     if (en.type === 'sentinel') {
       this.progress.eliteDefeated = true;
+      if (this.chapterId === 'ch2' && this.progress.chapters && this.progress.chapters.ch2) this.progress.chapters.ch2.bossDefeated = true;
       this.hitstop(150);
       this.triggerSlowmo(0.35, 0.3);
       this.shake(0.7);
@@ -701,15 +1001,224 @@
       this.emit('elite_defeated', { enemy: en });
       this.track('elite_defeat', {});
     }
-    if (en.isBoss) {
+    if (en.isMidBoss) {
+      this.handleMidBossDefeated(en);
+    } else if (en.isBoss) {
       this.handleBossDefeated(en);
     }
     this._checkProgress();
     this.saveProgress('kill');
   };
 
+  /* 中 Boss / 章节精英首杀：永久标记 + 首杀材料 + 终结演出（不触发终章结算） */
+  Game.prototype.handleMidBossDefeated = function (mb) {
+    if (this.activeBoss === mb) this.activeBoss = null;
+    var ch = this.chapterCfg();
+    if (this.progress.chapters && ch && this.progress.chapters[ch.id]) {
+      this.progress.chapters[ch.id].bossDefeated = true;
+    }
+    if (ch && ch.id === 'ch4') this.progress.chapters.ch4.bossDefeated = true;
+    var stats = this.progress.stats;
+    stats.midBossDefeats = (stats.midBossDefeats || 0) + 1;
+    var bonus = { ember_crystal: 0, shadow_dust: 0, frost_shard: 0 };
+    if (mb.type === 'forge_warden') bonus.ember_crystal = 40;
+    if (mb.type === 'frost_knight') bonus.frost_shard = 50;
+    if (mb.type === 'shadow_knight') bonus.shadow_dust = 30;
+    if (!this.progress.materials) this.progress.materials = { ember_crystal: 0, shadow_dust: 0, frost_shard: 0, skill_shard: 0 };
+    for (var k in bonus) if (bonus[k]) this.progress.materials[k] = (this.progress.materials[k] || 0) + bonus[k];
+    if (this.progress.chapters && ch && this.progress.chapters[ch.id]) this.progress.chapters[ch.id].bossDefeated = true;
+    this.bossActive = false;
+    mb.encounterActive = false;
+    // 终结演出：慢动作 + 全屏暖白 + 震屏 + 清屏火环
+    var fin = AV.CONFIG.finisher || {};
+    this.hitstop(fin.hitstopMs || 180);
+    this.triggerSlowmo(fin.slowmo || 0.6, fin.timeScale || 0.25);
+    this.shake(fin.shake || 1.0);
+    this.flashScreen('#fff3c4', 0.85, (fin.flashMs || 120) / 1000);
+    this.zoomPulse(0.08);
+    this.sfx('explosion');
+    this.sfx('victory');
+    var cy = mb.getCenterY();
+    if (this.fx) {
+      this.fx.spawnExplosion(mb.x, cy, { radius: 84, count: 40, colors: ['#fff3c4', '#ffd166', '#ff8a3d'], life: 0.7 });
+      this.fx.spawnShockwave(mb.x, this.world.groundY - 2, { radius: 130, life: 0.55, color: '#fff3c4', width: 4, flattened: 0.32 });
+      this.fx.spawnPillar(mb.x, this.world.groundY, { height: 140, width: 34, life: 0.7, colors: ['#fff3c4', '#ffd166', '#ff8a3d'] });
+      if (this.fx.spawnBossBurst) this.fx.spawnBossBurst(mb.x, cy, {});
+    }
+    this.emit('midboss_defeated', { boss: mb, chapterId: this.chapterId, bonus: bonus });
+    this.track('midboss_defeat', { type: mb.type, chapter: this.chapterId });
+    this._checkProgress();
+    this.saveProgress('midboss_defeat');
+  };
+
+  Game.prototype.onMidBossHalfHp = function (boss, halfHp) {
+    this.shake(0.55);
+    this.zoomPulse(0.03);
+    this.triggerSlowmo(0.22, 0.35);
+    this.emit('midboss_half', { boss: boss, notice: halfHp.notice || '' });
+    this.track('midboss_half', { type: boss.type });
+  };
+
+  /* ---------- 章节通关 / 评级 / 首通奖励 ---------- */
+  Game.prototype.isChapterEligibleToClear = function () {
+    var w = this.world;
+    if (!w || !this.chapterId) return false;
+    if (w.requireBoss) {
+      return !!(this.progress.bossDefeated && this.progress.chapters && this.progress.chapters[this.chapterId] && this.progress.chapters[this.chapterId].cleared);
+    }
+    if (w.requireMidBoss) {
+      var ch = this.progress.chapters ? this.progress.chapters[this.chapterId] : null;
+      if (!(ch && ch.bossDefeated)) return false;
+    }
+    if (w.requireElite) {
+      if (w.requireElite === 'shadow_knight') {
+        var c4 = this.progress.chapters ? this.progress.chapters.ch4 : null;
+        if (!(c4 && c4.bossDefeated)) return false;
+      } else if (!this.progress.eliteDefeated) return false;
+    }
+    return this.player && this.player.x >= (w.clearX || w.width - 40);
+  };
+
+  Game.prototype._checkChapterClear = function () {
+    if (!this.chapterId || !this.world || this.pendingChapterClear) return;
+    if (this.chapterId === 'ch6') return; // 终章由 Boss 击杀结算
+    if (!this.isChapterEligibleToClear()) return;
+    this.finishChapter('reach_end');
+  };
+
+  Game.prototype.finishTrialRun = function (cleared) {
+    if (this.pendingChapterClear) return null;
+    var run = this.chapterRun || { startedAt: this.time, deaths: 0, hits: 0 };
+    var elapsed = Math.max(0, Math.round(this.time - (run.startedAt || 0)));
+    var res = { ok: false };
+    if (AV.Activities) res = AV.Activities.finishTrial(this.progress, Date.now(), cleared);
+    var raw = res && res.reward ? res.reward : {};
+    var rewards = { souls: raw.souls || 0, materials: {} };
+    for (var rk in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, rk) || rk === 'souls') continue;
+      rewards.materials[rk] = raw[rk];
+    }
+    this.pendingChapterClear = {
+      trial: true, cleared: !!cleared, chapterId: this.chapterId || 'ch1', name: '余火试炼',
+      rank: cleared ? 'A' : 'B', elapsed: elapsed, deaths: run.deaths || 0, hits: run.hits || 0,
+      first: !!(res && res.first), rewards: rewards, nextChapter: null, allCleared: false
+    };
+    this.state = 'playing';
+    this.paused = true;
+    this.player.invuln = Math.max(this.player.invuln, 1.2);
+    this.emit('chapter_clear', this.pendingChapterClear);
+    this.track('trial_finish', { cleared: !!cleared });
+    this._checkProgress();
+    this.saveProgress('trial_finish');
+    return this.pendingChapterClear;
+  };
+
+  Game.prototype.finishChapter = function (reason) {
+    if (this.trial) return this.finishTrialRun(true);
+    var ch = this.chapterCfg();
+    if (!ch || this.pendingChapterClear) return null;
+    var run = this.chapterRun || { startedAt: this.time, deaths: 0, hits: 0 };
+    var elapsed = Math.max(0, Math.round(this.time - (run.startedAt || 0)));
+    var deaths = run.deaths || 0;
+    var hits = run.hits || 0;
+    var rank = 'B';
+    if (elapsed <= (ch.sLine || 180) && deaths === 0 && hits <= 2) rank = 'S';
+    else if (elapsed <= (ch.aLine || 300) && deaths <= 1) rank = 'A';
+    var p = this.progress;
+    if (!p.chapters) p.chapters = {};
+    var rec = p.chapters[ch.id] || (p.chapters[ch.id] = { cleared: false, bossDefeated: false, bestRank: null, clearedAt: 0, sRewarded: false, playCount: 0 });
+    var first = rec.cleared !== true;
+    var rewards = { souls: 0, materials: {}, detail: [] };
+    if (!p.materials) p.materials = { ember_crystal: 0, shadow_dust: 0, frost_shard: 0, skill_shard: 0 };
+    if (first) {
+      var fc = ch.firstClear || {};
+      rewards.souls += fc.souls || 0;
+      if (fc.materials) for (var mk in fc.materials) if (Object.prototype.hasOwnProperty.call(fc.materials, mk)) {
+        p.materials[mk] = (p.materials[mk] || 0) + fc.materials[mk];
+        rewards.materials[mk] = (rewards.materials[mk] || 0) + fc.materials[mk];
+      }
+      rec.cleared = true;
+      rec.clearedAt = this.clock ? this.clock() : Date.now();
+      if (fc.weapon && p.weapons) {
+        if (p.weapons.owned.indexOf(fc.weapon) < 0) p.weapons.owned.push(fc.weapon);
+        if (p.weapons.level[fc.weapon] === undefined) p.weapons.level[fc.weapon] = 1;
+      }
+      if (fc.skin && p.skins && p.skins.owned.indexOf(fc.skin) < 0) p.skins.owned.push(fc.skin);
+      if (fc.fxSkin && p.fxSkins && p.fxSkins.owned.indexOf(fc.fxSkin) < 0) p.fxSkins.owned.push(fc.fxSkin);
+      if (fc.skill && p.unlockedSkills.indexOf(fc.skill) < 0) p.unlockedSkills.push(fc.skill);
+      if (ch.id === 'ch6' && fc.skillShardIfOwned && p.unlockedSkills.indexOf('finale') >= 0) {
+        p.materials.skill_shard = (p.materials.skill_shard || 0) + fc.skillShardIfOwned;
+        rewards.materials.skill_shard = (rewards.materials.skill_shard || 0) + fc.skillShardIfOwned;
+      }
+    } else {
+      var rm = ch.repeatMaterials || {};
+      for (var rk in rm) if (Object.prototype.hasOwnProperty.call(rm, rk)) {
+        p.materials[rk] = (p.materials[rk] || 0) + rm[rk];
+        rewards.materials[rk] = (rewards.materials[rk] || 0) + rm[rk];
+      }
+      rewards.souls += 30;
+    }
+    // S 评首达额外奖励（每章一次）
+    if (rank === 'S' && !rec.sRewarded) {
+      rec.sRewarded = true;
+      rewards.souls += 30;
+      var matId = (ch.repeatMaterials && Object.keys(ch.repeatMaterials)[0]) || 'ember_crystal';
+      var extra = 20;
+      p.materials[matId] = (p.materials[matId] || 0) + extra;
+      rewards.materials[matId] = (rewards.materials[matId] || 0) + extra;
+      rewards.detail.push('S 评级额外奖励');
+    }
+    if (rewards.souls) p.souls = (p.souls || 0) + rewards.souls;
+    if (!rec.bestRank || this._rankValue(rank) > this._rankValue(rec.bestRank)) rec.bestRank = rank;
+    rec.playCount = (rec.playCount || 0) + 1;
+    p.stats.chaptersCleared = AV.Progression ? AV.Progression.countChaptersCleared(p) : 0;
+    // 解锁下一章并推进当前章节
+    var order = (AV.CONFIG.chapterOrder || []);
+    var idx = order.indexOf(ch.id);
+    var nextId = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
+    if (nextId) p.activeChapter = nextId;
+    if (ch.id === 'ch6') p.allCleared = true;
+    this.pendingChapterClear = {
+      chapterId: ch.id, name: ch.name, rank: rank, elapsed: elapsed, deaths: deaths, hits: hits,
+      first: first, rewards: rewards, nextChapter: nextId,
+      allCleared: ch.id === 'ch6'
+    };
+    this.state = 'playing';
+    this.paused = true;
+    this.bossActive = false;
+    this.player.invuln = Math.max(this.player.invuln, 1.2);
+    this.emit('chapter_clear', this.pendingChapterClear);
+    this.track('chapter_clear', { chapter: ch.id, rank: rank, elapsed: elapsed, deaths: deaths, hits: hits, first: first });
+    this._checkProgress();
+    this.saveProgress('chapter_clear');
+    return this.pendingChapterClear;
+  };
+
+  Game.prototype._rankValue = function (r) { return r === 'S' ? 3 : (r === 'A' ? 2 : (r === 'B' ? 1 : 0)); };
+
+  Game.prototype.continueJourneyFromChapterClear = function () {
+    var clear = this.pendingChapterClear;
+    this.pendingChapterClear = null;
+    if (!clear) return false;
+    this.paused = false;
+    if (clear.nextChapter) {
+      this.loadChapter(clear.nextChapter, { checkpointIndex: 0 });
+      return true;
+    }
+    return false;
+  };
+
+  Game.prototype.returnToCamp = function () {
+    this.pendingChapterClear = null;
+    this.paused = true;
+    this.state = 'playing';
+    this.emit('chapter_camp', {});
+    return true;
+  };
+
   Game.prototype.handleBossDefeated = function (boss) {
     this.bossActive = false;
+    if (this.activeBoss === boss) this.activeBoss = null;
     boss.encounterActive = false;
     this.progress.bossDefeated = true;
     this.progress.stats.bossDefeats = (this.progress.stats.bossDefeats || 0) + 1;
@@ -732,12 +1241,38 @@
     }
     this.emit('boss_defeated', { boss: boss });
     this.track('boss_defeat', { ngPlus: this.progress.ngPlus || 0, parriesInFight: this.bossParryCount });
+    this.progress.bossDefeated = true;
+    if (this.progress.chapters && this.progress.chapters.ch6) this.progress.chapters.ch6.bossDefeated = true;
     this.saveProgress('boss_defeat');
+    if (this.chapterId === 'ch6') {
+      var self = this;
+      this.pendingVictory = true;
+      this.finishChapter('boss');
+    }
   };
 
   /* ---------- 受击/格挡反馈 ---------- */
+  Game.prototype.aegisBurst = function (pl, radius, damage, poise, knockback, opts) {
+    opts = opts || {};
+    if (!pl || !this.state || this.state !== 'playing') return { hits: [] };
+    var res = this.resolvePlayerMelee({
+      source: 'aegis', shape: 'aoe', centerX: pl.x, radius: radius || 70,
+      baseDamage: damage || 14, poise: poise || 0, knockback: knockback || 0,
+      hitstop: opts.final ? 90 : 50, shake: opts.final ? 0.5 : 0.3,
+      critChance: 0, critMul: 1, isSkill: true, noCombo: true
+    });
+    if (this.fx) {
+      this.fx.spawnShockwave(pl.x, pl.y - 20, { radius: radius || 70, life: 0.32, color: '#ffd166', width: 3, flattened: 0.7 });
+      this.fx.spawnEmbers(pl.x, pl.y - 24, 12, { colors: ['#ffd166', '#fff3c4', '#ff8a3d'], spread: 34, rise: 24, life: 0.5, size: 2 });
+    }
+    this.sfx('explosion');
+    this.shake(0.3);
+    return res;
+  };
+
   Game.prototype.registerPlayerHurt = function (x, y, dmg) {
     this.progress.stats.hitsTaken = (this.progress.stats.hitsTaken || 0) + 1;
+    if (this.chapterRun) this.chapterRun.hits = (this.chapterRun.hits || 0) + 1;
     this.sfx('hurt');
     this.hitstop(80);
     this.shake(0.55);
@@ -1050,12 +1585,15 @@
     this.state = 'dead';
     var stats = this.progress.stats;
     stats.deaths = (stats.deaths || 0) + 1;
+    if (this.chapterRun) this.chapterRun.deaths = (this.chapterRun.deaths || 0) + 1;
     this.ads.deathsThisJourney = (this.ads.deathsThisJourney || 0) + 1;
     var deathsJourney = this.ads.deathsThisJourney;
     var rekindleCfg = AV.CONFIG.ads.rekindle || { afterDeaths: 3 };
     var rekindle = deathsJourney >= (rekindleCfg.afterDeaths || 3);
     this.combo.count = 0;
     this.combo.timer = 0;
+    this.combo.window = AV.CONFIG.player.combo.window;
+    if (this.player) { this.player.burstTimer = 0; this.player.aegis = null; }
     var deathX = clamp(this.player.x, 28, this.world.width - 28);
     var carried = this.progress.souls || 0;
     var oldCorpse = this.progress.corpse ? { x: this.progress.corpse.x, souls: this.progress.corpse.souls, zone: this.progress.corpse.zone } : null;
@@ -1242,19 +1780,30 @@
   };
 
   /* ---------- Boss 战 ---------- */
+  Game.prototype.getActiveBoss = function () {
+    if (this.activeBoss && !this.activeBoss.dead) return this.activeBoss;
+    return this.enemies ? this.enemies.getBoss() : null;
+  };
+
   Game.prototype._checkBossTrigger = function () {
-    if (this.bossActive || this.progress.bossDefeated) return;
-    var arena = this.world.bossArena;
-    if (this.player.x >= arena.trigger) {
-      var boss = this.enemies.getBoss();
-      if (boss && !boss.dead) this.startBossEncounter();
+    if (this.bossActive || !this.player) return;
+    var boss = this.enemies.getBoss();
+    if (boss && !boss.dead && !this.progress.bossDefeated) {
+      var arena = this.world.bossArena;
+      if (this.player.x >= arena.trigger) { this.startBossEncounter(boss); return; }
+    }
+    var mb = this.enemies.getMidBoss ? this.enemies.getMidBoss() : null;
+    if (mb && !mb.dead && !mb.encounterActive) {
+      var mbArena = mb.def.arena || this.world.bossArena;
+      if (this.player.x >= (mbArena.trigger || mbArena.left + 8)) this.startBossEncounter(mb);
     }
   };
 
-  Game.prototype.startBossEncounter = function () {
-    var boss = this.enemies.getBoss();
+  Game.prototype.startBossEncounter = function (target) {
+    var boss = target || this.enemies.getBoss();
     if (!boss || boss.dead) return;
-    var arena = this.world.bossArena;
+    var arena = boss.def.arena || this.world.bossArena;
+    this.activeBoss = boss;
     this.bossActive = true;
     this.bossParryCount = 0;
     this.ads.bossReviveUsed = 0;
@@ -1277,7 +1826,7 @@
     seconds = seconds || 0.7;
     if (this.state !== 'playing') return;
     this.player.invuln = Math.max(this.player.invuln, seconds);
-    var boss = this.enemies.getBoss();
+    var boss = this.getActiveBoss();
     if (this.bossActive && boss && !boss.dead) {
       if (boss._aiBusyAttack && boss.ai) { boss.ai.onAttackFinished({ hp: boss.hp, maxHp: boss.maxHp }); boss._aiBusyAttack = false; }
       boss.attack = null;
@@ -1296,7 +1845,18 @@
   Game.prototype._checkProgress = function () {
     if (!AV.Progression) return null;
     var res = AV.Progression.refreshUnlocks(this.progress, { bossParryCount: this.bossParryCount });
-    var hasAny = res.newSkills.length || res.newPassives.length || res.newAchievements.length || res.newMilestones.length || res.newChallenges.length;
+    // 新手燃火计划：达成即自动发放一次（纯游戏内资源）
+    if (AV.Activities) {
+      try {
+        var metrics = AV.Progression.buildMetrics(this.progress, { bossParryCount: this.bossParryCount });
+        var novice = AV.Activities.checkNovice(this.progress, metrics);
+        if (novice && novice.length) {
+          res.newNovice = novice;
+          for (var ni = 0; ni < novice.length; ni++) this.track('novice_reward', { id: novice[ni].id });
+        }
+      } catch (e) { /* ignore */ }
+    }
+    var hasAny = res.newSkills.length || res.newPassives.length || res.newAchievements.length || res.newMilestones.length || res.newChallenges.length || (res.newWeapons && res.newWeapons.length) || (res.newSkins && res.newSkins.length) || (res.newFxSkins && res.newFxSkins.length) || (res.newNovice && res.newNovice.length);
     if (!hasAny) return res;
     this._syncPlayerMods(true);
     for (var i = 0; i < res.newAchievements.length; i++) this.track('achievement_unlock', { id: res.newAchievements[i] });
@@ -1347,7 +1907,14 @@
     this._updateCorpsePickup();
     this._updateInteractions();
     this._updateZone(false);
+    if (this.trial && this.trialMods && this.trialMods.timerSec > 0) {
+      this.trialTimer = Math.max(0, (this.trialTimer === undefined ? this.trialMods.timerSec : this.trialTimer) - dt);
+      if (this.trialTimer <= 0) { this.finishTrialRun(false); return; }
+    }
+    this._updateWaves();
+    this._updateHazards(dt);
     this._checkBossTrigger();
+    this._checkChapterClear();
     this._updateCamera(dt);
     if (this.fx) this.fx.update(dt);
   };
@@ -1363,7 +1930,12 @@
   Game.prototype.spawnPlayerAfterimage = function (pose, opts) {
     if (!this.fx || !this.fx.spawnAfterimage) return;
     opts = opts || {};
-    var ghostOpts = { tint: opts.tint || '#66e6ff', life: opts.life || 0.22, alpha: opts.alpha || 0.5 };
+    var skinTint = null;
+    if (this.progress && this.progress.skins && AV.CONFIG.skins) {
+      var sk = AV.CONFIG.skins[this.progress.skins.equipped];
+      if (sk && !sk.default) skinTint = (opts.tint === '#66e6ff' || !opts.tint) ? (sk.colors.dodge || sk.colors.afterimage) : sk.colors.afterimage;
+    }
+    var ghostOpts = { tint: skinTint || opts.tint || '#66e6ff', life: opts.life || 0.22, alpha: opts.alpha || 0.5 };
     var ghostPose = pose;
     this.fx.spawnAfterimage(function (ctx, o) {
       if (AV.PixelArt && AV.PixelArt.drawPlayer) {
@@ -1434,7 +2006,7 @@
 
   /* 测试/QA 用只读快照（不提供作弊接口） */
   Game.prototype.getSnapshot = function () {
-    var boss = this.enemies.getBoss();
+    var boss = (this.bossActive && this.getActiveBoss()) ? this.getActiveBoss() : this.enemies.getBoss();
     var self = this;
     function attackInfo(e) {
       if (!e.attack) return null;
@@ -1448,6 +2020,7 @@
     function enemySnap(e) {
       return {
         id: e.id, uid: e.uid, type: e.type, x: roundRectNum(e.x), hp: Math.round(e.hp), maxHp: e.maxHp,
+        isBoss: !!e.isBoss, isMidBoss: !!e.isMidBoss, isElite: !!e.isElite, wave: e.wave || 0,
         state: e.state, dead: e.dead, aggro: e.aggro, attack: e.attack ? e.attack.id : null, broken: !!e.broken,
         burn: e.burn ? { remaining: roundRectNum(e.burn.remaining || 0), tickDamage: e.burn.tickDamage || 0 } : null,
         attackInfo: attackInfo(e), poise: roundRectNum(e.poise), phase: e.phase, facing: e.facing,
@@ -1467,15 +2040,28 @@
         counterTimer: roundRectNum(this.player.counterTimer), perfectBuff: roundRectNum(this.player.perfectBuffTimer),
         warmth: roundRectNum(this.player.warmthTimer), warmthCounter: !!this.player.warmthCounterAvailable,
         flasksMax: this.player.maxFlasks, warmthMax: AV.CONFIG.player.emberWarmth.duration,
-        comboBonus: this.getComboDamageMul(), blessingBonus: this.getBlessingBonus()
+        comboBonus: this.getComboDamageMul(), blessingBonus: this.getBlessingBonus(),
+        burstTimer: roundRectNum(this.player.burstTimer || 0),
+        aegis: this.player.aegis ? { remaining: roundRectNum(this.player.aegis.remaining), absorbs: this.player.aegis.absorbs, maxAbsorbs: this.player.aegis.maxAbsorbs } : null,
+        cold: roundRectNum(this.player.coldTimer || 0),
+        weapon: (this.player.weapon() || {}).id || null,
+        weaponLevel: this.player.weaponLevel ? this.player.weaponLevel() : 1,
+        skin: (this.player.skinDef() || {}).id || null,
+        fxSkin: (this.player.fxSkinDef() || {}).id || null
       },
       bossActive: this.bossActive,
-      boss: {
+      chapter: this.chapterId ? {
+        id: this.chapterId, name: (this.chapterCfg() || {}).name, clearX: this.world.clearX, width: this.world.width,
+        arena: this.world.bossArena, groundY: this.world.groundY,
+        checkpoints: (this.world.checkpoints || []).map(function (cp) { return { index: cp.index, name: cp.name, x: cp.x, spawnX: cp.spawnX }; })
+      } : null,
+      trialMods: this.trialMods ? { ids: (this.trialMods.ids || []).slice(), timerSec: this.trialMods.timerSec || 0 } : null,
+      boss: boss ? {
         x: roundRectNum(boss.x), hp: Math.round(boss.hp), maxHp: boss.maxHp, dead: boss.dead,
         phase: boss.phase, state: boss.state, alive: this.bossActive, attack: boss.attack ? boss.attack.id : null,
         ai: boss.ai ? { busy: !!boss.ai.getState().busy, busyReason: boss.ai.getState().busyReason, parryPressure: boss.ai.getState().parryPressure, mode: boss.ai.getState().mode } : null,
         attackInfo: attackInfo(boss), poise: roundRectNum(boss.poise), alertCooldown: roundRectNum(boss.alertCooldown), facing: boss.facing
-      },
+      } : null,
       enemies: this.enemies.list.map(enemySnap),
       delayedAoes: this.delayedAoes.map(function (a) { return { x: roundRectNum(a.x), radius: a.radius, delay: roundRectNum(a.delay) }; }),
       projectilesList: this.projectiles.map(function (p) { return { x: roundRectNum(p.x), y: roundRectNum(p.y), vx: roundRectNum(p.vx), faction: p.faction, radius: p.radius }; }),
@@ -1487,8 +2073,21 @@
         unlockedSkills: this.progress.unlockedSkills.slice(), unlockedPassives: this.progress.unlockedPassives.slice(),
         achievements: Object.keys(this.progress.achievements), lore: this.progress.lore.slice(),
         corpse: this.progress.corpse ? Object.assign({}, this.progress.corpse) : null,
-        stats: Object.assign({}, this.progress.stats)
+        stats: Object.assign({}, this.progress.stats),
+        chapters: JSON.parse(JSON.stringify(this.progress.chapters || {})),
+        activeChapter: this.progress.activeChapter || 'ch1',
+        weapons: JSON.parse(JSON.stringify(this.progress.weapons || {})),
+        skins: JSON.parse(JSON.stringify(this.progress.skins || {})),
+        fxSkins: JSON.parse(JSON.stringify(this.progress.fxSkins || {})),
+        skills: JSON.parse(JSON.stringify(this.progress.skills || {})),
+        materials: JSON.parse(JSON.stringify(this.progress.materials || {})),
+        signIn: JSON.parse(JSON.stringify(this.progress.signIn || {})),
+        trials: JSON.parse(JSON.stringify(this.progress.trials || {})),
+        novicePlan: JSON.parse(JSON.stringify(this.progress.novicePlan || {})),
+        emberTier: this.progress.emberTier || 0,
+        allCleared: !!this.progress.allCleared
       },
+      chapterClear: this.pendingChapterClear ? JSON.parse(JSON.stringify(this.pendingChapterClear)) : null,
       ads: Object.assign({}, this.ads),
       pendingDeath: this.pendingDeath ? {
         x: roundRectNum(this.pendingDeath.x), carriedSouls: this.pendingDeath.carriedSouls,

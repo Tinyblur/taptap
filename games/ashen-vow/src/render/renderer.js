@@ -14,18 +14,22 @@
   function smooth(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
   function hash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
 
-  function rect(ctx, x, y, w, h, c) {
+  function rect(ctx, x, y, w, h, c, alpha) {
     if (w <= 0 || h <= 0) return;
+    if (alpha !== undefined) { ctx.save(); ctx.globalAlpha *= alpha; }
     ctx.fillStyle = c;
     ctx.fillRect(R(x), R(y), Math.max(1, R(w)), Math.max(1, R(h)));
+    if (alpha !== undefined) ctx.restore();
   }
-  function poly(ctx, pts, c) {
+  function poly(ctx, pts, c, alpha) {
+    if (alpha !== undefined) { ctx.save(); ctx.globalAlpha *= alpha; }
     ctx.fillStyle = c;
     ctx.beginPath();
     ctx.moveTo(R(pts[0][0]), R(pts[0][1]));
     for (var i = 1; i < pts.length; i++) ctx.lineTo(R(pts[i][0]), R(pts[i][1]));
     ctx.closePath();
     ctx.fill();
+    if (alpha !== undefined) ctx.restore();
   }
   function ellipse(ctx, x, y, rx, ry, color, alpha) {
     if (rx <= 0 || ry <= 0) return;
@@ -527,7 +531,223 @@
     rect(ctx, x - 4 + sway * 0.4, y + h * 0.36, 8, 1, trim);
   };
 
+  /* =====================================================================
+   * v1.2 六章独立主题背景 / 地面 / 场景道具（程序化，不用外部素材）
+   * ===================================================================== */
+  Renderer.prototype.drawChapterBackdrop = function (ctx, game, t, W) {
+    var pal = game.world.palette;
+    var theme = game.world.theme || 'ruins';
+    var cam = game.camX || 0;
+    // 天空渐变
+    rect(ctx, 0, 0, W, 270, pal.sky);
+    for (var b = 0; b < 6; b++) {
+      ctx.globalAlpha = 0.10 + b * 0.035;
+      rect(ctx, 0, b * 45, W, 46, pal.sky2);
+    }
+    ctx.globalAlpha = 1;
+    // 远景视差（三层）
+    var layers = [
+      { par: 0.18, base: 168, col: pal.far, amp: 1.0 },
+      { par: 0.34, base: 190, col: pal.mid, amp: 0.8 },
+      { par: 0.55, base: 206, col: pal.near, amp: 0.6 }
+    ];
+    for (var li = 0; li < layers.length; li++) {
+      var L = layers[li];
+      var step = 46 + li * 16;
+      var offset = (cam * L.par) % step;
+      for (var i = -1; i < W / step + 2; i++) {
+        var hx = i * step - offset;
+        var seed = hash(Math.round(hx / step) * 17 + li * 131) * 1000;
+        var hgt = (24 + (seed % 58)) * L.amp;
+        rect(ctx, hx, L.base - hgt, step - 4, hgt + 80, L.col);
+        if (theme === 'bridge') {
+          rect(ctx, hx + 4, L.base - hgt - 6, 2, hgt + 12, pal.accent, 0.35);
+        } else if (theme === 'frost') {
+          poly(ctx, [[hx + 6, L.base - hgt], [hx + step / 2, L.base - hgt - 18 * L.amp], [hx + step - 10, L.base - hgt]], pal.glow, 0.35);
+        } else if (theme === 'forge') {
+          rect(ctx, hx + 6, L.base - hgt - 10, 8, 18, pal.accent, 0.45);
+        }
+      }
+    }
+    // 主题装饰
+    if (theme === 'ruins') {
+      this.drawChapterArch(ctx, 90 - cam * 0.5, 168, 56, 60, pal, 0.55);
+      this.drawChapterArch(ctx, 390 - cam * 0.5, 160, 44, 72, pal, 0.45);
+      this.drawChapterArch(ctx, 640 - cam * 0.5, 176, 38, 52, pal, 0.4);
+    } else if (theme === 'bridge') {
+      ctx.strokeStyle = pal.accent; ctx.globalAlpha = 0.30;
+      for (var c = 0; c < 5; c++) {
+        ctx.beginPath(); ctx.moveTo(0, 70 + c * 12); ctx.quadraticCurveTo(W / 2, 40 + c * 10 + Math.sin(t * 0.4 + c) * 4, W, 74 + c * 12); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (theme === 'forge') {
+      for (var f = 0; f < 4; f++) {
+        var fx = 60 + f * 150 - (cam * 0.4) % 620;
+        rect(ctx, fx, 120, 22, 100, pal.mid);
+        rect(ctx, fx + 4, 116, 14, 6, pal.accent, 0.7);
+        rect(ctx, fx + 6, 100, 10, 18, pal.sky2, 0.5 + 0.2 * Math.sin(t * 1.5 + f));
+      }
+      ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 1.2);
+      rect(ctx, 0, 200, W, 70, pal.accent); ctx.globalAlpha = 1;
+    } else if (theme === 'crypt') {
+      for (var g = 0; g < 5; g++) {
+        var gx = 30 + g * 120 - (cam * 0.35) % 560;
+        ctx.globalAlpha = 0.10 + 0.05 * Math.sin(t * 0.8 + g);
+        ellipse(ctx, gx, 190, 34, 12, pal.accent);
+        ctx.globalAlpha = 1;
+        rect(ctx, gx - 6, 152, 12, 38, pal.near);
+        poly(ctx, [[gx - 7, 152], [gx, 144], [gx + 7, 152]], pal.glow, 0.5);
+      }
+    } else if (theme === 'frost') {
+      for (var s = 0; s < 26; s++) {
+        var sx = (hash(s * 31) * 1000 + t * (4 + s % 3) * 2) % W;
+        var sy = (hash(s * 17) * 1000 + t * (10 + s % 5) * 3) % 200;
+        ctx.globalAlpha = 0.25 + 0.25 * (s % 2);
+        rect(ctx, sx, sy, 1, 1, pal.glow);
+      }
+      ctx.globalAlpha = 1;
+      for (var ic = 0; ic < 4; ic++) {
+        var ix = 50 + ic * 170 - (cam * 0.45) % 680;
+        poly(ctx, [[ix, 210], [ix + 18, 120 + (ic % 2) * 24], [ix + 36, 210]], pal.accent, 0.28);
+      }
+    } else if (theme === 'throne') {
+      var tx = 240 - cam * 0.55;
+      rect(ctx, tx, 92, 8, 118, pal.mid);
+      rect(ctx, tx + 120, 86, 8, 124, pal.mid);
+      rect(ctx, tx + 44, 132, 40, 78, pal.near);
+      rect(ctx, tx + 52, 140, 24, 70, pal.accent, 0.30);
+      poly(ctx, [[tx + 40, 132], [tx + 64, 112], [tx + 88, 132]], pal.glow, 0.45);
+      ctx.globalAlpha = 0.10 + 0.05 * Math.sin(t * 1.4);
+      rect(ctx, 0, 0, W, 270, pal.accent); ctx.globalAlpha = 1;
+    }
+    // 地平线雾气
+    ctx.globalAlpha = 0.22;
+    rect(ctx, 0, 198, W, 16, pal.accent);
+    ctx.globalAlpha = 1;
+  };
+
+  Renderer.prototype.drawChapterArch = function (ctx, x, baseY, w, h, pal, alpha) {
+    ctx.globalAlpha = alpha;
+    rect(ctx, x - w / 2, baseY - h, w, h, pal.mid);
+    rect(ctx, x - w / 2 + 4, baseY - h + 8, w - 8, h - 8, pal.sky);
+    rect(ctx, x - 2, baseY - h - 8, 4, 10, pal.near);
+    ctx.globalAlpha = 1;
+  };
+
+  Renderer.prototype.drawChapterFloor = function (ctx, game, t, viewL, viewR) {
+    var pal = game.world.palette;
+    var theme = game.world.theme || 'ruins';
+    var gy = game.world.groundY || 210;
+    var x0 = viewL - 40, x1 = viewR + 40, w = x1 - x0;
+    rect(ctx, x0, gy, w, 270 - gy, pal.ground);
+    rect(ctx, x0, gy, w, 4, pal.groundLine);
+    rect(ctx, x0, gy + 4, w, 3, pal.mid);
+    rect(ctx, x0, gy + 7, w, 2, '#08070d');
+    if (theme === 'forge') {
+      for (var fx = Math.floor(x0 / 120) * 120; fx < x1; fx += 120) {
+        var pulse = 0.35 + 0.3 * Math.abs(Math.sin(t * 1.8 + fx));
+        ctx.globalAlpha = pulse;
+        rect(ctx, fx + 20, gy + 10, 26, 2, pal.accent);
+        rect(ctx, fx + 34, gy + 12, 8, 6, pal.glow, 0.6);
+        ctx.globalAlpha = 1;
+      }
+    } else if (theme === 'crypt') {
+      for (var cx = Math.floor(x0 / 90) * 90; cx < x1; cx += 90) {
+        rect(ctx, cx, gy + 12, 38, 1, pal.near);
+        rect(ctx, cx + 6, gy + 13, 26, 2, '#120e1c');
+      }
+    } else if (theme === 'frost') {
+      for (var ix = Math.floor(x0 / 110) * 110; ix < x1; ix += 110) {
+        ctx.globalAlpha = 0.30;
+        poly(ctx, [[ix + 20, gy + 10], [ix + 40, gy + 14], [ix + 52, gy + 10]], pal.glow);
+        ctx.globalAlpha = 1;
+        rect(ctx, ix + 10, gy + 10, 2, 12, pal.accent, 0.25);
+      }
+    } else if (theme === 'bridge') {
+      for (var bx = Math.floor(x0 / 34) * 34; bx < x1; bx += 34) {
+        rect(ctx, bx, gy + 8, 1, 54, pal.sky);
+        rect(ctx, bx + 12, gy + 8, 1, 30, pal.sky, 0.7);
+      }
+    } else if (theme === 'throne') {
+      var gate = game.world.bossArena.gateX;
+      var cl = Math.max(x0, gate);
+      if (x1 > cl) {
+        rect(ctx, cl, gy, x1 - cl, 5, '#4a101c');
+        rect(ctx, cl, gy, x1 - cl, 2, '#8a2634');
+        rect(ctx, cl, gy + 6, x1 - cl, 1, pal.accent, 0.7);
+      }
+      rect(ctx, x0, gy + 9, w, 1, pal.mid);
+    } else {
+      for (var rx = Math.floor(x0 / 26) * 26; rx < x1; rx += 26) {
+        rect(ctx, rx, gy + 9, 1, 48, pal.sky);
+        rect(ctx, rx + 13, gy + 30, 1, 18, pal.sky);
+      }
+    }
+    // 章末出口光
+    var clearX = game.world.clearX;
+    if (clearX > viewL - 20 && clearX < viewR + 20) {
+      ctx.globalAlpha = 0.22 + 0.08 * Math.sin(t * 2);
+      rect(ctx, clearX - 16, gy - 60, 32, 60, pal.accent);
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  Renderer.prototype.drawChapterProps = function (ctx, game, t, viewL, viewR) {
+    var gy = game.world.groundY || 210;
+    var theme = game.world.theme || 'ruins';
+    var pal = game.world.palette;
+    var i;
+    if (theme === 'ruins') {
+      var cols = [{ x: 120, h: 112, broken: false }, { x: 292, h: 76, broken: true }, { x: 540, h: 120, broken: false }, { x: 760, h: 68, broken: true }, { x: 1040, h: 96, broken: false }];
+      for (i = 0; i < cols.length; i++) if (cols[i].x > viewL - 40 && cols[i].x < viewR + 40) this.drawColumn(ctx, cols[i].x, gy, cols[i].h, t, { broken: cols[i].broken });
+      this.drawDeadTree(ctx, 210, gy, 1.10, '#0b0b16', t);
+      this.drawDeadTree(ctx, 960, gy, 0.95, '#0b0b16', t);
+    } else if (theme === 'bridge') {
+      var posts = [660, 760, 860, 960, 1060, 1160, 1260, 1360, 1460];
+      for (i = 0; i < posts.length; i++) if (posts[i] > viewL - 20 && posts[i] < viewR + 20) this.drawLanternPost(ctx, posts[i], gy, t, i + 1);
+      for (i = 0; i < posts.length; i++) {
+        if (posts[i] > viewL - 40 && posts[i] < viewR + 40) rect(ctx, posts[i] - 2, gy - 120, 3, 118, pal.mid);
+      }
+    } else if (theme === 'forge') {
+      for (i = 0; i < 6; i++) {
+        var fx = 200 + i * 260;
+        if (fx < viewL - 40 || fx > viewR + 40) continue;
+        rect(ctx, fx - 16, gy - 54, 32, 54, pal.mid);
+        rect(ctx, fx - 10, gy - 62, 20, 10, pal.near);
+        rect(ctx, fx - 6, gy - 58, 12, 4, pal.accent, 0.85);
+        this.drawBrazier(ctx, fx + 34, gy, t, i + 2, true);
+      }
+    } else if (theme === 'crypt') {
+      for (i = 0; i < 7; i++) {
+        var cx = 150 + i * 250;
+        if (cx < viewL - 40 || cx > viewR + 40) continue;
+        rect(ctx, cx - 14, gy - 26, 28, 26, pal.mid);
+        rect(ctx, cx - 18, gy - 32, 36, 6, pal.near);
+        rect(ctx, cx - 3, gy - 22, 6, 10, pal.accent, 0.35);
+        this.drawBrazier(ctx, cx + 44, gy, t, i + 3, false);
+      }
+    } else if (theme === 'frost') {
+      for (i = 0; i < 6; i++) {
+        var ix = 170 + i * 300;
+        if (ix < viewL - 40 || ix > viewR + 40) continue;
+        poly(ctx, [[ix - 18, gy], [ix, gy - 74], [ix + 18, gy]], pal.mid);
+        poly(ctx, [[ix - 9, gy], [ix, gy - 54], [ix + 9, gy]], pal.accent, 0.35);
+        if (i % 2 === 0) this.drawBrazier(ctx, ix + 40, gy, t, i + 1, true);
+      }
+    } else if (theme === 'throne') {
+      this.drawColumn(ctx, 1330, gy, 168, t, { w: 22 });
+      this.drawColumn(ctx, 1390, gy, 188, t, { w: 24 });
+      this.drawColumn(ctx, 1560, gy, 188, t, { w: 24 });
+      this.drawThrone(ctx, 1460, gy, t);
+      this.drawBrazier(ctx, 1310, gy, t, 3, false);
+      this.drawBrazier(ctx, 1600, gy, t, 7, true);
+      this.drawBanner(ctx, 1352, -8, 22, 62, t + 0.2, '#571624', '#b58a45');
+      this.drawBanner(ctx, 1520, -8, 22, 58, t + 2.0, '#571624', '#b58a45');
+    }
+  };
+
   Renderer.prototype.drawBackdrop = function (ctx, game, t, W) {
+    if (game.chapterId && game.world && game.world.palette) { this.drawChapterBackdrop(ctx, game, t, W); return; }
     var center = game.camX + W / 2;
     var wRuins = 1 - smooth(610, 700, center);
     var t2 = smooth(1160, 1240, center);
@@ -557,6 +777,7 @@
    * 世界：地面与场景道具
    * ===================================================================== */
   Renderer.prototype.drawFloor = function (ctx, game, t, viewL, viewR) {
+    if (game.chapterId && game.world && game.world.palette) { this.drawChapterFloor(ctx, game, t, viewL, viewR); return; }
     var W = AV.CONFIG.world;
     var gy = W.groundY;
     var zones = W.zones;
@@ -832,6 +1053,7 @@
   };
 
   Renderer.prototype.drawProps = function (ctx, game, t, viewL, viewR) {
+    if (game.chapterId && game.world && game.world.palette) { this.drawChapterProps(ctx, game, t, viewL, viewR); return; }
     var gy = AV.CONFIG.world.groundY;
     var i;
     // 灰烬回廊
@@ -1099,7 +1321,7 @@
     ctx.translate(-cx, -cy);
     ctx.translate(-camX, 0);
 
-    var gy = AV.CONFIG.world.groundY;
+    var gy = (game.world && game.world.groundY) || AV.CONFIG.world.groundY;
     this.drawFloor(ctx, game, t, viewL, viewR);
     this.drawProps(ctx, game, t, viewL, viewR);
     this.drawFogGate(ctx, game, t);

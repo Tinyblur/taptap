@@ -59,6 +59,7 @@
 
     <div class="hud-right">
       <button class="icon-btn" id="btn-sound" type="button" aria-label="切换音效" title="音效">♪</button>
+      <button class="icon-btn" id="btn-camp-hud" type="button" aria-label="打开余火营地" title="余火营地">营</button>
       <button class="icon-btn" id="btn-codex-hud" type="button" aria-label="打开余火殿堂" title="余火殿堂">匣</button>
       <button class="icon-btn" id="btn-pause" type="button" aria-label="暂停游戏" title="暂停 (Esc)">Ⅱ</button>
     </div>
@@ -108,7 +109,7 @@
       <span class="glyph">露</span><span class="skill-name">余火露</span><span class="heal-count" id="flask-count">×4</span>
     </button>
 
-    <div id="skill-cluster" class="skill-cluster" aria-label="战技（六式）">
+    <div id="skill-cluster" class="skill-cluster" aria-label="战技（八式）">
       <span class="cluster-label label-skill" aria-hidden="true">战技</span>
       <span class="cluster-label label-survive" aria-hidden="true">生存</span>
       <div id="skill-grid" class="skill-grid">
@@ -129,6 +130,12 @@
         </button>
         <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="finale" data-skill-id="finale" data-locked="true" data-cd-state="ready" aria-label="终式·薪火，未觉醒，击败无冠者">
           <span class="glyph">薪</span><span class="skill-name">薪火</span><span class="skill-cd" data-cd="finale"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="flame_wave" data-skill-id="flame_wave" data-locked="true" data-cd-state="ready" aria-label="炎龙破，未觉醒，通关第 3 章">
+          <span class="glyph">龙</span><span class="skill-name">炎龙</span><span class="skill-cd" data-cd="flame_wave"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
+        </button>
+        <button class="ctrl-btn skill-btn" type="button" data-action="skill" data-skill="ember_aegis" data-skill-id="ember_aegis" data-locked="true" data-cd-state="ready" aria-label="余火壁垒，未觉醒，通关第 5 章">
+          <span class="glyph">垒</span><span class="skill-name">壁垒</span><span class="skill-cd" data-cd="ember_aegis"></span><i class="cd-ring" aria-hidden="true"></i><i class="cd-mask" aria-hidden="true"></i><span class="lock">未觉醒</span>
         </button>
       </div>
     </div>
@@ -158,6 +165,7 @@
         </button>
         <div class="title-row">
           <button id="btn-new-game" class="btn btn-ghost is-hidden" type="button">新旅程</button>
+          <button id="btn-title-camp" class="btn btn-ghost btn-camp" type="button" data-panel="camp">余火营地 · 征程</button>
           <button class="btn btn-ghost" type="button" data-panel="codex">余火殿堂</button>
           <button class="btn btn-ghost" type="button" data-panel="settings">设置</button>
           <button class="btn btn-ghost" type="button" data-panel="privacy">隐私与广告</button>
@@ -246,6 +254,7 @@
       <p class="panel-desc" id="pause-summary">余火仍在，暂歇片刻。</p>
       <div class="panel-actions vertical">
         <button id="btn-resume" class="btn btn-primary" type="button"><span class="btn-main">继续战斗</span></button>
+        <button id="btn-pause-camp" class="btn btn-ghost" type="button">余火营地 · 征程与成长</button>
         <button id="btn-pause-codex" class="btn btn-ghost" type="button">余火殿堂 · 技能与成就</button>
         <button id="btn-pause-help" class="btn btn-ghost" type="button">操作说明</button>
         <button id="btn-pause-settings" class="btn btn-ghost" type="button">设置</button>
@@ -445,6 +454,52 @@
   </section>
 
   <!-- ===================== 胜利 ===================== -->
+  <div id="cutin" class="cutin is-hidden" aria-live="polite"><span id="cutin-text">处决</span></div>
+
+  <!-- ===================== 余火营地（v1.2 营地/征程/成长/活动） ===================== -->
+  <section id="panel-camp" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="camp-title">
+    <div class="panel wide-panel camp-panel">
+      <div class="panel-head">
+        <div>
+          <p class="kicker">EMBER CAMP</p>
+          <h2 id="camp-title" class="panel-title">余火营地</h2>
+        </div>
+        <div class="camp-top-actions">
+          <button class="icon-btn" id="btn-camp-settings" type="button" aria-label="营地设置" title="设置">设</button>
+          <button class="icon-btn" id="btn-camp-privacy" type="button" aria-label="隐私与广告" title="隐私与广告">隐</button>
+          <button class="icon-btn" id="btn-camp-back" type="button" aria-label="返回" title="返回">返</button>
+        </div>
+      </div>
+      <div class="camp-resources" id="camp-resources" aria-label="资源"></div>
+      <div class="tabs camp-tabs" id="camp-tabs" role="tablist">
+        <button class="tab is-active" type="button" data-camp-tab="chapters" role="tab">征程</button>
+        <button class="tab" type="button" data-camp-tab="weapons" role="tab">武器</button>
+        <button class="tab" type="button" data-camp-tab="skills" role="tab">战技</button>
+        <button class="tab" type="button" data-camp-tab="appearance" role="tab">外观</button>
+        <button class="tab" type="button" data-camp-tab="activity" role="tab">活动</button>
+        <button class="tab" type="button" data-camp-tab="codex" role="tab">殿堂</button>
+      </div>
+      <div id="camp-body" class="camp-body"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 章节结算 ===================== -->
+  <section id="panel-chapter-clear" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="chapter-clear-title">
+    <div class="panel chapter-clear-panel">
+      <p class="kicker" id="chapter-clear-kicker">CHAPTER CLEAR</p>
+      <h2 id="chapter-clear-title" class="panel-title victory-title">章节完成</h2>
+      <div class="chapter-rank-row"><span class="chapter-rank" id="chapter-clear-rank">S</span><span class="chapter-rank-label" id="chapter-clear-rank-label">评级</span></div>
+      <div id="chapter-clear-stats" class="victory-stats"></div>
+      <div id="chapter-clear-rewards" class="chapter-clear-rewards"></div>
+      <div id="chapter-clear-next" class="panel-note"></div>
+      <div class="panel-actions">
+        <button id="btn-chapter-retry" class="btn btn-ghost" type="button">再战本章</button>
+        <button id="btn-chapter-camp" class="btn btn-ghost" type="button">回营地</button>
+        <button id="btn-chapter-next" class="btn btn-primary" type="button"><span class="btn-main">继续征程</span></button>
+      </div>
+    </div>
+  </section>
+
   <section id="panel-victory" class="overlay-screen is-hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
     <div class="panel medium-panel victory-panel">
       <p class="kicker">THE UNCROWNED HAS FALLEN</p>
@@ -555,9 +610,11 @@
 <script src="src/core/analytics.js"></script>
 <script src="src/core/storage.js"></script>
 <script src="src/core/progression.js"></script>
+<script src="src/core/activities.js"></script>
 <script src="src/core/ads.js"></script>
 <script src="src/core/mock-ad.js"></script>
 <script src="src/core/revive-fsm.js"></script>
+<script src="src/game/chapters.js"></script>
 <script src="src/game/boss-ai.js"></script>
 <script src="src/game/enemies.js"></script>
 <script src="src/game/player.js"></script>

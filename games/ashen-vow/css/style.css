@@ -1210,3 +1210,219 @@ kbd {
 }
 .icon-btn:hover::before { background: rgba(36, 34, 54, 0.95); border-color: var(--gold); }
 .icon-btn.is-off::before { border-color: rgba(160, 155, 178, 0.2); }
+
+/* ==========================================================================
+   v1.2 右侧拇指热区键位 / 营地 / 章节结算 / 汉字 cut-in
+   ========================================================================== */
+/* 动作组沿底部一行排列，把右侧纵向空间让给 8 个战技（2×4） */
+#btn-dodge {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge));
+  bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-guard {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + var(--ctl-btn) + var(--gap-atk-guard));
+  bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-heavy {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + 2 * var(--ctl-btn) + var(--gap-atk-guard) + var(--gap-dodge-heavy));
+  bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-heal {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + 3 * var(--ctl-btn) + var(--gap-atk-guard) + var(--gap-dodge-heavy) + var(--gap-dodge-heal));
+  bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+/* 8 个战技：右侧 2×4 纵向网格，位于动作行上方、HUD 下方，完全避开中央 55% 视野 */
+#skill-grid {
+  left: auto; right: calc(var(--safe-r) + var(--ctl-m));
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + var(--ctl-atk) + 12px);
+  transform: none; z-index: 26;
+  grid-template-columns: repeat(2, var(--ctl-btn));
+  grid-auto-rows: var(--ctl-btn);
+  width: calc(2 * var(--ctl-btn) + var(--ctl-gap));
+}
+.cluster-label.label-skill { display: none; }
+.cluster-label.label-survive {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + 3 * var(--ctl-btn) + var(--gap-atk-guard) + var(--gap-dodge-heavy) + var(--gap-dodge-heal) + var(--ctl-btn) + 5px);
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + 16px);
+}
+.interact-wrap {
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + var(--ctl-atk) + var(--interact-gap));
+  z-index: 31;
+}
+/* 小屏 Boss 血条收窄，避免与右侧战技列相撞 */
+.boss-bar { width: min(520px, 64vw); }
+@media (max-height: 500px) {
+  .boss-bar { width: min(480px, 64vw); }
+}
+
+/* 汉字 cut-in（处决/技能 Lv5/章节首通等） */
+.cutin {
+  position: absolute; left: 0; right: 0; top: 38%; z-index: 90; display: flex; justify-content: center;
+  pointer-events: none; animation: cutinIn 0.9s ease-out both;
+}
+.cutin span {
+  font-family: var(--font-display); font-weight: 900; font-size: clamp(46px, 13vh, 96px); letter-spacing: 0.18em;
+  color: #fff3c4; text-shadow: 3px 4px 0 #4a0810, 0 0 40px rgba(255, 138, 61, 0.85);
+  transform: skewX(-6deg);
+}
+.cutin.is-gold span { color: #ffe6a8; text-shadow: 3px 4px 0 #5a3a08, 0 0 46px rgba(255, 209, 102, 0.95); }
+@keyframes cutinIn {
+  0% { opacity: 0; transform: scale(1.5); }
+  18% { opacity: 1; transform: scale(1); }
+  72% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.96); }
+}
+
+/* 营地 */
+.camp-panel { height: min(88dvh, 720px); display: flex; flex-direction: column; }
+.camp-resources { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 6px 8px; margin-bottom: 8px; border: 1px solid rgba(255, 233, 196, 0.16); background: rgba(8, 9, 18, 0.55); font-size: 12px; }
+.camp-res { display: inline-flex; align-items: center; gap: 4px; color: #e6dcc6; }
+.camp-res i { display: inline-grid; place-items: center; width: 20px; height: 20px; font-style: normal; font-size: 11px; font-weight: 800; color: #1a0d0b; clip-path: polygon(0 0, calc(100% - 4px) 0, 100% 4px, 100% 100%, 4px 100%, 0 calc(100% - 4px)); }
+.camp-res b { font-family: var(--font-mono); color: var(--gold); }
+.camp-tabs { flex-wrap: wrap; margin-bottom: 8px; }
+.camp-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+.camp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+.camp-card {
+  display: flex; flex-direction: column; gap: 5px; padding: 9px 11px; text-align: left;
+  border: 1px solid rgba(255, 233, 196, 0.18); background: linear-gradient(180deg, rgba(28, 25, 42, 0.92), rgba(14, 13, 24, 0.95));
+  color: #ece2cc;
+}
+.camp-card.is-locked { filter: saturate(0.4) brightness(0.75); }
+.camp-card.is-equipped { border-color: var(--gold); box-shadow: 0 0 18px rgba(255, 209, 102, 0.18); }
+.camp-card-head { display: flex; align-items: center; gap: 8px; }
+.camp-card-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; font-family: var(--font-display); font-weight: 900; font-size: 17px; color: #1a0d0b; clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px)); }
+.camp-card-name { font-family: var(--font-display); font-size: 15px; font-weight: 900; color: #ffe9c4; letter-spacing: 0.04em; }
+.camp-card-sub { font-size: 10.5px; color: #a9a193; }
+.camp-card-desc { font-size: 11.5px; line-height: 1.5; color: #c4bcae; }
+.camp-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 10.5px; color: #b9b0a1; }
+.camp-meta b { color: var(--gold); font-family: var(--font-mono); }
+.camp-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.camp-card-actions .btn { min-height: 44px; padding: 5px 12px; font-size: 12px; }
+.camp-card-actions .btn .btn-main { font-size: 12.5px; }
+.camp-section-title { margin: 10px 0 6px; font-family: var(--font-display); font-size: 14px; color: var(--gold-hi); letter-spacing: 0.08em; }
+.camp-note { margin: 6px 0 0; font-size: 11px; color: #9a9284; line-height: 1.5; }
+.camp-rank { font-family: var(--font-mono); font-weight: 900; color: var(--gold); }
+.camp-signin { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin: 6px 0; }
+.camp-signin-day { border: 1px solid rgba(255, 233, 196, 0.2); padding: 5px 4px; text-align: center; font-size: 10px; line-height: 1.35; background: rgba(10, 11, 20, 0.7); }
+.camp-signin-day.is-claimed { border-color: rgba(125, 249, 255, 0.5); color: #9fe8e0; }
+.camp-signin-day.is-today { border-color: var(--gold); box-shadow: 0 0 12px rgba(255, 209, 102, 0.3); }
+.camp-signin-day b { display: block; font-family: var(--font-mono); font-size: 11px; color: var(--gold); }
+.camp-trial-mods { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.camp-mod { font-size: 10.5px; padding: 3px 8px; border: 1px solid rgba(155, 107, 255, 0.45); background: rgba(155, 107, 255, 0.12); color: #d8c8ff; }
+@media (max-width: 700px) {
+  .camp-signin { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .camp-grid { grid-template-columns: 1fr; }
+}
+@media (max-height: 500px) {
+  .camp-panel { height: 92dvh; }
+  .camp-card-desc { display: none; }
+  .camp-resources { font-size: 11px; }
+}
+
+/* 章节结算 */
+.chapter-clear-panel { width: min(620px, 94vw); }
+.chapter-rank-row { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin: 2px 0 8px; }
+.chapter-rank { font-family: var(--font-display); font-weight: 900; font-size: clamp(40px, 9vh, 64px); color: #ffe6a8; text-shadow: 3px 4px 0 #4a0810, 0 0 30px rgba(255, 209, 102, 0.7); }
+.chapter-rank.rank-A { color: #c8f5f0; text-shadow: 3px 4px 0 #12303a, 0 0 26px rgba(125, 249, 255, 0.6); }
+.chapter-rank.rank-B { color: #d9cbb4; text-shadow: 3px 4px 0 #2a2018; }
+.chapter-rank-label { font-size: 12px; color: #b9ad9a; letter-spacing: 0.14em; }
+.chapter-clear-rewards { margin: 8px auto 4px; max-width: 520px; font-size: 12px; line-height: 1.6; color: #e8dcc4; }
+.chapter-clear-rewards b { color: var(--gold); }
+.camp-chip { display: inline-block; font-family: var(--font-mono); font-size: 11px; color: var(--gold); }
+
+/* v1.2 结算/矮屏暂停按钮 ≥44 与首屏完整 */
+.chapter-clear-panel .panel-actions .btn { min-height: 44px; }
+@media (max-height: 500px) {
+  #screen-pause .panel { padding-top: 5px; padding-bottom: 5px; }
+  #screen-pause .kicker { display: none; }
+  #screen-pause .panel-title { font-size: 18px; margin: 0 0 1px; }
+  #screen-pause .panel-desc { margin-bottom: 2px; font-size: 11px; line-height: 1.3; }
+  #screen-pause .panel-actions.vertical { gap: 2px; margin-top: 4px; }
+  #screen-pause .panel-actions.vertical .btn { min-height: 44px; padding: 2px 12px; }
+  .chapter-clear-panel { padding-top: 7px; padding-bottom: 7px; }
+  .chapter-clear-panel .panel-actions { margin-top: 6px; }
+  .chapter-clear-panel .panel-actions .btn { min-height: 44px; padding: 3px 12px; }
+  .chapter-clear-panel .chapter-rank { font-size: 38px; }
+}
+
+/* ==========================================================================
+   v1.2 UED 02-ued-layout-v12 对齐：右侧战技轨（3×2 / 4×2 / 3×3）+ L 形动作组
+   ========================================================================== */
+#touch-controls {
+  --rail-btn: 48px; --rail-gap: 6px; --rail-cols: 3; --rail-bottom-gap: 12px;
+}
+@media (min-height: 600px) {
+  #touch-controls { --rail-btn: 56px; --rail-gap: 8px; --rail-cols: 3; --rail-bottom-gap: 12px; }
+}
+@media (max-width: 720px) and (max-height: 500px) {
+  #touch-controls { --rail-gap: 5px; --rail-bottom-gap: 10px; }
+}
+#touch-controls[data-skill-count="8"] { --rail-cols: 4; --rail-gap: 4px; }
+@media (min-height: 600px) {
+  #touch-controls[data-skill-count="8"] { --rail-cols: 4; --rail-gap: 8px; }
+}
+@media (max-width: 720px) and (max-height: 500px) {
+  #touch-controls[data-skill-count="8"] { --rail-cols: 3; --rail-gap: 4px; }
+}
+/* 摇杆区固定 42vw（不再依赖战技栏左缘） */
+#joystick-zone { width: 42vw; }
+
+/* 动作组恢复 L 形（与 v1.1 一致，UED §2.3） */
+#btn-dodge {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge));
+  bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-heavy {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge));
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + var(--ctl-btn) + var(--gap-dodge-heavy));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-guard {
+  right: calc(var(--safe-r) + var(--ctl-m) + (var(--ctl-atk) - var(--ctl-btn)) / 2);
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + var(--ctl-atk) + var(--gap-atk-guard));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+#btn-heal {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + var(--ctl-btn) + var(--gap-dodge-heal));
+  bottom: calc(var(--safe-b) + var(--ctl-bm));
+  width: var(--ctl-btn); height: var(--ctl-btn);
+}
+/* 战技轨：右缘锚定、位于格挡键上方（UED §2.5） */
+#skill-cluster.skill-rail-wrap {
+  position: absolute; z-index: 26; left: auto; top: auto; transform: none;
+  right: calc(var(--safe-r) + var(--ctl-m));
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + var(--ctl-atk) + var(--gap-atk-guard) + var(--ctl-btn) + var(--rail-bottom-gap));
+}
+#skill-grid.skill-rail {
+  position: static; left: auto; right: auto; top: auto; bottom: auto; transform: none; width: auto;
+  display: grid; gap: var(--rail-gap);
+  grid-template-columns: repeat(var(--rail-cols), var(--rail-btn));
+  grid-auto-rows: var(--rail-btn);
+}
+#skill-grid.skill-rail .skill-btn { width: var(--rail-btn); height: var(--rail-btn); }
+#skill-grid .skill-cell-empty { width: var(--rail-btn); height: var(--rail-btn); pointer-events: none; opacity: 0.35; border: 1px dashed rgba(255, 233, 196, 0.25); }
+#skill-cluster.skill-rail-wrap .cluster-label.label-skill {
+  display: block; position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+  writing-mode: vertical-rl; letter-spacing: 0.15em; pointer-events: none;
+}
+.cluster-label.label-survive {
+  right: calc(var(--safe-r) + var(--ctl-m) + var(--ctl-atk) + var(--gap-atk-dodge) + var(--ctl-btn) + var(--gap-dodge-heal) + var(--ctl-btn) + 5px);
+  bottom: calc(var(--safe-b) + var(--ctl-bm) + 16px);
+}
+/* 交互胶囊：底部居中贴底 */
+.interact-wrap {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  z-index: 31;
+}
+@media (min-height: 600px) {
+  .interact-wrap { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); }
+}
+/* 连击移到左侧（避免被右侧战技轨遮挡） */
+#combo { left: calc(var(--safe-l) + 16px); right: auto; top: 32%; transform-origin: left center; }
+.camp-top-actions { display: flex; gap: 8px; align-items: center; }
+.camp-top-actions .icon-btn { width: 44px; height: 44px; }
