@@ -59,7 +59,7 @@
 
     <div class="hud-right">
       <button class="icon-btn" id="btn-sound" type="button" aria-label="切换音效" title="音效">♪</button>
-      <button class="icon-btn" id="btn-camp-hud" type="button" aria-label="打开余火营地" title="余火营地">营</button>
+      <button class="icon-btn" id="btn-camp-hud" type="button" aria-label="打开余火营地" title="余火营地">营<span class="red-dot is-hidden" aria-hidden="true"></span></button>
       <button class="icon-btn" id="btn-codex-hud" type="button" aria-label="打开余火殿堂" title="余火殿堂">匣</button>
       <button class="icon-btn" id="btn-pause" type="button" aria-label="暂停游戏" title="暂停 (Esc)">Ⅱ</button>
     </div>
@@ -165,7 +165,7 @@
         </button>
         <div class="title-row">
           <button id="btn-new-game" class="btn btn-ghost is-hidden" type="button">新旅程</button>
-          <button id="btn-title-camp" class="btn btn-ghost btn-camp" type="button" data-panel="camp">余火营地 · 征程</button>
+          <button id="btn-title-camp" class="btn btn-ghost btn-camp" type="button" data-panel="camp">余火营地 · 征程<span class="red-dot is-hidden" aria-hidden="true"></span></button>
           <button class="btn btn-ghost" type="button" data-panel="codex">余火殿堂</button>
           <button class="btn btn-ghost" type="button" data-panel="settings">设置</button>
           <button class="btn btn-ghost" type="button" data-panel="privacy">隐私与广告</button>
@@ -254,7 +254,7 @@
       <p class="panel-desc" id="pause-summary">余火仍在，暂歇片刻。</p>
       <div class="panel-actions vertical">
         <button id="btn-resume" class="btn btn-primary" type="button"><span class="btn-main">继续战斗</span></button>
-        <button id="btn-pause-camp" class="btn btn-ghost" type="button">余火营地 · 征程与成长</button>
+        <button id="btn-pause-camp" class="btn btn-ghost" type="button">余火营地 · 征程与成长<span class="red-dot is-hidden" aria-hidden="true"></span></button>
         <button id="btn-pause-codex" class="btn btn-ghost" type="button">余火殿堂 · 技能与成就</button>
         <button id="btn-pause-help" class="btn btn-ghost" type="button">操作说明</button>
         <button id="btn-pause-settings" class="btn btn-ghost" type="button">设置</button>
@@ -306,14 +306,6 @@
           <input id="setting-haptics" class="switch-input" type="checkbox" checked>
           <span class="switch-ui" aria-hidden="true"></span>
         </label>
-        <div class="setting-row setting-row-select" id="setting-ad-mode-wrap">
-          <span><b>本地测试广告模拟</b><small>仅开发/测试环境有效，用于验证失败/取消降级；商店版不包含</small></span>
-          <select id="setting-ad-mode" aria-label="本地测试广告模拟模式">
-            <option value="complete">完整观看</option>
-            <option value="fail">模拟加载失败</option>
-            <option value="cancel">模拟中途关闭</option>
-          </select>
-        </div>
         <button id="btn-settings-privacy" class="btn btn-ghost btn-settings-link" type="button">隐私与广告说明</button>
         <p class="panel-note" id="settings-note"></p>
       </div>

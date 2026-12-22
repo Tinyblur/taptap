@@ -44,7 +44,7 @@ function kill(srv) { try { if (srv) srv.close(); } catch (e) {} }
   const files = walk(STAGE);
   check('候选包不含 mock-ad.js', !files.some(f => /mock-ad/.test(f)) && !fs.existsSync(path.join(STAGE, 'src/core/mock-ad.js')));
   check('v1.2 build-info 排除清单包含 mock-ad 且文件清单与实际一致（含 chapters/activities）', info.excluded.includes('src/core/mock-ad.js') && info.files.length === files.length && files.every(f => info.files.includes(f)) && files.includes('src/game/chapters.js') && files.includes('src/core/activities.js'), { excluded: info.excluded, count: files.length });
-  const forbidden = [/MockAdService/, /mock-ad/, /本地测试/, /测试占位/, /测试广告/, /AV_STORE_RELEASE_QA/, /window\.AshenVow/, /10\s*秒/, /免费领取/, /点击即得/, /setting-ad-mode/, /无广告/];
+  const forbidden = [/MockAdService/, /mock-ad/, /本地测试/, /测试占位/, /测试广告/, /AV_STORE_RELEASE_QA/, /window\.AshenVow/, /10\s*秒/, /免费领取/, /点击即得/, /setting-ad-mode/, /adSimMode/, /无广告/];
   // 注意：隐私政策全文中会有“历史版本 v1（无广告版）”这一句法务要求保留的说明，逐文件检查时仅对该句做豁免
   const violations = [];
   for (const rel of files) {
@@ -52,12 +52,12 @@ function kill(srv) { try { if (srv) srv.close(); } catch (e) {} }
     if (rel === 'index.html') text = text.replace('历史版本 v1（无广告版）在含广告版本生效后由本版本替代。', '');
     for (const re of forbidden) if (re.test(text)) violations.push(rel + ' 命中 ' + re);
   }
-  check('候选包无 Mock/本地测试/测试开关/10 秒/调试句柄/旧无广告口径', violations.length === 0, violations.slice(0, 6));
+  check('候选包无 Mock/本地测试/测试开关/10 秒/调试句柄/旧无广告口径/adSimMode 死字段', violations.length === 0, violations.slice(0, 6));
   const index = fs.readFileSync(path.join(STAGE, 'index.html'), 'utf8');
   check('v1.2 候选包 index 含 8 战技按钮/营地面板/章节结算/cut-in，且移除 mock-ad', (index.match(/data-skill-id="/g) || []).length === 8 && /id="panel-camp"/.test(index) && /data-camp-tab="chapters"/.test(index) && /id="panel-chapter-clear"/.test(index) && /id="cutin"/.test(index) && /src="src\/game\/chapters\.js"/.test(index) && /src="src\/core\/activities\.js"/.test(index));
   check('候选包 index 注入 AV_STORE_RELEASE=true 与 store-release 类，且保留同意弹窗/隐私面板/广告入口', /AV_STORE_RELEASE = true/.test(index) && /classList\.add\('store-release'\)/.test(index) && /id="modal-consent"/.test(index) && /id="panel-privacy"/.test(index) && /id="btn-revive"/.test(index) && /id="btn-altar-blessing"/.test(index));
   check('候选包隐私政策为 v1.1：含 v1.2 本地数据字段、签到/活动与广告解耦条款', /隐私政策（v1\.1）/.test(index) && /progress\.signIn/.test(index) && /progress\.trials/.test(index) && /progress\.chapters/.test(index) && /签到.*广告互不绑定/.test(index) && /本政策版本为 v1\.1/.test(index));
-  check('候选包 index 已整段移除本地测试广告模拟设置行、无 mock-ad script', !/setting-ad-mode/.test(index) && !/mock-ad\.js/.test(index));
+  check('候选包 index 已移除本地测试广告模拟设置行（无 setting-ad-mode/adSimMode）、无 mock-ad script', !/setting-ad-mode/.test(index) && !/adSimMode/.test(index) && !/mock-ad\.js/.test(index));
   check('候选包 main.js 不暴露 AshenVow/QA 逃逸口', !/AshenVow\s*=\s*app/.test(fs.readFileSync(path.join(STAGE, 'src/main.js'), 'utf8')) && !/AV_STORE_RELEASE_QA/.test(fs.readFileSync(path.join(STAGE, 'src/main.js'), 'utf8')));
   check('旧归档 release/taptap-store zip 未改动（SHA-256 一致）', fs.existsSync(OLD_ZIP) && sha256(OLD_ZIP) === OLD_SHA, { got: fs.existsSync(OLD_ZIP) ? sha256(OLD_ZIP) : null });
   check('v1.1 归档 release/taptap-v1.1 zip 未改动（SHA-256 一致）', fs.existsSync(V11_ZIP) && sha256(V11_ZIP) === V11_SHA, { got: fs.existsSync(V11_ZIP) ? sha256(V11_ZIP) : null });

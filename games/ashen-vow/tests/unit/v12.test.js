@@ -647,7 +647,7 @@ test('存档 v2→v3 迁移：v1.1 通关档补发章节/武器/皮肤/特效/�
       lore: ['lore_1', 'lore_2', 'lore_3'], stats: { kills: 50, deaths: 4, maxCombo: 12 }
     },
     ads: { firstLaunchAt: 111, lastRequestAt: 222, runRevives: 2, bossReviveUsed: 1, deathsThisJourney: 3 },
-    settings: { sound: false, haptics: true, adSimMode: 'complete', asylum: false }
+    settings: { sound: false, haptics: true, asylum: false }
   };
   const out = AV.normalizeSave(v2, 999);
   assert.equal(out.version, 3);
@@ -671,6 +671,8 @@ test('存档 v2→v3 迁移：v1.1 通关档补发章节/武器/皮肤/特效/�
   assert.equal(out.ads.runRevives, 2);
   assert.equal(out.ads.firstLaunchAt, 111);
   assert.equal(out.settings.sound, false);
+  assert.equal(out.settings.adSimMode, undefined);
+  assert.deepEqual(out.ui, { campSeen: {} });
   assert.equal(out.consent, 'granted');
   // 幂等
   const out2 = AV.normalizeSave(out, 1000);

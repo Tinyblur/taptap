@@ -89,13 +89,7 @@ html = replaceOnce(
 );
 // 2) 移除 mock-ad.js 脚本引用（商店包不包含该文件）
 html = html.replace(/[ \t]*<script src="src\/core\/mock-ad\.js"><\/script>\n?/g, '');
-// 3) 整段移除开发/测试用「本地测试广告模拟」设置行
-const modeStart = html.indexOf('<div class="setting-row setting-row-select" id="setting-ad-mode-wrap">');
-if (modeStart < 0) throw new Error('找不到 setting-ad-mode-wrap');
-const modeEnd = html.indexOf('</div>', modeStart);
-if (modeEnd < 0) throw new Error('setting-ad-mode-wrap 边界异常');
-const modeLineStart = html.lastIndexOf('\n', modeStart) + 1;
-html = html.slice(0, modeLineStart) + html.slice(modeEnd + '</div>\n'.length);
+// 3) v1.2 P2：开发测试广告模式设置行/adSimMode 已彻底移除（不再需要构建期删除；静态门禁兜底）
 fs.writeFileSync(path.join(STAGE, 'index.html'), html);
 
 // 4) 复制 css / src（剔除 mock-ad.js）
@@ -140,7 +134,7 @@ fs.writeFileSync(path.join(STAGE, 'README.txt'), [
 const forbidden = [
   /MockAdService/, /mock-ad/, /本地测试/, /测试占位/, /测试广告/, /AV_STORE_RELEASE_QA/,
   /__AV_DEV_HANDLE__\s*=\s*app/, /window\.AshenVow/, /10\s*秒/, /免费领取/, /点击即得/,
-  /setting-ad-mode/, /addEventListener\('change'[^)]*setting-ad-mode/
+  /setting-ad-mode/, /adSimMode/, /addEventListener\('change'[^)]*setting-ad-mode/
 ];
 const files = walk(STAGE);
 const violations = [];

@@ -24,10 +24,36 @@ const FAKE_TAP = `(function(){window.__tapCalls={create:0,load:0,show:0,args:[]}
     await cdp.eval(FAKE_TAP);
     await cdp.mouseClick('#btn-consent-yes');
     await sleep(240);
+    // BUG-V12-12：新鲜档入口红点 + 页签红点 2（征程/活动） + seen 持久化
+    const entryDots0 = JSON.parse(await cdp.eval(`JSON.stringify({title:!document.querySelector('#btn-title-camp .red-dot').classList.contains('is-hidden'), hud:!document.querySelector('#btn-camp-hud .red-dot').classList.contains('is-hidden'), pause:!document.querySelector('#btn-pause-camp .red-dot').classList.contains('is-hidden')})`));
+    ok('BUG-V12-12 红点：新鲜档标题/HUD/暂停菜单营地入口均显示红点', entryDots0.title && entryDots0.hud && entryDots0.pause, entryDots0);
     // 标题进入营地
     await cdp.mouseClick('#btn-title-camp');
     await cdp.waitFor("window.AshenVow.overlay === 'camp'", 3000, 'camp');
     await sleep(200);
+    const dots0 = JSON.parse(await cdp.eval(`JSON.stringify({visible:Array.from(document.querySelectorAll('#camp-tabs .red-dot')).filter(function(d){return !d.classList.contains('is-hidden');}).map(function(d){return d.parentElement.getAttribute('data-camp-tab');}), total:document.querySelectorAll('#camp-tabs .red-dot').length})`));
+    ok('BUG-V12-12 红点：新鲜档营地 6 页签含红点元素，可见 2 个（征程/活动）', dots0.total === 6 && JSON.stringify(dots0.visible) === JSON.stringify(['chapters','activity']), dots0);
+    // 访问活动页签 → 活动红点消失；访问征程页签 → 征程红点消失
+    await cdp.mouseClick('[data-camp-tab="activity"]'); await sleep(150);
+    const actDot0 = await cdp.eval("document.querySelector('[data-camp-tab=\"activity\"] .red-dot').classList.contains('is-hidden')");
+    await cdp.mouseClick('[data-camp-tab="chapters"]'); await sleep(150);
+    const chDot0 = await cdp.eval("document.querySelector('[data-camp-tab=\"chapters\"] .red-dot').classList.contains('is-hidden')");
+    ok('BUG-V12-12 红点：访问活动/征程页签后对应红点立即清除', actDot0 === true && chDot0 === true, { actDot0, chDot0 });
+    await cdp.mouseClick('#btn-camp-back'); await sleep(220);
+    const seenAfter = JSON.parse(await cdp.eval(`JSON.stringify({titleDot:!document.querySelector('#btn-title-camp .red-dot').classList.contains('is-hidden'), hudDot:!document.querySelector('#btn-camp-hud .red-dot').classList.contains('is-hidden'), seen:(JSON.parse(localStorage.getItem('ashen_vow_save_v1')||'{}').ui||{}).campSeen||{}})`));
+    ok('BUG-V12-12 红点：全部已读后关闭营地，入口红点隐藏且 seen 写入存档', seenAfter.titleDot === false && seenAfter.hudDot === false && typeof seenAfter.seen.chapters === 'string' && seenAfter.seen.chapters.length > 0 && typeof seenAfter.seen.activity === 'string' && seenAfter.seen.activity.length > 0, seenAfter);
+    // 刷新页面：seen 持久化，入口红点保持隐藏；重新进入营地继续后续流程
+    await cdp.eval('location.reload()');
+    await cdp.waitFor('window.__ASHEN_READY__ === true', 10000, 'reload ready');
+    await sleep(350);
+    const entryAfterReload = JSON.parse(await cdp.eval(`JSON.stringify({title:!document.querySelector('#btn-title-camp .red-dot').classList.contains('is-hidden'), hud:!document.querySelector('#btn-camp-hud .red-dot').classList.contains('is-hidden'), seen:(JSON.parse(localStorage.getItem('ashen_vow_save_v1')||'{}').ui||{}).campSeen||{}})`));
+    ok('BUG-V12-12 红点：刷新后 seen 持久化，入口红点保持隐藏', entryAfterReload.title === false && entryAfterReload.hud === false && !!entryAfterReload.seen.chapters && !!entryAfterReload.seen.activity, entryAfterReload);
+    await cdp.eval(FAKE_TAP);
+    await cdp.mouseClick('#btn-title-camp');
+    await cdp.waitFor("window.AshenVow.overlay === 'camp'", 3000, 'camp reopened');
+    await sleep(200);
+    const dotsReopen = await cdp.eval("Array.from(document.querySelectorAll('#camp-tabs .red-dot')).filter(function(d){return !d.classList.contains('is-hidden');}).length");
+    ok('BUG-V12-12 红点：刷新后重开营地无未读红点', dotsReopen === 0, dotsReopen);
     // 给足资源（模拟已获得余火/材料；非广告/非付费）
     await cdp.eval(`(()=>{const p=AshenVow.save.progress; p.souls=1000; p.materials.ember_crystal=200; p.materials.shadow_dust=100; p.materials.frost_shard=100; p.materials.skill_shard=100; AshenVow.renderCamp('weapons'); return true;})()`);
     await sleep(160);
@@ -62,6 +88,8 @@ const FAKE_TAP = `(function(){window.__tapCalls={create:0,load:0,show:0,args:[]}
     await cdp.mouseClick('[data-camp-action="signin-claim"]'); await sleep(220);
     const siAfter = JSON.parse(await cdp.eval("JSON.stringify({streak:AshenVow.save.progress.signIn.streak, last:AshenVow.save.progress.signIn.lastDate, souls:AshenVow.save.progress.souls, mat:AshenVow.save.progress.materials.ember_crystal, toast:document.getElementById('toast-stack').innerText, btnDisabled:document.querySelector('[data-camp-action=signin-claim]').disabled})"));
     ok('营地·7 日签到：领取第 1 天（余火 +80 + 熔火晶 +10）、记录本地日期与连续 1 天、按钮置灰', siAfter.streak === 1 && /^\d{4}-\d{2}-\d{2}$/.test(siAfter.last) && siAfter.souls === siBefore.souls + 80 && siAfter.mat === siBefore.mat + 10 && /签到成功/.test(siAfter.toast) && siAfter.btnDisabled === true, { siBefore, siAfter });
+    const actDotAfterClaim = await cdp.eval("document.querySelector('[data-camp-tab=\"activity\"] .red-dot').classList.contains('is-hidden')");
+    ok('BUG-V12-12 红点：签到领取后活动页签不重新冒红点（当前状态已读）', actDotAfterClaim === true, actDotAfterClaim);
 
     // 试炼进入 → 通关结算
     const trPre = JSON.parse(await cdp.eval("JSON.stringify({attempts:AshenVow.save.progress.trials.attemptsUsed, date:AshenVow.save.progress.trials.date, mods:AV.Activities.trialModifiers(AV.Activities.dateKey(Date.now())).map(m=>m.id), today:AV.Activities.dateKey(Date.now())})"));

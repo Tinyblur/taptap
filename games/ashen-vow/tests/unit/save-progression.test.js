@@ -41,8 +41,9 @@ test('defaultSave：v3 完整默认结构、版本 3、时间戳写入与非法 
     checkpointCycleRevives: 0, bossReviveUsedLegacy: 0
   });
   assert.deepEqual(d.blessing, { active: false, cycleId: 0 });
-  assert.deepEqual(d.settings, { sound: true, haptics: true, adSimMode: 'complete', asylum: false });
+  assert.deepEqual(d.settings, { sound: true, haptics: true, asylum: false });
   assert.deepEqual(d.meta, { sessions: 0, lastSessionAt: 0 });
+  assert.deepEqual(d.ui, { campSeen: {} });
   assert.equal(AV.defaultSave(123456).createdAt, 123456);
   assert.equal(AV.defaultSave(123456).updatedAt, 123456);
   assert.equal(AV.defaultSave(NaN).createdAt, 0);
@@ -103,7 +104,7 @@ test('normalizeSave：完整 v3 合法存档保留字段并清洗/丢弃未知�
     },
     blessing: { active: true, cycleId: 4 },
     settings: { sound: false, haptics: false, adSimMode: 'fail', asylum: true },
-    meta: { sessions: 4, lastSessionAt: 9999 }, bogus: 'drop'
+    meta: { sessions: 4, lastSessionAt: 9999 }, ui: { campSeen: { activity: 'act:2026-12-22:1:1:3', bogus: 'x' } }, bogus: 'drop'
   };
   const out = AV.normalizeSave(full, 555);
   assert.equal(out.version, 3);
@@ -116,15 +117,19 @@ test('normalizeSave：完整 v3 合法存档保留字段并清洗/丢弃未知�
   assert.equal(out.progress.corpse.souls, 40); assert.equal(out.progress.stats.kills, 12);
   assert.equal(out.ads.runRevives, 1); assert.equal(out.ads.deathsThisJourney, 4); assert.equal(out.ads.bossFightId, 2);
   assert.deepEqual(out.blessing, { active: true, cycleId: 4 });
-  assert.deepEqual(out.settings, { sound: false, haptics: false, adSimMode: 'fail', asylum: true });
+  assert.deepEqual(out.settings, { sound: false, haptics: false, asylum: true });
+  assert.equal(out.settings.adSimMode, undefined, 'adSimMode 已移除，旧档字段被忽略');
   assert.deepEqual(out.meta, { sessions: 4, lastSessionAt: 9999 });
+  assert.deepEqual(out.ui, { campSeen: { activity: 'act:2026-12-22:1:1:3' } });
   assert.equal(out.progress.chapters.ch1.cleared, false);
   assert.deepEqual(out.progress.weapons.owned, ['ember_longsword']);
   assert.equal(out.progress.skills.ember_slash, 1);
   assert.equal(AV.normalizeSave({ version: 3, createdAt: 0, updatedAt: 0 }, 888).createdAt, 0);
   assert.equal(AV.normalizeSave({ version: 3, updatedAt: 13.75 }, 888).updatedAt, 13.75);
   assert.equal(AV.normalizeSave({ consent: 'declined' }, 0).consent, 'declined');
-  for (const mode of ['complete', 'fail', 'cancel']) assert.equal(AV.normalizeSave({ settings: { adSimMode: mode } }, 0).settings.adSimMode, mode);
+  for (const mode of ['complete', 'fail', 'cancel']) assert.equal(AV.normalizeSave({ settings: { adSimMode: mode } }, 0).settings.adSimMode, undefined);
+  assert.equal(AV.normalizeSave({ ui: { campSeen: { chapters: 'ch:o,l,l,l,l,l', weapons: 123, skills: null } } }, 0).ui.campSeen.chapters, 'ch:o,l,l,l,l,l');
+  assert.equal(AV.normalizeSave({ ui: { campSeen: { bogus: 'x' } } }, 0).ui.campSeen.bogus, undefined);
 });
 
 test('normalizeSave：数值非法回退/clamp（stats/ads/blessing/quench/checkpoint/consent）', () => {
@@ -161,8 +166,10 @@ test('normalizeSave：数值非法回退/clamp（stats/ads/blessing/quench/check
   assert.equal(out.ads.deathsThisJourney, 0);
   assert.equal(out.ads.firstLaunchAt, 0);
   assert.deepEqual(out.blessing, { active: false, cycleId: 0 });
-  assert.deepEqual(out.settings, { sound: true, haptics: true, adSimMode: 'complete', asylum: false });
+  assert.deepEqual(out.settings, { sound: true, haptics: true, asylum: false });
+  assert.equal(out.settings.adSimMode, undefined);
   assert.deepEqual(out.meta, { sessions: 0, lastSessionAt: 0 });
+  assert.deepEqual(out.ui, { campSeen: {} });
 });
 
 test('normalizeSave：unlockedSkills 只保留合法 8 技能且必含 ember_slash、按 skillOrder 排序', () => {
@@ -313,7 +320,7 @@ test('Storage.save：先 normalize 再写入并同步时间戳，不替换/修�
   assert.equal(stored.progress.stats.kills, 0);
   assert.equal(stored.ads.runRevives, 0);
   assert.equal(stored.ads.bossReviveUsed, 9);
-  assert.equal(stored.settings.adSimMode, 'complete');
+  assert.equal(stored.settings.adSimMode, undefined, 'adSimMode 不再写入存档');
   clock = 900;
   assert.equal(storage.save(stored), true);
   assert.equal(stored.createdAt, 500);

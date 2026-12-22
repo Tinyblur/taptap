@@ -371,8 +371,9 @@ async function openBonfire(cdp) {
       await cdp.waitFor("window.AshenVow.overlay === 'pause'", 3000, 'pause');
       await cdp.mouseClick('#btn-pause-settings');
       await cdp.waitFor("window.AshenVow.overlay === 'settings'", 3000, 'settings');
-      const settingRow = await cdp.eval("getComputedStyle(document.getElementById('setting-ad-mode-wrap')).display");
-      check('设置面板：开发构建仅在 mock provider 下显示本地测试模拟（taptap 时不显示）', settingRow === 'none', settingRow);
+      const settingRow = await cdp.eval("JSON.stringify({wrap: document.getElementById('setting-ad-mode-wrap') === null, select: document.getElementById('setting-ad-mode') === null, settings: JSON.stringify(AshenVow.save.settings)})");
+      const sr = JSON.parse(settingRow);
+      check('BUG-V12-09 设置面板：本地测试广告模拟行与 adSimMode 已彻底移除（无死字段/无死 UI）', sr.wrap && sr.select && !/adSimMode/.test(sr.settings), sr);
       await cdp.mouseClick('#btn-settings-privacy');
       await cdp.waitFor("window.AshenVow.overlay === 'privacy'", 3000, 'privacy');
       await sleep(150);

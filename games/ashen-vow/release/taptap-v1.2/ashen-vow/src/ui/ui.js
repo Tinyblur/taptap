@@ -163,7 +163,6 @@
     this._lastSession();
     this._syncPolicyCopy();
     this._syncPrivacyPolicyUi();
-    this.applyAdModeToService();
     this.syncChrome();
     this.refreshTitle();
     this.refreshSoundButton();
@@ -255,12 +254,6 @@
   /* ======================================================================
    * 广告服务与同意
    * ====================================================================== */
-  App.prototype.applyAdModeToService = function () {
-    if (this.adService && typeof this.adService.setMode === 'function') {
-      try { this.adService.setMode(this.save.settings.adSimMode || 'complete'); } catch (e) { /* ignore */ }
-    }
-  };
-
   App.prototype._hostAvailable = function () {
     if (!this.adService) return false;
     try {
@@ -272,7 +265,7 @@
 
   App.prototype.ensureAdService = function () {
     if (this.save.consent !== 'granted') return null;
-    if (this.adService) { this.applyAdModeToService(); return this.adService; }
+    if (this.adService) return this.adService;
     try {
       var hasTap = !!(typeof window !== 'undefined' && window.tap && typeof window.tap.createRewardedVideoAd === 'function');
       var provider;
@@ -280,7 +273,7 @@
       else if (hasTap) provider = 'taptap';
       else provider = 'taptap';
       this.adService = AV.createAdService({
-        provider: provider, mode: this.save.settings.adSimMode || 'complete',
+        provider: provider,
         durationMs: this.cfg.ads.mockDurationMs, doc: this.document, clock: this.clock
       });
     } catch (e) {
@@ -404,6 +397,7 @@
       this.el['rotate-gate'].classList.add('is-hidden');
     }
     if (this.game) this.game.paused = !(this.mode === 'playing' && this.scene === 'game' && !this.overlay && !this.confirmOpen);
+    this._refreshCampBadges();
   };
 
   App.prototype.setMode = function (mode) {
@@ -477,6 +471,7 @@
     if (!this.overlay) return;
     var name = this.overlay;
     if (name === 'chapter_clear') return; // 章节结算必须通过按钮关闭
+    if (name === 'camp') this._markCampSeen(this._campTab);
     if (this._bonfireArmTimer) { clearTimeout(this._bonfireArmTimer); this._bonfireArmTimer = null; }
     if (name === 'bonfire' && !this.adBusy) this.stopCooldownTicker();
     this.hideAllPanels();
@@ -568,6 +563,7 @@
       this.el['save-summary'].textContent = '本地存档 · 单机可玩 · 激励视频仅在你主动点击时出现';
     }
     this.el['btn-new-game'].setAttribute('aria-hidden', hasJourney ? 'false' : 'true');
+    this._refreshCampBadges();
   };
 
   App.prototype._freshSave = function () {
@@ -755,6 +751,7 @@
             campTabs[k].classList.toggle('is-active', on);
             campTabs[k].setAttribute('aria-selected', on ? 'true' : 'false');
           }
+          self._markCampSeen(self._campTab);
           self.renderCamp(self._campTab);
         });
       })(campTabs[ct]);
@@ -764,6 +761,7 @@
       var jump = e && e.target && e.target.closest ? e.target.closest('[data-camp-tab-jump]') : null;
       if (jump) {
         self._campTab = jump.getAttribute('data-camp-tab-jump');
+        self._markCampSeen(self._campTab);
         self.renderCamp(self._campTab);
         return;
       }
@@ -783,13 +781,6 @@
     this.el['setting-sound'].addEventListener('change', function () { self._onSoundSettingChange(); });
     this.el['setting-haptics'].addEventListener('change', function () {
       self.save.settings.haptics = !!self.el['setting-haptics'].checked; self.saveProgress('settings');
-    });
-    if (this.el.adModeSelect && this.el.adModeSelect.addEventListener) this.el.adModeSelect.addEventListener('change', function () {
-      var v = self.el.adModeSelect.value;
-      if (['complete', 'fail', 'cancel'].indexOf(v) < 0) v = 'complete';
-      self.save.settings.adSimMode = v;
-      self.applyAdModeToService();
-      self.saveProgress('settings');
     });
     this.el['btn-clear-save'].addEventListener('click', function () { self.onClearSaveClick(); });
     this.el['btn-settings-privacy'].addEventListener('click', function () { self.openOverlay('privacy'); });
@@ -1009,6 +1000,7 @@
     if (!this._campUnlocked(chapterId)) { this.showToast('warn', '章节未解锁', '通关前一章后解锁。'); return false; }
     this.audio.unlock();
     this.audio.sfx('ui');
+    if (this.overlay === 'camp') this._markCampSeen(this._campTab);
     this.hideAllPanels();
     this.overlay = null;
     this.scene = 'game';
@@ -1053,41 +1045,101 @@
     this.el['camp-actionbar'].innerHTML = this._campActionbarHtml();
   };
 
-  App.prototype._campBadges = function () {
+  /* BUG-V12-12：红点按「当前可行动状态 key」与已读 key 比较；访问页签/关闭营地/执行操作后写入 save.ui.campSeen 持久化 */
+  App.prototype._campBadgeKeys = function () {
     var p = this.save.progress;
     var now = this.clock();
     var si = AV.Activities.signInStatus(p, now);
     var tr = AV.Activities.trialStatus(p, now);
     var weapons = AV.Progression.listWeapons(p);
     var skills = AV.Progression.listSkills(p);
-    var skins = AV.Progression.listSkins(p).concat(AV.Progression.listFxSkins(p));
+    var looks = AV.Progression.listSkins(p).concat(AV.Progression.listFxSkins(p));
     var order = AV.CONFIG.chapterOrder || [];
+    var chStates = [];
     var openChapter = false;
     for (var i = 0; i < order.length; i++) {
       var rec = (p.chapters && p.chapters[order[i]]) || {};
-      if (this._campUnlocked(order[i]) && !rec.cleared) { openChapter = true; break; }
+      var unlocked = this._campUnlocked(order[i]);
+      if (unlocked && !rec.cleared) openChapter = true;
+      chStates.push(unlocked ? (rec.cleared ? 'c' : 'o') : 'l');
     }
-    return {
-      chapters: openChapter,
-      weapons: weapons.some(function (w) { return w.owned && w.upgrade && w.upgrade.canUpgrade; }),
-      skills: skills.some(function (s) { return s.unlocked && AV.Progression.skillUpgradeInfo(p, s.id).canUpgrade; }),
-      appearance: skins.some(function (x) { return x.owned && !x.equipped; }),
-      activity: !!(si.canClaim || tr.remaining > 0),
-      codex: false
-    };
+    var keys = {};
+    keys.chapters = openChapter ? ('ch:' + chStates.join('')) : '';
+    var wUp = weapons.filter(function (w) { return w.owned && w.upgrade && w.upgrade.canUpgrade; }).length;
+    var wOwned = weapons.filter(function (w) { return w.owned; }).length;
+    var wNew = weapons.filter(function (w) { return w.owned && !w.equipped; }).length;
+    keys.weapons = wUp > 0 ? ('w:' + wUp + ':' + wOwned + ':' + wNew) : '';
+    var sUp = skills.filter(function (s) { return s.unlocked && AV.Progression.skillUpgradeInfo(p, s.id).canUpgrade; }).length;
+    keys.skills = sUp > 0 ? ('s:' + sUp + ':' + skills.filter(function (s) { return s.unlocked; }).length) : '';
+    var lNew = looks.filter(function (x) { return x.owned && !x.equipped; }).length;
+    keys.appearance = lNew > 0 ? ('a:' + lNew + ':' + looks.filter(function (x) { return x.owned; }).length) : '';
+    keys.activity = (si.canClaim || tr.remaining > 0) ? ('act:' + si.date + ':' + si.streak + ':' + (si.canClaim ? '1' : '0') + ':' + tr.remaining) : '';
+    keys.codex = '';
+    return keys;
+  };
+
+  App.prototype._campBadges = function () {
+    var keys = this._campBadgeKeys();
+    var seen = this._campSeen();
+    var out = {};
+    for (var k in keys) {
+      if (!Object.prototype.hasOwnProperty.call(keys, k)) continue;
+      out[k] = !!keys[k] && seen[k] !== keys[k];
+    }
+    return out;
+  };
+
+  App.prototype._campSeen = function () {
+    if (!this.save) return {};
+    if (!this.save.ui || typeof this.save.ui !== 'object') this.save.ui = { campSeen: {} };
+    if (!this.save.ui.campSeen || typeof this.save.ui.campSeen !== 'object') this.save.ui.campSeen = {};
+    return this.save.ui.campSeen;
+  };
+
+  App.prototype._markCampSeen = function (tab) {
+    if (!tab || !this.save || !this.save.progress) return false;
+    var keys = this._campBadgeKeys();
+    var key = keys[tab];
+    if (!key) return false;
+    var seen = this._campSeen();
+    if (seen[tab] === key) return false;
+    seen[tab] = key;
+    this._refreshCampBadges();
+    this.saveProgress('camp_seen');
+    return true;
   };
 
   App.prototype._refreshCampBadges = function () {
+    if (!this.el || !this.el['camp-tabs'] || !this.save || !this.save.progress) return;
     var badges = this._campBadges();
+    var any = false;
     var tabs = this.el['camp-tabs'].querySelectorAll('[data-camp-tab]');
     for (var i = 0; i < tabs.length; i++) {
       var key = tabs[i].getAttribute('data-camp-tab');
       var dot = tabs[i].querySelector('.red-dot');
-      if (!dot) continue;
       var show = !!badges[key];
-      dot.classList.toggle('is-hidden', !show);
-      dot.setAttribute('data-show', show ? '1' : '0');
-      tabs[i].setAttribute('aria-label', tabs[i].textContent.trim() + (show ? '（有新内容）' : ''));
+      if (show) any = true;
+      if (dot) {
+        dot.classList.toggle('is-hidden', !show);
+        dot.setAttribute('data-show', show ? '1' : '0');
+      }
+      var baseAria = tabs[i].getAttribute('data-base-aria');
+      if (!baseAria) { baseAria = tabs[i].textContent.trim(); tabs[i].setAttribute('data-base-aria', baseAria); }
+      tabs[i].setAttribute('aria-label', baseAria + (show ? '（有新内容）' : ''));
+    }
+    // 标题/HUD/暂停菜单营地入口红点：任一新内容未读即显示
+    var entries = ['btn-title-camp', 'btn-camp-hud', 'btn-pause-camp'];
+    for (var e = 0; e < entries.length; e++) {
+      var btn = this.el[entries[e]];
+      if (!btn) continue;
+      var edot = btn.querySelector('.red-dot');
+      if (edot) {
+        edot.classList.toggle('is-hidden', !any);
+        edot.setAttribute('data-show', any ? '1' : '0');
+      }
+      var bbase = btn.getAttribute('data-base-aria');
+      if (!bbase) { bbase = btn.getAttribute('aria-label') || btn.textContent.replace(/（有新内容）$/, '').trim(); btn.setAttribute('data-base-aria', bbase); }
+      btn.setAttribute('aria-label', bbase + (any ? '（有新内容）' : ''));
     }
   };
 
@@ -1417,12 +1469,14 @@
     if (this.game._syncPlayerMods) this.game._syncPlayerMods(false);
     this.saveProgress('camp');
     this.renderCamp(this._campTab);
+    this._markCampSeen(this._campTab);
   };
 
   App.prototype.startTrial = function () {
     var p = this.save.progress;
     var res = AV.Activities.beginTrial(p, this.clock());
     if (!res.ok) { this.showToast('warn', '无法进入试炼', '今日试炼次数已用尽。'); return; }
+    if (this.overlay === 'camp') this._markCampSeen(this._campTab);
     this.saveProgress('trial_start');
     var mods = AV.Activities.trialModifierEffects(res.modifiers);
     this.hideAllPanels();
@@ -2171,7 +2225,6 @@
     this.el['setting-haptics'].checked = this.save.settings.haptics !== false;
     var provider = this.adProviderName();
     var devMock = false;
-    if (this.el.adModeWrap) this.el.adModeWrap.classList.toggle('is-hidden', this.storeRelease || !devMock);
     var note = [];
     if (this.storeRelease) {
       note.push('当前为 TapTap 候选包：仅使用 TapTap 平台激励视频，不含开发构建专用广告组件。');

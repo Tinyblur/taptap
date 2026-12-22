@@ -1,0 +1,272 @@
+==== LOG ====
+[ch1 0.0s] x=110/1400 hp=120/120 fl=4 st=110 souls=0 kill=0 w=ember_longsword:Lv1 sk=1 boss=-
+[ch1 5.0s] x=508/1400 hp=118/120 fl=4 st=98 souls=64 kill=2 w=ember_longsword:Lv1 sk=2 boss=-
+[ch1 6.9s] 休息 @回廊中继 (CP2)
+[ch1 6.9s] x=700/1400 hp=120/120 fl=4 st=92 souls=132 kill=3 w=ember_longsword:Lv1 sk=3 boss=-
+[ch1 10.0s] x=505/1400 hp=120/120 fl=4 st=86 souls=184 kill=6 w=ember_longsword:Lv1 sk=3 boss=-
+[ch1 15.0s] x=940/1400 hp=112/120 fl=4 st=77 souls=202 kill=7 w=ember_longsword:Lv1 sk=3 boss=-
+[ch1] RESULT cleared=true rank=A elapsed=20s deaths=0 hits=3 first=true
+[ch2 19.6s] x=647/1600 hp=120/120 fl=4 st=110 souls=16 kill=9 w=ember_longsword:Lv3 sk=3 boss=-
+[ch2 20.0s] x=685/1600 hp=120/120 fl=4 st=110 souls=16 kill=9 w=ember_longsword:Lv3 sk=3 boss=-
+[ch2 25.0s] x=894/1600 hp=112/120 fl=4 st=80 souls=52 kill=11 w=ember_longsword:Lv3 sk=3 boss=-
+[ch2 30.0s] x=367/1600 hp=120/120 fl=4 st=40 souls=102 kill=14 w=ember_longsword:Lv3 sk=3 boss=-
+[ch2 35.0s] x=767/1600 hp=112/120 fl=4 st=110 souls=120 kill=15 w=ember_longsword:Lv3 sk=3 boss=-
+[ch2 40.0s] x=1179/1600 hp=119/120 fl=4 st=76 souls=190 kill=16 w=ember_longsword:Lv3 sk=4 boss=-
+[ch2 40.0s] 休息 @桥尾 (CP2)
+[ch2 40.0s] x=1232/1600 hp=120/120 fl=4 st=110 souls=190 kill=16 w=ember_longsword:Lv3 sk=4 boss=-
+[ch2 45.0s] x=1219/1600 hp=112/120 fl=4 st=93 souls=294 kill=19 w=ember_longsword:Lv3 sk=4 boss=-
+[ch2] RESULT cleared=true rank=A elapsed=29s deaths=0 hits=5 first=true
+[ch3 48.4s] x=112/1800 hp=120/120 fl=4 st=110 souls=434 kill=19 w=ember_longsword:Lv3 sk=4 boss=-
+[ch3 50.0s] x=303/1800 hp=120/120 fl=4 st=92 souls=452 kill=20 w=ember_longsword:Lv3 sk=4 boss=-
+[ch3 55.0s] x=636/1800 hp=117/120 fl=4 st=110 souls=492 kill=22 w=ember_longsword:Lv3 sk=4 boss=-
+[ch3 59.3s] 休息 @锻炉前 (CP2)
+[ch3 59.4s] x=1007/1800 hp=120/120 fl=4 st=110 souls=550 kill=25 w=ember_longsword:Lv3 sk=5 boss=-
+[ch3 60.0s] x=941/1800 hp=120/120 fl=4 st=95 souls=590 kill=27 w=ember_longsword:Lv3 sk=5 boss=-
+[ch3 65.0s] x=1415/1800 hp=120/120 fl=4 st=110 souls=614 kill=28 w=ember_longsword:Lv3 sk=5 boss=-
+[ch3 70.0s] x=1624/1800 hp=120/120 fl=4 st=41 souls=614 kill=28 w=ember_longsword:Lv3 sk=5 boss=1/240 p1
+[ch3] RESULT cleared=true rank=S elapsed=24s deaths=0 hits=2 first=true
+[ch4 72.0s] x=117/1900 hp=122/122 fl=4 st=110 souls=436 kill=29 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch4 75.0s] x=430/1900 hp=122/122 fl=4 st=93 souls=476 kill=31 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch4 80.0s] x=888/1900 hp=122/122 fl=4 st=101 souls=558 kill=35 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch4 85.0s] x=1008/1900 hp=115/122 fl=4 st=19 souls=558 kill=35 w=rift_greatsword:Lv3 sk=6 boss=25/210 p1
+[ch4 87.3s] 休息 @石棺厅 (CP2)
+[ch4 87.3s] x=1262/1900 hp=122/122 fl=4 st=110 souls=640 kill=36 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch4 90.0s] x=1543/1900 hp=122/122 fl=4 st=110 souls=640 kill=36 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch4] RESULT cleared=true rank=A elapsed=21s deaths=0 hits=7 first=true
+[ch5 93.4s] x=117/2000 hp=122/122 fl=4 st=110 souls=260 kill=36 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch5 95.0s] x=313/2000 hp=122/122 fl=4 st=74 souls=260 kill=36 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch5 100.0s] x=713/2000 hp=122/122 fl=4 st=110 souls=331 kill=39 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch5 105.0s] x=1161/2000 hp=122/122 fl=4 st=93 souls=409 kill=42 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch5 106.3s] 休息 @霜厅 (CP2)
+[ch5 106.3s] x=1347/2000 hp=122/122 fl=4 st=110 souls=433 kill=43 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch5 110.0s] x=1474/2000 hp=122/122 fl=4 st=110 souls=457 kill=44 w=rift_greatsword:Lv3 sk=6 boss=-
+[ch5 115.0s] x=1821/2000 hp=122/122 fl=4 st=60 souls=457 kill=44 w=rift_greatsword:Lv3 sk=6 boss=11/260 p1
+[ch5] RESULT cleared=true rank=S elapsed=26s deaths=0 hits=0 first=true
+[ch6 119.6s] x=127/2000 hp=122/122 fl=4 st=110 souls=319 kill=45 w=rift_greatsword:Lv3 sk=7 boss=-
+[ch6 120.0s] x=175/2000 hp=122/122 fl=4 st=110 souls=319 kill=45 w=rift_greatsword:Lv3 sk=7 boss=-
+[ch6 125.0s] x=691/2000 hp=122/122 fl=4 st=110 souls=381 kill=48 w=rift_greatsword:Lv3 sk=7 boss=-
+[ch6 130.0s] x=1075/2000 hp=122/122 fl=4 st=110 souls=430 kill=50 w=rift_greatsword:Lv3 sk=7 boss=-
+[ch6 130.1s] 休息 @雾门前 (CP2)
+[ch6 130.1s] x=1147/2000 hp=122/122 fl=4 st=110 souls=430 kill=50 w=rift_greatsword:Lv3 sk=7 boss=-
+[ch6 135.0s] x=1462/2000 hp=122/122 fl=4 st=35 souls=430 kill=50 w=rift_greatsword:Lv3 sk=7 boss=1/330 p1
+[ch6] RESULT cleared=true rank=S elapsed=17s deaths=0 hits=0 first=true
+==== RESULT ====
+{
+  "victory": true,
+  "simTime": 136.5,
+  "god": false,
+  "chapter": null,
+  "chapters": [
+    {
+      "chapter": "ch1",
+      "cleared": true,
+      "rank": "A",
+      "elapsed": 20,
+      "deaths": 0,
+      "hits": 3,
+      "first": true,
+      "rewards": {
+        "souls": 120,
+        "materials": {
+          "ember_crystal": 30
+        },
+        "detail": []
+      },
+      "steps": 1270,
+      "x": 1330,
+      "bossAlive": null
+    },
+    {
+      "chapter": "ch2",
+      "cleared": true,
+      "rank": "A",
+      "elapsed": 29,
+      "deaths": 0,
+      "hits": 5,
+      "first": true,
+      "rewards": {
+        "souls": 180,
+        "materials": {
+          "ember_crystal": 40
+        },
+        "detail": []
+      },
+      "steps": 1920,
+      "x": 1522,
+      "bossAlive": null
+    },
+    {
+      "chapter": "ch3",
+      "cleared": true,
+      "rank": "S",
+      "elapsed": 24,
+      "deaths": 0,
+      "hits": 2,
+      "first": true,
+      "rewards": {
+        "souls": 290,
+        "materials": {
+          "ember_crystal": 80
+        },
+        "detail": [
+          "S 评级额外奖励"
+        ]
+      },
+      "steps": 1682,
+      "x": 1722,
+      "bossAlive": null
+    },
+    {
+      "chapter": "ch4",
+      "cleared": true,
+      "rank": "A",
+      "elapsed": 21,
+      "deaths": 0,
+      "hits": 7,
+      "first": true,
+      "rewards": {
+        "souls": 320,
+        "materials": {
+          "shadow_dust": 70
+        },
+        "detail": []
+      },
+      "steps": 1442,
+      "x": 1831,
+      "bossAlive": null
+    },
+    {
+      "chapter": "ch5",
+      "cleared": true,
+      "rank": "S",
+      "elapsed": 26,
+      "deaths": 0,
+      "hits": 0,
+      "first": true,
+      "rewards": {
+        "souls": 450,
+        "materials": {
+          "frost_shard": 100
+        },
+        "detail": [
+          "S 评级额外奖励"
+        ]
+      },
+      "steps": 1833,
+      "x": 1921,
+      "bossAlive": null
+    },
+    {
+      "chapter": "ch6",
+      "cleared": true,
+      "rank": "S",
+      "elapsed": 17,
+      "deaths": 0,
+      "hits": 0,
+      "first": true,
+      "rewards": {
+        "souls": 550,
+        "materials": {
+          "frost_shard": 80,
+          "skill_shard": 20
+        },
+        "detail": [
+          "S 评级额外奖励"
+        ]
+      },
+      "steps": 1148,
+      "x": 1464,
+      "bossAlive": null
+    }
+  ],
+  "totalDeaths": 0,
+  "kills": 51,
+  "skills": [
+    "ember_slash",
+    "flame_whirl",
+    "fire_lance",
+    "shadow_raid",
+    "skyfall",
+    "flame_wave",
+    "ember_aegis",
+    "finale"
+  ],
+  "passives": [
+    "ember_heart"
+  ],
+  "ach": [
+    "first_blood",
+    "combo_5",
+    "first_rest",
+    "elite_sentinel",
+    "chapter_2_clear",
+    "combo_10",
+    "perfect_dodge_1",
+    "chapter_3_clear",
+    "chapter_4_clear",
+    "boss_slayer",
+    "chapter_6_clear"
+  ],
+  "weapons": [
+    "ember_longsword",
+    "cinder_twins",
+    "rift_greatsword",
+    "shadow_katana",
+    "frost_lance"
+  ],
+  "weaponLevels": {
+    "ember_longsword": 3,
+    "cinder_twins": 3,
+    "rift_greatsword": 3,
+    "shadow_katana": 4,
+    "frost_lance": 4
+  },
+  "skins": [
+    "ember_wanderer",
+    "ashen_wanderer",
+    "forge_warden",
+    "shadow_veil",
+    "frost_revenant"
+  ],
+  "fxSkins": [
+    "fx_ember_gold",
+    "fx_frost_azure",
+    "fx_sacred_gold"
+  ],
+  "materials": {
+    "ember_crystal": 50,
+    "shadow_dust": 15,
+    "frost_shard": 120,
+    "skill_shard": 23
+  },
+  "souls": 1133,
+  "chaptersCleared": 6,
+  "bossDefeated": true,
+  "allCleared": true,
+  "boss": {
+    "hp": 0,
+    "maxHp": 330,
+    "dead": true,
+    "phase": 2
+  },
+  "events": [
+    "chapter_clear:ch1:A",
+    "elite_defeated",
+    "elite_defeated",
+    "chapter_clear:ch2:A",
+    "boss_start:forge_warden",
+    "boss_phase:2",
+    "midboss_defeated:forge_warden",
+    "chapter_clear:ch3:S",
+    "boss_start:shadow_knight",
+    "midboss_defeated:shadow_knight",
+    "chapter_clear:ch4:A",
+    "boss_start:frost_knight",
+    "boss_phase:2",
+    "midboss_defeated:frost_knight",
+    "chapter_clear:ch5:S",
+    "boss_start:boss",
+    "boss_phase:2",
+    "chapter_clear:ch6:S"
+  ]
+}

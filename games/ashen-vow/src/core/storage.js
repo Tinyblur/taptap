@@ -12,7 +12,6 @@
   var DEFAULT_SAVE_KEY = 'ashen_vow_save_v1';
   var DEFAULT_CONSENT_KEY = 'ashen_vow_consent_v1';
   var CONSENT_VALUES = { granted: true, declined: true };
-  var AD_SIM_MODES = { complete: true, fail: true, cancel: true, unavailable: true };
   var STAT_KEYS = [
     'kills', 'deaths', 'rests', 'parries', 'perfectDodges', 'maxCombo', 'adRevives', 'adDropProtects',
     'adAltarBlessings', 'rekindles', 'executions', 'burnKills',
@@ -24,6 +23,7 @@
   var SKIN_IDS = ['ember_wanderer', 'ashen_wanderer', 'forge_warden', 'shadow_veil', 'frost_revenant', 'blood_moon_lord'];
   var FX_SKIN_IDS = ['fx_ember_gold', 'fx_blood_moon', 'fx_frost_azure', 'fx_sacred_gold'];
   var MATERIAL_IDS = ['ember_crystal', 'shadow_dust', 'frost_shard', 'skill_shard'];
+  var CAMP_TAB_IDS = ['chapters', 'weapons', 'skills', 'appearance', 'activity', 'codex'];
 
   function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
   function isObject(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
@@ -170,7 +170,18 @@
     return { active: false, cycleId: 0 };
   }
   function defaultSettings() {
-    return { sound: true, haptics: true, adSimMode: 'complete', asylum: false };
+    return { sound: true, haptics: true, asylum: false };
+  }
+  function defaultUi() { return { campSeen: {} }; }
+  function normalizeUi(raw) {
+    var out = defaultUi();
+    if (!isObject(raw) || !isObject(raw.campSeen)) return out;
+    for (var i = 0; i < CAMP_TAB_IDS.length; i++) {
+      var k = CAMP_TAB_IDS[i];
+      var v = raw.campSeen[k];
+      if (typeof v === 'string' && v.length <= 120) out.campSeen[k] = v;
+    }
+    return out;
   }
   function defaultMeta() { return { sessions: 0, lastSessionAt: 0 }; }
 
@@ -349,11 +360,9 @@
   }
   function normalizeSettings(raw) {
     var src = isObject(raw) ? raw : {};
-    var mode = (typeof src.adSimMode === 'string' && hasOwn(AD_SIM_MODES, src.adSimMode)) ? src.adSimMode : 'complete';
     return {
       sound: toBool(src.sound, true),
       haptics: toBool(src.haptics, true),
-      adSimMode: mode,
       asylum: toBool(src.asylum, false)
     };
   }
@@ -371,7 +380,8 @@
       ads: defaultAds(),
       blessing: defaultBlessing(),
       settings: defaultSettings(),
-      meta: defaultMeta()
+      meta: defaultMeta(),
+      ui: defaultUi()
     };
   }
 
@@ -402,7 +412,8 @@
       ads: ads,
       blessing: normalizeBlessing(raw.blessing),
       settings: normalizeSettings(raw.settings),
-      meta: normalizeMeta(raw.meta)
+      meta: normalizeMeta(raw.meta),
+      ui: normalizeUi(raw.ui)
     };
   }
 
@@ -419,7 +430,8 @@
       ads: normalizeAds(raw.ads),
       blessing: normalizeBlessing(raw.blessing),
       settings: normalizeSettings(raw.settings),
-      meta: normalizeMeta(raw.meta)
+      meta: normalizeMeta(raw.meta),
+      ui: normalizeUi(raw.ui)
     };
     var p = base.progress;
     var oldBoss = p.bossDefeated === true;
@@ -499,7 +511,8 @@
         ads: normalizeAds(raw.ads),
         blessing: normalizeBlessing(raw.blessing),
         settings: normalizeSettings(raw.settings),
-        meta: normalizeMeta(raw.meta)
+        meta: normalizeMeta(raw.meta),
+        ui: normalizeUi(raw.ui)
       };
     } catch (e) {
       return defaultSave(t);

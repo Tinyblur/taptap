@@ -35,7 +35,7 @@
     this.save = null;
     this.progress = null;
     this.ads = null;
-    this.settings = { sound: true, haptics: true, adSimMode: 'complete' };
+    this.settings = { sound: true, haptics: true };
     if (opts.save) this.bindSave(opts.save);
     else this.bindSave(this._fallbackSave());
 
@@ -105,7 +105,7 @@
         checkpointCycleRevives: 0, bossReviveUsedLegacy: 0
       },
       blessing: { active: false, cycleId: 0 },
-      settings: { sound: true, haptics: true, adSimMode: 'complete', asylum: false },
+      settings: { sound: true, haptics: true, asylum: false },
       meta: { sessions: 0, lastSessionAt: 0 }
     };
   };

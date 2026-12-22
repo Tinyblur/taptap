@@ -1512,3 +1512,7 @@ kbd {
   #panel-camp .camp-tabs { margin-bottom: 4px; }
   .camp-actionbar { min-height: 52px; padding-top: 4px; padding-bottom: calc(4px + var(--safe-b)); }
 }
+
+/* v1.2 P2 红点：营地入口（标题/HUD/暂停）叠加在按钮右上，不改变布局 */
+.btn .red-dot, .icon-btn .red-dot { position: absolute; top: 4px; right: 4px; margin: 0; pointer-events: none; }
+.icon-btn .red-dot { top: 1px; right: 1px; }

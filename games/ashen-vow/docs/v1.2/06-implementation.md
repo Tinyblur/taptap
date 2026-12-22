@@ -2,6 +2,8 @@
 
 > **Wave3 修复轮更新（2026-12-22）**：H5 研发首轮交付因上下文失败后，由 lead 按法务 `11-legal-final-v12.md` / UED `10-ued-review-v12.md` 修复并重建：隐私政策升 v1.1、补签 7 天窗口、重复限定奖励双发、营地全屏/页签≥44/吸底操作栏/章节卡 data-state+评级火焰、战技 Lv 角标/data-level/aria、教学文案、667 签到 7 格一行、红点等；最终候选包 zip 以 `13-fix-report.md` 为准（**238,381 B / SHA-256 `2c7e77772770c6f29e93c0f39dfba5d0decd021bea29c3b172fdf7cfe8c0e579`**）。下文 §7/§9 的旧 hash/数量为首轮交付记录，最终以 `13-fix-report.md` 与 `release/taptap-v1.2/build-info.json` 为准。
 
+> **Wave3 P2 收尾更新（2026-12-22，H5 研发续做）**：清理 `adSimMode` 死字段/死 UI（BUG-V12-09）并加入候选包静态门禁；补齐红点 seen 持久化与标题/HUD/暂停菜单营地入口红点（BUG-V12-12）；最终候选包重建为 **239,346 B / SHA-256 `8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`**（详见 §11）。QA 关闭报告 `16-qa-closure-v12.md` 记录的 `2c7e7777…`（238,381 B）为本次 P2 收尾前的基线，本报告 §11 的 hash 为最新。
+
 
 - 编写：H5游戏研发
 - 日期：2026-12-22
@@ -128,3 +130,45 @@
 - 法务：复核签到/试炼/新手计划文案与限定虚拟奖励（第 3 天特效、第 7 天皮肤）无付费/抽奖/实物口径；沿用 `04-compliance-v12.md`。
 - PM/运营：确认首通奖励、重复材料、签到奖励与商店文案（`05-ops-events-v12.md`）与实现一致；确认「余火难度/熔炉击碎/每日 3 次加成」是否排入后续小版本。
 - owner：验收后按授权推进上传/提审（本轮未上传、未提审、未改平台后台）。
+
+
+## 11. Wave3 P2 收尾（BUG-V12-09 / BUG-V12-12，2026-12-22）
+
+> 说明：Wave3 修复轮主体由 lead 在 `47e045b`/`3280891` 完成并已通过 QA 独立内部验收（`16-qa-closure-v12.md`：P0=0、P1=0）。该关闭报告列出的「发布前建议」中，BUG-V12-09（`adSimMode` 死字段/引用）与 BUG-V12-12（红点 seen/标题与 HUD 营地入口）为 H5 侧遗留 P2/P3，本次续做关闭；未改动其他角色文档、旧归档与 QA 证据。
+
+### 11.1 BUG-V12-09：移除 adSimMode 死字段与死 UI
+- `src/core/storage.js`：删除 `AD_SIM_MODES` 与 `settings.adSimMode`（默认设置现为 `{sound, haptics, asylum}`）；旧档中残留的 `adSimMode` 在 `normalizeSave`/`normalizeSettings` 时直接忽略并丢弃，不再写回。
+- `src/game/game.js`：默认 settings 去除 `adSimMode`。
+- `src/ui/ui.js`：删除 `applyAdModeToService`、开发设置 `#setting-ad-mode` 缓存/监听/渲染逻辑；`ensureAdService` 不再传 `mode`（真实 TapTap 服务与开发 Mock 服务默认行为不变，开发 Mock 仍为完整观看；单元测试可直接向 `AV.createAdService` 传 `mode` 验证失败/取消）。
+- `index.html`：删除 `#setting-ad-mode-wrap` / `#setting-ad-mode` 设置行（开发构建与候选包均无此 UI）。
+- `scripts/build-taptap-v1.2-package.js`：不再需要构建期删除设置行；静态门禁新增 `/adSimMode/`（与既有 `/setting-ad-mode/` 并存），候选包任何文件命中即构建失败。
+- 兼容性：v1/v2 旧档带 `adSimMode` 时加载不报错、字段被丢弃；真实广告/同意/隐私/复活门控代码未改。
+
+### 11.2 BUG-V12-12：红点 seen 持久化 + 入口红点
+- `src/core/storage.js`：存档新增 `ui: { campSeen: {} }`（默认值、v1/v2→v3 迁移、normalize 白名单仅保留 6 个页签 key、长度上限 120），支持 `ui.campSeen` 备份/归一化/幂等；`saveKey` 与版本号不变。
+- `src/ui/ui.js`：
+  - `_campBadgeKeys()` 为 6 页签生成「当前可行动状态 key」（征程：已解锁未通关状态串；武器/战技：可升级数量+拥有/解锁数；外观：已拥有未装备数；活动：本地日期+连续天数+今日是否可领+试炼剩余次数；殿堂无红点）。
+  - `_campBadges()` 以 `key !== save.ui.campSeen[tab]` 判定未读；`_markCampSeen(tab)` 在「切换页签、关闭营地、执行营地操作（升级/装备/签到/补签/试炼开始）、从营地进入章节/试炼、行动栏跳转页签」时写入已读并保存（仅 key 变化时写盘，不反复闪烁/写存档）。
+  - `_refreshCampBadges()` 更新页签红点与 `aria-label`，并同步标题入口 `#btn-title-camp .red-dot`、HUD 入口 `#btn-camp-hud .red-dot`、暂停菜单 `#btn-pause-camp .red-dot`（任一页签有未读可行动内容即显示入口红点）；`init`/`syncChrome`/`refreshTitle` 均刷新。
+  - 新鲜档：征程（ch1 可挑战未访问）与活动（签到可领/试炼 3 次）2 个页签红点 + 标题/HUD/暂停入口红点；访问页签/关闭营地后对应红点清除并持久化；刷新页面后保持已读；新解锁章节/新可升级/新可领状态变化后再次出现。
+- `index.html` / `css/style.css`：三个营地入口按钮内加入 `.red-dot.is-hidden` 元素；红点绝对定位右上角，不改变按钮尺寸/命中区/布局。
+
+### 11.3 测试与证据（本次 P2 收尾真实执行，日志 `tests/qa/v12/h5-p2-*`）
+| 命令（`cd games/ashen-vow`） | 结果 |
+|---|---|
+| `node --test tests/unit/*.test.js` | exit 0；**216 tests / 216 pass / 0 fail**（新增/更新 `adSimMode` 丢弃、`ui.campSeen` 归一化断言） |
+| `node tests/e2e/v12-flows.js` | exit 0；**pass=21 / fail=0**（新增 7 条红点断言：新鲜档入口 3 处红点、页签 2 个红点、访问清除、关闭写 seen、刷新持久化、重开无红点、签到领取后不重新冒点） |
+| `node tests/e2e/ad-flows.js all` | exit 0；**pass=71 / fail=0**（设置面板断言升级为设置行/选择器不存在且存档无 `adSimMode`） |
+| `node tests/e2e/layout-audit.js` | exit 0；**pass=101 / fail=0**（红点定位不改变三档布局/命中区） |
+| `node tests/e2e/store-v12-smoke.js` | exit 0；**pass=35 / fail=0**（静态门禁新增 `adSimMode`，候选包无该字段/设置行） |
+| `node tests/e2e/store-v11-smoke.js` | exit 0；**pass=27 / fail=0**（v1.1 归档与旧冒烟不回退） |
+| `node tests/e2e/perf-mobile.js` | exit 0；**pass=29 / fail=0**；1280×720 标题 60.7 / 8 技能 60.1 / BossP2 60.2；844×390@dpr2 待机 60.5 / 8 技能 60.2 / BossP2 59.8（minBucket 60/60/56），`frameMsAvg` 16.7–17.2ms |
+| `node tests/qa/sim-playthrough.js` | exit 0；6 章全 cleared（A/A/S/A/S/S）、victory=true、deaths=0、8 技能、allCleared=true、终 Boss 330/phase2 |
+| `node tests/e2e/playthrough.js 1280 720 0 granted` | exit 0；verdict=true、skills8=true、allCleared=true、adRequests=0、fps=58、无页面错误 |
+| `node tests/e2e/playthrough.js 844 390 1 declined` | exit 0；verdict=true、skills8=true、allCleared=true、adRequests=0、fps=60、无页面错误 |
+| `node scripts/build-taptap-v1.2-package.js --check-archive` | exit 0；23 文件；zip **239,346 B**、SHA-256 **`8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`**；v1.1 zip `e2b17244…`、旧商店 zip `95018b24…` 均未变 |
+
+### 11.4 交付边界与后续
+- 新候选包：`release/taptap-v1.2/ashen-vow-h5-v1.2.zip`（239,346 B，`8ca79d02…`）；原 `2c7e7777…`（238,381 B）为 P2 收尾前基线。
+- 仍需：QA 对 `8ca79d02…` 做一次快速复验/更新关闭报告 hash（BUG-V12-09/12 可据此关闭）；其余平台门禁（owner 隐私声明口径、备案 46899、平台预检、商店页/截图/隐私四处更新、owner 上传/提审授权）与真机/真实 TapTap 宿主/真人时长验证仍不在本轮范围，未上传、未提审、未改平台后台。
+- 仍未做（非阻塞 P2/P3，UED 增强项 OBS-V12-02）：章节详情抽屉、外观二级 subtab/预览、武器属性对比色条、章节缩略图、代码清理等。
