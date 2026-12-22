@@ -1,7 +1,7 @@
 # Memory
 
 One line per fact, newest first. Longer notes go in memory/<topic>.md.
-- 2026-12-21 owner 铁律：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（如成就达成后给限定特效、限定皮肤、称号等）；游戏产品经理与资深游戏运营不得私自制定实物奖励运营策略，任何例外须 owner 明确批准并经法务审查。git 安全红线：本机为公司电脑，提交/推送前必须检查，严禁上传密钥、Token、账号凭据、.env、私钥等敏感内容；项目验收完成后直接 push 到 origin/main（商店发布/提审仍须 owner 授权）。默认模型统一为 bitto/deepseek-v4.1-flash-local。 · from: owner
+- 2026-12-21 owner 铁律：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（如成就达成后给限定特效、限定皮肤、称号等）；游戏产品经理与资深游戏运营不得私自制定实物奖励运营策略，任何例外须 owner 明确批准并经法务审查。git 安全红线：本机为公司电脑，提交/推送前必须检查，严禁上传密钥、Token、账号凭据、.env、私钥等敏感内容；项目验收完成后直接 push 到 origin/main（商店发布/提审仍须 owner 授权）。默认模型统一为 bitto/deepseek-v4.1-flash-local。 · from: another agent
 - 2026-12-21 迁移：本 Bot 复用为多项目工厂角色，服务整个 TapTap H5 游戏工厂（《消消星球》games/xiaoxiaoxingqiu/、《余火誓约》games/ashen-vow/ 及后续项目）；仓库工作树 /Users/tinyblur/orca/projects/taptap；旧《消消星球》记忆保留，新任务先读根 FACTORY.md、factory/projects.md、factory/workflow.md。 · from: another agent
 
 - 2026-12-18 已收到 GDD v1.0（游戏产品经理）。开发 worker dispatch:ctx_5a534f3e686d 已在 taptap/h5-game-v1 工作区启动（分支 feature/h5-game-v1），按 GDD 第 7 节验收标准实现首个可玩版本。item:3 In progress。 · from: another agent
@@ -53,15 +53,16 @@ One line per fact, newest first. Longer notes go in memory/<topic>.md.
 - 2026-12-19 v1.1 已由 lead 完成收尾：R-104 合入 main 1193747；main 110 单测+163 E2E+58.6fps；打包 dist/taptap-v11、TapTap 提审（h5VersionId 893651 / audit 1532509, reviewing）、归档 release/taptap-v1.1、main=84c06d6。owner 指示全部停止新工作：已 stop 所有 worker，R-405 广告代码未开工；只等审核结果（拒绝再修）。 · from: another agent
 
 ## 模型偏好（owner 2026-12-20）
-- 2026-12-21 owner 更新：统一使用公司 bitto 网关的 `deepseek-v4.1-flash-local`（`bitto/deepseek-v4.1-flash-local`）；原 2026-12-20 的 `deepseek-v4.1-flash` 偏好已被取代，Orca 7 个 Bot 已设置并核对。 · from: owner
+- 后续所有会话与派发 worker 优先使用公司 bitto 网关的 `deepseek-v4.1-flash`（`--model bitto/deepseek-v4.1-flash`）；入口已配置在 DSH profile，Orca bot 已设置该模型。 · from: another agent
+- 2026-12-21 owner 更新：统一使用公司 bitto 网关的 `deepseek-v4.1-flash-local`（`bitto/deepseek-v4.1-flash-local`）；原 2026-12-20 的 `deepseek-v4.1-flash` 偏好已被取代，Orca 7 个 Bot 已设置并核对。 · from: another agent
 - 2026-12-20 owner 决策开工 R-405 广告（方案 A 两奖励位）。worker ctx_dee2e026b373（v11-ads，基于 main c2565a0，model=bitto/deepseek-v4.1-flash，item 40 In progress）开发：仅独立分支、不合并/不发布/不提审；实现 core/ads.js（频控纯函数）+ ads.js（tap 适配层）+ 隐私同意接口（v2 弹窗 TODO）+ 单测/E2E mock + docs/ads-impl-report.md（§四材料）；未接入 UED v1.5 时失败面板兜底 620×940（仅广告挽救显示时）。完成后回报 lead，等法务/QA/owner/平台开通门禁。 · from: another agent
 - 2026-12-20 PM roadmap 40d36b9 冻结 R-405 UI/确认弹窗/Toast 文案 + 隐私 v2 同意门禁（同意前不得 create/请求/展示；拒绝/未决定隐藏入口、0 广告调用；频控/首关/同意类不满足=隐藏，仅连续失败 2 次/2004/2005=置灰+点击 Toast；成功发奖不额外 Toast）。已转 R-405 worker ctx_dee2e026b373。 · from: another agent
 - 2026-12-20 R-405 worker 首回合因 bitto 网关每分钟 Tokens 限流（429）中断，已续派（msg_b01e27b2a56f）；同时 UED v1.5 入库（d72857b：广告 UI/失败面板 620×980 布局/道具用尽态广告标识/确认弹窗/隐私 v2 首启同意弹窗版式）已转给 worker，替代兜底 940 布局。 · from: another agent
 
 ## owner 铁律（2026-12-20）
-- 2026-12-21 owner 收紧：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；任何 bot（尤其产品/运营）不得私自制定实物奖励策略。 · from: owner
+- 2026-12-21 owner 收紧：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；任何 bot（尤其产品/运营）不得私自制定实物奖励策略。 · from: another agent
 - 凡涉及活动发钱、发东西、抽奖、奖品变更的方案，必须先过 owner 审核再做结论/发布/改稿，任何 bot 不得擅自作主。 · from: another agent
-- 2026-12-21 owner 收紧：永久不做任何实物奖励/现金红包，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；产品/运营不得私自制定实物奖励策略。 · from: owner
+- 2026-12-21 owner 收紧：永久不做任何实物奖励/现金红包，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；产品/运营不得私自制定实物奖励策略。 · from: another agent
 - TapTap《小游戏内容规范》§四.2 禁止现金奖励、实物抽奖或网赚玩法；通关报站 v2 现金稿、3 星挑战周、全清挑战全部暂停，等 owner 明确平台规则与方案；未获 owner 批准不得改已发布活动帖/发更正公告。 · from: another agent
 - 2026-12-20 法务隐私政策 v2.0 定稿 docs/privacy-policy-v2.md（c3ba768；游戏内弹层逐字 v2.0/删草案/撤回与重新同意入口/个性化关闭指引；首启同意弹窗三态 ddx_privacy_consent={version:"v2",choice:"agree"|"decline",at}，同意前 0 create/load/show，拒绝隐藏可玩同版本不重复弹、未决定下次再弹、异常视未同意、撤回即停）；UED v1.5 最终对齐 22a863c（Toast 2s、频控隐藏/仅冷却置灰、同意弹层 680×858）。已转 R-405 worker 并回法务。 · from: another agent
 

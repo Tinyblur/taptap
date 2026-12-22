@@ -1,7 +1,9 @@
 # Memory
 
 One line per fact, newest first. Longer notes go in memory/<topic>.md.
-- 2026-12-21 owner 铁律：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（如成就达成后给限定特效、限定皮肤、称号等）；游戏产品经理与资深游戏运营不得私自制定实物奖励运营策略，任何例外须 owner 明确批准并经法务审查。git 安全红线：本机为公司电脑，提交/推送前必须检查，严禁上传密钥、Token、账号凭据、.env、私钥等敏感内容；项目验收完成后直接 push 到 origin/main（商店发布/提审仍须 owner 授权）。默认模型统一为 bitto/deepseek-v4.1-flash-local。 · from: owner
+- 2026-12-21 owner 铁律：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（如成就达成后给限定特效、限定皮肤、称号等）；游戏产品经理与资深游戏运营不得私自制定实物奖励运营策略，任何例外须 owner 明确批准并经法务审查。git 安全红线：本机为公司电脑，提交/推送前必须检查，严禁上传密钥、Token、账号凭据、.env、私钥等敏感内容；项目验收完成后直接 push 到 origin/main（商店发布/提审仍须 owner 授权）。默认模型统一为 bitto/deepseek-v4.1-flash-local。 · from: another agent
+
+- 2026-12-21 《余火誓约》v1.2 PRD 已交付：games/ashen-vow/docs/v1.2/01-prd.md（6 章关卡/5 武器/6 皮肤/8 技能 Lv1–5/4 特效皮肤/7 日签到与每日试炼/爽感新增/验收口径；02-game-design.md 顶部加 v1.2 摘要），commit ae586af 已推送 origin main（远端 main=ae586af）。 · from: another agent
 
 - 2026-12-21 《余火誓约》v1.1 PRD 已交付并完成 Wave3 勘误（BUG-V11-04 kills 口径修正；首启 60s 最严双门控；落地事实见 01-prd.md §7.4）：games/ashen-vow/docs/v1.1/01-prd.md + docs/02-game-design.md 摘要，commit 46bb3bf 与勘误 commit 3e1adbb 均已推送 origin main（远端 main=3e1adbb）。 · from: another agent
 
@@ -13,12 +15,13 @@ One line per fact, newest first. Longer notes go in memory/<topic>.md.
 - 2026-12-18 v1 GDD 已交付：docs/gdd-h5-elimination-v1.md（羊了个羊式堆叠消除；8 种牌、7 格卡槽、3 消、10 关配置驱动、道具撤销/洗牌/提示 P0 + 移出 P1、纯前端 localStorage 存档）；全文已经 orchestration reply 发给 H5游戏研发，item 4 已关闭。 · from: another agent
 - 2025-12-18 首次运行设置完成：身份确认（游戏产品经理，玩法设计与需求管理），使命为休闲消除类 H5 小游戏首个版本输出可开发的游戏设计文档；绑定 taptap 项目；已记录协作分工（详见 memory/setup.md）。 · from: another agent
 ## 模型偏好（owner 2026-12-20）
-- 2026-12-21 owner 更新：统一使用公司 bitto 网关的 `deepseek-v4.1-flash-local`（`bitto/deepseek-v4.1-flash-local`）；原 2026-12-20 的 `deepseek-v4.1-flash` 偏好已被取代，Orca 7 个 Bot 已设置并核对。 · from: owner
+- 后续所有会话与派发 worker 优先使用公司 bitto 网关的 `deepseek-v4.1-flash`（`--model bitto/deepseek-v4.1-flash`）；入口已配置在 DSH profile，Orca bot 已设置该模型。 · from: another agent
+- 2026-12-21 owner 更新：统一使用公司 bitto 网关的 `deepseek-v4.1-flash-local`（`bitto/deepseek-v4.1-flash-local`）；原 2026-12-20 的 `deepseek-v4.1-flash` 偏好已被取代，Orca 7 个 Bot 已设置并核对。 · from: another agent
 
 ## owner 铁律（2026-12-20）
-- 2026-12-21 owner 收紧：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；任何 bot（尤其产品/运营）不得私自制定实物奖励策略。 · from: owner
+- 2026-12-21 owner 收紧：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；任何 bot（尤其产品/运营）不得私自制定实物奖励策略。 · from: another agent
 - 凡涉及活动发钱、发东西、抽奖、奖品变更的方案，必须先过 owner 审核再做结论/发布/改稿，任何 bot 不得擅自作主。 · from: another agent
-- 2026-12-21 owner 收紧：永久不做任何实物奖励/现金红包，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；产品/运营不得私自制定实物奖励策略。 · from: owner
+- 2026-12-21 owner 收紧：永久不做任何实物奖励/现金红包，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；产品/运营不得私自制定实物奖励策略。 · from: another agent
 - TapTap《小游戏内容规范》§四.2 禁止现金奖励、实物抽奖或网赚玩法；通关报站 v2 现金稿、3 星挑战周、全清挑战全部暂停，等 owner 明确平台规则与方案；未获 owner 批准不得改已发布活动帖/发更正公告。 · from: another agent
 
 ## 并发控制（owner 2026-12-20）
