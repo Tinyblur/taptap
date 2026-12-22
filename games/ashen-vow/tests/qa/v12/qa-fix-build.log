@@ -1,0 +1,22 @@
+{
+  "stage": "release/taptap-v1.2/ashen-vow",
+  "fileCount": 23,
+  "excluded": [
+    "src/core/mock-ad.js"
+  ],
+  "zip": {
+    "file": "release/taptap-v1.2/ashen-vow-h5-v1.2.zip",
+    "bytes": 238307,
+    "sha256": "84efbacdfd14ba05aa2743be5b4f9c3502c9a7e9924abcbbb2f240029fb1c869"
+  },
+  "oldArchive": {
+    "v11": {
+      "path": "release/taptap-v1.1/ashen-vow-h5-v1.1.zip",
+      "sha256": "e2b17244e2f39dea6fb6a8cce4f7af2914f0a452997d7a288b3f72eadbd5df72",
+      "unchanged": true
+    },
+    "path": "release/taptap-store/ashen-vow-h5-store.zip",
+    "sha256": "95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962",
+    "unchanged": true
+  }
+}

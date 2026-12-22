@@ -1,0 +1,525 @@
+{
+  "generatedAt": "2026-12-22T08:40:00.758Z",
+  "checks": [
+    {
+      "name": "1280×720：控件全部在视口内",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "1280×720：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "1280×720：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 128px",
+      "ok": true,
+      "extra": {
+        "atk": {
+          "l": 1180,
+          "t": 620,
+          "r": 1264,
+          "b": 704,
+          "w": 84,
+          "h": 84
+        },
+        "ratio": 1.5,
+        "joy": {
+          "l": 16,
+          "t": 576,
+          "r": 144,
+          "b": 704,
+          "w": 128,
+          "h": 128
+        },
+        "sk": {
+          "l": 1016,
+          "t": 488,
+          "r": 1072,
+          "b": 544,
+          "w": 56,
+          "h": 56
+        }
+      }
+    },
+    {
+      "name": "1280×720：无 .keycap 键帽、触屏按钮文案不含字母键帽",
+      "ok": true,
+      "extra": {
+        "keycaps": 0,
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒\n龙\n炎龙\n未觉醒\n垒\n"
+      }
+    },
+    {
+      "name": "1280×720：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "1280×720：战技 8 键顺序与图标字正确（烬旋枪影陨薪龙垒）且全部位于右侧热区（中心 x > 60% 视口宽、不侵入中央 55%）",
+      "ok": true,
+      "extra": [
+        {
+          "id": "ember_slash",
+          "g": "烬",
+          "l": 1016
+        },
+        {
+          "id": "flame_whirl",
+          "g": "旋",
+          "l": 1080
+        },
+        {
+          "id": "fire_lance",
+          "g": "枪",
+          "l": 1144
+        },
+        {
+          "id": "shadow_raid",
+          "g": "影",
+          "l": 1208
+        },
+        {
+          "id": "skyfall",
+          "g": "陨",
+          "l": 1016
+        },
+        {
+          "id": "finale",
+          "g": "薪",
+          "l": 1080
+        },
+        {
+          "id": "flame_wave",
+          "g": "龙",
+          "l": 1144
+        },
+        {
+          "id": "ember_aegis",
+          "g": "垒",
+          "l": 1208
+        }
+      ]
+    },
+    {
+      "name": "1280×720：标题/6 技能/Boss P2 采样平均 FPS ≥ 55 且帧数充足",
+      "ok": true,
+      "extra": {
+        "title": 60.8,
+        "play": 60.1,
+        "boss": 60.5
+      }
+    },
+    {
+      "name": "1280×720：Boss 进入 phase 2 且无页面/console 错误",
+      "ok": true,
+      "extra": {
+        "pe": [],
+        "ce": []
+      }
+    },
+    {
+      "name": "844×390：页面就绪 bootMs < 3000",
+      "ok": true,
+      "extra": {
+        "bootMs": 111
+      }
+    },
+    {
+      "name": "844×390：触屏/桌面说明分流 data-input=touch（教学隐藏 key-grid、无键盘键位）",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "name": "844×390：触屏教学含摇杆/战技/互动、不含键盘键位说明",
+      "ok": true,
+      "extra": {
+        "grid": "none"
+      }
+    },
+    {
+      "name": "844×390：控件全部在视口内",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "844×390：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "844×390：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 112px",
+      "ok": true,
+      "extra": {
+        "atk": {
+          "l": 760,
+          "t": 308,
+          "r": 832,
+          "b": 380,
+          "w": 72,
+          "h": 72
+        },
+        "ratio": 1.5,
+        "joy": {
+          "l": 12,
+          "t": 268,
+          "r": 124,
+          "b": 380,
+          "w": 112,
+          "h": 112
+        },
+        "sk": {
+          "l": 628,
+          "t": 194,
+          "r": 676,
+          "b": 242,
+          "w": 48,
+          "h": 48
+        }
+      }
+    },
+    {
+      "name": "844×390：无 .keycap 键帽、触屏按钮文案不含字母键帽",
+      "ok": true,
+      "extra": {
+        "keycaps": 0,
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒\n龙\n炎龙\n未觉醒\n垒\n"
+      }
+    },
+    {
+      "name": "844×390：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "844×390：战技 8 键顺序与图标字正确（烬旋枪影陨薪龙垒）且全部位于右侧热区（中心 x > 60% 视口宽、不侵入中央 55%）",
+      "ok": true,
+      "extra": [
+        {
+          "id": "ember_slash",
+          "g": "烬",
+          "l": 628
+        },
+        {
+          "id": "flame_whirl",
+          "g": "旋",
+          "l": 680
+        },
+        {
+          "id": "fire_lance",
+          "g": "枪",
+          "l": 732
+        },
+        {
+          "id": "shadow_raid",
+          "g": "影",
+          "l": 784
+        },
+        {
+          "id": "skyfall",
+          "g": "陨",
+          "l": 628
+        },
+        {
+          "id": "finale",
+          "g": "薪",
+          "l": 680
+        },
+        {
+          "id": "flame_wave",
+          "g": "龙",
+          "l": 732
+        },
+        {
+          "id": "ember_aegis",
+          "g": "垒",
+          "l": 784
+        }
+      ]
+    },
+    {
+      "name": "844×390 摇杆死区：5px 拖动 → axis=0（死区 15%）",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "name": "844×390 摇杆拖动 40px：axis=1、满推 full、角色右移跑动、knob 平移",
+      "ok": true,
+      "extra": {
+        "axis": 1,
+        "state": "full",
+        "full": true,
+        "x": 128.8,
+        "face": 1,
+        "pstate": "run",
+        "knob": "translate3d(40px, 0px, 0px)"
+      }
+    },
+    {
+      "name": "844×390 多点触控：摇杆 axis=1 同时按普攻触发攻击",
+      "ok": true,
+      "extra": {
+        "axis": 1,
+        "action": "attack",
+        "downLight": true,
+        "joy": true
+      }
+    },
+    {
+      "name": "844×390 抬起右指后摇杆保持 axis=1、普攻释放",
+      "ok": true,
+      "extra": null
+    },
+    {
+      "name": "844×390 松手回中：axis=0、active=false、transform 复位、状态 returning/idle",
+      "ok": true,
+      "extra": {
+        "axis": 0,
+        "active": false,
+        "knob": "",
+        "base": "",
+        "state": "idle"
+      }
+    },
+    {
+      "name": "844×390 dpr2：待机/6 技能/Boss P2 平均 FPS ≥ 55 且无页面错误",
+      "ok": true,
+      "extra": {
+        "idle": 60.5,
+        "play": 60.2,
+        "boss": 60.4,
+        "pe": []
+      }
+    },
+    {
+      "name": "667×375：控件全部在视口内",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "667×375：摇杆/普攻/闪避/格挡/重击/饮药/6 战技两两无重叠",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "667×375：普攻主键 ≥1.4× 战技键且 ≥72px；标准键 ≥44px；摇杆底座 112px",
+      "ok": true,
+      "extra": {
+        "atk": {
+          "l": 583,
+          "t": 293,
+          "r": 655,
+          "b": 365,
+          "w": 72,
+          "h": 72
+        },
+        "ratio": 1.5,
+        "joy": {
+          "l": 12,
+          "t": 253,
+          "r": 124,
+          "b": 365,
+          "w": 112,
+          "h": 112
+        },
+        "sk": {
+          "l": 503,
+          "t": 181,
+          "r": 551,
+          "b": 229,
+          "w": 48,
+          "h": 48
+        }
+      }
+    },
+    {
+      "name": "667×375：无 .keycap 键帽、触屏按钮文案不含字母键帽",
+      "ok": true,
+      "extra": {
+        "keycaps": 0,
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒\n龙\n炎龙\n未觉醒\n垒\n"
+      }
+    },
+    {
+      "name": "667×375：放大控件（普攻主键/摇杆底座）完全在中央 55% 核心视野之外（UED §4.4）",
+      "ok": true,
+      "extra": []
+    },
+    {
+      "name": "667×375：战技 8 键顺序与图标字正确（烬旋枪影陨薪龙垒）且全部位于右侧热区（中心 x > 60% 视口宽、不侵入中央 55%）",
+      "ok": true,
+      "extra": [
+        {
+          "id": "ember_slash",
+          "g": "烬",
+          "l": 503
+        },
+        {
+          "id": "flame_whirl",
+          "g": "旋",
+          "l": 555
+        },
+        {
+          "id": "fire_lance",
+          "g": "枪",
+          "l": 607
+        },
+        {
+          "id": "shadow_raid",
+          "g": "影",
+          "l": 503
+        },
+        {
+          "id": "skyfall",
+          "g": "陨",
+          "l": 555
+        },
+        {
+          "id": "finale",
+          "g": "薪",
+          "l": 607
+        },
+        {
+          "id": "flame_wave",
+          "g": "龙",
+          "l": 503
+        },
+        {
+          "id": "ember_aegis",
+          "g": "垒",
+          "l": 555
+        }
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "viewport": "1280x720 dpr1",
+      "scene": "标题画面（静态渲染）",
+      "label": "标题",
+      "frames": 92,
+      "ms": 1514,
+      "avgFps": 60.8,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "1280x720 dpr1",
+      "scene": "游玩（6 技能连发 + 多段/火线/清屏特效）",
+      "label": "游玩-6技能特效",
+      "frames": 157,
+      "ms": 2611,
+      "avgFps": 60.1,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "1280x720 dpr1",
+      "scene": "Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效）",
+      "label": "Boss P2",
+      "frames": 146,
+      "ms": 2415,
+      "avgFps": 60.5,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "844x390 dpr2",
+      "scene": "游玩待机",
+      "label": "移动端待机",
+      "frames": 85,
+      "ms": 1404,
+      "avgFps": 60.5,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "844x390 dpr2",
+      "scene": "游玩（6 技能特效连发）",
+      "label": "移动端6技能",
+      "frames": 145,
+      "ms": 2410,
+      "avgFps": 60.2,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    },
+    {
+      "viewport": "844x390 dpr2",
+      "scene": "Boss 战第二阶段（粒子/技能特效）",
+      "label": "移动端BossP2",
+      "frames": 145,
+      "ms": 2401,
+      "avgFps": 60.4,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
+      "tickAvgMs": 0,
+      "tickP95Ms": 0,
+      "tickMaxMs": 0
+    }
+  ],
+  "boot": [
+    {
+      "viewport": "1280x720",
+      "mobile": false,
+      "dpr": 1,
+      "bootMs": 120
+    },
+    {
+      "viewport": "844x390",
+      "mobile": true,
+      "dpr": 2,
+      "bootMs": 111
+    },
+    {
+      "viewport": "667x375",
+      "mobile": true,
+      "dpr": 2,
+      "bootMs": 116
+    }
+  ],
+  "cleanup": [
+    {
+      "session": "desktop-1280x720",
+      "cleaned": true
+    },
+    {
+      "session": "mobile-844x390",
+      "cleaned": true
+    },
+    {
+      "session": "mobile-667x375",
+      "cleaned": true
+    }
+  ],
+  "pass": 29,
+  "fail": 0,
+  "serverStopped": true,
+  "finishedAt": "2026-12-22T08:40:24.966Z"
+}

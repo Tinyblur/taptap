@@ -1,0 +1,8 @@
+ok   duplicate day3 limited fx: grants souls80+skill_shard4 (PRD), not single item
+ok   duplicate day7 limited skin: grants souls80+skill_shard4 + base souls200? (PRD says 余火80+结晶4 instead of skin, plus day7 souls200)
+ok   makeup gap 9 days rejected per PRD "断签后 7 天内"
+ok   makeup boundary: gap7 accepted, gap8 rejected (PRD 7 天内)
+FAIL clock rollback (claim future then earlier date) does not double-grant same-day cycle :: {"rb":{"ok":true,"day":1,"reward":{"day":1,"souls":80,"ember_crystal":10},"granted":["ember_crystal"],"duplicates":[],"text":"余火 ×80 · 熔火晶 ×10"},"total":2,"last":"2026-12-09"}
+ok   all activity rewards only virtual resources/items (no cash/pay/ad keys)
+
+PROBE-ACTIVITIES-EDGE SUMMARY: {"total":6,"passed":5,"failed":1}

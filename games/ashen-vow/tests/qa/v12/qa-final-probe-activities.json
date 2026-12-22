@@ -1,0 +1,119 @@
+{
+  "summary": {
+    "total": 6,
+    "passed": 5,
+    "failed": 1
+  },
+  "checks": [
+    {
+      "n": "duplicate day3 limited fx: grants souls80+skill_shard4 (PRD), not single item",
+      "ok": true,
+      "d": {
+        "r": {
+          "ok": true,
+          "day": 3,
+          "reward": {
+            "day": 3,
+            "fxSkin": "fx_blood_moon",
+            "shadow_dust": 10
+          },
+          "granted": [
+            "shadow_dust"
+          ],
+          "duplicates": [
+            "fx_blood_moon"
+          ],
+          "text": "幽影尘 ×10 · 特效「血月」"
+        },
+        "souls": 80,
+        "shard": 4
+      }
+    },
+    {
+      "n": "duplicate day7 limited skin: grants souls80+skill_shard4 + base souls200? (PRD says 余火80+结晶4 instead of skin, plus day7 souls200)",
+      "ok": true,
+      "d": {
+        "r7": {
+          "ok": true,
+          "day": 7,
+          "reward": {
+            "day": 7,
+            "skin": "blood_moon_lord",
+            "souls": 200
+          },
+          "granted": [],
+          "duplicates": [
+            "blood_moon_lord"
+          ],
+          "text": "余火 ×200 · 皮肤「血月誓约」"
+        },
+        "deltaSouls": 280,
+        "deltaShard": 4
+      }
+    },
+    {
+      "n": "makeup gap 9 days rejected per PRD \"断签后 7 天内\"",
+      "ok": true,
+      "d": {
+        "status": true,
+        "makeup": {
+          "ok": false,
+          "reason": "window_expired"
+        }
+      }
+    },
+    {
+      "n": "makeup boundary: gap7 accepted, gap8 rejected (PRD 7 天内)",
+      "ok": true,
+      "d": {
+        "gap7": {
+          "ok": true,
+          "cost": 200,
+          "streak": 1,
+          "text": "已补签，恢复连续 1 天"
+        },
+        "gap8": {
+          "ok": false,
+          "reason": "window_expired"
+        }
+      }
+    },
+    {
+      "n": "clock rollback (claim future then earlier date) does not double-grant same-day cycle",
+      "ok": false,
+      "d": {
+        "rb": {
+          "ok": true,
+          "day": 1,
+          "reward": {
+            "day": 1,
+            "souls": 80,
+            "ember_crystal": 10
+          },
+          "granted": [
+            "ember_crystal"
+          ],
+          "duplicates": [],
+          "text": "余火 ×80 · 熔火晶 ×10"
+        },
+        "total": 2,
+        "last": "2026-12-09"
+      }
+    },
+    {
+      "n": "all activity rewards only virtual resources/items (no cash/pay/ad keys)",
+      "ok": true,
+      "d": [
+        "day",
+        "souls",
+        "ember_crystal",
+        "skill_shard",
+        "fxSkin",
+        "shadow_dust",
+        "frost_shard",
+        "skin",
+        "material"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+ok   844x390 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W
+ok   844x390 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport
+ok   844x390 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps
+INFO 844x390 skill-grid actual vs UED expected: {"actual":{"l":628,"t":142,"r":832,"b":242,"w":204,"h":100},"expected":{"l":628,"t":142,"r":832,"b":242},"match":true,"cols":4}
+INFO 844x390 action-group deviates from UED final: {}
+ok   844x390 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)
+ok   844x390 joystick zone width = 0.42W (±2px)
+ok   844x390 skill order = config skillOrder; touch no keycap text
+ok   844x390 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)
+ok   844x390 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44
+ok   844x390 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots
+ok   844x390 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)
+ok   844x390 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)
+ok   844x390 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow
+ok   844x390 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5
+ok   844x390 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)
+ok   844x390 sign-in 7 cells single row (UED P2-1; 667 requirement)
+ok   844x390 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause
+ok   844x390 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls
+ok   844x390 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2
+ok   844x390 trial fail settlement: pending trial result, rank B, not chapter clear
+ok   844x390 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner
+ok   844x390 privacy policy three-state sync regression (collapsed -> expanded)
+ok   844x390 no page errors/console errors (excluding socket reset)
+ok   667x375 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W
+ok   667x375 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport
+ok   667x375 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps
+INFO 667x375 skill-grid actual vs UED expected: {"actual":{"l":503,"t":77,"r":655,"b":229,"w":152,"h":152},"expected":{"l":503,"t":77,"r":655,"b":229},"match":true,"cols":3}
+INFO 667x375 action-group deviates from UED final: {}
+ok   667x375 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)
+ok   667x375 joystick zone width = 0.42W (±2px)
+ok   667x375 skill order = config skillOrder; touch no keycap text
+ok   667x375 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)
+ok   667x375 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44
+ok   667x375 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots
+ok   667x375 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)
+ok   667x375 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)
+ok   667x375 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow
+ok   667x375 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5
+ok   667x375 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)
+ok   667x375 sign-in 7 cells single row (UED P2-1; 667 requirement)
+ok   667x375 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause
+ok   667x375 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls
+ok   667x375 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2
+ok   667x375 trial fail settlement: pending trial result, rank B, not chapter clear
+ok   667x375 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner
+ok   667x375 privacy policy three-state sync regression (collapsed -> expanded)
+ok   667x375 no page errors/console errors (excluding socket reset)
+ok   1280x720 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W
+ok   1280x720 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport
+ok   1280x720 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps
+INFO 1280x720 skill-grid actual vs UED expected: {"actual":{"l":1016,"t":424,"r":1264,"b":544,"w":248,"h":120},"expected":{"l":1016,"t":424,"r":1264,"b":544},"match":true,"cols":4}
+INFO 1280x720 action-group deviates from UED final: {}
+ok   1280x720 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)
+ok   1280x720 joystick zone width = 0.42W (±2px)
+ok   1280x720 skill order = config skillOrder; touch no keycap text
+ok   1280x720 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)
+ok   1280x720 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44
+ok   1280x720 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots
+ok   1280x720 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)
+ok   1280x720 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)
+ok   1280x720 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow
+ok   1280x720 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5
+ok   1280x720 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)
+ok   1280x720 sign-in 7 cells single row (UED P2-1; 667 requirement)
+ok   1280x720 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause
+ok   1280x720 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls
+ok   1280x720 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2
+ok   1280x720 trial fail settlement: pending trial result, rank B, not chapter clear
+ok   1280x720 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner
+ok   1280x720 privacy policy three-state sync regression (collapsed -> expanded)
+ok   1280x720 no page errors/console errors (excluding socket reset)
+
+PROBE-BROWSER-V12 SUMMARY: {"total":72,"passed":72,"failed":0}

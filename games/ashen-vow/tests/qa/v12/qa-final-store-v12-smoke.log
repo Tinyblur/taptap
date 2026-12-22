@@ -1,0 +1,45 @@
+
+== 1. 静态 / 包体 / 旧归档 ==
+  ok  候选包 stage/目录存在
+  ok  候选包 zip 存在且 sha256/字节数与 build-info 一致
+  ok  zip 顶层只有 ashen-vow/ 目录且入口存在
+  ok  候选包不含 mock-ad.js
+  ok  v1.2 build-info 排除清单包含 mock-ad 且文件清单与实际一致（含 chapters/activities）
+  ok  候选包无 Mock/本地测试/测试开关/10 秒/调试句柄/旧无广告口径
+  ok  v1.2 候选包 index 含 8 战技按钮/营地面板/章节结算/cut-in，且移除 mock-ad
+  ok  候选包 index 注入 AV_STORE_RELEASE=true 与 store-release 类，且保留同意弹窗/隐私面板/广告入口
+  ok  候选包隐私政策为 v1.1：含 v1.2 本地数据字段、签到/活动与广告解耦条款
+  ok  候选包 index 已整段移除本地测试广告模拟设置行、无 mock-ad script
+  ok  候选包 main.js 不暴露 AshenVow/QA 逃逸口
+  ok  旧归档 release/taptap-store zip 未改动（SHA-256 一致）
+  ok  v1.1 归档 release/taptap-v1.1 zip 未改动（SHA-256 一致）
+  ok  旧归档 zip 仍为 29 项且 README/stage 存在
+  ok  v1.1 归档 zip 条目与入口存在（21 个文件）
+  ok  候选包 CSS 不再一刀切隐藏同意/广告/隐私入口（仅隐藏开发项）
+
+== 2. 正式候选包（无 QA 句柄、无宿主） ==
+  ok  正式候选包可启动、无 window.AshenVow 调试句柄、无 Mock 组件/脚本
+  ok  v1.2 候选包标题含「余火营地·征程」入口且技能按钮 8 个
+  ok  正式候选包显示同意弹窗（v1.2 含广告版口径），无本地测试设置行
+  ok  正式包同意弹窗为 TapTap 激励视频口径且无违禁/旧 Mock 文案
+  ok  正式包无 QA 句柄时可通过真实触摸进入教学/游戏，触屏无键帽、同意键=declined
+  ok  正式包加载无外网请求（仅本地静态资源）
+  ok  正式包界面无 Mock/本地测试/测试占位/10 秒文案
+  ok  正式包无页面异常
+
+== 3. 临时副本（注入 QA 句柄）：storeRelease 模式 ==
+  ok  候选包 storeRelease=true、无 Mock 组件、拒绝后不初始化广告服务
+  ok  候选包营地：6 页签、征程 6 章（ch1 可进入、ch2–ch6 锁定）
+  ok  候选包签到与活动：7 日签到可领、无广告按钮/付费入口、纯游戏内虚拟奖励说明
+  ok  候选包营地进入第 1 章：章节 ch1、8 战技按钮
+  ok  候选包 storeRelease 无 window.tap：广告入口隐藏、不创建/请求、可免费回祭坛
+  ok  候选包设置面板：无本地测试模拟项、说明为 TapTap 口径、有隐私入口
+  ok  候选包注入 window.tap 并同意后：provider=taptap（非 Mock），同意键 granted
+  ok  候选包 fake window.tap：isEnded=false 不发奖、提示「广告未完成…」、请求参数为空对象（无 adUnitId）
+  ok  候选包冷却 20s 后可再次点击复活（isEnded=true 路径）
+  ok  候选包 fake window.tap：isEnded=true 复活成功（60% 血/2s 无敌/runRevives=1），单例 create({}) 1 次、load/show 各 2 次
+  ok  候选包无页面异常/控制台错误
+
+==== STORE-V11-SMOKE RESULTS ====
+pass=35 fail=0
+EXIT=0 DURATION=28s CMD=node tests/e2e/store-v12-smoke.js

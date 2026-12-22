@@ -1,0 +1,52 @@
+{
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "n": "first launch 59999 denied / 60000 allowed",
+      "ok": true,
+      "d": {
+        "a": {
+          "ok": false,
+          "reason": "first_launch_gate",
+          "remainingMs": 1,
+          "message": ""
+        },
+        "b": {
+          "ok": true,
+          "reason": null,
+          "remainingMs": 0,
+          "message": ""
+        }
+      }
+    },
+    {
+      "n": "persisted firstLaunchAt 59999 denied / 60000 allowed",
+      "ok": true
+    },
+    {
+      "n": "cooldown 19999 denied / 20000 allowed",
+      "ok": true
+    },
+    {
+      "n": "consent declined/no host denied",
+      "ok": true
+    },
+    {
+      "n": "run limit 5: 4 allowed, 5 denied; boss 2: 1/2 allowed, 3 denied; boss rekindle total 3",
+      "ok": true
+    },
+    {
+      "n": "drop protect 2: 1 ok, 2 denied; no souls denied; blessing 1: 0 ok, 1 denied",
+      "ok": true
+    },
+    {
+      "n": "rekindle after deaths 3: death2 not rekindle, death3 rekindle (via applyReviveSuccess runRevives still counts)",
+      "ok": true,
+      "d": true
+    }
+  ]
+}

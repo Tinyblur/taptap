@@ -1,0 +1,90 @@
+ok   844x390 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W
+ok   844x390 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport
+ok   844x390 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps
+INFO 844x390 skill-grid actual vs UED expected: {"actual":{"l":628,"t":142,"r":832,"b":242,"w":204,"h":100},"expected":{"l":628,"t":142,"r":832,"b":242},"match":true,"cols":4}
+INFO 844x390 action-group deviates from UED final: {}
+ok   844x390 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)
+ok   844x390 joystick zone width = 0.42W (±2px)
+ok   844x390 skill order = config skillOrder; touch no keycap text
+ok   844x390 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)
+ok   844x390 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44
+FAIL 844x390 UED camp P0: tabs height>=44, sticky actionbar, chapter data-state/selected/rank flames, red dots :: {"tabs":[{"id":"chapters","h":32,"w":44},{"id":"weapons","h":32,"w":44},{"id":"skills","h":32,"w":44},{"id":"appearance","h":32,"w":44},{"id":"activity","h":32,"w":44},{"id":"codex","h":32,"w":44}],"sticky":0,"states":[["ch1",null,null,0],["ch2",null,null,0],["ch3",null,null,0],["ch4",null,null,0],["ch5",null,null,0],["ch6",null,null,0]],"redDots":0}
+ok   844x390 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)
+ok   844x390 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)
+ok   844x390 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow
+FAIL 844x390 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5 :: {"n":8,"levels":[null,null,null,null,null,null,null,null],"badges":0,"ariaLv":0,"lv5Max":0}
+FAIL 844x390 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction) :: ["左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。","右下大剑「斩」是普攻（可三连）；底部一排是闪避、格挡、重击——按住格挡，在敌人攻击命中前一瞬按下即可弹反。","右侧八个战技（2×4）：亮起=已觉醒，灰色带「未觉醒」=尚未解锁；冷却时显示金色环与剩余秒数，精力不足会抖动提示。","绿色「露」= 饮用余火露；靠近祭坛或碑文时，底部会出现「互动」按钮。","右上「营」打开余火营地：征程（6 章选择）、武器、战技、外观、签到与活动、余火殿堂。","死亡后余火会留在倒下处；可免费回祭坛重整，观看激励视频只是可选助力，不看也能完整通关。","暂停 / 设置 / 隐私与广告 在右上角「Ⅱ」菜单里。"]
+ok   844x390 sign-in 7 cells single row (UED P2-1; 667 requirement)
+FAIL 844x390 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause :: {"v11":false,"signIn":false,"trial":false,"notBound":false}
+ok   844x390 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls
+ok   844x390 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2
+ok   844x390 trial fail settlement: pending trial result, rank B, not chapter clear
+ok   844x390 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner
+ok   844x390 privacy policy three-state sync regression (collapsed -> expanded)
+ok   844x390 no page errors/console errors (excluding socket reset)
+ok   667x375 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W
+ok   667x375 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport
+ok   667x375 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps
+INFO 667x375 skill-grid actual vs UED expected: {"actual":{"l":503,"t":77,"r":655,"b":229,"w":152,"h":152},"expected":{"l":503,"t":77,"r":655,"b":229},"match":true,"cols":3}
+INFO 667x375 action-group deviates from UED final: {}
+ok   667x375 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)
+ok   667x375 joystick zone width = 0.42W (±2px)
+ok   667x375 skill order = config skillOrder; touch no keycap text
+ok   667x375 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)
+ok   667x375 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44
+FAIL 667x375 UED camp P0: tabs height>=44, sticky actionbar, chapter data-state/selected/rank flames, red dots :: {"tabs":[{"id":"chapters","h":32,"w":44},{"id":"weapons","h":32,"w":44},{"id":"skills","h":32,"w":44},{"id":"appearance","h":32,"w":44},{"id":"activity","h":32,"w":44},{"id":"codex","h":32,"w":44}],"sticky":0,"states":[["ch1",null,null,0],["ch2",null,null,0],["ch3",null,null,0],["ch4",null,null,0],["ch5",null,null,0],["ch6",null,null,0]],"redDots":0}
+ok   667x375 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)
+ok   667x375 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)
+ok   667x375 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow
+FAIL 667x375 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5 :: {"n":8,"levels":[null,null,null,null,null,null,null,null],"badges":0,"ariaLv":0,"lv5Max":0}
+FAIL 667x375 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction) :: ["左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。","右下大剑「斩」是普攻（可三连）；底部一排是闪避、格挡、重击——按住格挡，在敌人攻击命中前一瞬按下即可弹反。","右侧八个战技（2×4）：亮起=已觉醒，灰色带「未觉醒」=尚未解锁；冷却时显示金色环与剩余秒数，精力不足会抖动提示。","绿色「露」= 饮用余火露；靠近祭坛或碑文时，底部会出现「互动」按钮。","右上「营」打开余火营地：征程（6 章选择）、武器、战技、外观、签到与活动、余火殿堂。","死亡后余火会留在倒下处；可免费回祭坛重整，观看激励视频只是可选助力，不看也能完整通关。","暂停 / 设置 / 隐私与广告 在右上角「Ⅱ」菜单里。"]
+FAIL 667x375 sign-in 7 cells single row (UED P2-1; 667 requirement) :: {"n":7,"rows":2,"tops":[182,228]}
+FAIL 667x375 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause :: {"v11":false,"signIn":false,"trial":false,"notBound":false}
+ok   667x375 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls
+ok   667x375 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2
+ok   667x375 trial fail settlement: pending trial result, rank B, not chapter clear
+ok   667x375 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner
+ok   667x375 privacy policy three-state sync regression (collapsed -> expanded)
+ok   667x375 no page errors/console errors (excluding socket reset)
+ok   1280x720 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W
+ok   1280x720 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport
+ok   1280x720 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps
+INFO 1280x720 skill-grid actual vs UED expected: {"actual":{"l":1016,"t":424,"r":1264,"b":544,"w":248,"h":120},"expected":{"l":1016,"t":424,"r":1264,"b":544},"match":true,"cols":4}
+INFO 1280x720 action-group deviates from UED final: {}
+ok   1280x720 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)
+ok   1280x720 joystick zone width = 0.42W (±2px)
+ok   1280x720 skill order = config skillOrder; touch no keycap text
+ok   1280x720 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)
+ok   1280x720 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44
+FAIL 1280x720 UED camp P0: tabs height>=44, sticky actionbar, chapter data-state/selected/rank flames, red dots :: {"tabs":[{"id":"chapters","h":32,"w":51},{"id":"weapons","h":32,"w":51},{"id":"skills","h":32,"w":51},{"id":"appearance","h":32,"w":51},{"id":"activity","h":32,"w":51},{"id":"codex","h":32,"w":51}],"sticky":0,"states":[["ch1",null,null,0],["ch2",null,null,0],["ch3",null,null,0],["ch4",null,null,0],["ch5",null,null,0],["ch6",null,null,0]],"redDots":0}
+ok   1280x720 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)
+ok   1280x720 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)
+ok   1280x720 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow
+FAIL 1280x720 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5 :: {"n":8,"levels":[null,null,null,null,null,null,null,null],"badges":0,"ariaLv":0,"lv5Max":0}
+FAIL 1280x720 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction) :: ["左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。","右下大剑「斩」是普攻（可三连）；底部一排是闪避、格挡、重击——按住格挡，在敌人攻击命中前一瞬按下即可弹反。","右侧八个战技（2×4）：亮起=已觉醒，灰色带「未觉醒」=尚未解锁；冷却时显示金色环与剩余秒数，精力不足会抖动提示。","绿色「露」= 饮用余火露；靠近祭坛或碑文时，底部会出现「互动」按钮。","右上「营」打开余火营地：征程（6 章选择）、武器、战技、外观、签到与活动、余火殿堂。","死亡后余火会留在倒下处；可免费回祭坛重整，观看激励视频只是可选助力，不看也能完整通关。","暂停 / 设置 / 隐私与广告 在右上角「Ⅱ」菜单里。"]
+ok   1280x720 sign-in 7 cells single row (UED P2-1; 667 requirement)
+FAIL 1280x720 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause :: {"v11":false,"signIn":false,"trial":false,"notBound":false}
+ok   1280x720 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls
+ok   1280x720 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2
+ok   1280x720 trial fail settlement: pending trial result, rank B, not chapter clear
+ok   1280x720 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner
+ok   1280x720 privacy policy three-state sync regression (collapsed -> expanded)
+ok   1280x720 no page errors/console errors (excluding socket reset)
+
+PROBE-BROWSER-V12 SUMMARY: {"total":72,"passed":59,"failed":13}
+FAILED: [
+  '844x390 UED camp P0: tabs height>=44, sticky actionbar, chapter data-state/selected/rank flames, red dots',
+  '844x390 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5',
+  '844x390 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)',
+  '844x390 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause',
+  '667x375 UED camp P0: tabs height>=44, sticky actionbar, chapter data-state/selected/rank flames, red dots',
+  '667x375 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5',
+  '667x375 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)',
+  '667x375 sign-in 7 cells single row (UED P2-1; 667 requirement)',
+  '667x375 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause',
+  '1280x720 UED camp P0: tabs height>=44, sticky actionbar, chapter data-state/selected/rank flames, red dots',
+  '1280x720 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5',
+  '1280x720 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)',
+  '1280x720 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause'
+]
+EXIT=0

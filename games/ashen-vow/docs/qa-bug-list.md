@@ -324,3 +324,101 @@
 - **BUG-V11-03 [P2 测试债，保留 Open]**：旧 v1 `run-e2e.js`/`qa-ad-policy.js` 未迁移；extra 8/8 已验证殿堂/设置/存档刷新/清档/旧档迁移功能正常。
 - **BUG-V11-05 [P3，保持 Accepted]**：PRD `3e1adbb` 确认可选 P1 余火庇护本期未做；仅 config/存档预留字段、无 UI/残留文案。
 - **OBS-V11-07 [外部未覆盖，保持]**：真实 TapTap 宿主/真机/广告填充/平台开通/隐私声明/广告位审批/提审/真人体验仍未验证（外部门禁；不纳入本轮通过范围）。
+
+
+---
+
+# v1.2 缺陷 / 观察项（QA 测试工程师 · Wave3 初始验收 + 修复轮复验，2026-12-22）
+
+- 初始验收基线：`bbfb172`（实现链 `11c9ba1`→`d090c0a`→`cf63b8f`→`00a8f76`）；修复轮基线：`47e045b`（隐私 v1.1/补签 7 天/重复奖励/营地全屏/技能 Lv/教学/667 签到/红点）；最终基线：`f13a80b`（代码 `3280891`：营地资源并入顶栏/内容区达标，候选包重建）。
+- 最终候选包：`release/taptap-v1.2/ashen-vow-h5-v1.2.zip` **238,381 B / SHA-256 `2c7e77772770c6f29e93c0f39dfba5d0decd021bea29c3b172fdf7cfe8c0e579`**；旧归档 v1.1 `e2b17244…5df72`、旧商店 `95018b24…f962` 未变。
+- 报告：`docs/v1.2/07-qa-report.md`；证据：初始轮 `tests/qa/v12/qa-wave3-*`、修复轮 `tests/qa/v12/qa-fix-*`、截图 `tests/qa/v12/{shots,qa-fix-shots}`、探针 `tests/qa/qa-v12-probe-*.js`（研发自测日志未覆盖）。
+- **最终结论：功能 P0 = 0、P1 = 0；首轮 5 类 P1（BUG-V12-01~05）修复轮全部关闭并经 QA 独立复验；BUG-V12-11 在 `3280891` 后关闭；剩余 P2：BUG-V12-09（adSimMode）、BUG-V12-12（红点 partial）；OBS-V12-02（UED 增强项）/OBS-V12-07（外部）。通过 v1.2 内部验收，可交付 lead 发布决策；不具备提审/上线条件（外部平台门禁 + 剩余 P2 未闭环）。**
+- 严重度口径：P0 = 运行阻断/数据丢失/合规硬违约；P1 = 验收规格/提审前置项未满足；P2 = 非阻塞应修；P3 = 观察/外部。
+
+## 速览
+
+| 编号 | 首轮级别 | 标题 | 修复轮状态 | 证据 |
+|---|---|---|---|---|
+| BUG-V12-01 | P1（提审阻断） | 隐私政策仍 v1.0，缺 v1.2 本地数据与互不绑定条款 | **Closed**（v1.1 三档+包+store 35/35） | `qa-fix-probe-browser`、`qa-fix-store-v12-smoke` |
+| BUG-V12-02 | P1（UED P0-1） | 营地 overlay/页签 32/无吸底/内容区矮/667 首屏 2/6/无红点 | **Closed（P0 项）**：全屏/页签 44/吸底/6·6 与 4·6 首屏/状态/火焰/红点通过；残留高度差转 BUG-V12-11 | `qa-fix-probe-browser`、`qa-fix-probe-camp` |
+| BUG-V12-03 | P1（UED P0-2） | 战技无 `data-level`/`.lv-badge`/aria Lv | **Closed**（三档 8/8） | `qa-fix-probe-browser` |
+| BUG-V12-04 | P1（UED P0-3） | 征程卡无 data-state/selected/评级火焰 | **Closed**（6 卡状态/选中/火焰元素齐备；详情/缩略图为增强项） | `qa-fix-probe-browser` |
+| BUG-V12-05 | P1（UED P0-4） | 触屏教学与 L 形/4×2/3×3 矛盾 | **Closed**（文案已改，无矛盾） | `qa-fix-probe-browser` |
+| BUG-V12-06 | P2 | 签到限定重复发放缺「余火 80+结晶 4」 | **Closed**（活动探针 5/6，仅时钟回拨观察） | `qa-fix-probe-activities` |
+| BUG-V12-07 | P2 | PRD 补签「7 天内」与实现不一致 | **Closed**（gap7 允许/gap8 拒绝，PRD 一致） | `qa-fix-probe-activities`、单测 216 |
+| BUG-V12-08 | P2 | 667 签到 7 格 4+3 两行 | **Closed**（667 单行） | `qa-fix-probe-browser` |
+| BUG-V12-09 | P2 | 候选包 `adSimMode` 死字段/引用 | **Open（P2，未修）**：无 UI/行为；建议清理+构建门禁 | `13-fix-report.md`、包 grep |
+| BUG-V12-10 | P2 | 断签提示/补签禁用原因不可见 | **Closed**（中性提示+余火不足 200 可见，无广告/付费） | `qa-fix-probe-signin-ui` |
+| BUG-V12-11 | P2（新） | 营地内容区 198/183/504 vs UED 242/231/552（少 44–48px）；667 首屏 4/6 卡 | **Closed**（`3280891` 后 244/229/558，±2px 内；667 4/6 可滚动） | `qa-final-probe-camp`、`qa-final-probe-browser` |
+| BUG-V12-12 | P2/P3（新） | 红点仅页签（可见 2），标题/HUD 营地入口与 seen 持久化未做 | **Open（P2/P3，非阻塞）** | `qa-fix-probe-browser`、`13-fix-report.md` |
+| OBS-V12-01 | P3（法务已接受） | 本地时钟回拨可重复领第 1 天奖励（无现金/付费/联网） | 观察保留（法务 §2.2） | `qa-fix-probe-activities` |
+| OBS-V12-02 | P2/P3 | UED 其余增强：武器 4 行对比/预览、外观二级切换/限定角标/预览、章节详情/缩略图、667 顶部遮挡、旧 CSS、战技下一级提示 | 未做/部分（修复报告已列） | `10-ued-review-v12.md`、`13-fix-report.md` |
+| OBS-V12-07 | P3（外部） | 真实宿主/广告填充/真机/平台审核/隐私声明/真人时长/视觉观感 | 未验证；上线/提审门禁 | QA 环境限制 |
+
+## 最终复验（`3280891` / 候选包 `2c7e7777…`）
+
+- 受影响项独立复跑：unit 216/216、v12-flows 14/14、layout-audit 101/101、perf 29/29（avg 59.7–60.4、minBucket 56/60）、store-v12 35/35、playthrough 844 `verdict=true/skills8/allCleared/boot111/fps60/kills54/deaths0`；`build --check-archive` exit 0（23 文件/238,381 B/旧归档 unchanged、重建内容一致）；探针 core 78/78、browser **72/72**、ads 7/7、活动 5/6（仅时钟回拨观察）；营地实测 244/229/558。
+- 未受影响项（playthrough 1280、ad-flows 71/71、store-v11 27/27、旧 store 19/19、旧构建冻结）沿用 `47e045b` 结果。
+
+## 修复轮必跑与独立验证（`47e045b`）
+
+- 必跑 12/12 符合预期：unit **216/216**；sim `victory=true/allCleared=true/deaths=0/kills=51/136.5s`、6 章 A/A/S/A/S/S、8 技能/5 武器、终 Boss 330/phase2；playthrough 1280 `verdict=true/skills8/allCleared/0 广告/boot123/fps58/kills51/deaths0`、844 `同/boot110/fps60/kills51/deaths0`；v12-flows **14/14**；ad-flows **71/71**；layout-audit **101/101**；perf **29/29**（avg 60.2–60.5、minBucket 60、frameMsAvg 16.7）；store-v12 **35/35**；store-v11 **27/27**；旧 store **19/19**；旧 build 冻结 exit 1；`build --check-archive` exit 0（23 文件/238,307 B/旧归档 unchanged；重建内容与仓库包一致）。
+- 独立探针：核心 **78/78**；浏览器三档 **72 项 69 过/3 失败**（仅营地内容区高度 P2）；广告策略 **7/7**；活动 **5/6**（唯一失败=时钟回拨观察）；断签 UI 独立复核通过；隐私 v1.1 三档+包+store 通过；右侧 8 键三档与 UED ±0px、L 形动作组、CORE 零交集、零重叠、真实点击施放；签到/试炼真实点击、章节锁定/进入/首通/重玩、升级/装备/存档迁移全过。
+
+## 缺陷详情（初始轮复现 + 修复轮验证）
+
+### BUG-V12-01 [P1 · 提审阻断] 隐私政策仍 v1.0 → 修复后 Closed
+- 首轮：`index.html:347/374` 与候选包 `index.html:340/367` 均 v1.0，缺签到/试炼/成长本地数据与互不绑定条款；三档浏览器 `v11=false/signIn=false/trial=false/notBound=false`。
+- 修复：`47e045b` 升 v1.1 并增补字段/条款/同意弹窗本地数据摘要（`13-fix-report.md`）。
+- QA 复验：三档正文含 v1.1/签到/试炼/互不绑定；候选包同源；`store-v12-smoke` 35/35。**Closed**。
+
+### BUG-V12-02 [P1 · UED P0-1] 营地结构/可达性 → 修复后 Closed（P0 项）
+- 首轮：`#panel-camp` overlay、页签 6×32px、无吸底栏、body 183/170/434、667 首屏 2/6、无红点/状态/火焰。
+- 修复：`#screen-camp` 全屏、页签 44、`#camp-actionbar`、卡 state/selected/火焰/主题渐变、页签红点。
+- QA 复验：面板=视口、页签 6×44、吸底栏=1、章节卡 6 个均 state/selected/火焰、ch1 selected、可见红点 2、844/1280 首屏 6/6、667 4/6、无横向溢出；点锁定 ch2 不进入、点 ch1 进入。**P0 项 Closed；残留 body 高差另立 BUG-V12-11**。
+
+### BUG-V12-03 [P1 · UED P0-2] 战技 Lv 不可视 → Closed
+- 首轮：8 键 `data-level=null`、`.lv-badge=0`、aria Lv=0。
+- 修复后 QA 复验：8 键 `data-level` 1–5、`.lv-badge` 8、aria `LvN/5` 8/8（三档）。**Closed**。
+
+### BUG-V12-04 [P1 · UED P0-3] 征程卡状态/评级 → Closed
+- 首轮：6 卡无 data-state/selected/火焰。
+- 修复后：6 卡均有 `data-state`（ch1 open、ch2–6 locked）、`data-selected`（ch1 true）、`.rank-flames` 6 个；详情抽屉/独立缩略图未做，列 OBS-V12-02。**Closed（P0 属性/徽章/选中）**。
+
+### BUG-V12-05 [P1 · UED P0-4] 教学文案矛盾 → Closed
+- 首轮：`底部一排是闪避、格挡、重击`、`2×4`。
+- 修复后：L 形位置说明 + 「宽屏两排四列、小屏三列三行」，无矛盾（三档）。**Closed**。
+
+### BUG-V12-06 [P2] 签到限定重复奖励 → Closed
+- 首轮：day3 重复仅幽影尘 10（缺 80+结晶 4）、day7 重复仅基础 200。
+- 修复后 QA 独立探针：day3/day7 重复均正确发「余火 80+技能结晶 4」并保留基础资源。**Closed**。
+
+### BUG-V12-07 [P2] 补签 7 天口径 → Closed
+- 首轮：实现不限制 7 天，PRD 写 7 天内、运营文案已删。
+- 修复后：`makeupWindow gap 2–7`，gap7 允许、gap8/9 `window_expired` 且不扣余火；PRD 与实现一致。**Closed**。
+
+### BUG-V12-08 [P2] 667 签到两行 → Closed
+- 修复后 667 签到 7 格同一行（top 单一值）。**Closed**。
+
+### BUG-V12-09 [P2 · 未修 · 唯一剩余功能外 P2] 候选包 `adSimMode` 死字段/引用
+- 修复后仍存在（`ui.js` 260/283/790、`storage.js`、`game.js`）；无 UI/无行为/无法切换 Mock；`13-fix-report.md` 如实列为未修。**Open（P2）**，建议发布前清理并加构建静态门禁。
+
+### BUG-V12-10 [P2] 断签/补签原因不可见 → Closed
+- 修复后 844 独立复核：断签显示「连续签到已中断，明日重新开始第 1 天；已获得的限定奖励会保留。」；余火不足时补签禁用并显示「余火不足，需要 200 余火」；无广告/付费按钮。**Closed**。
+
+### BUG-V12-11 [P2 · 新] 营地内容区高度低于 UED 目标 → Closed
+- `47e045b` 后 `#camp-body` 高 198/183/504 vs UED §4.2 242/231/552（少 44–48px）；667 首屏 4/6 卡。
+- `3280891` 将资源并入顶栏/压缩顶栏与吸底栏后：实测 **244/229/558**（目标 242/231/552，±2px 内），页签 44/吸底栏/无横向溢出/6·6 与 4·6 首屏保持通过；浏览器探针 **72/72**。**Closed**。
+
+### BUG-V12-12 [P2/P3 · 新] 红点 partial
+- 修复后 6 页签有 `.red-dot`（新鲜档可见 2），标题/HUD 营地入口红点与 `seen` 持久化未做（`13-fix-report.md` 列 P1-1 部分修复）。不闪烁、不阻断。**Open（P2/P3）**。
+
+### OBS-V12-01 [P3 · 法务已接受] 本地时钟回拨
+- 先领 12/10 再改 12/9 可再领第 1 天奖励（totalDays+1）；仅虚拟资源、无联网/现金/付费；按法务 §2.2 接受为单机边界。**观察保留**。
+
+### OBS-V12-02 [P2/P3 · UED 增强项]
+- 武器 4 行属性对比/预览、外观二级切换/「限定」角标/预览、章节详情抽屉/缩略图、667 顶部区域条收窄、旧底部动作/2×4 CSS 清理、战技面板下一级效果提示；未做/部分（`13-fix-report.md` 已列），不阻断本轮 P0/P1 关闭，建议后续小版本。
+
+### OBS-V12-07 [P3 · 外部]
+- 真实 TapTap 宿主/广告填充/时长/onClose/onError、真机 iOS/Android/WebKit/安全区/手势、平台广告能力/隐私声明/审核与提审、真人 60–90 分钟/手感/视觉观感未验证；上线/提审前门禁（已留 9 张修复轮截图供人工目视）。

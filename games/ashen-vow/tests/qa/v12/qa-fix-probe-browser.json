@@ -1,0 +1,2000 @@
+{
+  "summary": {
+    "total": 72,
+    "passed": 69,
+    "failed": 3
+  },
+  "failedNames": [
+    "844x390 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots",
+    "667x375 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots",
+    "1280x720 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots"
+  ],
+  "checks": [
+    {
+      "name": "844x390 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W",
+      "ok": true,
+      "detail": {
+        "n": 8,
+        "leftOk": true,
+        "coreOv": [],
+        "minCenter": 0.2738710181111143,
+        "lefts": [
+          [
+            "ember_slash",
+            628
+          ],
+          [
+            "flame_whirl",
+            680
+          ],
+          [
+            "fire_lance",
+            732
+          ],
+          [
+            "shadow_raid",
+            784
+          ],
+          [
+            "skyfall",
+            628
+          ],
+          [
+            "finale",
+            680
+          ],
+          [
+            "flame_wave",
+            732
+          ],
+          [
+            "ember_aegis",
+            784
+          ]
+        ],
+        "order": "ember_slash,flame_whirl,fire_lance,shadow_raid,skyfall,finale,flame_wave,ember_aegis"
+      }
+    },
+    {
+      "name": "844x390 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport",
+      "ok": true,
+      "detail": {
+        "ov": [],
+        "missing": [],
+        "outside": []
+      }
+    },
+    {
+      "name": "844x390 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps",
+      "ok": true,
+      "detail": {
+        "skills": [
+          [
+            "ember_slash",
+            48,
+            48
+          ],
+          [
+            "flame_whirl",
+            48,
+            48
+          ],
+          [
+            "fire_lance",
+            48,
+            48
+          ],
+          [
+            "shadow_raid",
+            48,
+            48
+          ],
+          [
+            "skyfall",
+            48,
+            48
+          ],
+          [
+            "finale",
+            48,
+            48
+          ],
+          [
+            "flame_wave",
+            48,
+            48
+          ],
+          [
+            "ember_aegis",
+            48,
+            48
+          ]
+        ],
+        "atk": {
+          "l": 760,
+          "t": 308,
+          "r": 832,
+          "b": 380,
+          "w": 72,
+          "h": 72
+        },
+        "joy": {
+          "l": 12,
+          "t": 268,
+          "r": 124,
+          "b": 380,
+          "w": 112,
+          "h": 112
+        },
+        "keycaps": 0
+      }
+    },
+    {
+      "name": "844x390 INFO skill-grid vs UED final",
+      "ok": true,
+      "detail": {
+        "actual": {
+          "l": 628,
+          "t": 142,
+          "r": 832,
+          "b": 242,
+          "w": 204,
+          "h": 100
+        },
+        "expected": {
+          "l": 628,
+          "t": 142,
+          "r": 832,
+          "b": 242
+        }
+      }
+    },
+    {
+      "name": "844x390 INFO action group vs UED final",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "844x390 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)",
+      "ok": true,
+      "detail": {
+        "btn-attack": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-dodge": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-guard": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-heavy": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-heal": {
+          "hit": true,
+          "zone": false
+        },
+        "ember_slash": {
+          "hit": true,
+          "zone": false
+        },
+        "flame_whirl": {
+          "hit": true,
+          "zone": false
+        },
+        "fire_lance": {
+          "hit": true,
+          "zone": false
+        },
+        "shadow_raid": {
+          "hit": true,
+          "zone": false
+        },
+        "skyfall": {
+          "hit": true,
+          "zone": false
+        },
+        "finale": {
+          "hit": true,
+          "zone": false
+        },
+        "flame_wave": {
+          "hit": true,
+          "zone": false
+        },
+        "ember_aegis": {
+          "hit": true,
+          "zone": false
+        }
+      }
+    },
+    {
+      "name": "844x390 joystick zone width = 0.42W (±2px)",
+      "ok": true,
+      "detail": {
+        "joyW": 354.46875,
+        "exp": 354.47999999999996
+      }
+    },
+    {
+      "name": "844x390 skill order = config skillOrder; touch no keycap text",
+      "ok": true,
+      "detail": {
+        "order": [
+          "ember_slash",
+          "flame_whirl",
+          "fire_lance",
+          "shadow_raid",
+          "skyfall",
+          "finale",
+          "flame_wave",
+          "ember_aegis"
+        ],
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\nLv1\n旋\n回旋\n未觉醒\nLv1\n枪\n炎枪\n未觉醒\nLv1\n影\n影袭\n未"
+      }
+    },
+    {
+      "name": "844x390 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)",
+      "ok": true,
+      "detail": {
+        "cd": 4.799999999999997,
+        "sta": 92,
+        "state": "skill"
+      }
+    },
+    {
+      "name": "844x390 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "bodyW": 816,
+        "clientW": 816,
+        "bodyH": 198,
+        "bodyClientH": 198,
+        "bodyScrollH": 428,
+        "tabsBodyH": 0,
+        "tabCount": 6,
+        "tabs": [
+          {
+            "id": "chapters",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "weapons",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "skills",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "appearance",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "activity",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "codex",
+            "h": 44,
+            "w": 133
+          }
+        ],
+        "cardCount": 6,
+        "chapters": [
+          {
+            "id": "ch1",
+            "state": "open",
+            "selected": "true",
+            "rankFlames": 1,
+            "locked": false,
+            "text": "1\n灰烬回廊\nASHEN CORRIDOR\n状态 可挑战\n推荐 武器 Lv1 · 战技 Lv1\n首通余火 120\n首通 "
+          },
+          {
+            "id": "ch2",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "2\n断誓长桥\nOATHBREAK BRIDGE\n状态 未解锁\n推荐 武器 Lv2 · 战技 Lv2\n首通余火 180\n首"
+          },
+          {
+            "id": "ch3",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "3\n熔炉深井\nFORGE ABYSS\n状态 未解锁\n推荐 武器 Lv3 · 战技 Lv2\n首通余火 260\n首通 待领取"
+          },
+          {
+            "id": "ch4",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "4\n幽影墓道\nSHADOW CATACOMB\n状态 未解锁\n推荐 武器 Lv4 · 战技 Lv3\n首通余火 320\n首通"
+          },
+          {
+            "id": "ch5",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "5\n霜烬高塔\nFROSTSPIRE\n状态 未解锁\n推荐 武器 Lv4 · 战技 Lv4\n首通余火 420\n首通 待领取\n"
+          },
+          {
+            "id": "ch6",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "6\n无冠王座\nTHE UNCROWNED THRONE\n状态 未解锁\n推荐 武器 Lv5 · 战技 Lv5\n首通余火 5"
+          }
+        ],
+        "redDots": 2,
+        "rankFlamesEls": 6,
+        "sticky": 1,
+        "backH": 44
+      }
+    },
+    {
+      "name": "844x390 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots",
+      "ok": false,
+      "detail": {
+        "tabs": [
+          {
+            "id": "chapters",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "weapons",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "skills",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "appearance",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "activity",
+            "h": 44,
+            "w": 133
+          },
+          {
+            "id": "codex",
+            "h": 44,
+            "w": 133
+          }
+        ],
+        "sticky": 1,
+        "bodyH": 198,
+        "bodyTarget": 242,
+        "states": [
+          [
+            "ch1",
+            "open",
+            "true",
+            1
+          ],
+          [
+            "ch2",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch3",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch4",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch5",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch6",
+            "locked",
+            "false",
+            1
+          ]
+        ],
+        "flamesEls": 6,
+        "redDots": 2
+      }
+    },
+    {
+      "name": "844x390 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)",
+      "ok": true,
+      "detail": {
+        "scene": "game",
+        "overlay": "camp",
+        "chapter": "ch1"
+      }
+    },
+    {
+      "name": "844x390 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)",
+      "ok": true,
+      "detail": {
+        "chapter": "ch1",
+        "scene": "game",
+        "skills": 8,
+        "cp": 2
+      }
+    },
+    {
+      "name": "844x390 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow",
+      "ok": true,
+      "detail": {
+        "weapons": {
+          "cards": 5,
+          "overflow": false,
+          "textLen": 255,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 6,
+          "actions": [
+            "upgrade-weapon"
+          ]
+        },
+        "skills": {
+          "cards": 8,
+          "overflow": false,
+          "textLen": 342,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 8,
+          "actions": [
+            "upgrade-skill"
+          ]
+        },
+        "appearance": {
+          "cards": 10,
+          "overflow": false,
+          "textLen": 486,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 10,
+          "actions": []
+        },
+        "activity": {
+          "cards": 8,
+          "overflow": false,
+          "textLen": 683,
+          "signin": 7,
+          "mods": 2,
+          "disabledBtn": 0,
+          "actions": [
+            "signin-claim",
+            "trial-start"
+          ]
+        },
+        "codex": {
+          "cards": 2,
+          "overflow": false,
+          "textLen": 64,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 0,
+          "actions": [
+            "open-codex",
+            "open-bonfire"
+          ]
+        }
+      }
+    },
+    {
+      "name": "844x390 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5",
+      "ok": true,
+      "detail": {
+        "n": 8,
+        "levels": [
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1"
+        ],
+        "badges": 8,
+        "ariaLv": 8,
+        "lv5Max": 0
+      }
+    },
+    {
+      "name": "844x390 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)",
+      "ok": true,
+      "detail": [
+        "左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。",
+        "右下大剑「斩」是普攻（可三连）；其左侧是闪避、闪避上方是重击、普攻上方是格挡——按住格挡，在敌人攻击命中前一瞬按下即可弹反。",
+        "右侧八个战技栏：宽屏两排四列（小屏三列三行），亮起=已觉醒，灰色「未觉醒」=尚未解锁；冷却显示金色环与秒数，精力不足会抖动提示。",
+        "绿色「露」= 饮用余火露；靠近祭坛或碑文时，底部会出现「互动」按钮。",
+        "右上「营」打开余火营地：征程（6 章选择）、武器、战技、外观、签到与活动、余火殿堂。",
+        "死亡后余火会留在倒下处；可免费回祭坛重整，观看激励视频只是可选助力，不看也能完整通关。",
+        "暂停 / 设置 / 隐私与广告 在右上角「Ⅱ」菜单里。"
+      ]
+    },
+    {
+      "name": "844x390 sign-in 7 cells single row (UED P2-1; 667 requirement)",
+      "ok": true,
+      "detail": {
+        "n": 7,
+        "rows": 1,
+        "tops": [
+          176
+        ]
+      }
+    },
+    {
+      "name": "844x390 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause",
+      "ok": true,
+      "detail": {
+        "v11": true,
+        "signIn": true,
+        "trial": true,
+        "notBound": true
+      }
+    },
+    {
+      "name": "844x390 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls",
+      "ok": true,
+      "detail": {
+        "streak": 1,
+        "souls": 80,
+        "ember": 10,
+        "last": "2026-12-22",
+        "claimedBtn": true,
+        "tap": {
+          "create": 0,
+          "loads": 0,
+          "shows": 0,
+          "closes": 0,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "name": "844x390 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2",
+      "ok": true,
+      "detail": {
+        "chapter": "ch1",
+        "trial": true,
+        "used": 1,
+        "remaining": 2
+      }
+    },
+    {
+      "name": "844x390 trial fail settlement: pending trial result, rank B, not chapter clear",
+      "ok": true,
+      "detail": {
+        "pending": true,
+        "rank": "B",
+        "trial": true
+      }
+    },
+    {
+      "name": "844x390 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner",
+      "ok": true,
+      "detail": {
+        "refire": "true",
+        "rev": {
+          "l": 132,
+          "t": 189,
+          "r": 712,
+          "b": 240,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "drop": {
+          "l": 132,
+          "t": 243,
+          "r": 712,
+          "b": 294,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "give": {
+          "l": 132,
+          "t": 297,
+          "r": 712,
+          "b": 341,
+          "w": 580,
+          "h": 44,
+          "vis": true
+        },
+        "subHidden": true,
+        "occ": 1,
+        "screenScroll": [
+          0,
+          390,
+          390
+        ],
+        "panelScroll": [
+          0,
+          302,
+          302
+        ],
+        "vw": 844,
+        "vh": 390
+      }
+    },
+    {
+      "name": "844x390 privacy policy three-state sync regression (collapsed -> expanded)",
+      "ok": true,
+      "detail": {
+        "pr0": {
+          "t": "查看《隐私政策》全文",
+          "a": "false",
+          "h": true
+        },
+        "pr1": {
+          "t": "收起《隐私政策》全文",
+          "a": "true",
+          "h": false,
+          "len": 2632
+        }
+      }
+    },
+    {
+      "name": "844x390 no page errors/console errors (excluding socket reset)",
+      "ok": true,
+      "detail": {
+        "pe": [],
+        "ce": []
+      }
+    },
+    {
+      "name": "667x375 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W",
+      "ok": true,
+      "detail": {
+        "n": 8,
+        "leftOk": true,
+        "coreOv": [],
+        "minCenter": 0.291288953675132,
+        "lefts": [
+          [
+            "ember_slash",
+            503
+          ],
+          [
+            "flame_whirl",
+            555
+          ],
+          [
+            "fire_lance",
+            607
+          ],
+          [
+            "shadow_raid",
+            503
+          ],
+          [
+            "skyfall",
+            555
+          ],
+          [
+            "finale",
+            607
+          ],
+          [
+            "flame_wave",
+            503
+          ],
+          [
+            "ember_aegis",
+            555
+          ]
+        ],
+        "order": "ember_slash,flame_whirl,fire_lance,shadow_raid,skyfall,finale,flame_wave,ember_aegis"
+      }
+    },
+    {
+      "name": "667x375 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport",
+      "ok": true,
+      "detail": {
+        "ov": [],
+        "missing": [],
+        "outside": []
+      }
+    },
+    {
+      "name": "667x375 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps",
+      "ok": true,
+      "detail": {
+        "skills": [
+          [
+            "ember_slash",
+            48,
+            48
+          ],
+          [
+            "flame_whirl",
+            48,
+            48
+          ],
+          [
+            "fire_lance",
+            48,
+            48
+          ],
+          [
+            "shadow_raid",
+            48,
+            48
+          ],
+          [
+            "skyfall",
+            48,
+            48
+          ],
+          [
+            "finale",
+            48,
+            48
+          ],
+          [
+            "flame_wave",
+            48,
+            48
+          ],
+          [
+            "ember_aegis",
+            48,
+            48
+          ]
+        ],
+        "atk": {
+          "l": 583,
+          "t": 293,
+          "r": 655,
+          "b": 365,
+          "w": 72,
+          "h": 72
+        },
+        "joy": {
+          "l": 12,
+          "t": 253,
+          "r": 124,
+          "b": 365,
+          "w": 112,
+          "h": 112
+        },
+        "keycaps": 0
+      }
+    },
+    {
+      "name": "667x375 INFO skill-grid vs UED final",
+      "ok": true,
+      "detail": {
+        "actual": {
+          "l": 503,
+          "t": 77,
+          "r": 655,
+          "b": 229,
+          "w": 152,
+          "h": 152
+        },
+        "expected": {
+          "l": 503,
+          "t": 77,
+          "r": 655,
+          "b": 229
+        }
+      }
+    },
+    {
+      "name": "667x375 INFO action group vs UED final",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "667x375 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)",
+      "ok": true,
+      "detail": {
+        "btn-attack": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-dodge": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-guard": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-heavy": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-heal": {
+          "hit": true,
+          "zone": false
+        },
+        "ember_slash": {
+          "hit": true,
+          "zone": false
+        },
+        "flame_whirl": {
+          "hit": true,
+          "zone": false
+        },
+        "fire_lance": {
+          "hit": true,
+          "zone": false
+        },
+        "shadow_raid": {
+          "hit": true,
+          "zone": false
+        },
+        "skyfall": {
+          "hit": true,
+          "zone": false
+        },
+        "finale": {
+          "hit": true,
+          "zone": false
+        },
+        "flame_wave": {
+          "hit": true,
+          "zone": false
+        },
+        "ember_aegis": {
+          "hit": true,
+          "zone": false
+        }
+      }
+    },
+    {
+      "name": "667x375 joystick zone width = 0.42W (±2px)",
+      "ok": true,
+      "detail": {
+        "joyW": 280.125,
+        "exp": 280.14
+      }
+    },
+    {
+      "name": "667x375 skill order = config skillOrder; touch no keycap text",
+      "ok": true,
+      "detail": {
+        "order": [
+          "ember_slash",
+          "flame_whirl",
+          "fire_lance",
+          "shadow_raid",
+          "skyfall",
+          "finale",
+          "flame_wave",
+          "ember_aegis"
+        ],
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\nLv1\n旋\n回旋\n未觉醒\nLv1\n枪\n炎枪\n未觉醒\nLv1\n影\n影袭\n未"
+      }
+    },
+    {
+      "name": "667x375 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)",
+      "ok": true,
+      "detail": {
+        "cd": 4.799999999999998,
+        "sta": 92,
+        "state": "skill"
+      }
+    },
+    {
+      "name": "667x375 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "bodyW": 647,
+        "clientW": 647,
+        "bodyH": 183,
+        "bodyClientH": 183,
+        "bodyScrollH": 522,
+        "tabsBodyH": 0,
+        "tabCount": 6,
+        "tabs": [
+          {
+            "id": "chapters",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "weapons",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "skills",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "appearance",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "activity",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "codex",
+            "h": 44,
+            "w": 104
+          }
+        ],
+        "cardCount": 6,
+        "chapters": [
+          {
+            "id": "ch1",
+            "state": "open",
+            "selected": "true",
+            "rankFlames": 1,
+            "locked": false,
+            "text": "1\n灰烬回廊\nASHEN CORRIDOR\n状态 可挑战\n推荐 武器 Lv1 · 战技 Lv1\n首通余火 120\n首通 "
+          },
+          {
+            "id": "ch2",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "2\n断誓长桥\nOATHBREAK BRIDGE\n状态 未解锁\n推荐 武器 Lv2 · 战技 Lv2\n首通余火 180\n首"
+          },
+          {
+            "id": "ch3",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "3\n熔炉深井\nFORGE ABYSS\n状态 未解锁\n推荐 武器 Lv3 · 战技 Lv2\n首通余火 260\n首通 待领取"
+          },
+          {
+            "id": "ch4",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "4\n幽影墓道\nSHADOW CATACOMB\n状态 未解锁\n推荐 武器 Lv4 · 战技 Lv3\n首通余火 320\n首通"
+          },
+          {
+            "id": "ch5",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "5\n霜烬高塔\nFROSTSPIRE\n状态 未解锁\n推荐 武器 Lv4 · 战技 Lv4\n首通余火 420\n首通 待领取\n"
+          },
+          {
+            "id": "ch6",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "6\n无冠王座\nTHE UNCROWNED THRONE\n状态 未解锁\n推荐 武器 Lv5 · 战技 Lv5\n首通余火 5"
+          }
+        ],
+        "redDots": 2,
+        "rankFlamesEls": 6,
+        "sticky": 1,
+        "backH": 44
+      }
+    },
+    {
+      "name": "667x375 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots",
+      "ok": false,
+      "detail": {
+        "tabs": [
+          {
+            "id": "chapters",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "weapons",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "skills",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "appearance",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "activity",
+            "h": 44,
+            "w": 104
+          },
+          {
+            "id": "codex",
+            "h": 44,
+            "w": 104
+          }
+        ],
+        "sticky": 1,
+        "bodyH": 183,
+        "bodyTarget": 231,
+        "states": [
+          [
+            "ch1",
+            "open",
+            "true",
+            1
+          ],
+          [
+            "ch2",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch3",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch4",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch5",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch6",
+            "locked",
+            "false",
+            1
+          ]
+        ],
+        "flamesEls": 6,
+        "redDots": 2
+      }
+    },
+    {
+      "name": "667x375 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)",
+      "ok": true,
+      "detail": {
+        "scene": "game",
+        "overlay": "camp",
+        "chapter": "ch1"
+      }
+    },
+    {
+      "name": "667x375 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)",
+      "ok": true,
+      "detail": {
+        "chapter": "ch1",
+        "scene": "game",
+        "skills": 8,
+        "cp": 2
+      }
+    },
+    {
+      "name": "667x375 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow",
+      "ok": true,
+      "detail": {
+        "weapons": {
+          "cards": 5,
+          "overflow": false,
+          "textLen": 255,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 6,
+          "actions": [
+            "upgrade-weapon"
+          ]
+        },
+        "skills": {
+          "cards": 8,
+          "overflow": false,
+          "textLen": 342,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 8,
+          "actions": [
+            "upgrade-skill"
+          ]
+        },
+        "appearance": {
+          "cards": 10,
+          "overflow": false,
+          "textLen": 486,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 10,
+          "actions": []
+        },
+        "activity": {
+          "cards": 8,
+          "overflow": false,
+          "textLen": 683,
+          "signin": 7,
+          "mods": 2,
+          "disabledBtn": 0,
+          "actions": [
+            "signin-claim",
+            "trial-start"
+          ]
+        },
+        "codex": {
+          "cards": 2,
+          "overflow": false,
+          "textLen": 64,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 0,
+          "actions": [
+            "open-codex",
+            "open-bonfire"
+          ]
+        }
+      }
+    },
+    {
+      "name": "667x375 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5",
+      "ok": true,
+      "detail": {
+        "n": 8,
+        "levels": [
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1"
+        ],
+        "badges": 8,
+        "ariaLv": 8,
+        "lv5Max": 0
+      }
+    },
+    {
+      "name": "667x375 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)",
+      "ok": true,
+      "detail": [
+        "左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。",
+        "右下大剑「斩」是普攻（可三连）；其左侧是闪避、闪避上方是重击、普攻上方是格挡——按住格挡，在敌人攻击命中前一瞬按下即可弹反。",
+        "右侧八个战技栏：宽屏两排四列（小屏三列三行），亮起=已觉醒，灰色「未觉醒」=尚未解锁；冷却显示金色环与秒数，精力不足会抖动提示。",
+        "绿色「露」= 饮用余火露；靠近祭坛或碑文时，底部会出现「互动」按钮。",
+        "右上「营」打开余火营地：征程（6 章选择）、武器、战技、外观、签到与活动、余火殿堂。",
+        "死亡后余火会留在倒下处；可免费回祭坛重整，观看激励视频只是可选助力，不看也能完整通关。",
+        "暂停 / 设置 / 隐私与广告 在右上角「Ⅱ」菜单里。"
+      ]
+    },
+    {
+      "name": "667x375 sign-in 7 cells single row (UED P2-1; 667 requirement)",
+      "ok": true,
+      "detail": {
+        "n": 7,
+        "rows": 1,
+        "tops": [
+          176
+        ]
+      }
+    },
+    {
+      "name": "667x375 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause",
+      "ok": true,
+      "detail": {
+        "v11": true,
+        "signIn": true,
+        "trial": true,
+        "notBound": true
+      }
+    },
+    {
+      "name": "667x375 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls",
+      "ok": true,
+      "detail": {
+        "streak": 1,
+        "souls": 80,
+        "ember": 10,
+        "last": "2026-12-22",
+        "claimedBtn": true,
+        "tap": {
+          "create": 0,
+          "loads": 0,
+          "shows": 0,
+          "closes": 0,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "name": "667x375 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2",
+      "ok": true,
+      "detail": {
+        "chapter": "ch1",
+        "trial": true,
+        "used": 1,
+        "remaining": 2
+      }
+    },
+    {
+      "name": "667x375 trial fail settlement: pending trial result, rank B, not chapter clear",
+      "ok": true,
+      "detail": {
+        "pending": true,
+        "rank": "B",
+        "trial": true
+      }
+    },
+    {
+      "name": "667x375 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner",
+      "ok": true,
+      "detail": {
+        "refire": "true",
+        "rev": {
+          "l": 44,
+          "t": 181,
+          "r": 624,
+          "b": 232,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "drop": {
+          "l": 44,
+          "t": 235,
+          "r": 624,
+          "b": 286,
+          "w": 580,
+          "h": 51,
+          "vis": true
+        },
+        "give": {
+          "l": 44,
+          "t": 289,
+          "r": 624,
+          "b": 333,
+          "w": 580,
+          "h": 44,
+          "vis": true
+        },
+        "subHidden": true,
+        "occ": 1,
+        "screenScroll": [
+          0,
+          375,
+          375
+        ],
+        "panelScroll": [
+          0,
+          301,
+          301
+        ],
+        "vw": 667,
+        "vh": 375
+      }
+    },
+    {
+      "name": "667x375 privacy policy three-state sync regression (collapsed -> expanded)",
+      "ok": true,
+      "detail": {
+        "pr0": {
+          "t": "查看《隐私政策》全文",
+          "a": "false",
+          "h": true
+        },
+        "pr1": {
+          "t": "收起《隐私政策》全文",
+          "a": "true",
+          "h": false,
+          "len": 2632
+        }
+      }
+    },
+    {
+      "name": "667x375 no page errors/console errors (excluding socket reset)",
+      "ok": true,
+      "detail": {
+        "pe": [],
+        "ce": []
+      }
+    },
+    {
+      "name": "1280x720 8 skills: all visible, left>=0.74W, CORE intersection 0, center dist>=0.25W",
+      "ok": true,
+      "detail": {
+        "n": 8,
+        "leftOk": true,
+        "coreOv": [],
+        "minCenter": 0.323705354064464,
+        "lefts": [
+          [
+            "ember_slash",
+            1016
+          ],
+          [
+            "flame_whirl",
+            1080
+          ],
+          [
+            "fire_lance",
+            1144
+          ],
+          [
+            "shadow_raid",
+            1208
+          ],
+          [
+            "skyfall",
+            1016
+          ],
+          [
+            "finale",
+            1080
+          ],
+          [
+            "flame_wave",
+            1144
+          ],
+          [
+            "ember_aegis",
+            1208
+          ]
+        ],
+        "order": "ember_slash,flame_whirl,fire_lance,shadow_raid,skyfall,finale,flame_wave,ember_aegis"
+      }
+    },
+    {
+      "name": "1280x720 no overlap among joystick/attack/dodge/guard/heavy/heal/8 skills; all in viewport",
+      "ok": true,
+      "detail": {
+        "ov": [],
+        "missing": [],
+        "outside": []
+      }
+    },
+    {
+      "name": "1280x720 sizes: skills>=44, attack>=72 & >=1.4x skill, others>=44, joystick base 112/128, no keycaps",
+      "ok": true,
+      "detail": {
+        "skills": [
+          [
+            "ember_slash",
+            56,
+            56
+          ],
+          [
+            "flame_whirl",
+            56,
+            56
+          ],
+          [
+            "fire_lance",
+            56,
+            56
+          ],
+          [
+            "shadow_raid",
+            56,
+            56
+          ],
+          [
+            "skyfall",
+            56,
+            56
+          ],
+          [
+            "finale",
+            56,
+            56
+          ],
+          [
+            "flame_wave",
+            56,
+            56
+          ],
+          [
+            "ember_aegis",
+            56,
+            56
+          ]
+        ],
+        "atk": {
+          "l": 1180,
+          "t": 620,
+          "r": 1264,
+          "b": 704,
+          "w": 84,
+          "h": 84
+        },
+        "joy": {
+          "l": 16,
+          "t": 576,
+          "r": 144,
+          "b": 704,
+          "w": 128,
+          "h": 128
+        },
+        "keycaps": 0
+      }
+    },
+    {
+      "name": "1280x720 INFO skill-grid vs UED final",
+      "ok": true,
+      "detail": {
+        "actual": {
+          "l": 1016,
+          "t": 424,
+          "r": 1264,
+          "b": 544,
+          "w": 248,
+          "h": 120
+        },
+        "expected": {
+          "l": 1016,
+          "t": 424,
+          "r": 1264,
+          "b": 544
+        }
+      }
+    },
+    {
+      "name": "1280x720 INFO action group vs UED final",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "1280x720 elementFromPoint: all 8 skills + 5 action buttons centers hit themselves (not joystick-zone)",
+      "ok": true,
+      "detail": {
+        "btn-attack": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-dodge": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-guard": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-heavy": {
+          "hit": true,
+          "zone": false
+        },
+        "btn-heal": {
+          "hit": true,
+          "zone": false
+        },
+        "ember_slash": {
+          "hit": true,
+          "zone": false
+        },
+        "flame_whirl": {
+          "hit": true,
+          "zone": false
+        },
+        "fire_lance": {
+          "hit": true,
+          "zone": false
+        },
+        "shadow_raid": {
+          "hit": true,
+          "zone": false
+        },
+        "skyfall": {
+          "hit": true,
+          "zone": false
+        },
+        "finale": {
+          "hit": true,
+          "zone": false
+        },
+        "flame_wave": {
+          "hit": true,
+          "zone": false
+        },
+        "ember_aegis": {
+          "hit": true,
+          "zone": false
+        }
+      }
+    },
+    {
+      "name": "1280x720 joystick zone width = 0.42W (±2px)",
+      "ok": true,
+      "detail": {
+        "joyW": 537.59375,
+        "exp": 537.6
+      }
+    },
+    {
+      "name": "1280x720 skill order = config skillOrder; touch no keycap text",
+      "ok": true,
+      "detail": {
+        "order": [
+          "ember_slash",
+          "flame_whirl",
+          "fire_lance",
+          "shadow_raid",
+          "skyfall",
+          "finale",
+          "flame_wave",
+          "ember_aegis"
+        ],
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\nLv1\n旋\n回旋\n未觉醒\nLv1\n枪\n炎枪\n未觉醒\nLv1\n影\n影袭\n未"
+      }
+    },
+    {
+      "name": "1280x720 real click/tap on ember_slash casts skill (cd>0, stamina 110->92)",
+      "ok": true,
+      "detail": {
+        "cd": 4.833299999999998,
+        "sta": 92,
+        "state": "skill"
+      }
+    },
+    {
+      "name": "1280x720 camp opens: 6 tabs, no horizontal overflow, 6 chapter cards, ch1 open & ch2-6 locked, back>=44",
+      "ok": true,
+      "detail": {
+        "open": true,
+        "bodyW": 1252,
+        "clientW": 1252,
+        "bodyH": 504,
+        "bodyClientH": 504,
+        "bodyScrollH": 504,
+        "tabsBodyH": 0,
+        "tabCount": 6,
+        "tabs": [
+          {
+            "id": "chapters",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "weapons",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "skills",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "appearance",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "activity",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "codex",
+            "h": 44,
+            "w": 205
+          }
+        ],
+        "cardCount": 6,
+        "chapters": [
+          {
+            "id": "ch1",
+            "state": "open",
+            "selected": "true",
+            "rankFlames": 1,
+            "locked": false,
+            "text": "1\n灰烬回廊\nASHEN CORRIDOR\n钟楼倒塌后的残城入口，余烬如雨落下。\n状态 可挑战\n推荐 武器 Lv1 · "
+          },
+          {
+            "id": "ch2",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "2\n断誓长桥\nOATHBREAK BRIDGE\n风火穿行的长桥，灰铠哨兵守在桥尾。\n状态 未解锁\n推荐 武器 Lv2 ·"
+          },
+          {
+            "id": "ch3",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "3\n熔炉深井\nFORGE ABYSS\n地火喷涌的深井，熔炉守卫守着锻炉核心。\n状态 未解锁\n推荐 武器 Lv3 · 战技"
+          },
+          {
+            "id": "ch4",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "4\n幽影墓道\nSHADOW CATACOMB\n幽紫墓道中，影仆与幽火祭司为亡者点灯。\n状态 未解锁\n推荐 武器 Lv4 "
+          },
+          {
+            "id": "ch5",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "5\n霜烬高塔\nFROSTSPIRE\n寒潮席卷的冰霜高塔，霜影骑士在塔顶守夜。\n状态 未解锁\n推荐 武器 Lv4 · 战技"
+          },
+          {
+            "id": "ch6",
+            "state": "locked",
+            "selected": "false",
+            "rankFlames": 1,
+            "locked": true,
+            "text": "6\n无冠王座\nTHE UNCROWNED THRONE\n空悬王冠之下，无冠者·厄瑞波斯等待最后一缕余火。\n状态 未解锁\n"
+          }
+        ],
+        "redDots": 2,
+        "rankFlamesEls": 6,
+        "sticky": 1,
+        "backH": 44
+      }
+    },
+    {
+      "name": "1280x720 UED camp P0: tabs>=44, sticky actionbar, full-screen camp body>=target, chapter data-state/selected/rank-flames, visible red dots",
+      "ok": false,
+      "detail": {
+        "tabs": [
+          {
+            "id": "chapters",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "weapons",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "skills",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "appearance",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "activity",
+            "h": 44,
+            "w": 205
+          },
+          {
+            "id": "codex",
+            "h": 44,
+            "w": 205
+          }
+        ],
+        "sticky": 1,
+        "bodyH": 504,
+        "bodyTarget": 552,
+        "states": [
+          [
+            "ch1",
+            "open",
+            "true",
+            1
+          ],
+          [
+            "ch2",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch3",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch4",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch5",
+            "locked",
+            "false",
+            1
+          ],
+          [
+            "ch6",
+            "locked",
+            "false",
+            1
+          ]
+        ],
+        "flamesEls": 6,
+        "redDots": 2
+      }
+    },
+    {
+      "name": "1280x720 locked ch2 cannot be entered (click card stays camp, chapterId remains ch1)",
+      "ok": true,
+      "detail": {
+        "scene": "game",
+        "overlay": "camp",
+        "chapter": "ch1"
+      }
+    },
+    {
+      "name": "1280x720 start ch1 from camp enters ch1 (2 checkpoints, 8 skill buttons)",
+      "ok": true,
+      "detail": {
+        "chapter": "ch1",
+        "scene": "game",
+        "skills": 8,
+        "cp": 2
+      }
+    },
+    {
+      "name": "1280x720 camp panels: weapons 5 cards, skills 8 cards, appearance 6 skin+4 fx cards, signin 7 cells, trial >=1 modifier, no overflow",
+      "ok": true,
+      "detail": {
+        "weapons": {
+          "cards": 5,
+          "overflow": false,
+          "textLen": 383,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 6,
+          "actions": [
+            "upgrade-weapon"
+          ]
+        },
+        "skills": {
+          "cards": 8,
+          "overflow": false,
+          "textLen": 702,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 8,
+          "actions": [
+            "upgrade-skill"
+          ]
+        },
+        "appearance": {
+          "cards": 10,
+          "overflow": false,
+          "textLen": 486,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 10,
+          "actions": []
+        },
+        "activity": {
+          "cards": 8,
+          "overflow": false,
+          "textLen": 749,
+          "signin": 7,
+          "mods": 2,
+          "disabledBtn": 0,
+          "actions": [
+            "signin-claim",
+            "trial-start"
+          ]
+        },
+        "codex": {
+          "cards": 2,
+          "overflow": false,
+          "textLen": 104,
+          "signin": 0,
+          "mods": 0,
+          "disabledBtn": 0,
+          "actions": [
+            "open-codex",
+            "open-bonfire"
+          ]
+        }
+      }
+    },
+    {
+      "name": "1280x720 UED P0-2 skill Lv visible: data-level on 8, .lv-badge, aria LvN/5",
+      "ok": true,
+      "detail": {
+        "n": 8,
+        "levels": [
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1",
+          "1"
+        ],
+        "badges": 8,
+        "ariaLv": 8,
+        "lv5Max": 0
+      }
+    },
+    {
+      "name": "1280x720 UED P0-4 teaching copy matches L-shape/4x2:3x3 (no bottom-row/2x4 contradiction)",
+      "ok": true,
+      "detail": [
+        "左侧摇杆：按住左半屏任意处会浮现摇杆，左右拖动移动，松手即停；推得越远走得越快。",
+        "右下大剑「斩」是普攻（可三连）；其左侧是闪避、闪避上方是重击、普攻上方是格挡——按住格挡，在敌人攻击命中前一瞬按下即可弹反。",
+        "右侧八个战技栏：宽屏两排四列（小屏三列三行），亮起=已觉醒，灰色「未觉醒」=尚未解锁；冷却显示金色环与秒数，精力不足会抖动提示。",
+        "绿色「露」= 饮用余火露；靠近祭坛或碑文时，底部会出现「互动」按钮。",
+        "右上「营」打开余火营地：征程（6 章选择）、武器、战技、外观、签到与活动、余火殿堂。",
+        "死亡后余火会留在倒下处；可免费回祭坛重整，观看激励视频只是可选助力，不看也能完整通关。",
+        "暂停 / 设置 / 隐私与广告 在右上角「Ⅱ」菜单里。"
+      ]
+    },
+    {
+      "name": "1280x720 sign-in 7 cells single row (UED P2-1; 667 requirement)",
+      "ok": true,
+      "detail": {
+        "n": 7,
+        "rows": 1,
+        "tops": [
+          196
+        ]
+      }
+    },
+    {
+      "name": "1280x720 legal P1: privacy policy v1.1 with signIn/trial local data + not-bound-to-ads clause",
+      "ok": true,
+      "detail": {
+        "v11": true,
+        "signIn": true,
+        "trial": true,
+        "notBound": true
+      }
+    },
+    {
+      "name": "1280x720 signin claim real click: streak1, +80 souls +10 crystal, button disabled after, 0 tap calls",
+      "ok": true,
+      "detail": {
+        "streak": 1,
+        "souls": 80,
+        "ember": 10,
+        "last": "2026-12-22",
+        "claimedBtn": true,
+        "tap": {
+          "create": 0,
+          "loads": 0,
+          "shows": 0,
+          "closes": 0,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "name": "1280x720 trial start real click: enters trial mode in ch1, attemptsUsed 1 / remaining 2",
+      "ok": true,
+      "detail": {
+        "chapter": "ch1",
+        "trial": true,
+        "used": 1,
+        "remaining": 2
+      }
+    },
+    {
+      "name": "1280x720 trial fail settlement: pending trial result, rank B, not chapter clear",
+      "ok": true,
+      "detail": {
+        "pending": true,
+        "rank": "B",
+        "trial": true
+      }
+    },
+    {
+      "name": "1280x720 v1.1 death regression (rekindle+carried): 3 buttons first-screen visible >=44, no scroll, #death-sub hidden, single banner",
+      "ok": true,
+      "detail": {
+        "refire": "true",
+        "rev": {
+          "l": 350,
+          "t": 356,
+          "r": 930,
+          "b": 423,
+          "w": 580,
+          "h": 67,
+          "vis": true
+        },
+        "drop": {
+          "l": 350,
+          "t": 429,
+          "r": 930,
+          "b": 495,
+          "w": 580,
+          "h": 67,
+          "vis": true
+        },
+        "give": {
+          "l": 350,
+          "t": 501,
+          "r": 930,
+          "b": 551,
+          "w": 580,
+          "h": 50,
+          "vis": true
+        },
+        "subHidden": true,
+        "occ": 1,
+        "screenScroll": [
+          0,
+          720,
+          720
+        ],
+        "panelScroll": [
+          0,
+          485,
+          485
+        ],
+        "vw": 1280,
+        "vh": 720
+      }
+    },
+    {
+      "name": "1280x720 privacy policy three-state sync regression (collapsed -> expanded)",
+      "ok": true,
+      "detail": {
+        "pr0": {
+          "t": "查看《隐私政策》全文",
+          "a": "false",
+          "h": true
+        },
+        "pr1": {
+          "t": "收起《隐私政策》全文",
+          "a": "true",
+          "h": false,
+          "len": 2632
+        }
+      }
+    },
+    {
+      "name": "1280x720 no page errors/console errors (excluding socket reset)",
+      "ok": true,
+      "detail": {
+        "pe": [],
+        "ce": []
+      }
+    }
+  ]
+}
