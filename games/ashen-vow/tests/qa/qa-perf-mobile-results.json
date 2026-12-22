@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T08:02:04.140Z",
+  "generatedAt": "2026-12-22T09:50:59.053Z",
   "checks": [
     {
       "name": "1280×720：控件全部在视口内",
@@ -47,7 +47,7 @@
       "ok": true,
       "extra": {
         "keycaps": 0,
-        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒\n龙\n炎龙\n未觉醒\n垒\n"
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\nLv1\n旋\n回旋\n未觉醒\nLv1\n枪\n炎枪\n未觉醒\nLv1\n影\n影袭\n未觉醒\nLv1\n陨\n天陨\n未觉醒\nLv1\n"
       }
     },
     {
@@ -106,8 +106,8 @@
       "ok": true,
       "extra": {
         "title": 60.5,
-        "play": 60.2,
-        "boss": 60.3
+        "play": 60.1,
+        "boss": 60.4
       }
     },
     {
@@ -122,7 +122,7 @@
       "name": "844×390：页面就绪 bootMs < 3000",
       "ok": true,
       "extra": {
-        "bootMs": 118
+        "bootMs": 113
       }
     },
     {
@@ -183,7 +183,7 @@
       "ok": true,
       "extra": {
         "keycaps": 0,
-        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒\n龙\n炎龙\n未觉醒\n垒\n"
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\nLv1\n旋\n回旋\n未觉醒\nLv1\n枪\n炎枪\n未觉醒\nLv1\n影\n影袭\n未觉醒\nLv1\n陨\n天陨\n未觉醒\nLv1\n"
       }
     },
     {
@@ -249,7 +249,7 @@
         "axis": 1,
         "state": "full",
         "full": true,
-        "x": 128.8,
+        "x": 128.79999999999998,
         "face": 1,
         "pstate": "run",
         "knob": "translate3d(40px, 0px, 0px)"
@@ -286,8 +286,8 @@
       "ok": true,
       "extra": {
         "idle": 60.4,
-        "play": 60.1,
-        "boss": 59.8,
+        "play": 60.2,
+        "boss": 60.3,
         "pe": []
       }
     },
@@ -337,7 +337,7 @@
       "ok": true,
       "extra": {
         "keycaps": 0,
-        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\n旋\n回旋\n未觉醒\n枪\n炎枪\n未觉醒\n影\n影袭\n未觉醒\n陨\n天陨\n未觉醒\n薪\n薪火\n未觉醒\n龙\n炎龙\n未觉醒\n垒\n"
+        "text": "‹\n›\n斩\n普攻\n闪\n闪避\n弹\n格挡\n重\n重击\n露\n余火露\n×4\n战技\n生存\n烬\n余烬\nLv1\n旋\n回旋\n未觉醒\nLv1\n枪\n炎枪\n未觉醒\nLv1\n影\n影袭\n未觉醒\nLv1\n陨\n天陨\n未觉醒\nLv1\n"
       }
     },
     {
@@ -413,8 +413,8 @@
       "scene": "游玩（6 技能连发 + 多段/火线/清屏特效）",
       "label": "游玩-6技能特效",
       "frames": 157,
-      "ms": 2610,
-      "avgFps": 60.2,
+      "ms": 2612,
+      "avgFps": 60.1,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
       "appFps": 60,
@@ -427,9 +427,9 @@
       "viewport": "1280x720 dpr1",
       "scene": "Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效）",
       "label": "Boss P2",
-      "frames": 145,
-      "ms": 2403,
-      "avgFps": 60.3,
+      "frames": 146,
+      "ms": 2416,
+      "avgFps": 60.4,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
       "appFps": 60,
@@ -458,8 +458,8 @@
       "scene": "游玩（6 技能特效连发）",
       "label": "移动端6技能",
       "frames": 145,
-      "ms": 2411,
-      "avgFps": 60.1,
+      "ms": 2410,
+      "avgFps": 60.2,
       "minBucketFps": 60,
       "maxFrameMs": 16.8,
       "appFps": 60,
@@ -472,13 +472,13 @@
       "viewport": "844x390 dpr2",
       "scene": "Boss 战第二阶段（粒子/技能特效）",
       "label": "移动端BossP2",
-      "frames": 144,
-      "ms": 2407,
-      "avgFps": 59.8,
-      "minBucketFps": 56,
-      "maxFrameMs": 33.4,
-      "appFps": 58,
-      "frameMsAvg": 17.2,
+      "frames": 145,
+      "ms": 2406,
+      "avgFps": 60.3,
+      "minBucketFps": 60,
+      "maxFrameMs": 16.8,
+      "appFps": 60,
+      "frameMsAvg": 16.7,
       "tickAvgMs": 0,
       "tickP95Ms": 0,
       "tickMaxMs": 0
@@ -489,19 +489,19 @@
       "viewport": "1280x720",
       "mobile": false,
       "dpr": 1,
-      "bootMs": 131
+      "bootMs": 113
     },
     {
       "viewport": "844x390",
       "mobile": true,
       "dpr": 2,
-      "bootMs": 118
+      "bootMs": 113
     },
     {
       "viewport": "667x375",
       "mobile": true,
       "dpr": 2,
-      "bootMs": 101
+      "bootMs": 104
     }
   ],
   "cleanup": [
@@ -521,5 +521,5 @@
   "pass": 29,
   "fail": 0,
   "serverStopped": true,
-  "finishedAt": "2026-12-22T08:02:28.390Z"
+  "finishedAt": "2026-12-22T09:51:22.590Z"
 }

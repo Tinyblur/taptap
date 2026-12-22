@@ -540,6 +540,51 @@ test('签到补签：断签后余火 200 恢复连续、每自然周 1 次、余
   assert.equal(claim.day, 3);
 });
 
+test('签到补签 7 天窗口与重复限定奖励：超过 7 天拒绝补签；重复皮肤/特效应发余火80+技能结晶4', () => {
+  const A = AV.Activities;
+  const p = AV.defaultSave(0).progress;
+  const day = (d) => new Date(2026, 11, d, 10, 0, 0).getTime();
+  A.claimSignIn(p, day(1));
+  A.claimSignIn(p, day(2));
+  p.souls = 500;
+  // 断签后 7 天内（lastDate=day2，day9 差 7 天）可补签
+  const st7 = A.signInStatus(p, day(9));
+  assert.equal(st7.broken, true);
+  assert.equal(st7.makeupWindow, true);
+  assert.equal(st7.makeupAvailable, true);
+  // 断签超过 7 天（day10 差 8 天）拒绝补签，不扣余火
+  const st8 = A.signInStatus(p, day(10));
+  assert.equal(st8.makeupWindow, false);
+  assert.equal(st8.makeupExpired, true);
+  assert.equal(st8.makeupAvailable, false);
+  assert.equal(st8.makeupReason, 'window_expired');
+  const before = p.souls;
+  const rExpired = A.makeupSignIn(p, day(10));
+  assert.equal(rExpired.ok, false);
+  assert.equal(rExpired.reason, 'window_expired');
+  assert.equal(p.souls, before, '过期补签不扣余火');
+
+  // 重复限定：重走 7 天，已拥有血月特效/皮肤时改为 余火×80 + 技能结晶×4
+  const q = AV.defaultSave(0).progress;
+  for (let d = 1; d <= 7; d++) A.claimSignIn(q, day(d));
+  assert.ok(q.fxSkins.owned.includes('fx_blood_moon'));
+  assert.ok(q.skins.owned.includes('blood_moon_lord'));
+  const sBefore = q.souls, mBefore = q.materials.skill_shard;
+  const loop1 = A.claimSignIn(q, day(8));
+  const loop2 = A.claimSignIn(q, day(9));
+  const loop3 = A.claimSignIn(q, day(10)); // day3 重复血月特效：+80 余火 +4 结晶（另加第3天基础奖励）
+  assert.equal(loop3.day, 3);
+  assert.equal(q.souls, sBefore + (loop1.reward.souls || 0) + (loop2.reward.souls || 0) + (loop3.reward.souls || 0) + 80);
+  assert.equal(q.materials.skill_shard, mBefore + (loop1.reward.skill_shard || 0) + (loop2.reward.skill_shard || 0) + (loop3.reward.skill_shard || 0) + 4);
+  // 第 14 天（循环第 7 天）重复血月誓约皮肤：同样 +80 余火 +4 结晶 + 基础奖励
+  for (let d = 11; d <= 13; d++) A.claimSignIn(q, day(d));
+  const sBeforeSkin = q.souls, mBeforeSkin = q.materials.skill_shard;
+  const loop7 = A.claimSignIn(q, day(14));
+  assert.equal(loop7.day, 7);
+  assert.equal(q.souls, sBeforeSkin + (loop7.reward.souls || 0) + 80);
+  assert.equal(q.materials.skill_shard, mBeforeSkin + (loop7.reward.skill_shard || 0) + 4);
+});
+
 test('每日试炼：日期确定性 2 词条、3 次/日、首通/重复/失败奖励、次日重置', () => {
   const A = AV.Activities;
   const p = AV.defaultSave(0).progress;

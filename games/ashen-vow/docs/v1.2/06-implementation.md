@@ -1,5 +1,8 @@
 # 《余火誓约》v1.2「爽快远征版」· H5 实现报告（Wave 2）
 
+> **Wave3 修复轮更新（2026-12-22）**：H5 研发首轮交付因上下文失败后，由 lead 按法务 `11-legal-final-v12.md` / UED `10-ued-review-v12.md` 修复并重建：隐私政策升 v1.1、补签 7 天窗口、重复限定奖励双发、营地全屏/页签≥44/吸底操作栏/章节卡 data-state+评级火焰、战技 Lv 角标/data-level/aria、教学文案、667 签到 7 格一行、红点等；最终候选包 zip 以 `13-fix-report.md` 为准（**238,307 B / SHA-256 `0c86e2101b0122e788ff5e6061da2726432517fc642e4cea7b30b4bd03495315`**）。下文 §7/§9 的旧 hash/数量为首轮交付记录，最终以 `13-fix-report.md` 与 `release/taptap-v1.2/build-info.json` 为准。
+
+
 - 编写：H5游戏研发
 - 日期：2026-12-22
 - 基线：`18b3b5f` 之后的 v1.2 文档（`00-lead-plan.md`、`01-prd.md`、`03-art-vfx-v12.md`、`04-compliance-v12.md`、`05-ops-events-v12.md`）与 owner「直接开干」授权

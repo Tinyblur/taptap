@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T08:12:36.509Z",
+  "generatedAt": "2026-12-22T09:49:11.208Z",
   "version": "v1.2",
   "mode": "store-candidate-real-ads",
   "stage": "release/taptap-v1.2/ashen-vow",
@@ -34,8 +34,8 @@
   ],
   "zip": {
     "file": "release/taptap-v1.2/ashen-vow-h5-v1.2.zip",
-    "bytes": 234176,
-    "sha256": "caa1f1611eb2262ffb91c79da905bedc1616f6a155a41254bfdc7da0eb47cdae"
+    "bytes": 238307,
+    "sha256": "0c86e2101b0122e788ff5e6061da2726432517fc642e4cea7b30b4bd03495315"
   },
   "oldArchive": {
     "v11": {

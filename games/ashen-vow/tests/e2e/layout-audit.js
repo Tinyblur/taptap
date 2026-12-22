@@ -125,6 +125,24 @@ async function readLayout(cdp) {
       a = await audit(cdp, ['#panel-camp .panel', '#camp-tabs', '#camp-body', '#camp-resources'], [], 44);
       const campTabs = JSON.parse(await cdp.eval(`JSON.stringify({tabs:document.querySelectorAll('#camp-tabs .tab').length, cards:document.querySelectorAll('#camp-body .camp-card').length, title:document.getElementById('camp-title').textContent, tabNames:Array.from(document.querySelectorAll('#camp-tabs .tab')).map(function(t){return t.textContent.trim();})})`));
       ok(vp.name + ' 营地：面板在视口内、6 页签（征程/武器/战技/外观/签到与活动/余火殿堂）、征程 6 章卡片', a.problems.length === 0 && campTabs.tabs === 6 && campTabs.cards === 6 && JSON.stringify(campTabs.tabNames) === JSON.stringify(['征程', '武器', '战技', '外观', '活动', '殿堂']), campTabs);
+      const campMeta = JSON.parse(await cdp.eval(`JSON.stringify((()=>{
+        const r=function(el){const b=el.getBoundingClientRect();return {l:Math.round(b.left),t:Math.round(b.top),r:Math.round(b.right),b:Math.round(b.bottom),w:Math.round(b.width),h:Math.round(b.height)};};
+        const objR=r(document.getElementById('camp-body'));
+        const ab=document.getElementById('camp-actionbar');
+        const cards=Array.from(document.querySelectorAll('#camp-body .camp-card[data-chapter]'));
+        const ranks=cards.map(function(c){return {id:c.getAttribute('data-chapter'),state:c.getAttribute('data-state'),selected:c.getAttribute('data-selected'),flames:c.querySelectorAll('.rank-flames i').length,on:c.querySelectorAll('.rank-flames i.on').length,top:Math.round(c.getBoundingClientRect().top),bottom:Math.round(c.getBoundingClientRect().bottom)};});
+        return {
+          screen:!!document.getElementById('screen-camp'),
+          panel:r(document.getElementById('panel-camp').querySelector('.camp-panel')),
+          vw:innerWidth,vh:innerHeight,
+          tabsH:Array.from(document.querySelectorAll('#camp-tabs .tab')).map(function(t){return Math.round(t.getBoundingClientRect().height);}),
+          actionbar: r(ab), actionBtns: Array.from(ab.querySelectorAll('.btn')).filter(function(b){return b.getClientRects().length;}).map(function(b){return {h:Math.round(b.getBoundingClientRect().height),id:b.getAttribute('data-camp-action')||b.getAttribute('data-camp-tab-jump')||''};}),
+          body: objR, cards:ranks,
+          visibleCards: ranks.filter(function(c){return c.top < objR.b && c.bottom > objR.t && c.top >= objR.t - 1;}).length
+        };
+      })())`));
+      ok(vp.name + ' 营地全屏结构：#screen-camp 全屏、6 页签高 ≥44、吸底操作栏可见且按钮 ≥44', campMeta.screen && campMeta.panel.w >= campMeta.vw - 2 && campMeta.panel.h >= campMeta.vh - 2 && campMeta.tabsH.length === 6 && campMeta.tabsH.every(h => h >= 44) && campMeta.actionbar.h >= 44 && campMeta.actionbar.b <= campMeta.vh + 1 && campMeta.actionBtns.every(b => b.h >= 44), campMeta);
+      ok(vp.name + ' 营地征程：6 章卡 data-state/选中态/评级火焰；844/667 首屏至少可见 4 章', campMeta.cards.length === 6 && campMeta.cards.every(c => ['open', 'cleared', 'locked'].indexOf(c.state) >= 0 && c.flames === 3) && campMeta.cards.filter(c => c.selected === 'true').length === 1 && campMeta.cards.filter(c => c.state === 'open')[0].selected === 'true' && (vp.w > 900 || campMeta.visibleCards >= 4), campMeta.cards);
       const tabExpect = { weapons: 5, skills: 8, appearance: 10 };
       for (const [tab, count] of Object.entries(tabExpect)) {
         if (vp.mobile) await cdp.touchTap('[data-camp-tab="' + tab + '"]'); else await cdp.mouseClick('[data-camp-tab="' + tab + '"]');
@@ -137,6 +155,8 @@ async function readLayout(cdp) {
       await sleep(160);
       const ev = JSON.parse(await cdp.eval(`JSON.stringify({days:document.querySelectorAll('#camp-body .camp-signin-day').length, claim:!!document.querySelector('[data-camp-action="signin-claim"]'), trial:!!document.querySelector('[data-camp-action="trial-start"]'), novice:document.querySelectorAll('#camp-body .camp-card').length, text:document.getElementById('camp-body').innerText})`));
       ok(vp.name + ' 营地·活动：7 日签到格、领取按钮、试炼入口、新手计划、纯虚拟奖励说明', ev.days === 7 && ev.claim && ev.trial && ev.novice >= 8 && /游戏内虚拟资源/.test(ev.text) && /离线本地/.test(ev.text) && /不收集个人信息/.test(ev.text), { days: ev.days, claim: ev.claim, trial: ev.trial, novice: ev.novice });
+      const signinRow = JSON.parse(await cdp.eval(`JSON.stringify((()=>{const ds=Array.from(document.querySelectorAll('#camp-body .camp-signin-day')); const tops=ds.map(function(d){return Math.round(d.getBoundingClientRect().top);}); const bases=Array.from(document.querySelectorAll('#camp-body .camp-card-actions .btn')); return {days:ds.length,rowOne:ds.length===7 && Math.max(...tops)-Math.min(...tops)<=2,btnMin:bases.filter(function(b){return b.getClientRects().length;}).every(function(b){return b.getBoundingClientRect().height>=44;})};})())`));
+      ok(vp.name + ' 营地·签到：7 格同一行、操作按钮 ≥44', signinRow.days === 7 && signinRow.rowOne && signinRow.btnMin, signinRow);
       const campDx = await hitInfo(cdp, '#btn-camp-back');
       ok(vp.name + ' 营地返回按钮：44×44，中心与 ±20px 命中自身', campDx.w >= 44 && campDx.h >= 44 && campDx.out.every(p => p.ok), campDx);
       if (vp.mobile) await cdp.touchTap('#btn-camp-back'); else await cdp.mouseClick('#btn-camp-back');
@@ -148,7 +168,7 @@ async function readLayout(cdp) {
       await sleep(180);
       if (vp.mobile) {
         const tut = JSON.parse(await cdp.eval("JSON.stringify({text:document.getElementById('tutorial-lines').innerText,grid:getComputedStyle(document.querySelector('.key-grid')).display})"));
-        ok(vp.name + ' 触屏教学：含摇杆/8 战技/营地，不含键盘键位说明，.key-grid 隐藏', /摇杆/.test(tut.text) && /八个战技/.test(tut.text) && /营地/.test(tut.text) && !/A \/ D|Q \/ E|空格|Esc/.test(tut.text) && tut.grid === 'none', { grid: tut.grid });
+        ok(vp.name + ' 触屏教学：含摇杆/8 战技/营地，不含键盘键位说明与矛盾布局，.key-grid 隐藏', /摇杆/.test(tut.text) && /八个战技/.test(tut.text) && /营地/.test(tut.text) && /闪避上方是重击/.test(tut.text) && /三列三行|两排四列/.test(tut.text) && !/底部一排|2×4/.test(tut.text) && !/A \/ D|Q \/ E|空格|Esc/.test(tut.text) && tut.grid === 'none', { grid: tut.grid, text: tut.text });
       }
       if (vp.mobile) await cdp.touchTap('#btn-tutorial-close'); else await cdp.mouseClick('#btn-tutorial-close');
       await cdp.waitFor("window.AshenVow.mode === 'playing'", 5000, 'playing');
@@ -157,6 +177,8 @@ async function readLayout(cdp) {
       ok(vp.name + ' 战技 8 键全部在右侧拇指带（UED §2）：左缘 ≥ 0.74W、中心 > 60%W、整键与 CORE 零交集', L.skills.length === 8 && L.skillCentersRight && L.skillLeftOk && L.coreOverlap.length === 0, { count: L.skills.length, skills: L.skills.map(s => ({ id: s.id, cx: s.rect.l + s.rect.w / 2, l: s.rect.l, r: s.rect.r })), vw: L.vw, coreOverlap: L.coreOverlap });
       ok(vp.name + ' 战技轨数据属性/列数：data-skill-count=8、data-layout=rail8、8 技能宽屏 4 列/667 3 列', L.railLayout.dataCount === '8' && L.railLayout.dataLayout === 'rail8' && (vp.w <= 720 ? L.railLayout.cols.split(' ').length === 3 : L.railLayout.cols.split(' ').length === 4), L.railLayout);
       ok(vp.name + ' 战技顺序/图标字：烬旋枪影陨薪龙垒', JSON.stringify(L.skills.map(s => s.id)) === JSON.stringify(['ember_slash', 'flame_whirl', 'fire_lance', 'shadow_raid', 'skyfall', 'finale', 'flame_wave', 'ember_aegis']) && L.skills.map(s => s.glyph).join('') === '烬旋枪影陨薪龙垒', L.skills.map(s => s.glyph).join(''));
+      const lvInfo = JSON.parse(await cdp.eval(`JSON.stringify(Array.from(document.querySelectorAll('#skill-grid .skill-btn')).map(function(b){const badge=b.querySelector('.lv-badge'); const r=badge?badge.getBoundingClientRect():null; return {id:b.getAttribute('data-skill-id'),level:b.getAttribute('data-level'),badge:badge?badge.textContent:null,max:b.classList.contains('is-max'),aria:b.getAttribute('aria-label')||'',inBtn:!!(r&&r.width>0&&r.right<=b.getBoundingClientRect().right+1)};}))`));
+      ok(vp.name + ' 战技按钮 Lv 可视：data-level、Lv 角标在按钮内、aria 含 LvN/5', lvInfo.length === 8 && lvInfo.every(s => s.level && Number(s.level) >= 1 && s.badge && /^Lv[1-5]$|^MAX$/.test(s.badge) && s.inBtn && /Lv[1-5]\/5/.test(s.aria)), lvInfo);
       ok(vp.name + ' 战技/动作/饮药/摇杆底座两两零重叠', L.overlaps.length === 0, L.overlaps);
       ok(vp.name + ' 触控目标：战技 48/56、普攻 72/84（≥1.4×）、动作/饮药 ≥44、无键帽', L.skills.every(s => s.rect.w === vp.unit && s.rect.h === vp.unit) && L.ctrls['#btn-attack'].w === vp.atk && L.ctrls['#btn-attack'].w / L.skills[0].rect.w >= 1.4 && L.keycaps === 0 && !/\b(A|D|Q|E|R|F|J|K|L|H|W)\b|空格/.test(L.touchText), { atk: L.ctrls['#btn-attack'], unit: L.skills[0].rect, keycaps: L.keycaps });
       ok(vp.name + ' 镜头命中：8 战技与动作组中心 elementFromPoint 均命中按钮自身（非摇杆区）', Object.values(L.hitTests).every(h => h && h.ok && !h.isZone), L.hitTests);

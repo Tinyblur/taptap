@@ -206,7 +206,7 @@
       'interact-wrap', 'interact-label', 'interact-sub', 'btn-interact',
       'screen-title', 'btn-primary', 'btn-primary-label', 'btn-primary-sub', 'btn-new-game', 'save-summary',
       'btn-title-camp', 'btn-camp-hud', 'btn-pause-camp',
-      'panel-camp', 'camp-tabs', 'camp-body', 'camp-resources', 'btn-camp-settings', 'btn-camp-privacy', 'btn-camp-back',
+      'panel-camp', 'screen-camp', 'camp-tabs', 'camp-body', 'camp-actionbar', 'camp-resources', 'btn-camp-settings', 'btn-camp-privacy', 'btn-camp-back',
       'panel-chapter-clear', 'chapter-clear-title', 'chapter-clear-kicker', 'chapter-clear-rank', 'chapter-clear-rank-label',
       'chapter-clear-stats', 'chapter-clear-rewards', 'chapter-clear-next',
       'btn-chapter-retry', 'btn-chapter-camp', 'btn-chapter-next', 'cutin', 'cutin-text',
@@ -760,6 +760,15 @@
       })(campTabs[ct]);
     }
     this.el['camp-body'].addEventListener('click', function (e) { self._onCampClick(e); });
+    this.el['camp-actionbar'].addEventListener('click', function (e) {
+      var jump = e && e.target && e.target.closest ? e.target.closest('[data-camp-tab-jump]') : null;
+      if (jump) {
+        self._campTab = jump.getAttribute('data-camp-tab-jump');
+        self.renderCamp(self._campTab);
+        return;
+      }
+      self._onCampClick(e);
+    });
     this.el['btn-chapter-next'].addEventListener('click', function () { self.onChapterNext(); });
     this.el['btn-chapter-retry'].addEventListener('click', function () { self.onChapterRetry(); });
     this.el['btn-chapter-camp'].addEventListener('click', function () { self.onChapterCamp(); });
@@ -1018,13 +1027,13 @@
     if (!this.save || !this.save.progress) return;
     this._campTab = tab || 'chapters';
     var p = this.save.progress;
-    var self = this;
     var tabs = this.el['camp-tabs'].querySelectorAll('[data-camp-tab]');
     for (var i = 0; i < tabs.length; i++) {
       var on = tabs[i].getAttribute('data-camp-tab') === this._campTab;
       tabs[i].classList.toggle('is-active', on);
       tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
     }
+    this._refreshCampBadges();
     // 资源栏
     var mats = AV.CONFIG.materials || {};
     var resHtml = '<span class="camp-res"><i style="background:#ff8a3d">烬</i>余火 <b>' + (p.souls || 0) + '</b></span>';
@@ -1041,36 +1050,177 @@
     else if (this._campTab === 'activity') html = this._campEventsHtml();
     else if (this._campTab === 'codex') html = this._campCodexHtml();
     this.el['camp-body'].innerHTML = html;
-    void self;
+    this.el['camp-actionbar'].innerHTML = this._campActionbarHtml();
+  };
+
+  App.prototype._campBadges = function () {
+    var p = this.save.progress;
+    var now = this.clock();
+    var si = AV.Activities.signInStatus(p, now);
+    var tr = AV.Activities.trialStatus(p, now);
+    var weapons = AV.Progression.listWeapons(p);
+    var skills = AV.Progression.listSkills(p);
+    var skins = AV.Progression.listSkins(p).concat(AV.Progression.listFxSkins(p));
+    var order = AV.CONFIG.chapterOrder || [];
+    var openChapter = false;
+    for (var i = 0; i < order.length; i++) {
+      var rec = (p.chapters && p.chapters[order[i]]) || {};
+      if (this._campUnlocked(order[i]) && !rec.cleared) { openChapter = true; break; }
+    }
+    return {
+      chapters: openChapter,
+      weapons: weapons.some(function (w) { return w.owned && w.upgrade && w.upgrade.canUpgrade; }),
+      skills: skills.some(function (s) { return s.unlocked && AV.Progression.skillUpgradeInfo(p, s.id).canUpgrade; }),
+      appearance: skins.some(function (x) { return x.owned && !x.equipped; }),
+      activity: !!(si.canClaim || tr.remaining > 0),
+      codex: false
+    };
+  };
+
+  App.prototype._refreshCampBadges = function () {
+    var badges = this._campBadges();
+    var tabs = this.el['camp-tabs'].querySelectorAll('[data-camp-tab]');
+    for (var i = 0; i < tabs.length; i++) {
+      var key = tabs[i].getAttribute('data-camp-tab');
+      var dot = tabs[i].querySelector('.red-dot');
+      if (!dot) continue;
+      var show = !!badges[key];
+      dot.classList.toggle('is-hidden', !show);
+      dot.setAttribute('data-show', show ? '1' : '0');
+      tabs[i].setAttribute('aria-label', tabs[i].textContent.trim() + (show ? '（有新内容）' : ''));
+    }
+  };
+
+  App.prototype._campActionbarHtml = function () {
+    var p = this.save.progress;
+    var html = '';
+    if (this._campTab === 'chapters') {
+      var order = AV.CONFIG.chapterOrder || [];
+      if (!this._campSelectedChapter || order.indexOf(this._campSelectedChapter) < 0 || !this._campUnlocked(this._campSelectedChapter)) {
+        this._campSelectedChapter = null;
+        var active = p.activeChapter;
+        if (active && order.indexOf(active) >= 0 && this._campUnlocked(active)) this._campSelectedChapter = active;
+        if (!this._campSelectedChapter) {
+          for (var i = 0; i < order.length; i++) { if (this._campUnlocked(order[i])) { this._campSelectedChapter = order[i]; break; } }
+        }
+        if (!this._campSelectedChapter) this._campSelectedChapter = order[0] || 'ch1';
+      }
+      var sel = this._campSelectedChapter;
+      var ch = AV.Chapters.get(sel);
+      var rec = (p.chapters && p.chapters[sel]) || {};
+      var unlocked = this._campUnlocked(sel);
+      var idx = order.indexOf(sel);
+      var next = order[idx + 1];
+      html += '<span class="camp-action-note">已选：<b>' + esc(ch ? ch.name : sel) + '</b> · ' + (rec.cleared ? ('最高评级 ' + esc(rec.bestRank || 'B')) : (unlocked ? '可挑战' : '未解锁')) + '</span>';
+      if (unlocked) {
+        html += '<button class="btn btn-primary" type="button" data-camp-action="start-chapter" data-chapter="' + sel + '"><span class="btn-main">' + (rec.cleared ? '重玩本章' : '进入章节') + '</span></button>';
+        if (rec.cleared && next) html += '<button class="btn btn-ghost" type="button" data-camp-action="start-chapter" data-chapter="' + next + '"><span class="btn-main">前往下一章</span></button>';
+      } else {
+        html += '<button class="btn btn-primary" type="button" disabled><span class="btn-main">通关第 ' + idx + ' 章解锁</span></button>';
+      }
+      return html;
+    }
+    if (this._campTab === 'weapons') {
+      var ws = AV.Progression.listWeapons(p);
+      var eq = ws.filter(function (w) { return w.equipped; })[0] || ws.filter(function (w) { return w.owned; })[0];
+      if (!eq) return '<span class="camp-action-note">暂无可升级武器</span>';
+      var up = eq.upgrade || {};
+      var costText = '';
+      if (up.cost) {
+        var matNames = AV.CONFIG.materials || {};
+        var parts = [];
+        if (up.cost.souls) parts.push('余火 ' + up.cost.souls);
+        for (var k in up.cost) {
+          if (!Object.prototype.hasOwnProperty.call(up.cost, k) || k === 'souls') continue;
+          parts.push(((matNames[k] && matNames[k].name) || k) + ' ' + up.cost[k]);
+        }
+        costText = parts.join(' · ');
+      }
+      html += '<span class="camp-action-note">当前武器：<b>' + esc(eq.name) + '</b> Lv.' + eq.level + (up.maxed ? ' · 已满级' : (costText ? ' · 下一级 ' + esc(costText) : '')) + '</span>';
+      html += up.maxed
+        ? '<button class="btn btn-primary" type="button" disabled><span class="btn-main">已满级 Lv.5</span></button>'
+        : '<button class="btn btn-primary" type="button" data-camp-action="upgrade-weapon" data-id="' + eq.id + '"' + (up.canUpgrade ? '' : ' disabled') + '><span class="btn-main">升级 ' + esc(eq.name) + ' Lv.' + (up.nextLevel || '') + '</span></button>';
+      return html;
+    }
+    if (this._campTab === 'skills') {
+      var sks = AV.Progression.listSkills(p);
+      var pick = null;
+      for (var si = 0; si < sks.length; si++) {
+        if (!sks[si].unlocked) continue;
+        if (AV.Progression.skillUpgradeInfo(p, sks[si].id).canUpgrade) { pick = sks[si]; break; }
+        if (!pick) pick = sks[si];
+      }
+      if (!pick) return '<span class="camp-action-note">暂无可升级战技</span>';
+      var sup = AV.Progression.skillUpgradeInfo(p, pick.id);
+      html += '<span class="camp-action-note">可升级：<b>' + esc(pick.name) + '</b> Lv.' + AV.Progression.getSkillLevel(p, pick.id) + (sup.maxed ? ' · 已满级' : '') + '</span>';
+      html += sup.maxed
+        ? '<button class="btn btn-primary" type="button" disabled><span class="btn-main">已满级 Lv.5</span></button>'
+        : '<button class="btn btn-primary" type="button" data-camp-action="upgrade-skill" data-id="' + pick.id + '"' + (sup.canUpgrade ? '' : ' disabled') + '><span class="btn-main">升级 ' + esc(pick.name) + ' Lv.' + (sup.nextLevel || '') + '</span></button>';
+      return html;
+    }
+    if (this._campTab === 'appearance') {
+      return '<span class="camp-action-note">皮肤与特效仅通过章节、成就、签到等游戏内玩法获取；无付费/广告解锁。</span><button class="btn btn-primary" type="button" data-camp-tab-jump="activity"><span class="btn-main">前往签到与活动</span></button>';
+    }
+    if (this._campTab === 'activity') {
+      var now = this.clock();
+      var si2 = AV.Activities.signInStatus(p, now);
+      var tr2 = AV.Activities.trialStatus(p, now);
+      html += '<span class="camp-action-note">' + (si2.broken ? '连续签到已中断' : ('连续签到 ' + si2.streak + ' 天')) + ' · 今日试炼剩余 ' + tr2.remaining + '/' + tr2.max + '</span>';
+      if (si2.canClaim) html += '<button class="btn btn-primary" type="button" data-camp-action="signin-claim"><span class="btn-main">领取第 ' + si2.day + ' 天奖励</span></button>';
+      else html += '<button class="btn btn-primary" type="button" disabled><span class="btn-main">今日已签到</span></button>';
+      if (si2.broken) html += '<button class="btn btn-ghost" type="button" data-camp-action="signin-makeup"' + (si2.makeupAvailable ? '' : ' disabled') + '><span class="btn-main">补签（余火 ' + (AV.CONFIG.activities.signIn.makeupCostSouls || 200) + '）</span></button>';
+      else if (tr2.canEnter) html += '<button class="btn btn-ghost" type="button" data-camp-action="trial-start"><span class="btn-main">进入试炼</span></button>';
+      return html;
+    }
+    if (this._campTab === 'codex') {
+      return '<span class="camp-action-note">成就、碑文与挑战记录</span><button class="btn btn-primary" type="button" data-camp-action="open-codex"><span class="btn-main">打开余火殿堂</span></button>';
+    }
+    return html;
   };
 
   App.prototype._campJourneyHtml = function () {
     var p = this.save.progress;
     var order = AV.CONFIG.chapterOrder || [];
-    var html = '<div class="camp-grid">';
+    var self = this;
+    if (!this._campSelectedChapter || order.indexOf(this._campSelectedChapter) < 0 || !this._campUnlocked(this._campSelectedChapter)) {
+      this._campSelectedChapter = null;
+      var active = p.activeChapter;
+      if (active && order.indexOf(active) >= 0 && this._campUnlocked(active)) this._campSelectedChapter = active;
+      if (!this._campSelectedChapter) {
+        for (var oi = 0; oi < order.length; oi++) { if (this._campUnlocked(order[oi])) { this._campSelectedChapter = order[oi]; break; } }
+      }
+    }
+    var html = '<div class="camp-grid camp-journey">';
     for (var i = 0; i < order.length; i++) {
       var ch = AV.Chapters.get(order[i]);
       if (!ch) continue;
       var rec = (p.chapters && p.chapters[ch.id]) || {};
       var unlocked = this._campUnlocked(ch.id);
-      var nextId = order[i + 1];
+      var stateKey = rec.cleared ? 'cleared' : (unlocked ? 'open' : 'locked');
+      var selected = ch.id === this._campSelectedChapter;
+      var rank = rec.bestRank || '';
+      var rankCount = rank === 'S' ? 3 : (rank === 'A' ? 2 : (rank === 'B' ? 1 : 0));
+      var flames = '';
+      for (var rf = 0; rf < 3; rf++) flames += '<i class="' + (rf < rankCount ? 'on' : '') + '"></i>';
       var state = rec.cleared ? ('已通关 · 最高 ' + (rec.bestRank || 'B')) : (unlocked ? '可挑战' : '未解锁');
-      html += '<div class="camp-card' + (unlocked ? '' : ' is-locked') + '" data-chapter="' + ch.id + '">' +
-        '<div class="camp-card-head"><span class="camp-card-icon" style="background:' + (ch.palette ? ch.palette.accent : '#ff8a3d') + '">' + (i + 1) + '</span>' +
+      var pal = ch.palette || {};
+      var cardStyle = ' style="background:linear-gradient(135deg,' + (pal.sky2 || '#1c1428') + ' 0%,rgba(14,13,24,0.96) 72%,' + (pal.accent || '#ff8a3d') + ' 160%)"';
+      html += '<div class="camp-card' + (unlocked ? '' : ' is-locked') + (selected ? ' is-selected' : '') + '" data-chapter="' + ch.id + '" data-state="' + stateKey + '" data-selected="' + (selected ? 'true' : 'false') + '" data-camp-action="select-chapter" role="button" tabindex="0"' + cardStyle + '>' +
+        '<div class="camp-card-head"><span class="camp-card-icon" style="background:' + (pal.accent || '#ff8a3d') + '">' + (i + 1) + '</span>' +
         '<div><div class="camp-card-name">' + esc(ch.name) + '</div><div class="camp-card-sub">' + esc(ch.subtitle) + '</div></div></div>' +
         '<div class="camp-card-desc">' + esc(ch.desc) + '</div>' +
-        '<div class="camp-meta"><span>状态 <b>' + esc(state) + '</b></span><span>推荐 武器 Lv' + ch.recPower.weapon + ' · 战技 Lv' + ch.recPower.skill + '</span>' +
-        '<span>池 余火 ' + (ch.firstClear.souls || 0) + '</span></div>' +
+        '<div class="camp-meta"><span>状态 <b>' + esc(state) + '</b><span class="rank-flames" data-rank="' + esc(rank) + '" aria-label="' + (rank ? ('评级 ' + rank) : '未通关') + '">' + flames + '</span></span><span>推荐 武器 Lv' + ch.recPower.weapon + ' · 战技 Lv' + ch.recPower.skill + '</span>' +
+        '<span>首通余火 ' + (ch.firstClear.souls || 0) + '</span></div>' +
         '<div class="camp-meta"><span>首通 <b>' + (rec.cleared ? '已领取' : '待领取') + '</b></span><span>' + esc(ch.firstClear.text || '') + '</span></div>' +
         '<div class="camp-card-actions">' +
         (unlocked
           ? '<button class="btn btn-primary" type="button" data-camp-action="start-chapter" data-chapter="' + ch.id + '"><span class="btn-main">' + (rec.cleared ? '重玩本章' : '进入章节') + '</span></button>'
           : '<button class="btn btn-ghost" type="button" disabled>通关第 ' + i + ' 章解锁</button>') +
-        (unlocked && rec.cleared ? '<button class="btn btn-ghost" type="button" data-camp-action="start-chapter" data-chapter="' + (nextId || ch.id) + '"' + (nextId ? '' : ' disabled') + '><span class="btn-main">' + (nextId ? '前往下一章' : '已是终章') + '</span></button>' : '') +
         '</div></div>';
     }
     html += '</div>';
-    html += '<p class="camp-note">每章 2 个祭坛；中 Boss/精英首杀永久。全部章节通关后可在祭坛开启新周目。推荐战力仅为参考，提前 1 级也能通关。</p>';
+    html += '<p class="camp-note">点击章节卡片选中，底部操作栏可直接进入/重玩；每章 2 个祭坛；中 Boss/精英首杀永久。全部章节通关后可在祭坛开启新周目。推荐战力仅为参考，提前 1 级也能通关。</p>';
+    void self;
     return html;
   };
 
@@ -1195,9 +1345,11 @@
     html += '</div>';
     html += '<div class="camp-card-actions">' +
       '<button class="btn btn-primary" type="button" data-camp-action="signin-claim"' + (si.canClaim ? '' : ' disabled') + '><span class="btn-main">' + (si.claimedToday ? '今日已签到' : '领取第 ' + si.day + ' 天奖励') + '</span></button>' +
-      (si.broken ? '<button class="btn btn-ghost" type="button" data-camp-action="signin-makeup"' + (si.makeupAvailable ? '' : ' disabled') + '><span class="btn-main">补签（余火 ' + (AV.CONFIG.activities.signIn.makeupCostSouls || 200) + '）</span></button>' : '') +
+      (si.broken ? '<button class="btn btn-ghost" type="button" data-camp-action="signin-makeup"' + (si.makeupAvailable ? '' : ' disabled') + '><span class="btn-main">补签（余火 ' + (AV.CONFIG.activities.signIn.makeupCostSouls || 200) + '）</span>' +
+        (si.makeupReason === 'no_souls' ? '<span class="btn-sub">余火不足，需要 200 余火</span>' : (si.makeupReason === 'week_used' ? '<span class="btn-sub">本周已补签，下周可再次补签</span>' : (si.makeupReason === 'window_expired' ? '<span class="btn-sub">已超过断签后 7 天补签期限</span>' : '<span class="btn-sub">每周 1 次 · 仅消耗游戏内余火</span>'))) + '</button>' : '') +
       '</div>';
-    html += '<p class="camp-note">连续签到第 3 天送限定特效「血月」、第 7 天送限定皮肤「血月誓约」；断签重置连续天数（已领取限定保留）；补签每自然周 1 次，仅消耗游戏内余火。</p>';
+    if (si.broken) html += '<p class="camp-note camp-signin-break">连续签到已中断，明日重新开始第 1 天；已获得的限定奖励会保留。' + (si.makeupExpired ? '断签已超过 7 天，无法补签，重新开始连续签到即可。' : '') + '</p>';
+    html += '<p class="camp-note">连续签到第 3 天送限定特效「血月」、第 7 天送限定皮肤「血月誓约」；断签重置连续天数（已领取限定保留）；断签后 7 天内可补签，每自然周 1 次，仅消耗游戏内余火；已拥有对应限定时改为余火 ×80 + 技能结晶 ×4。</p>';
 
     html += '<h3 class="camp-section-title">每日余火试炼</h3><div class="camp-card"><div class="camp-meta"><span>今日词条</span></div><div class="camp-trial-mods">';
     for (var t = 0; t < tr.modifiers.length; t++) html += '<span class="camp-mod">' + esc(tr.modifiers[t].name) + '：' + esc(tr.modifiers[t].desc) + '</span>';
@@ -1237,6 +1389,7 @@
     var id = btn.getAttribute('data-id');
     var p = this.save.progress;
     var res = null;
+    if (action === 'select-chapter') { this._campSelectedChapter = btn.getAttribute('data-chapter'); this.renderCamp('chapters'); return; }
     if (action === 'start-chapter') { this.startChapter(btn.getAttribute('data-chapter')); return; }
     if (action === 'equip-weapon') res = AV.Progression.equipItem(p, 'weapon', id);
     else if (action === 'equip-skin') res = AV.Progression.equipItem(p, 'skin', id);
@@ -1250,7 +1403,7 @@
     else if (action === 'open-bonfire') { this.showToast('info', '前往祭坛', '在章节中靠近祭坛按互动键即可淬火。'); return; }
     if (!res) return;
     if (!res.ok) {
-      var reasonMap = { max: '已满级', souls: '余火不足', skill_shard: '技能结晶不足', ember_crystal: '熔火晶不足', shadow_dust: '幽影尘不足', frost_shard: '霜晶不足', locked: '未解锁', claimed: '今日已签到', not_broken: '当前未断签', week_used: '本周已补签', no_souls: '余火不足（需 200）', limit: '今日试炼次数已用尽' };
+      var reasonMap = { max: '已满级', souls: '余火不足', skill_shard: '技能结晶不足', ember_crystal: '熔火晶不足', shadow_dust: '幽影尘不足', frost_shard: '霜晶不足', locked: '未解锁', claimed: '今日已签到', not_broken: '当前未断签', week_used: '本周已补签', no_souls: '余火不足（需 200）', window_expired: '已超过断签后 7 天补签期限', limit: '今日试炼次数已用尽' };
       this.showToast('warn', '无法执行', reasonMap[res.reason] || '条件不足。');
       this.audio.sfx('deny');
       return;
@@ -2479,9 +2632,16 @@
       for (var si = 0; si < sbs.length; si++) {
         var sbtn = sbs[si];
         var ssid = sbtn.getAttribute('data-skill-id');
+        var slvEl = sbtn.querySelector('.lv-badge');
+        if (!slvEl) {
+          slvEl = document.createElement('span');
+          slvEl.className = 'lv-badge';
+          slvEl.setAttribute('aria-hidden', 'true');
+          sbtn.appendChild(slvEl);
+        }
         this._skillRefs.push({
           btn: sbtn, sid: ssid, def: this.cfg.skills[ssid],
-          cdEl: sbtn.querySelector('.skill-cd'), ring: sbtn.querySelector('.cd-ring')
+          cdEl: sbtn.querySelector('.skill-cd'), ring: sbtn.querySelector('.cd-ring'), lvEl: slvEl
         });
       }
     }
@@ -2491,6 +2651,18 @@
       var btn2 = ref.btn, def2 = ref.def, sid2 = ref.sid;
       if (!def2) continue;
       var unlocked = this.game.hasSkill(sid2);
+      var lv = unlocked ? AV.Progression.getSkillLevel(this.save.progress, sid2) : 1;
+      var lvKey = 'lv_' + sid2;
+      if (this._lastHud[lvKey] !== lv) {
+        this._lastHud[lvKey] = lv;
+        btn2.setAttribute('data-level', String(lv));
+        btn2.classList.toggle('is-max', lv >= 5);
+        btn2.style.setProperty('--lv-ratio', (lv / 5).toFixed(2));
+        if (ref.lvEl) {
+          ref.lvEl.textContent = lv >= 5 ? 'MAX' : ('Lv' + lv);
+          ref.lvEl.classList.toggle('is-max', lv >= 5);
+        }
+      }
       if (this._lastHud['lock_' + sid2] !== unlocked) {
         this._lastHud['lock_' + sid2] = unlocked;
         btn2.classList.toggle('is-locked', !unlocked);
@@ -2513,8 +2685,8 @@
       }
       var lblKey = 'lbl_' + sid2;
       var lbl = unlocked
-        ? (cooling ? (def2.name + '，冷却 ' + cdText + ' 秒') : (def2.name + '，已觉醒，可施放'))
-        : (def2.name + '，未觉醒，' + (def2.unlock && def2.unlock.short ? def2.unlock.short : '未满足条件'));
+        ? (cooling ? (def2.name + '，Lv' + lv + '/5，冷却 ' + cdText + ' 秒') : (def2.name + '，Lv' + lv + '/5，已觉醒，可施放'))
+        : (def2.name + '，Lv' + lv + '/5，未觉醒，' + (def2.unlock && def2.unlock.short ? def2.unlock.short : '未满足条件'));
       if (this._lastHud[lblKey] !== lbl) {
         this._lastHud[lblKey] = lbl;
         btn2.setAttribute('aria-label', lbl);

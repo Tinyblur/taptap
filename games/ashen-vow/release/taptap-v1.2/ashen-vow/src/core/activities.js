@@ -62,11 +62,21 @@
     return parts.join(' · ');
   }
 
-  /* 发放奖励（原地修改 progress；皮肤/特效已拥有时按签到重复规则处理） */
+  /* 发放奖励（原地修改 progress；皮肤/特效已拥有时按签到重复规则处理）
+   * 重复限定奖励：按 PRD/法务口径改为「余火×80 + 技能结晶×4」（同一条奖励只发一次替代）。 */
   function applyRewards(progress, reward, opts) {
     opts = opts || {};
     if (!progress || !reward) return { granted: [], duplicates: [] };
     var granted = [], duplicates = [];
+    var duplicateGranted = false;
+    function grantDuplicateBonus() {
+      if (duplicateGranted) return;
+      duplicateGranted = true;
+      var s = signInCfg();
+      progress.souls += (s.duplicateSouls || 80);
+      if (!progress.materials) progress.materials = {};
+      progress.materials.skill_shard = (progress.materials.skill_shard || 0) + (s.duplicateSkillShard || 4);
+    }
     progress.souls = Math.max(0, Math.floor(progress.souls || 0)) + (reward.souls || 0);
     var mats = (cfg().materials && typeof cfg().materials === 'object') ? cfg().materials : {};
     if (!progress.materials) progress.materials = {};
@@ -79,12 +89,12 @@
     if (reward.skin) {
       if (!progress.skins) progress.skins = { owned: ['ember_wanderer'], equipped: 'ember_wanderer' };
       if (progress.skins.owned.indexOf(reward.skin) < 0) { progress.skins.owned.push(reward.skin); granted.push(reward.skin); }
-      else { duplicates.push(reward.skin); progress.souls += (signInCfg().duplicateSouls || 80); }
+      else { duplicates.push(reward.skin); grantDuplicateBonus(); }
     }
     if (reward.fxSkin) {
       if (!progress.fxSkins) progress.fxSkins = { owned: ['fx_ember_gold'], equipped: 'fx_ember_gold' };
       if (progress.fxSkins.owned.indexOf(reward.fxSkin) < 0) { progress.fxSkins.owned.push(reward.fxSkin); granted.push(reward.fxSkin); }
-      else { duplicates.push(reward.fxSkin); progress.materials.skill_shard = (progress.materials.skill_shard || 0) + (signInCfg().duplicateSkillShard || 4); }
+      else { duplicates.push(reward.fxSkin); grantDuplicateBonus(); }
     }
     return { granted: granted, duplicates: duplicates };
   }
@@ -102,10 +112,18 @@
     var reward = (signInCfg().rewards || []).filter(function (r) { return r.day === day; })[0] || null;
     var wk = weekKey(today);
     var makeupAvailable = broken && (st.makeupUsed === 0 || st.makeupWeek !== wk) && (progress.souls || 0) >= (signInCfg().makeupCostSouls || 200);
+    var makeupExpired = broken && isFinite(gap) && gap > 7;
+    var makeupWindow = broken && isFinite(gap) && gap >= 2 && gap <= 7;
+    var makeupWeekUsed = st.makeupWeek === wk && (st.makeupUsed || 0) > 0;
+    var makeupEnoughSouls = (progress.souls || 0) >= (signInCfg().makeupCostSouls || 200);
+    makeupAvailable = makeupWindow && !makeupWeekUsed && makeupEnoughSouls;
+    var makeupReason = !broken ? '' : (makeupExpired ? 'window_expired' : (makeupWeekUsed ? 'week_used' : (!makeupEnoughSouls ? 'no_souls' : '')));
     return {
       date: today, lastDate: last, streak: st.streak || 0, claimed: (st.claimed || []).slice(),
       claimedToday: claimedToday, broken: broken, day: day, reward: reward,
       canClaim: !claimedToday, makeupAvailable: !!makeupAvailable,
+      makeupWindow: !!makeupWindow, makeupExpired: !!makeupExpired, makeupWeekUsed: !!makeupWeekUsed,
+      makeupReason: makeupReason, gapDays: isFinite(gap) ? gap : null,
       makeupWeek: st.makeupWeek || '', makeupUsed: st.makeupUsed || 0,
       totalDays: st.totalDays || 0, week: wk
     };
@@ -138,7 +156,8 @@
     var cost = signInCfg().makeupCostSouls || 200;
     if (!progress) return { ok: false, reason: 'unavailable' };
     if (!status.broken) return { ok: false, reason: 'not_broken' };
-    if (status.makeupWeek === status.week && status.makeupUsed > 0) return { ok: false, reason: 'week_used' };
+    if (status.makeupExpired) return { ok: false, reason: 'window_expired' };
+    if (status.makeupWeekUsed) return { ok: false, reason: 'week_used' };
     if ((progress.souls || 0) < cost) return { ok: false, reason: 'no_souls' };
     progress.souls -= cost;
     var st = progress.signIn;

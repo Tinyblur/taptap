@@ -1,8 +1,8 @@
 /*
- * 《余火誓约》v1.1 性能 + 移动端布局/操作 E2E：
+ * 《余火誓约》v1.2 性能 + 移动端布局/操作 E2E：
  *   - 1280×720 / 844×390 dpr2 / 667×375：布局无溢出、控件无重叠、触控目标≥44、普攻≥1.4×、无 .keycap、中央 55% 视野不被触屏控件遮挡
  *   - 摇杆真实触摸：拖动（模拟量）→ 移动 → 满推 → 松手回中；多点触控（摇杆+按钮）
- *   - 性能：1280×720 与 844×390@dpr2 标题/游玩(6 技能特效)/Boss 二阶段 rAF 采样（与 v1 基线对比：不劣化，目标 ≥55fps）
+ *   - 性能：1280×720 与 844×390@dpr2 标题/游玩(8 技能特效)/Boss 二阶段 rAF 采样（与 v1 基线对比：不劣化，目标 ≥55fps）
  * 运行：node tests/e2e/perf-mobile.js
  */
 'use strict';
@@ -99,7 +99,7 @@ async function checkLayout(cdp, tag, opts) {
     await checkLayout(cdp, '1280×720', { atk: 84, joy: 128 });
     const t0 = await sampleFps(cdp, 1500, '标题');
     row('1280x720 dpr1', '标题画面（静态渲染）', t0);
-    // 游玩性能：6 技能特效连发（解锁全部技能，靠近敌人释放）
+    // 游玩性能：8 技能特效连发（解锁全部技能，靠近敌人释放）
     await cdp.eval(`(()=>{const a=AshenVow,g=a.game,p=g.player; g.progress.unlockedSkills=AV.CONFIG.skillOrder.slice(); p.x=430; p.stamina=110; const hs=g.enemies.list.filter(e=>!e.dead&&!e.isBoss); hs.slice(0,3).forEach((e,i)=>{e.x=440+i*26; e.hp=e.maxHp=300; e.poise=1000; e.maxPoise=1000;}); return true;})()`);
     const playPromise = sampleFps(cdp, 2600, '游玩-6技能特效');
     await sleep(100);
@@ -108,7 +108,7 @@ async function checkLayout(cdp, tag, opts) {
       await sleep(380);
     }
     const play = await playPromise;
-    row('1280x720 dpr1', '游玩（6 技能连发 + 多段/火线/清屏特效）', play);
+    row('1280x720 dpr1', '游玩（8 技能连发 + 多段/火线/清屏特效）', play);
     // Boss P2 性能
     await cdp.eval(`(()=>{const g=AshenVow.game,p=g.player; g.progress.unlockedSkills=AV.CONFIG.skillOrder.slice(); g.loadChapter('ch6',{checkpointIndex:1}); p.hp=p.maxHp; p.invuln=0; p.state='idle'; p.action=null; p.buffer=null; p.x=1320; g.hitstopMs=0; g.slowmo=null; return true;})()`);
     await cdp.waitFor('AshenVow.game.bossActive === true', 3500, 'bossActive');
@@ -117,8 +117,8 @@ async function checkLayout(cdp, tag, opts) {
     await sleep(400);
     await cdp.eval("(()=>{const g=AshenVow.game,p=g.player; p.hp=p.maxHp; p.invuln=40; p.x=1330; p.stamina=110;})()");
     const boss = await sampleFps(cdp, 2400, 'Boss P2');
-    row('1280x720 dpr1', 'Boss 战第二阶段（Boss 攻击 + 玩家 6 技能特效）', boss);
-    ok('1280×720：标题/6 技能/Boss P2 采样平均 FPS ≥ 55 且帧数充足', t0.avgFps >= 55 && play.avgFps >= 55 && boss.avgFps >= 55 && play.frames > 30 && boss.frames > 30, { title: t0.avgFps, play: play.avgFps, boss: boss.avgFps });
+    row('1280x720 dpr1', 'Boss 战第二阶段（Boss 攻击 + 玩家 8 技能特效）', boss);
+    ok('1280×720：标题/8 技能/Boss P2 采样平均 FPS ≥ 55 且帧数充足', t0.avgFps >= 55 && play.avgFps >= 55 && boss.avgFps >= 55 && play.frames > 30 && boss.frames > 30, { title: t0.avgFps, play: play.avgFps, boss: boss.avgFps });
     ok('1280×720：Boss 进入 phase 2 且无页面/console 错误', await cdp.eval("AshenVow.game.enemies.getBoss().phase === 2") && cdp.pageErrors.length === 0 && cdp.consoleErrors.length === 0, { pe: cdp.pageErrors, ce: cdp.consoleErrors.slice(0, 3) });
     await cdp.screenshot(path.join(SHOTS, 'qa-v11-perf-desktop-boss.png'));
     await H.closeCdp(cdp); cdp = null;
@@ -178,7 +178,7 @@ async function checkLayout(cdp, tag, opts) {
       await sleep(380);
     }
     const mplay = await mp;
-    row('844x390 dpr2', '游玩（6 技能特效连发）', mplay);
+    row('844x390 dpr2', '游玩（8 技能特效连发）', mplay);
     await cdp.eval("(()=>{const g=AshenVow.game,p=g.player; g.loadChapter('ch6',{checkpointIndex:1}); p.hp=p.maxHp; p.invuln=0; p.state='idle'; p.action=null; p.x=1330; g.hitstopMs=0; })()");
     await cdp.waitFor('AshenVow.game.bossActive === true', 3500, 'mobile bossActive');
     await cdp.eval("(function(){var g=AshenVow.game; var b=g.enemies.getBoss(); b.hp=150; g.player.x=1330; g.player.invuln=40;})()");
@@ -186,7 +186,7 @@ async function checkLayout(cdp, tag, opts) {
     await sleep(350);
     const mboss = await sampleFps(cdp, 2400, '移动端BossP2');
     row('844x390 dpr2', 'Boss 战第二阶段（粒子/技能特效）', mboss);
-    ok('844×390 dpr2：待机/6 技能/Boss P2 平均 FPS ≥ 55 且无页面错误', mt.avgFps >= 55 && mplay.avgFps >= 55 && mboss.avgFps >= 55 && cdp.pageErrors.length === 0, { idle: mt.avgFps, play: mplay.avgFps, boss: mboss.avgFps, pe: cdp.pageErrors });
+    ok('844×390 dpr2：待机/8 技能/Boss P2 平均 FPS ≥ 55 且无页面错误', mt.avgFps >= 55 && mplay.avgFps >= 55 && mboss.avgFps >= 55 && cdp.pageErrors.length === 0, { idle: mt.avgFps, play: mplay.avgFps, boss: mboss.avgFps, pe: cdp.pageErrors });
     await cdp.screenshot(path.join(SHOTS, 'qa-v11-perf-mobile-boss.png'));
     await H.closeCdp(cdp); cdp = null;
     report.cleanup.push({ session: 'mobile-844x390', cleaned: true });
@@ -210,7 +210,7 @@ async function checkLayout(cdp, tag, opts) {
     report.serverStopped = true;
     report.finishedAt = new Date().toISOString();
     fs.writeFileSync(resultsFile, JSON.stringify(report, null, 2) + '\n');
-    console.log('\n==== PERF-MOBILE v1.1 SUMMARY ====');
+    console.log('\n==== PERF-MOBILE v1.2 SUMMARY ====');
     console.log('pass=' + report.pass + ' fail=' + report.fail + '; results -> ' + resultsFile);
     if (report.fatal) console.log('FATAL: ' + report.fatal);
     process.exitCode = report.fail ? 1 : 0;

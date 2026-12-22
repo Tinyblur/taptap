@@ -1022,6 +1022,18 @@ kbd {
 }
 #touch-controls .skill-btn.is-cooling .skill-cd { display: flex; }
 #touch-controls .skill-btn .lock { display: none; }
+#touch-controls .skill-btn .lv-badge {
+  position: absolute; top: 2px; right: 4px; z-index: 4; pointer-events: none;
+  font-family: var(--font-mono); font-size: 8px; line-height: 1; font-weight: 800;
+  color: #ffe7b0; background: rgba(5, 6, 14, 0.72); padding: 1px 2px; border-radius: 2px;
+}
+#touch-controls .skill-btn[data-level]::after {
+  content: ''; position: absolute; left: 4px; bottom: 3px; height: 2px; z-index: 4; pointer-events: none;
+  width: calc((100% - 8px) * var(--lv-ratio, 0.2)); background: var(--gold); opacity: 0.8;
+}
+#touch-controls .skill-btn.is-max, #touch-controls .skill-btn .lv-badge.is-max { border-color: var(--gold); }
+#touch-controls .skill-btn.is-max { box-shadow: 0 0 10px rgba(255, 209, 102, 0.32); }
+#touch-controls .skill-btn .lv-badge.is-max { color: #1a0d0b; background: var(--gold); }
 #touch-controls .skill-btn.is-locked { filter: saturate(0.25) brightness(0.62); }
 #touch-controls .skill-btn.is-locked .glyph { opacity: 0.35; }
 #touch-controls .skill-btn.is-locked .skill-name { opacity: 0.55; }
@@ -1426,3 +1438,69 @@ kbd {
 #combo { left: calc(var(--safe-l) + 16px); right: auto; top: 32%; transform-origin: left center; }
 .camp-top-actions { display: flex; gap: 8px; align-items: center; }
 .camp-top-actions .icon-btn { width: 44px; height: 44px; }
+
+/* ===================== v1.2 Wave3 营地全屏 / 右侧拇指 / 成长可视修复 ===================== */
+#panel-camp { padding: 0; align-items: stretch; justify-content: stretch; }
+#panel-camp .camp-panel {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0;
+  padding: calc(8px + var(--safe-t)) calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l));
+  border: 0; clip-path: none; overflow: hidden; box-shadow: none;
+  display: flex; flex-direction: column;
+  background: linear-gradient(180deg, rgba(22, 19, 34, 0.985), rgba(8, 8, 16, 0.995));
+}
+#panel-camp .panel-head { flex: 0 0 auto; min-height: 48px; margin-bottom: 4px; align-items: center; }
+#panel-camp .panel-head .kicker { display: none; }
+#panel-camp #camp-title { font-size: 18px; }
+.camp-top-actions { display: flex; gap: 6px; }
+.camp-resources { flex: 0 0 auto; margin-bottom: 4px; padding: 4px 6px; gap: 4px 10px; font-size: 11px; }
+.camp-tabs { flex: 0 0 auto; flex-wrap: nowrap; gap: 4px; margin-bottom: 6px; padding-bottom: 4px; }
+.camp-tabs .tab {
+  flex: 1 1 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 6px 8px; font-size: 12px; position: relative; white-space: nowrap;
+}
+.camp-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 2px 6px 0; }
+.camp-actionbar {
+  flex: 0 0 auto; min-height: 56px; padding: 6px 0 calc(6px + var(--safe-b));
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  border-top: 1px solid rgba(255, 233, 196, 0.18);
+  background: linear-gradient(180deg, rgba(9, 9, 18, 0.2), rgba(9, 9, 18, 0.96));
+}
+.camp-actionbar .btn { min-height: 44px; padding: 6px 14px; }
+.camp-actionbar .camp-action-note { margin-right: auto; font-size: 11px; color: #a9a193; line-height: 1.35; }
+.camp-journey { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.camp-journey .camp-card { padding: 7px 8px; gap: 3px; min-height: 0; }
+.camp-journey .camp-card-desc { font-size: 10.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.camp-journey .camp-meta { gap: 2px 8px; font-size: 10px; }
+.camp-journey .camp-card-actions .btn { min-height: 44px; padding: 4px 8px; font-size: 11px; }
+.camp-card.is-selected { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(255, 209, 102, 0.45), 0 0 16px rgba(255, 209, 102, 0.16); }
+.camp-card[data-state="locked"] { filter: saturate(0.35) brightness(0.72); }
+.camp-card[data-state="open"] { border-color: rgba(255, 138, 61, 0.55); }
+.rank-flames { display: inline-flex; gap: 2px; vertical-align: middle; margin-left: 4px; }
+.rank-flames i { display: inline-block; width: 8px; height: 10px; background: rgba(255, 233, 196, 0.18); clip-path: polygon(50% 0, 100% 72%, 72% 100%, 50% 82%, 28% 100%, 0 72%); }
+.rank-flames i.on { background: #ffd166; box-shadow: 0 0 6px rgba(255, 209, 102, 0.55); }
+.red-dot { display: inline-block; width: 8px; height: 8px; margin-left: 4px; vertical-align: top; border-radius: 50%; background: #ff5d3a; box-shadow: 0 0 6px rgba(255, 93, 58, 0.8); }
+.red-dot.is-hidden { display: none; }
+.camp-badge { display: inline-block; margin-left: 4px; padding: 1px 4px; font-size: 9px; color: #1a0d0b; background: var(--gold); border-radius: 2px; vertical-align: middle; }
+.camp-signin-break { color: #e8cfa8; }
+@media (max-width: 700px) {
+  #panel-camp .camp-panel { padding-left: calc(10px + var(--safe-l)); padding-right: calc(10px + var(--safe-r)); }
+  .camp-tabs .tab { font-size: 11px; padding: 5px 4px; }
+  .camp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .camp-journey { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .camp-journey .camp-card { padding: 6px; }
+  .camp-journey .camp-card-actions .btn { min-height: 44px; padding: 4px 6px; font-size: 10.5px; }
+  .camp-signin { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+  .camp-signin-day { padding: 4px 1px; font-size: 8.5px; }
+  .camp-signin-day b { font-size: 9px; }
+  .camp-grid .camp-card { padding: 7px 8px; gap: 3px; }
+}
+@media (max-height: 500px) {
+  #panel-camp .camp-panel { padding-top: calc(6px + var(--safe-t)); }
+  #panel-camp .panel-head { min-height: 44px; }
+  #panel-camp .camp-resources { font-size: 10px; padding: 2px 5px; margin-bottom: 2px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  .camp-actionbar { min-height: 52px; padding-top: 4px; padding-bottom: calc(4px + var(--safe-b)); }
+  .camp-journey .camp-card-desc { display: none; }
+}
+@media (min-width: 1100px) and (min-height: 600px) {
+  #panel-camp .panel-head { min-height: 56px; }
+}

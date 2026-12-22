@@ -377,7 +377,7 @@ async function openBonfire(cdp) {
       await cdp.waitFor("window.AshenVow.overlay === 'privacy'", 3000, 'privacy');
       await sleep(150);
       const privacy = JSON.parse(await cdp.eval(`JSON.stringify({status:document.getElementById('privacy-status').textContent,toggle:document.getElementById('btn-privacy-toggle').textContent,body:document.getElementById('privacy-policy-body').innerText,statusVisible:!!document.getElementById('privacy-status').getClientRects().length,toggleRect:document.getElementById('btn-privacy-toggle').getBoundingClientRect().height})`));
-      check('隐私面板：状态可见、含《隐私政策 v1.0》全文、按钮为「撤回广告同意（关闭广告）」、无冲突旧表述', /已同意/.test(privacy.status) && /隐私政策（v1.0）/.test(privacy.body) && /撤回广告同意（关闭广告）/.test(privacy.toggle) && privacy.toggleRect >= 44 && !/本地测试广告占位|未接入真实 SDK|没有任何网络上传/.test(privacy.body), { status: privacy.status, toggle: privacy.toggle, h: privacy.toggleRect });
+      check('隐私面板：状态可见、含《隐私政策 v1.1》全文（含 v1.2 本地数据/签到与广告解耦条款）、按钮为「撤回广告同意（关闭广告）」、无冲突旧表述', /已同意/.test(privacy.status) && /隐私政策（v1\.1）/.test(privacy.body) && /progress\.signIn/.test(privacy.body) && /签到.*广告互不绑定/.test(privacy.body) && /撤回广告同意（关闭广告）/.test(privacy.toggle) && privacy.toggleRect >= 44 && !/本地测试广告占位|未接入真实 SDK|没有任何网络上传/.test(privacy.body), { status: privacy.status, toggle: privacy.toggle, h: privacy.toggleRect });
       await cdp.mouseClick('#btn-privacy-toggle');
       await sleep(250);
       const revoked = await cdp.eval(`JSON.stringify({key:localStorage.getItem('ashen_vow_consent_v1'), status:document.getElementById('privacy-status').textContent, toggle:document.getElementById('btn-privacy-toggle').textContent, provider:AshenVow.adProviderName(), adSvc:AshenVow.adService})`);

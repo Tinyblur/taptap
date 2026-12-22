@@ -56,6 +56,7 @@ function kill(srv) { try { if (srv) srv.close(); } catch (e) {} }
   const index = fs.readFileSync(path.join(STAGE, 'index.html'), 'utf8');
   check('v1.2 候选包 index 含 8 战技按钮/营地面板/章节结算/cut-in，且移除 mock-ad', (index.match(/data-skill-id="/g) || []).length === 8 && /id="panel-camp"/.test(index) && /data-camp-tab="chapters"/.test(index) && /id="panel-chapter-clear"/.test(index) && /id="cutin"/.test(index) && /src="src\/game\/chapters\.js"/.test(index) && /src="src\/core\/activities\.js"/.test(index));
   check('候选包 index 注入 AV_STORE_RELEASE=true 与 store-release 类，且保留同意弹窗/隐私面板/广告入口', /AV_STORE_RELEASE = true/.test(index) && /classList\.add\('store-release'\)/.test(index) && /id="modal-consent"/.test(index) && /id="panel-privacy"/.test(index) && /id="btn-revive"/.test(index) && /id="btn-altar-blessing"/.test(index));
+  check('候选包隐私政策为 v1.1：含 v1.2 本地数据字段、签到/活动与广告解耦条款', /隐私政策（v1\.1）/.test(index) && /progress\.signIn/.test(index) && /progress\.trials/.test(index) && /progress\.chapters/.test(index) && /签到.*广告互不绑定/.test(index) && /本政策版本为 v1\.1/.test(index));
   check('候选包 index 已整段移除本地测试广告模拟设置行、无 mock-ad script', !/setting-ad-mode/.test(index) && !/mock-ad\.js/.test(index));
   check('候选包 main.js 不暴露 AshenVow/QA 逃逸口', !/AshenVow\s*=\s*app/.test(fs.readFileSync(path.join(STAGE, 'src/main.js'), 'utf8')) && !/AV_STORE_RELEASE_QA/.test(fs.readFileSync(path.join(STAGE, 'src/main.js'), 'utf8')));
   check('旧归档 release/taptap-store zip 未改动（SHA-256 一致）', fs.existsSync(OLD_ZIP) && sha256(OLD_ZIP) === OLD_SHA, { got: fs.existsSync(OLD_ZIP) ? sha256(OLD_ZIP) : null });
