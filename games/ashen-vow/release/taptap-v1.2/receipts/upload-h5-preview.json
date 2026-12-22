@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "dry_run": true,
+  "data": {
+    "appId": 1187769,
+    "archive_preflight": {
+      "entry_count": 31,
+      "top_level_entries": [
+        "ashen-vow"
+      ],
+      "entrypoint": "ashen-vow/index.html",
+      "violations": [],
+      "warnings": []
+    },
+    "developerId": 590839,
+    "filePath": "ashen-vow-h5-v1.2.zip",
+    "networkRequests": 0,
+    "nextStep": "rerun with --yes to execute upload-h5-package",
+    "operation": "upload-h5-package",
+    "requiresConfirmation": true,
+    "screen_orientation": 0,
+    "status": "preview"
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

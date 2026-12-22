@@ -1,4 +1,4 @@
-# 《余火誓约》v1.2 TapTap 候选包（local 构建，未上传/未提审）
+# 《余火誓约》v1.2 TapTap 候选包（已上传、已绑定、已提审，审核中）
 
 - 生成时间：2026-12-22T11:26:10.437Z
 - Stage：`ashen-vow/`（23 个文件）；入口 `ashen-vow/index.html`
@@ -10,4 +10,15 @@
 - 旧归档：`release/taptap-store/ashen-vow-h5-store.zip` 未改动，SHA-256 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`
 - 构建：`node scripts/build-taptap-v1.2-package.js --check-archive`
 - 验证：`node tests/e2e/store-v12-smoke.js`（本地静态/无宿主/fake window.tap 冒烟）
-- 未验证边界：真实 TapTap 宿主填充/时长/onClose/onError/平台广告能力开通需真机与平台侧联调（本轮不上传、不提审）
+- 未验证边界：真实 TapTap 宿主填充/时长/onClose/onError/平台广告能力开通需真机与平台侧联调
+
+## 平台发布记录（2026-12-22，owner 授权「发布一下」）
+
+- 上传 H5 包：`h5VersionId=931067`、`h5PackageId=353006`、`artifactId=402699`（239,346 B；`archive_preflight` violations/warnings 空）
+- 绑定草稿 `V-20261221-1`（version_id `1549178`）主包位：`916318` → `931067`，`select-package` 返回 `revision=1549178`，`list-packages` 回读 `current_bindings[main]=931067`
+- 商店文案更新并回读：`description` / `developer_message` / `promotion_text`（v1.2「爽快远征版」终稿；`stale=[]`）
+- 小游戏广告开关：`miniapp_ad_enabled=true`（广告变现 `status=active`、`selected_space_id=1065044`；绑定后读回 `package` 模块 `revision=1549178`）
+- 预检：`prepare-review-snapshot` ready；`precheck-review` `blockers=[]`、`warnings=[]`、`preaudit_status=passed`
+- 提审：`submit-review` 成功，`audit_id=1549178`、`version_id=1549178`、`status=reviewing`、`release_schedule=immediate`（过审后立即上线）
+- 当前版本记录：`V-20261221-1` 审核中；线上仍为 `V-20261221`（v1.1）与 `V-20261220`（旧版）
+- 回执：`receipts/README.md` 及同目录 JSON

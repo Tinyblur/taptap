@@ -20,3 +20,12 @@
 - **lead 独立复核（最终代码实跑）**：单测 **216/216**、v12-flows **21/21**（新增 7 条红点/持久化断言）、store-v12-smoke **35/35**（含 adSimMode 静态门禁）、`build --check-archive` exit 0（旧归档 unchanged）、adSimMode 全仓扫描 0 命中；H5 实跑证据 `tests/qa/v12/h5-p2-*`：ad-flows **71/71**、layout-audit **101/101**、perf-mobile **29/29**（avg 59.8–60.7）、6 章模拟全 cleared（A/A/S/A/S/S）、桌面/移动无广告通关 verdict=true/allCleared/0 广告、store-v11 **27/27**、旧归档 **19/19**。
 - 剩余未做（非阻塞、不阻断内部验收/owner 发布决策）：UED 增强项 P1-2 章节详情/缩略图、P1-3 武器属性对比/预览、P1-4 外观二级切换/限定角标/预览、旧 CSS 清理/667 zone-banner/战技下一级提示；真机/真实宿主/真人时长验证；平台门禁。
 - 平台门禁（待 owner/平台，未执行）：平台 H5 隐私声明口径（`no_processing` vs 含 TapTap 激励视频声明）书面决策、备案 `46899` 状态、商店资料/公告/FAQ/截图视频更新与回读、上传包体/绑定草稿 `V-20261221-1`/预检/提审授权；上线后监控与回退。**本轮未上传 v1.2、未提审、未改平台后台。**
+
+## 3. 平台发布执行（2026-12-22 20:2x，owner 授权「发布一下」）
+
+- 上传 v1.2 H5 包：`h5VersionId=931067`、`h5PackageId=353006`、`artifactId=402699`（239,346 B / SHA-256 `8ca79d02…`；`archive_preflight` violations/warnings 空）。
+- 绑定草稿 `V-20261221-1`（version_id `1549178`）主包位：`916318` → `931067`；`list-packages` 回读 `current_bindings[main]=931067`。
+- 商店 v1.2 文案已保存并回读：`description` / `developer_message` / `promotion_text`（`stale=[]`）；小游戏广告开关读回 `miniapp_ad_enabled=true`。
+- `prepare-review-snapshot` ready；`precheck-review` `blockers=[]`、`warnings=[]`、`preaudit_status=passed`；`submit-review` 成功：`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`。
+- **当前状态：`V-20261221-1` 审核中；线上仍为 `V-20261221`/`V-20261220`。过审后按 immediate 自动上线。** 回执见 `release/taptap-v1.2/receipts/README.md`。
+- 未执行：社区更新公告（需 owner 单独授权）、商店截图/视频重拍替换（沿用现有素材）、平台隐私声明变更（保持 `no_processing` approved，与 v1.1 一致）。

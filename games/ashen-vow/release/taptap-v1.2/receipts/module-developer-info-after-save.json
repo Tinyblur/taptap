@@ -1,0 +1,80 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "fields": {
+        "author_name": {
+          "constraints": {
+            "max_length": 30,
+            "min_length": 1
+          },
+          "current_value": "橘星工作室",
+          "field_id": "author_name",
+          "filled": true,
+          "input_type": "text",
+          "label": "开发商",
+          "state": "optional"
+        },
+        "developer_message": {
+          "constraints": {
+            "max_length": 5000
+          },
+          "current_value": "来自橘星工作室：这是我们在《消消星球》之后的一次新尝试——把“看招、弹反、再反击”的紧张感装进一块横屏像素世界。v1.2「爽快远征版」把世界扩成六段各不相同的章节，重做了操作布局：八个战技与动作键都收拢到右侧拇指区，战技不再跨屏。我们还加入了武器、皮肤、技能特效与战技等级这一整条成长线，以及七日签到和每日余火试炼，希望每天回来都有一点确定的新东西。所有成长、皮肤与特效都只能靠游玩获得，不出售数值，也不通过广告解锁；游戏继续接入 TapTap 平台的可选激励视频（复活、守护余火、祭坛祝祷），全部由你主动点击，不看广告也能完整通关。欢迎在论坛告诉我们你最喜欢哪一章、哪把武器，以及你的卡关点。",
+          "field_id": "developer_message",
+          "filled": true,
+          "input_type": "textarea",
+          "label": "开发者的话",
+          "state": "suggested"
+        },
+        "developer_type": {
+          "current_value": "developer",
+          "field_id": "developer_type",
+          "filled": true,
+          "input_type": "select",
+          "label": "厂商类型",
+          "options": [
+            "developer",
+            "author",
+            "publisher"
+          ],
+          "state": "required",
+          "value_labels": {
+            "author": "开发商",
+            "developer": "开发商和发行商（厂商）",
+            "publisher": "发行商"
+          }
+        },
+        "publisher_name": {
+          "constraints": {
+            "max_length": 30,
+            "min_length": 1
+          },
+          "current_value": "橘星工作室",
+          "field_id": "publisher_name",
+          "filled": true,
+          "input_type": "text",
+          "label": "发行商",
+          "state": "optional"
+        }
+      },
+      "module_id": "developer-info",
+      "revision": 1549178
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

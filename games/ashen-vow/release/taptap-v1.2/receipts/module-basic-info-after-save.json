@@ -1,0 +1,151 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "fields": {
+        "category": {
+          "current_value": "action",
+          "field_id": "category",
+          "filled": true,
+          "input_type": "select",
+          "label": "游戏类型",
+          "options": [
+            "rpg",
+            "casual",
+            "action",
+            "strategy",
+            "simulation",
+            "trivia",
+            "arcade",
+            "adventure",
+            "card",
+            "sports",
+            "racing",
+            "puzzle",
+            "educational",
+            "music",
+            "word",
+            "board"
+          ],
+          "state": "required",
+          "value_labels": {
+            "action": "动作",
+            "adventure": "冒险",
+            "arcade": "街机",
+            "board": "桌面和棋类",
+            "card": "卡牌",
+            "casual": "休闲",
+            "educational": "教育",
+            "music": "音乐",
+            "puzzle": "益智",
+            "racing": "竞速",
+            "rpg": "角色扮演",
+            "simulation": "模拟",
+            "sports": "体育",
+            "strategy": "策略",
+            "trivia": "知识问答",
+            "word": "文字"
+          }
+        },
+        "description": {
+          "current_value": "《余火誓约》是一款横屏像素风魂类动作 H5 单机游戏。余火未熄，远征继续——从灰烬回廊到无冠王座，六段主题各异的残城章节等你逐一夺回。\n\n【六章远征】\n灰烬回廊、断誓长桥、熔炉深井、幽影墓道、霜烬高塔、无冠王座，六章各有独立的场景主题、敌人组合与环境机关，并配有章节首通奖励与通关评级；营地「征程」地图可查看每章进度与首通奖励，已通关章节可重玩。\n\n【爽快操作】\n左侧虚拟摇杆搭配右侧拇指战技轨：八个战技与普攻、闪避、格挡、重击、饮药都收拢在右手拇指可达范围，横屏握持不再跨屏操作；触屏不显示键盘键帽，桌面键盘同样可玩。轻击三连、重击、闪避无敌帧、格挡与弹反，配合击杀余火回复、连击增伤、破防处决与余火余温，越打越爽。\n\n【成长与收集】\n五把定位不同的武器（均衡、高速连击、重击破势、暴击处决、长距穿透）、五套可收集皮肤、四套技能特效风格，以及八个可升级的主动战技；武器与战技可用游戏内余火和章节材料升级，战技等级提升还会改变部分特效形态。角色外观与技能特效可自由搭配，所有成长与收集都只能靠游玩获得，不出售数值，也不通过广告解锁。\n\n【每日目标】\n七日签到（第 3 天送限定技能特效「血月」，第 7 天送限定皮肤「血月誓约」）、每日余火试炼与新手燃火计划，为每天的游戏提供确定性目标；断签不回收已获得的限定奖励，补签只消耗游戏内余火。\n\n【体验】\n进度与设置只保存在本机，核心玩法离线可玩。无内购、无账号、无付费内容；含玩家主动选择观看的 TapTap 平台激励视频广告（完整观看后获得对应游戏内复活/助力奖励，不强制观看，不影响核心玩法，不看广告也可完整通关；广告不可用或无网络时自动隐藏）。游戏内容为像素风奇幻战斗，不含血腥表现。",
+          "field_id": "description",
+          "filled": true,
+          "input_type": "textarea",
+          "label": "游戏简介",
+          "state": "required"
+        },
+        "description_ios": {
+          "field_id": "description_ios",
+          "filled": false,
+          "input_type": "textarea",
+          "label": "游戏简介(iOS)",
+          "state": "optional"
+        },
+        "icon": {
+          "current_value": {
+            "info": {
+              "format": "png",
+              "height": 512,
+              "image_ave": {
+                "rgb": "0x000000"
+              },
+              "size": 239607,
+              "width": 512
+            },
+            "url": "https://img-tc.tapimg.com/market/images/750873e3d5b7010d39bf1069335c6df7.png"
+          },
+          "field_id": "icon",
+          "filled": true,
+          "image_spec": {
+            "aspect_ratio": "1:1",
+            "content_note": "必须为方图，禁止自行切圆角",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "min_height": 512,
+            "min_width": 512
+          },
+          "input_type": "image",
+          "label": "游戏图标",
+          "state": "required"
+        },
+        "icon_ios": {
+          "field_id": "icon_ios",
+          "filled": false,
+          "image_spec": {
+            "aspect_ratio": "1:1",
+            "content_note": "必须为方图，禁止自行切圆角",
+            "formats": [
+              "JPG",
+              "PNG"
+            ],
+            "min_height": 512,
+            "min_width": 512
+          },
+          "input_type": "image",
+          "label": "游戏图标(iOS)",
+          "state": "optional"
+        },
+        "title": {
+          "constraints": {
+            "max_length": 50,
+            "min_length": 1
+          },
+          "current_value": "余火誓约",
+          "field_id": "title",
+          "filled": true,
+          "input_type": "text",
+          "label": "游戏名称",
+          "state": "required"
+        },
+        "title_ios": {
+          "field_id": "title_ios",
+          "filled": false,
+          "input_type": "text",
+          "label": "游戏名称(iOS)",
+          "state": "optional"
+        }
+      },
+      "module_id": "basic-info",
+      "revision": 1549178
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

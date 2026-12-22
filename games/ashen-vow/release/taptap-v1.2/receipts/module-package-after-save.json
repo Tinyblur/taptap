@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "fields": {
+        "miniapp_ad_enabled": {
+          "current_value": "true",
+          "field_id": "miniapp_ad_enabled",
+          "filled": true,
+          "hint": "已开通广告变现，可开启小游戏广告。",
+          "input_type": "select",
+          "label": "小游戏广告",
+          "options": [
+            "true",
+            "false"
+          ],
+          "state": "required",
+          "value_labels": {
+            "false": "关闭",
+            "true": "开启"
+          }
+        },
+        "package": {
+          "current_value": "h5",
+          "field_id": "package",
+          "filled": true,
+          "hint": "由 select-package 专用接口绑定（main 槽位），不可通过 saveChanges 修改",
+          "input_type": "select",
+          "label": "主包体",
+          "options": [
+            "apk",
+            "mini_app",
+            "spark",
+            "h5"
+          ],
+          "state": "suggested",
+          "value_labels": {
+            "apk": "APK",
+            "h5": "H5",
+            "mini_app": "Tap 小游戏",
+            "spark": "Spark"
+          }
+        },
+        "pc_package_id": {
+          "field_id": "pc_package_id",
+          "filled": false,
+          "hint": "由 select-package 专用接口绑定（windows 槽位），不可通过 saveChanges 修改",
+          "input_type": "select",
+          "label": "Windows 包体",
+          "state": "suggested"
+        }
+      },
+      "module_id": "package",
+      "revision": 1549178
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

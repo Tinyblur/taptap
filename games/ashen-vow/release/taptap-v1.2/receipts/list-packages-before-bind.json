@@ -1,0 +1,78 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "current_bindings": [
+        {
+          "package_id": "916318",
+          "revision": 1549178,
+          "slot": "main"
+        }
+      ],
+      "list": [
+        {
+          "package_id": "931067",
+          "status": "ready",
+          "type": "h5",
+          "version_name": ""
+        },
+        {
+          "package_id": "916318",
+          "status": "ready",
+          "type": "h5",
+          "version_name": ""
+        },
+        {
+          "package_id": "908896",
+          "status": "ready",
+          "type": "h5",
+          "version_name": ""
+        },
+        {
+          "package_id": "906782",
+          "status": "ready",
+          "type": "h5",
+          "version_name": ""
+        }
+      ],
+      "package_slots": {
+        "apk_mini_game_play": {
+          "available": false,
+          "expected": {
+            "kind": "none"
+          }
+        },
+        "main": {
+          "available": true,
+          "expected": {
+            "h5_version_id": "916318",
+            "kind": "h5"
+          }
+        },
+        "windows": {
+          "available": false,
+          "expected": {
+            "kind": "none"
+          }
+        }
+      },
+      "total": 4
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "fields": {
+        "promotion_material_type": {
+          "current_value": "BANNER_4",
+          "field_id": "promotion_material_type",
+          "filled": true,
+          "input_type": "select",
+          "label": "首页推荐素材",
+          "options": [
+            "BANNER_4",
+            "GAMEPLAY_DEMO",
+            "TRAILER"
+          ],
+          "state": "required",
+          "value_labels": {
+            "BANNER_4": "宣传图",
+            "GAMEPLAY_DEMO": "实机演示",
+            "TRAILER": "预告片"
+          }
+        },
+        "promotion_text": {
+          "constraints": {
+            "max_length": 25
+          },
+          "current_value": "六章远征，摇杆八战技讨伐无冠者",
+          "field_id": "promotion_text",
+          "filled": true,
+          "input_type": "text",
+          "label": "首页推荐语",
+          "state": "suggested"
+        }
+      },
+      "module_id": "profile-promotion",
+      "revision": 1549178
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}
