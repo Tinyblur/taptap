@@ -3,6 +3,7 @@
 - 基线：H5 首轮交付 `00a8f76`（核心 `11c9ba1`、测试 `d090c0a`、候选包 `cf63b8f`）；UED 走查 `43600a1`；运营终稿 `e9a95bc`；法务终审 `9f92074`。
 - 本轮修复执行：lead（因 H5 持久 Bot 修复轮上下文失败 `outcome=failure`，由 lead 直接完成；修复前已 `git pull --ff-only`，未覆盖其他角色文档/旧归档）。
 - 范围：仅 `games/ashen-vow/` 源码、测试、候选包、实现/修复文档；未上传 TapTap、未提审、未改平台后台。
+- **P2 收尾补记（H5 研发续做 `99f75ec`）**：关闭法务 P2-5（`adSimMode` 死字段/死 UI + 构建静态门禁）与 UED P1-1 剩余项（标题/HUD/暂停入口红点 + `save.ui.campSeen` seen 持久化）；最终候选包更新为 **239,346 B / SHA-256 `8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`**（详见 §6；`2c7e7777…` 为 P2 收尾前基线）。
 
 ## 1. 已关闭：法务终审（11-legal-final-v12）
 
@@ -13,7 +14,7 @@
 | P2-2 断签/余火不足原因不可见 | **已修复** | `ui.js` 活动页新增中性断签提示「连续签到已中断，明日重新开始第 1 天；已获得的限定奖励会保留」，补签按钮禁用时显示「余火不足，需要 200 余火」/本周已补签/超过 7 天期限原因；toast reasonMap 补齐 `window_expired`。 |
 | P2-3 补签 7 天窗口未实现 | **已修复** | `activities.js`：`signInStatus` 增加 `gapDays`/`makeupWindow`/`makeupExpired`/`makeupReason`，`makeupSignIn` 对 `gap > 7` 返回 `window_expired` 且不扣余火；单测覆盖第 7 天允许/第 8 天拒绝边界。 |
 | P2-4 重复限定奖励不一致 | **已修复** | `activities.js` `applyRewards`：已拥有第 3 天特效或第 7 天皮肤时，同一奖励只发一次替代「余火×80 + 技能结晶×4」（保留当日基础资源）；单测断言余火/结晶数值。 |
-| P2-5 候选包 `adSimMode` 死引用 | **未修（P2，不阻断）** | 仍为不可达开发字段/引用；无 UI/行为、无 Mock 回退；留待后续清理并加静态门禁。 |
+| P2-5 候选包 `adSimMode` 死引用 | **已修复（H5 `99f75ec`）** | 从 `storage/game/ui/index.html` 彻底移除，旧档字段忽略丢弃；构建静态门禁新增 `/adSimMode/`；`ad-flows`/`store-v12-smoke` 断言通过（详见 §6）。 |
 | P3-1 同意弹窗本地数据摘要 | **已修复** | 同意弹窗「本地游玩」补「签到/活动进度仅保存在本机浏览器存储」。 |
 
 ## 2. 已关闭：UED 走查（10-ued-review-v12）
@@ -24,7 +25,7 @@
 | P0-2 战技按钮无 Lv 标记/data-level/aria | **已修复** | `updateHUD` 按 `Progression.getSkillLevel` 写 `data-level`、`.lv-badge`（LvN/5 或 MAX）、`.is-max` 金边、底边进度条、aria 含 `LvN/5`（锁态亦带 Lv1/5）；`layout-audit` 三档断言 8 键通过。 |
 | P0-3 征程卡缺 data-state/选中/评级火焰 | **已修复** | `_campJourneyHtml` 写 `data-state=locked/open/cleared`、`data-selected`、`.rank-flames` 3 火焰（S=3/A=2/B=1）、首通余火/首通状态、章节主题色渐变卡面；点击卡片选中并高亮；`layout-audit` 断言通过。 |
 | P0-4 触屏教学与最终布局矛盾 | **已修复** | `config.tutorial.touchLines` 改为 L 形动作组（闪避/重击/格挡位置）+ 八个战技「宽屏两排四列、小屏三列三行」，删除「底部一排」「2×4」；`layout-audit` 新增无矛盾断言通过。 |
-| P1-1 红点/可领取提示 | **部分修复** | 6 个营地页签新增 `.red-dot`（活动可领/试炼剩余、武器/战技可升级、外观未装备、可挑战章节）；标题/HUD 营地入口红点未做，`seen` 持久化未做。 |
+| P1-1 红点/可领取提示 | **已修复（H5 `99f75ec`）** | 6 页签 `.red-dot` + 标题/HUD/暂停菜单营地入口红点；`save.ui.campSeen` 按可行动状态 key 持久化，访问/关闭/操作后写 seen，刷新保持；`v12-flows` 新增 7 条断言通过（详见 §6）。 |
 | P1-5 667 签到掉成 4 列两行 | **已修复** | CSS 覆盖为 7 列一行；`layout-audit` 新增 7 格同一行断言通过。 |
 | P1-2/P1-3/P1-4/P1-6 | **未做/部分** | 章节详情抽屉/缩略图（已做主题渐变卡面，无独立详情）、武器 4 行属性对比/预览、外观二级切换/限定角标/预览未做；列后续小版本。 |
 | P2 清理项 | **部分** | 「池 余火」→「首通余火」已改；旧 CSS 规则未删（后置覆盖生效）、667 zone-banner 未收窄、战技下一级效果文案未加；`perf-mobile` 日志标题已更新为 v1.2/8 技能。 |
@@ -54,3 +55,33 @@
 
 - 已修正 `05-ops-events-v12.md` 与 `12-ops-copy-final.md`：补签统一为「断签后 7 天内可补签 1 次/自然周，消耗余火 200；超过 7 天不可补签」，删除「不限制 7 天窗口/不写 7 天内」过期说明，FAQ/规则/要点同步；`12-ops-copy-final.md` 候选包 hash 更新为最终 **238,381 B / SHA-256 `2c7e77772770c6f29e93c0f39dfba5d0decd021bea29c3b172fdf7cfe8c0e579`**；QA 报告第 114 行旧 hash 描述补注为 `47e045b` 时点 + `3280891` 最终值。
 - 法务 P1=0/P2-2/3/4/P3-1 已关闭；P2-6 本次关闭；仅余 P2-5 `adSimMode` 死字段（P2，不阻断）与平台门禁待 owner。
+
+
+## 6. P2 收尾（H5 研发续做，2026-12-22，commit `99f75ec`）
+
+> 基线：lead 修复轮 `3280891` + QA 关闭报告 `16-qa-closure-v12.md`（P0=0/P1=0，遗留 BUG-V12-09/BUG-V12-12）。H5 研发仅改允许范围源码/测试/候选包/`06-implementation.md`/本报告，未改其他角色文档、旧归档、QA 证据。
+
+### 6.1 关闭项
+- **法务 P2-5 / QA BUG-V12-09（`adSimMode` 死字段/死 UI）**：`src/core/storage.js` 删除 `AD_SIM_MODES` 与 `settings.adSimMode`（默认设置 `{sound,haptics,asylum}`，旧档字段加载时忽略丢弃）；`src/game/game.js` 默认 settings 清理；`src/ui/ui.js` 删除 `applyAdModeToService`、`#setting-ad-mode` 缓存/监听/渲染；`index.html` 删除 `#setting-ad-mode-wrap` 设置行；`scripts/build-taptap-v1.2-package.js` 静态门禁新增 `/adSimMode/`。真实 TapTap 服务与开发 Mock 行为不变（Mock 默认完整观看，单测仍可直接传 mode 验证失败/取消）。
+- **UED P1-1 / QA BUG-V12-12（红点）**：存档新增 `ui: { campSeen: {} }`（默认/迁移/白名单归一化）；`ui.js` 以可行动状态 key 与 seen 比较，切换页签/关闭营地/执行营地操作/进入章节或试炼时写入 seen 并保存；标题 `#btn-title-camp`、HUD `#btn-camp-hud`、暂停 `#btn-pause-camp` 增加 `.red-dot` 入口红点（绝对定位不改变尺寸与命中区）；新鲜档显示 2 个页签红点（征程/活动）+ 3 处入口红点，访问/关闭后清除，刷新保持。
+- 文档：`docs/v1.2/06-implementation.md` 顶部补记 + §11 记录 P2 收尾与测试结果。
+
+### 6.2 真实测试（日志 `tests/qa/v12/h5-p2-*`）
+| 命令 | 结果 |
+|---|---|
+| `node --test tests/unit/*.test.js` | **216/216 pass**（含 adSimMode 丢弃、ui.campSeen 归一化） |
+| `node tests/e2e/v12-flows.js` | **21/21 pass**（新增 7 条红点/seen/刷新持久化断言） |
+| `node tests/e2e/ad-flows.js all` | **71/71 pass**（设置行/选择器不存在且存档无 adSimMode；广告矩阵不回归） |
+| `node tests/e2e/layout-audit.js` | **101/101 pass** |
+| `node tests/e2e/store-v12-smoke.js` | **35/35 pass**（候选包无 adSimMode/无设置行/无 Mock/旧归档未变） |
+| `node tests/e2e/store-v11-smoke.js` | **27/27 pass** |
+| `node tests/e2e/perf-mobile.js` | **29/29 pass**；1280×720 标题 60.7 / 8 技能 60.1 / BossP2 60.2；844×390@dpr2 待机 60.5 / 8 技能 60.2 / BossP2 59.8（minBucket 60/60/56） |
+| `node tests/qa/sim-playthrough.js` | 6 章全 cleared（A/A/S/A/S/S）、victory=true、deaths=0、8 技能、allCleared=true、终 Boss 330/phase2 |
+| `node tests/e2e/playthrough.js 1280 720 0 granted` | verdict=true、skills8=true、allCleared=true、adRequests=0、fps=58、无页面错误 |
+| `node tests/e2e/playthrough.js 844 390 1 declined` | verdict=true、skills8=true、allCleared=true、adRequests=0、fps=60、无页面错误 |
+| `node scripts/build-taptap-v1.2-package.js --check-archive` | exit 0；23 文件；zip **239,346 B**、SHA-256 **`8ca79d02a00440c6aff2eb7455411ef8510d69d0a217614d6d72fc17617f3e0c`**；v1.1 zip `e2b17244…`、旧商店 zip `95018b24…` 未变 |
+
+### 6.3 仍未做（非阻塞，后续小版本）
+- UED P1-2/P1-3/P1-4/P1-6：章节详情抽屉/缩略图、武器 4 行属性对比/预览、外观二级切换/限定角标/预览、旧 CSS 清理/667 zone-banner 收窄/战技下一级效果提示（P2 清理项部分）。
+- 外部门禁：平台隐私声明口径 owner 决策、小游戏备案 46899、平台预检、商店页/截图/隐私四处同步、owner 上传/提审授权；真机/真实 TapTap 宿主/真人时长未验证；本轮未上传、未提审、未改平台后台。
+- QA 关闭报告 `16-qa-closure-v12.md` 的基线候选包 `2c7e7777…`（238,381 B）已被本次 `8ca79d02…`（239,346 B）取代，建议 QA 快速复验并更新 hash 后关闭 BUG-V12-09/12。
