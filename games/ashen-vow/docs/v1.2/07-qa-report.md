@@ -111,7 +111,7 @@ unit 215/215、sim victory/allCleared/136.5s、playthrough 1280 boot105/fps60 �
 
 ### 3.5 候选包/合规独立扫描（修复轮）
 
-- `unzip -t` 无错；`build-info.json` 与 zip 一致（23 文件/238,307 B/`0c86e210…`）；无 `mock-ad.js`/Mock/本地测试/测试开关/`window.AshenVow`/`AV_STORE_RELEASE_QA`/`setting-ad-mode`/「10 秒」；包内 **0 个** `fetch/XMLHttpRequest/WebSocket/sendBeacon`；禁用词命中均为否定/披露句（不承诺固定时长/不设抽奖现金实物/无内购/不提供付费购买/不含付费），无宣传性违规。
+- `unzip -t` 无错；`build-info.json` 与 zip 一致（`47e045b` 时点 23 文件/238,307 B/`0c86e210…`；`3280891` 重建后为 238,381 B/`2c7e7777…`）；无 `mock-ad.js`/Mock/本地测试/测试开关/`window.AshenVow`/`AV_STORE_RELEASE_QA`/`setting-ad-mode`/「10 秒」；包内 **0 个** `fetch/XMLHttpRequest/WebSocket/sendBeacon`；禁用词命中均为否定/披露句（不承诺固定时长/不设抽奖现金实物/无内购/不提供付费购买/不含付费），无宣传性违规。
 - **隐私政策 v1.1**：游戏内 `index.html:347/377` 与候选包 `index.html:340/370` 均 v1.1，含 v1.2 本地数据与签到/试炼互不绑定条款（浏览器三档 + 包 grep + `store-v12-smoke` 35/35 独立确认）。
 - **残留 P2**：候选包仍含 **`adSimMode` 死字段/引用**（`ui.js` 260/283/790、`storage.js`、`game.js`；无 UI/无行为/无法切换 Mock），H5 修复报告已如实列为未修，记为 BUG-V12-09（P2）。
 - **旧归档**：v1.1 `e2b17244…5df72`、旧商店 `95018b24…f962` 未变；旧构建冻结 exit1；新产物仅在 `release/taptap-v1.2/`。
