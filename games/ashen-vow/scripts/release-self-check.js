@@ -67,6 +67,10 @@ function ocr(files) {
   const out = execFileSync('swift', [path.join(__dirname, 'ocr-image.swift'), ...files], { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   return JSON.parse(out);
 }
+function toneStats(file) {
+  const py = `from PIL import Image\nimport numpy as np, json, sys\na=np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(float)\nlum=0.299*a[:,:,0]+0.587*a[:,:,1]+0.114*a[:,:,2]\nprint(json.dumps({'mean':float(lum.mean()),'dark':float((lum<45).mean()),'bright':float((lum>190).mean())}))`;
+  return JSON.parse(execFileSync('python3', ['-c', py, file], { encoding: 'utf8' }));
+}
 function checkAsset(label, file, expectW, expectH, maxBytes) {
   if (!fs.existsSync(file)) { fail(`${label} 文件不存在：${file}`); return; }
   const sz = pngSize(file);
@@ -75,6 +79,9 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
   else ok(`${label} 尺寸 ${sz.width}×${expectH}`);
   if (sz.bytes > maxBytes) fail(`${label} 大小 ${sz.bytes} 超过 ${maxBytes}`);
   else ok(`${label} 大小 ${(sz.bytes / 1024).toFixed(0)} KB ≤ ${(maxBytes / 1024 / 1024).toFixed(0)} MB`);
+  const t = toneStats(file);
+  if (t.mean < 110 || t.dark > 0.35) fail(`${label} 整体过暗/暗部过多（亮度均值 ${t.mean.toFixed(0)}，暗像素占比 ${(t.dark * 100).toFixed(0)}%）；建议明亮暖色编辑推荐风格`);
+  else ok(`${label} 明暗/可读性检查通过（亮度均值 ${t.mean.toFixed(0)}，暗像素 ${(t.dark * 100).toFixed(0)}%，亮像素 ${(t.bright * 100).toFixed(0)}%）`);
 }
 (async () => {
   console.log('\n== 1. 本地宣传图规格与文案 ==');
@@ -92,8 +99,9 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
       const label = path.basename(f);
       const texts = rows.filter(r => r.path === f && !r.error);
       ok(`${label} OCR 识别结果：${[...new Set(texts.map(r => r.text))].join(' / ') || '(无)'}`);
-      if (!texts.some(r => titleLike(r.text))) fail(`${label} 未识别到游戏标题「${TITLE_CN} / ${TITLE_EN}」`);
-      else ok(`${label} 已识别到游戏标题`);
+      const cnTitleObs = texts.filter(r => /[\u4e00-\u9fff]/.test(r.text) && titleLike(r.text) && norm(r.text).length >= 4);
+      if (!cnTitleObs.length) fail(`${label} 未识别到完整中文游戏标题「${TITLE_CN}」（可能被裁切/换行/拆字）`);
+      else ok(`${label} 已识别到完整中文标题（单行）`);
       const extra = texts.filter(r => r.confidence >= 0.5 && !titleLike(r.text));
       if (extra.length) fail(`${label} 检测到标题以外的文字：${extra.map(r => `“${r.text}”(${r.confidence.toFixed(2)})`).join('、')}`);
       else ok(`${label} 未检测到标题以外的文字（置信度≥0.5）`);
@@ -159,8 +167,12 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
   } else fail('复核快照未 ready 或存在非历史 warnings：' + JSON.stringify(snap && (snap.data || snap.error)).slice(0, 300));
   const pre = runCli(['app', 'precheck-review', '--dev-id', DEV_ID, '--app-id', APP_ID, '--data', '{"release_schedule":{"kind":"immediate"}}', '--json'], true);
   const preWarn = pre && pre.ok && pre.data.result ? (pre.data.result.warnings || []) : null;
-  if (pre && pre.ok && pre.data.result && (pre.data.result.blockers || []).length === 0 && preWarn && realWarnings(preWarn).length === 0 && pre.data.result.preaudit_status === 'passed') {
+  const preBlock = pre && pre.ok && pre.data.result ? (pre.data.result.blockers || []) : null;
+  const submittedOnly = preBlock && preBlock.length > 0 && preBlock.every(b => b && b.code === 'READ_ONLY') && pre.data.result.preaudit_status === 'passed';
+  if (pre && pre.ok && pre.data.result && preBlock && preBlock.length === 0 && preWarn && realWarnings(preWarn).length === 0 && pre.data.result.preaudit_status === 'passed') {
     ok(`预检通过：blockers=[]、非历史 warnings=[]、preaudit_status=passed${(preWarn || []).length ? '（仅历史审核提示 AUDIT_REJECTED）' : ''}`);
+  } else if (submittedOnly) {
+    ok('当前版本已提交审核（READ_ONLY），preaudit_status=passed；无需重复提审');
   } else fail('预检未通过：' + JSON.stringify(pre && (pre.data || pre.error)).slice(0, 400));
 
   console.log('\n== 6. 包体与商店资料回读 ==');

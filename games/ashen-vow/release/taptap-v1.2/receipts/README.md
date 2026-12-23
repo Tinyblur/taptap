@@ -49,3 +49,11 @@
 - 写回：`save-promo-images-v12-3-data.json`、`save-promo-images-v12-3-preview.json`、`save-promo-images-v12-3.json`（`stale=[]`）。
 - 自检：`release-self-check-3.txt`（`pass=19 fail=0`，新增 OCR 标题相似度容错与贴边/裁切检测）。
 - 重新提审：`submit-review-3-preview.json`、`submit-review-3.json`（`status=reviewing`；`versions-after-submit-3.json`、`version-detail-after-submit-3.json`）。
+
+## 2026-12-23 第三次驳回与明亮风重做回执
+
+- 驳回原文读取：`version-detail-after-submit-3.json` 中 `review_rejected`（`updated_time` 1798000080）。
+- 新素材：`upload-banner-v12-4.json`（assetId 1625067）、`upload-square-v12-4.json`（assetId 1625070）。
+- 写回：`save-promo-images-v12-4-data.json`、`save-promo-images-v12-4-preview.json`、`save-promo-images-v12-4.json`（`stale=[]`）。
+- 自检：`release-self-check-4.txt`（`pass=21 fail=0`，新增亮度/暗像素门禁与完整单行标题检查）。
+- 重新提审：`submit-review-4-preview.json`、`submit-review-4.json`（`status=reviewing`；`versions-after-submit-4.json`、`version-detail-after-submit-4.json`）。

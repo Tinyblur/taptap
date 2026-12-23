@@ -40,3 +40,11 @@
 - 自检：`node scripts/release-self-check.js` → `pass=19 fail=0`（新增 OCR 标题相似度容错与贴边/裁切检测，日志 `receipts/release-self-check-3.txt`）。
 - 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（回执 `receipts/submit-review-3.json`）。
 - 当前状态：**审核中**；线上仍为 `V-20261221`。
+
+## 2026-12-23 第三次驳回与明亮风重做（12:28）
+
+- 第三次驳回仍为 16:9/1:1 宣传图审美排版不达标。复盘对比已过审《消消星球》宣传图：其为明亮米白底（亮度均值约 225、暗像素 0%），我方前三版为深色底（亮度均值约 40、暗像素 42–53%），观感沉闷。
+- 重做为明亮暖色编辑推荐风：米白→余烬橙背景 + 圆角相框展示无白闪实机主视觉 + 高对比标题/盾焰徽记；修复 16:9 标题换行问题。
+- 上传写回：`banner_4` assetId 1625067 / `dbb57311…`；`square_promo_image` assetId 1625070 / `1c5dd89d…`（回执 `receipts/upload-banner-v12-4.json`、`receipts/upload-square-v12-4.json`、`receipts/save-promo-images-v12-4.json`）。
+- 自检增强并运行：`node scripts/release-self-check.js` → `pass=21 fail=0`（新增亮度/暗像素门禁、完整单行标题与贴边检测；日志 `receipts/release-self-check-4.txt`）。
+- 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（`receipts/submit-review-4.json`）。当前审核中，线上仍为 `V-20261221`。

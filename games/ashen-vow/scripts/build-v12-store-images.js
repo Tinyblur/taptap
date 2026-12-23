@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /*
- * v1.2 TapTap 商店宣传图（仅基于真实 v1.2 主视觉底图与游戏标题/LOGO，无额外文字）：
+ * v1.2 TapTap 商店宣传图（仅使用真实 v1.2 实机主视觉与游戏标题/LOGO，无额外文字）：
  *   release/taptap-v1.2/assets/banner-4-1920x1080.png
  *   release/taptap-v1.2/assets/square-1440.png
+ * 设计方向：明亮暖色编辑推荐风格（米白/余烬橙背景 + 实机主视觉相框 + 标题/徽记），
+ * 避免大面积暗色与纯标题大字报；标题为唯一文字（中文 + 英文副标）。
  * 运行：node scripts/build-v12-store-images.js（需本机 Chrome headless）
  */
 'use strict';
@@ -25,69 +27,92 @@ const FONT_EN = "Georgia,'Times New Roman',serif";
 
 const emblemSvg = `<svg class="emblem" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
-    <linearGradient id="eg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff3c4"/><stop offset="0.5" stop-color="#ffb347"/><stop offset="1" stop-color="#c9462a"/>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8f2416"/><stop offset="0.55" stop-color="#5a130d"/><stop offset="1" stop-color="#2f0806"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6d6"/><stop offset="0.45" stop-color="#ffcb6b"/><stop offset="1" stop-color="#ff6a2a"/>
     </linearGradient>
   </defs>
-  <path d="M60 4 L108 26 V64 C108 88 86 106 60 116 C34 106 12 88 12 64 V26 Z" fill="rgba(8,8,16,.72)" stroke="url(#eg)" stroke-width="3"/>
-  <path d="M60 22 C70 38 84 46 80 66 C78 80 68 90 60 96 C52 90 42 80 40 66 C36 46 50 38 60 22 Z" fill="url(#eg)"/>
-  <path d="M60 42 C65 52 72 56 70 67 C69 75 64 82 60 86 C56 82 51 75 50 67 C48 56 55 52 60 42 Z" fill="#fff8e4" opacity=".85"/>
+  <path d="M60 4 L108 26 V64 C108 88 86 106 60 116 C34 106 12 88 12 64 V26 Z" fill="url(#shield)" stroke="#f0b45a" stroke-width="4"/>
+  <path d="M60 19 C72 36 86 47 82 68 C80 83 69 93 60 100 C51 93 40 83 38 68 C34 47 48 36 60 19 Z" fill="url(#flame)"/>
+  <path d="M60 40 C66 51 73 57 71 69 C70 78 64 85 60 89 C56 85 50 78 49 69 C47 57 54 51 60 40 Z" fill="#fff8e4" opacity=".9"/>
 </svg>`;
 
 const shared = `
-html,body{margin:0;padding:0;overflow:hidden;background:#05060e}
-.art{position:relative;overflow:hidden;font-family:${FONT_CN};}
-.bg{position:absolute;inset:0;background:url("${artUrl}") center/cover no-repeat;filter:saturate(1.18) contrast(1.06) brightness(1.12);}
-.glow{position:absolute;inset:0;background:radial-gradient(ellipse at 62% 46%, rgba(255,150,60,.20), transparent 52%);}
-.grain{position:absolute;inset:0;background:
- radial-gradient(circle at 12% 24%, rgba(255,180,90,.8) 0 2px, transparent 3px),
- radial-gradient(circle at 24% 78%, rgba(255,150,70,.65) 0 2px, transparent 3px),
- radial-gradient(circle at 38% 16%, rgba(255,200,120,.6) 0 1.5px, transparent 3px),
- radial-gradient(circle at 8% 58%, rgba(255,150,70,.6) 0 2.5px, transparent 4px),
- radial-gradient(circle at 30% 42%, rgba(255,190,100,.45) 0 1.5px, transparent 3px),
- radial-gradient(circle at 16% 88%, rgba(255,140,60,.5) 0 2px, transparent 4px);}
-.frame{position:absolute;inset:26px;border:1px solid rgba(255,209,102,.28);pointer-events:none;}
-.corner{position:absolute;width:70px;height:70px;border-color:rgba(255,209,102,.62);border-style:solid;}
-.c1{left:26px;top:26px;border-width:3px 0 0 3px}.c2{right:26px;top:26px;border-width:3px 3px 0 0}
-.c3{left:26px;bottom:26px;border-width:0 0 3px 3px}.c4{right:26px;bottom:26px;border-width:0 3px 3px 0}
-.lockup{position:absolute;z-index:5;display:flex;flex-direction:column;align-items:flex-start;}
-.emblem{display:block;filter:drop-shadow(0 4px 10px rgba(0,0,0,.65));}
-.cn{font-weight:900;line-height:.96;letter-spacing:6px;color:#ffd166;background:linear-gradient(180deg,#fff9e8 0%,#ffe3a8 38%,#f5a352 72%,#c6522c 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 7px 0 #2b0e09) drop-shadow(0 0 26px rgba(255,120,45,.45));padding-right:.08em;}
-.en{font-family:${FONT_EN};color:#f7e7ca;text-shadow:0 3px 0 #190c0a,0 0 16px rgba(255,180,80,.35);}
-.rule{height:2px;background:linear-gradient(90deg,rgba(255,209,102,.95),rgba(255,209,102,.24),rgba(255,209,102,0));}
+html,body{margin:0;padding:0;overflow:hidden;background:#fff7ea}
+.poster{position:relative;overflow:hidden;font-family:${FONT_CN};
+  background:
+    radial-gradient(circle at 14% 14%, rgba(255,255,255,.9) 0 18%, transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(255,190,105,.55) 0 6%, transparent 30%),
+    radial-gradient(circle at 82% 92%, rgba(255,138,61,.35) 0 8%, transparent 36%),
+    linear-gradient(135deg,#fffbf2 0%,#fff2dc 46%,#ffd9ad 100%);}
+.speckle{position:absolute;inset:0;background:
+  radial-gradient(circle at 8% 22%, rgba(255,138,61,.55) 0 2px, transparent 3px),
+  radial-gradient(circle at 19% 76%, rgba(255,170,90,.55) 0 2px, transparent 3px),
+  radial-gradient(circle at 46% 16%, rgba(255,170,90,.45) 0 1.5px, transparent 3px),
+  radial-gradient(circle at 64% 84%, rgba(255,138,61,.45) 0 2px, transparent 4px),
+  radial-gradient(circle at 92% 62%, rgba(255,190,105,.5) 0 2px, transparent 4px),
+  radial-gradient(circle at 35% 92%, rgba(255,160,80,.35) 0 1.5px, transparent 3px);}
+.ring{position:absolute;border-radius:50%;border:2px solid rgba(255,162,78,.28);}
+.ring2{position:absolute;border-radius:50%;border:1px solid rgba(255,190,120,.35);}
+.blob{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,142,60,.34),rgba(255,142,60,0) 70%);}
+.lockup{position:absolute;z-index:6;display:flex;flex-direction:column;align-items:flex-start;}
+.emblem{display:block;filter:drop-shadow(0 6px 10px rgba(80,20,8,.25));}
+.cn{font-weight:900;line-height:.98;letter-spacing:6px;white-space:nowrap;color:#5a130d;
+  background:linear-gradient(180deg,#7a1b12 0%,#a32a17 45%,#d95525 100%);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 3px 0 rgba(255,247,231,.9)) drop-shadow(0 5px 12px rgba(160,50,20,.22));padding-right:.08em;}
+.en{font-family:${FONT_EN};font-weight:700;color:#8a3a1a;text-shadow:0 1px 0 rgba(255,255,255,.75);}
+.rule{height:4px;border-radius:2px;background:linear-gradient(90deg,#b8321d,rgba(255,138,61,.7),rgba(255,138,61,0));}
+.card{position:absolute;z-index:5;border-radius:26px;overflow:hidden;background:#1a0a0c;
+  box-shadow:0 26px 60px rgba(90,30,12,.32), 0 8px 18px rgba(90,30,12,.22);}
+.card::after{content:"";position:absolute;inset:0;border-radius:26px;pointer-events:none;
+  border:4px solid rgba(255,236,196,.92);box-shadow:inset 0 0 0 2px rgba(122,27,18,.55);}
+.card img{display:block;width:100%;height:100%;object-fit:cover;}
+.tape{position:absolute;z-index:4;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ffd98f,#ff8a3d 60%,#d95525);box-shadow:0 8px 16px rgba(160,60,20,.25);}
 `;
 
 const bannerHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 ${shared}
 html,body{width:1920px;height:1080px}
-.art{width:1920px;height:1080px}
-.shade{position:absolute;inset:0;background:linear-gradient(90deg, rgba(6,7,16,.92) 0%, rgba(6,7,16,.76) 20%, rgba(6,7,16,.32) 40%, rgba(6,7,16,0) 62%), linear-gradient(180deg, rgba(4,4,10,.26) 0%, transparent 22%, transparent 70%, rgba(4,4,10,.55) 100%);}
-.lockup{left:112px;bottom:120px;}
-.emblem{width:92px;height:92px;margin-bottom:16px;}
-.cn{font-size:132px;}
-.en{font-size:34px;letter-spacing:15px;margin-top:20px;}
-.rule{width:560px;margin-top:28px;}
-</style></head><body><div class="art">
-<div class="bg"></div><div class="glow"></div><div class="grain"></div><div class="shade"></div>
-<div class="frame"></div><div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+.poster{width:1920px;height:1080px}
+.ring{width:920px;height:920px;left:-360px;top:-350px}
+.ring2{width:760px;height:760px;left:-280px;top:-270px}
+.blob{width:980px;height:980px;right:-260px;top:70px;opacity:.75}
+.lockup{left:104px;top:50%;transform:translateY(-50%);width:700px;}
+.emblem{width:112px;height:112px;margin-bottom:22px;}
+.cn{font-size:136px;}
+.en{font-size:36px;letter-spacing:13px;margin-top:22px;}
+.rule{width:520px;margin-top:30px;}
+.card{right:92px;top:126px;width:1080px;height:828px;transform:rotate(1.4deg);}
+.tape{right:1090px;top:82px;width:56px;height:56px;opacity:.92;}
+</style></head><body><div class="poster">
+<div class="blob"></div><div class="ring"></div><div class="ring2"></div><div class="speckle"></div>
 <div class="lockup">${emblemSvg}<div class="cn">余火誓约</div><div class="en">EMBER VOW</div><div class="rule"></div></div>
+<div class="card"><img src="${artUrl}" alt=""></div>
+<div class="tape"></div>
 </div></body></html>`;
 
 const squareHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 ${shared}
 html,body{width:1440px;height:1440px}
-.art{width:1440px;height:1440px}
-.bg{background-position:60% center;background-size:cover;transform:scale(1.06);filter:saturate(1.2) contrast(1.07) brightness(1.16);}
-.shade{position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,4,10,.14) 0%, transparent 30%, rgba(6,7,16,.44) 58%, rgba(6,7,16,.94) 100%);}
-.lockup{left:0;right:0;margin:0 auto;width:1180px;bottom:96px;align-items:center;}
-.emblem{width:96px;height:96px;margin-bottom:16px;}
-.cn{font-size:132px;letter-spacing:10px;}
-.en{font-size:34px;letter-spacing:14px;margin-top:20px;}
-.rule{width:600px;margin:30px auto 0;background:linear-gradient(90deg,transparent,rgba(255,209,102,.9),transparent);}
-</style></head><body><div class="art">
-<div class="bg"></div><div class="glow"></div><div class="grain"></div><div class="shade"></div>
-<div class="frame"></div><div class="corner c1"></div><div class="corner c2"></div><div class="corner c3"></div><div class="corner c4"></div>
+.poster{width:1440px;height:1440px}
+.ring{width:860px;height:860px;left:-330px;top:-330px}
+.ring2{width:700px;height:700px;left:-250px;top:-250px}
+.blob{width:860px;height:860px;right:-200px;top:380px;opacity:.7}
+.lockup{left:0;right:0;margin:0 auto;top:84px;width:1180px;align-items:center;}
+.emblem{width:104px;height:104px;margin-bottom:16px;}
+.cn{font-size:138px;letter-spacing:9px;}
+.en{font-size:34px;letter-spacing:14px;margin-top:18px;}
+.rule{width:520px;margin-top:24px;background:linear-gradient(90deg,transparent,#b8321d 18%,rgba(255,138,61,.75) 62%,transparent);}
+.card{left:50%;transform:translateX(-50%);top:524px;width:1160px;height:830px;}
+.tape{left:110px;top:486px;width:52px;height:52px;opacity:.92;}
+</style></head><body><div class="poster">
+<div class="blob"></div><div class="ring"></div><div class="ring2"></div><div class="speckle"></div>
 <div class="lockup">${emblemSvg}<div class="cn">余火誓约</div><div class="en">EMBER VOW</div><div class="rule"></div></div>
+<div class="card"><img src="${artUrl}" alt=""></div>
+<div class="tape"></div>
 </div></body></html>`;
 
 function render(html, width, height, outName) {

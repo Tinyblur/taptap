@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "data": {
+    "assetId": "1625070",
+    "height": 1440,
+    "info": {
+      "format": "png",
+      "height": 1440,
+      "image_ave": {
+        "rgb": "0xe0e0e0"
+      },
+      "size": 611111,
+      "width": 1440
+    },
+    "url": "https://img-tc.tapimg.com/market/images/1c5dd89dd6a9a5b113eabc93650572c6.png",
+    "width": 1440
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}
