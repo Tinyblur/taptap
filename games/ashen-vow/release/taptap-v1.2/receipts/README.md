@@ -32,3 +32,12 @@
 - 待平台审核通过后按 `immediate` 自动上线；上线后需回读确认 `status=online` 并更新项目登记/公告。
 - 商店截图/视频仍沿用现有素材（本轮未重拍、未上传；v1.1 同样沿用）；如后续需替换按 `docs/v1.2/12-ops-copy-final.md` §8 执行。
 - v1.2 更新公告（社区帖）本轮**未发布**，需 owner 单独授权后按文案终稿发布。
+
+## 2026-12-23 审核驳回与整改回执
+
+- 驳回记录：`version-detail-after-submit.json` / `versions-after-submit.json` 中 `review_rejected`（次日读取回执见本目录 `submit-review-2*`、`version-detail-after-submit-2.json`）；原文见 `docs/v1.2/19-rejection-and-selfcheck.md`。
+- 新宣传图上传：`upload-banner-v12-preview.json`、`upload-banner-v12.json`（assetId 1620872）、`upload-square-v12-preview.json`、`upload-square-v12.json`（assetId 1620874）。
+- 宣传图写回：`save-promo-images-v12-data.json`、`save-promo-images-v12-preview.json`、`save-promo-images-v12.json`（updated_fields: `banner_4`、`square_promo_image`，`stale=[]`）；回读 `module-assets-after-v12-images.json`。
+- 上线前自检：`release-self-check.txt`（`pass=15 fail=0`，含 OCR、平台素材像素一致、历史驳回整改、预检、包体回读）。
+- 重新提审：`submit-review-2-preview.json`、`submit-review-2.json`（`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`）；读回 `versions-after-submit-2.json`、`version-detail-after-submit-2.json`。
+- 整改文档：`docs/v1.2/19-rejection-and-selfcheck.md`；自检脚本：`scripts/release-self-check.js` + `scripts/ocr-image.swift`；素材脚本：`scripts/capture-v12-store-art.js`、`scripts/build-v12-store-images.js`。

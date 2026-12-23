@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "dry_run": true,
+  "data": {
+    "appId": 1187769,
+    "developerId": 590839,
+    "filePath": "assets/banner-4-1920x1080.png",
+    "networkRequests": 0,
+    "nextStep": "rerun with --yes to execute upload",
+    "operation": "upload",
+    "requiresConfirmation": true,
+    "status": "preview"
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

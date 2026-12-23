@@ -29,3 +29,10 @@
 - `prepare-review-snapshot` ready；`precheck-review` `blockers=[]`、`warnings=[]`、`preaudit_status=passed`；`submit-review` 成功：`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`。
 - **当前状态：`V-20261221-1` 审核中；线上仍为 `V-20261221`/`V-20261220`。过审后按 immediate 自动上线。** 回执见 `release/taptap-v1.2/receipts/README.md`。
 - 未执行：社区更新公告（需 owner 单独授权）、商店截图/视频重拍替换（沿用现有素材）、平台隐私声明变更（保持 `no_processing` approved，与 v1.1 一致）。
+
+## 4. 2026-12-23 审核驳回、素材整改与重新提审
+
+- 驳回原因：`V-20261221-1` 审核失败（`review_rejected`）——1:1 宣传图含标题外文字「CRIT、45!」；16:9 与 1:1 宣传图审美排版未达要求。
+- 整改：新主视觉（v1.2 第 6 章 Boss 实机、无 HUD/无飘字）+ 重新排版 16:9/1:1 宣传图，OCR 仅识别游戏标题/英文标题；已上传并写回平台（assetId 1620872 / 1620874）。
+- 自检：`node scripts/release-self-check.js` → `pass=15 fail=0`；已写入 `factory/release-gate.md` 作为后续提审强制步骤；复盘见 `19-rejection-and-selfcheck.md`。
+- 重新提审：`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`；线上仍为 `V-20261221`。

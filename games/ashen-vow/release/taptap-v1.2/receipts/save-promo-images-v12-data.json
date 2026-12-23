@@ -1,0 +1,58 @@
+{
+  "changes": [
+    {
+      "field_id": "banner_4",
+      "expected": {
+        "info": {
+          "format": "png",
+          "height": 1080,
+          "image_ave": {
+            "rgb": "0x000000"
+          },
+          "size": 1196552,
+          "width": 1920
+        },
+        "url": "https://img-tc.tapimg.com/market/images/a535bc0ee444128bece696fce0d453a5.png"
+      },
+      "value": {
+        "url": "https://img-tc.tapimg.com/market/images/9809990c6a81b7c63ac0d9288dff11fe.png",
+        "info": {
+          "format": "png",
+          "height": 1080,
+          "image_ave": {
+            "rgb": "0x000000"
+          },
+          "size": 1029643,
+          "width": 1920
+        }
+      }
+    },
+    {
+      "field_id": "square_promo_image",
+      "expected": {
+        "info": {
+          "format": "png",
+          "height": 1440,
+          "image_ave": {
+            "rgb": "0x000000"
+          },
+          "size": 1154952,
+          "width": 1440
+        },
+        "url": "https://img-tc.tapimg.com/market/images/9cbe883f05fd85de6a5b8a3ddcb7ad11.png"
+      },
+      "value": {
+        "url": "https://img-tc.tapimg.com/market/images/92140e1963923537ada2e054148d6e69.png",
+        "info": {
+          "format": "png",
+          "height": 1440,
+          "image_ave": {
+            "rgb": "0x250609"
+          },
+          "size": 948100,
+          "width": 1440
+        }
+      }
+    }
+  ]
+}

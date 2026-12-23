@@ -1,4 +1,4 @@
-# 《余火誓约》v1.2 TapTap 候选包（已上传、已绑定、已提审，审核中）
+# 《余火誓约》v1.2 TapTap 候选包（已上传、已绑定、已提审；2026-12-23 按驳回整改后重新提审，审核中）
 
 - 生成时间：2026-12-22T11:26:10.437Z
 - Stage：`ashen-vow/`（23 个文件）；入口 `ashen-vow/index.html`
@@ -10,6 +10,7 @@
 - 旧归档：`release/taptap-store/ashen-vow-h5-store.zip` 未改动，SHA-256 `95018b2420c2f14ffdfa2455ceead11622d480cff60c134c47042bf332e4f962`
 - 构建：`node scripts/build-taptap-v1.2-package.js --check-archive`
 - 验证：`node tests/e2e/store-v12-smoke.js`（本地静态/无宿主/fake window.tap 冒烟）
+- 宣传图素材（2026-12-23 整改后）：`assets/banner-4-1920x1080.png`、`assets/square-1440.png`，由 `scripts/capture-v12-store-art.js` + `scripts/build-v12-store-images.js` 生成；主视觉底图 `art/keyart-1920x1080.png`
 - 未验证边界：真实 TapTap 宿主填充/时长/onClose/onError/平台广告能力开通需真机与平台侧联调
 
 ## 平台发布记录（2026-12-22，owner 授权「发布一下」）
@@ -22,3 +23,12 @@
 - 提审：`submit-review` 成功，`audit_id=1549178`、`version_id=1549178`、`status=reviewing`、`release_schedule=immediate`（过审后立即上线）
 - 当前版本记录：`V-20261221-1` 审核中；线上仍为 `V-20261221`（v1.1）与 `V-20261220`（旧版）
 - 回执：`receipts/README.md` 及同目录 JSON
+
+## 2026-12-23 审核驳回、素材整改与重新提审
+
+- 2026-12-22 22:05 首次提审被驳回（`review_rejected`）：1:1 宣传图含标题外文字「CRIT、45!」；16:9 与 1:1 宣传图排版/审美未达要求（原文与复盘见 `docs/v1.2/19-rejection-and-selfcheck.md`）。
+- 整改：用 v1.2 真实实机主视觉底图（第 6 章 Boss 二阶段，隐藏 HUD 且清空飘字/伤害数字）重新排版两张宣传图；OCR 仅识别游戏标题/英文标题。
+- 已上传并写回：`banner_4` → assetId 1620872 / `9809990c…`；`square_promo_image` → assetId 1620874 / `92140e19…`（回执 `receipts/upload-banner-v12.json`、`receipts/upload-square-v12.json`、`receipts/save-promo-images-v12.json`）。
+- 上线前自检：`node scripts/release-self-check.js` → `pass=15 fail=0`（日志 `receipts/release-self-check.txt`）。
+- 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（回执 `receipts/submit-review-2.json`）。
+- 当前状态：**审核中**；线上仍为 `V-20261221`（v1.1）与 `V-20261220`（旧版）。
