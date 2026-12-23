@@ -15,6 +15,7 @@ def cli(*args):
     return j['data']
 
 def main():
+    subprocess.run(['node', 'scripts/promo-review-gate.js', str(release)], check=True)
     assert cli('app','get-version',*target,'--data','{"version":"V-20261221-1"}')['result']['status'] == 'rejected'
     snap = cli('app','prepare-review-snapshot',*target)['result']
     assert str(snap['version_id']) == '1549178'

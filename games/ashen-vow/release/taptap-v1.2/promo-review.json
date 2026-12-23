@@ -1,0 +1,12 @@
+{
+  "decision": "APPROVE",
+  "reviewer": "Codex 独立双图视觉复核，2026-12-23 最终稿",
+  "nativeRender": "promo-redesign/duel.html 在目标尺寸画布直接绘制几何场景与游戏角色，不把完整低分辨率底图放大。",
+  "title": "两图仅有准确中文游戏名；标题单行、完整。最终中文 OCR 均为 1.0。",
+  "gameplayAtThumbnail": "左骑屈膝前冲，右骑迎击；双刃指向同一处，白金火花集中在交点。弱化日轮，缩小后仍读得出交锋。",
+  "squareAdaptation": "方图沿用横图角色、镜头、光色与动作，延展上下边缘；标题、兵器与人物未被裁切。",
+  "sha256": {
+    "banner": "98c5ab001c715377b1ac061ceae2201f8419030c0ff222a7d048af9a86eb32b6",
+    "square": "a1ce6b827c44f8b2dfc97a5a2298e18266a6f76f3f0788e07e64bcd1b0f94f27"
+  }
+}

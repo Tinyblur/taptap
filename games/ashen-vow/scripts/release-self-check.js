@@ -85,6 +85,9 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
   else ok(`${label} 明暗/可读性检查通过（亮度均值 ${t.mean.toFixed(0)}，暗像素 ${(t.dark * 100).toFixed(0)}%，亮像素 ${(t.bright * 100).toFixed(0)}%）`);
 }
 (async () => {
+  // Fail before platform calls if approval was omitted or either poster has changed.
+  require('./promo-review-gate').verify(RELEASE_DIR);
+  ok('双图最终视觉复核 APPROVE，原生绘制/标题/缩略图动作/方图适配记录齐全且双图指纹匹配');
   console.log('\n== 1. 本地宣传图规格与文案 ==');
   const assetsDir = path.join(RELEASE_DIR, 'assets');
   const banner = path.join(assetsDir, 'banner-4-1920x1080.png');
@@ -108,7 +111,7 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
       const label = path.basename(f);
       const texts = rows.filter(r => r.path === f && !r.error);
       ok(`${label} OCR 识别结果：${[...new Set(texts.map(r => r.text))].join(' / ') || '(无)'}`);
-      const cnTitleObs = texts.filter(r => /[\u4e00-\u9fff]/.test(r.text) && titleLike(r.text) && norm(r.text).length >= 4);
+      const cnTitleObs = texts.filter(r => r.lang === 'zh-Hans' && r.text.replace(/\s+/g, '') === TITLE_CN.replace(/\s+/g, ''));
       if (!cnTitleObs.length) fail(`${label} 未识别到完整中文游戏标题「${TITLE_CN}」（可能被裁切/换行/拆字）`);
       else ok(`${label} 已识别到完整中文标题（单行）`);
       const extra = texts.filter(r => r.confidence >= 0.5 && !titleLike(r.text));
@@ -130,9 +133,10 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
   let lastRejectedTs = 0, lastRejectReason = '';
   const versions = runCli(['app', 'list-versions', '--dev-id', DEV_ID, '--app-id', APP_ID, '--json'], true);
   const list = versions && versions.ok ? (versions.data.result.list || []) : [];
+  if (!list.length) fail('版本列表为空或读取失败，不能据此推定无历史驳回');
   for (const v of list) {
     const d = runCli(['app', 'get-version', '--dev-id', DEV_ID, '--app-id', APP_ID, '--data', JSON.stringify({ version: v.version }), '--json'], true);
-    if (!d || !d.ok) continue;
+    if (!d || !d.ok) { fail(`版本 ${v.version} 历史读取失败`); continue; }
     const logs = (d.data.result.logs || []).filter(l => l.event === 'review_rejected');
     for (const l of logs) {
       const ts = Number(l.updated_time || 0);
@@ -176,12 +180,8 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
   } else fail('复核快照未 ready 或存在非历史 warnings：' + JSON.stringify(snap && (snap.data || snap.error)).slice(0, 300));
   const pre = runCli(['app', 'precheck-review', '--dev-id', DEV_ID, '--app-id', APP_ID, '--data', '{"release_schedule":{"kind":"immediate"}}', '--json'], true);
   const preWarn = pre && pre.ok && pre.data.result ? (pre.data.result.warnings || []) : null;
-  const preBlock = pre && pre.ok && pre.data.result ? (pre.data.result.blockers || []) : null;
-  const submittedOnly = preBlock && preBlock.length > 0 && preBlock.every(b => b && b.code === 'READ_ONLY') && pre.data.result.preaudit_status === 'passed';
-  if (pre && pre.ok && pre.data.result && preBlock && preBlock.length === 0 && preWarn && realWarnings(preWarn).length === 0 && pre.data.result.preaudit_status === 'passed') {
+  if (pre?.ok && require('./promo-review-gate').preauditAllowsSubmit(pre.data?.result)) {
     ok(`预检通过：blockers=[]、非历史 warnings=[]、preaudit_status=passed${(preWarn || []).length ? '（仅历史审核提示 AUDIT_REJECTED）' : ''}`);
-  } else if (submittedOnly) {
-    ok('当前版本已提交审核（READ_ONLY），preaudit_status=passed；无需重复提审');
   } else fail('预检未通过：' + JSON.stringify(pre && (pre.data || pre.error)).slice(0, 400));
 
   console.log('\n== 6. 包体与商店资料回读 ==');
