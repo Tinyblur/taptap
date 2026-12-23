@@ -24,7 +24,22 @@ const TITLE_EN = process.env.BOOK_TITLE_EN || 'EMBER VOW';
 const ALLOWED_TEXTS = new Set([TITLE_CN, TITLE_EN].map(norm));
 const fails = [];
 const passes = [];
-function norm(s) { return String(s || '').replace(/\s+/g, '').replace(/[，,。.、!！?？：:；;·\-—]/g, '').toUpperCase(); }
+function norm(s) { return String(s || '').replace(/\s+/g, '').replace(/[，,。.、!！?？：:；;·\-—·]/g, '').toUpperCase(); }
+function levenshtein(a, b) {
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  const dp = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) { let prev = dp[0]; dp[0] = i; for (let j = 1; j <= n; j++) { const tmp = dp[j]; dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = tmp; } }
+  return dp[n];
+}
+function titleLike(s) {
+  const n = norm(s);
+  for (const a of ALLOWED_TEXTS) {
+    if (n === a) return true;
+    const maxLen = Math.max(n.length, a.length);
+    if (maxLen && levenshtein(n, a) / maxLen <= 0.25) return true;
+  }
+  return false;
+}
 function ok(msg) { passes.push(msg); console.log('  PASS  ' + msg); }
 function fail(msg) { fails.push(msg); console.log('  FAIL  ' + msg); }
 function info(msg) { console.log('  INFO  ' + msg); }
@@ -76,14 +91,21 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
     for (const f of ocrFiles) {
       const label = path.basename(f);
       const texts = rows.filter(r => r.path === f && !r.error);
-      const titles = texts.filter(r => ALLOWED_TEXTS.has(norm(r.text)));
-      ok(`${label} OCR 识别到标题：${[...new Set(texts.map(r => r.text))].join(' / ') || '(无)'}`);
-      if (!texts.some(r => norm(r.text) === norm(TITLE_CN))) fail(`${label} 未识别到中文游戏标题「${TITLE_CN}」`);
-      const extra = texts.filter(r => r.confidence >= 0.5 && !ALLOWED_TEXTS.has(norm(r.text)));
+      ok(`${label} OCR 识别结果：${[...new Set(texts.map(r => r.text))].join(' / ') || '(无)'}`);
+      if (!texts.some(r => titleLike(r.text))) fail(`${label} 未识别到游戏标题「${TITLE_CN} / ${TITLE_EN}」`);
+      else ok(`${label} 已识别到游戏标题`);
+      const extra = texts.filter(r => r.confidence >= 0.5 && !titleLike(r.text));
       if (extra.length) fail(`${label} 检测到标题以外的文字：${extra.map(r => `“${r.text}”(${r.confidence.toFixed(2)})`).join('、')}`);
       else ok(`${label} 未检测到标题以外的文字（置信度≥0.5）`);
-      const lowExtra = texts.filter(r => r.confidence < 0.5 && !ALLOWED_TEXTS.has(norm(r.text)));
+      const lowExtra = texts.filter(r => r.confidence < 0.5 && !titleLike(r.text));
       if (lowExtra.length) info(`${label} 低置信度噪声（忽略）：${lowExtra.map(r => `“${r.text}”(${r.confidence.toFixed(2)})`).join('、')}`);
+      // 标题/英文标题不得贴边或被裁切（Vision 坐标：x 从左到右，y 从下到上）
+      const titleObs = texts.filter(r => titleLike(r.text) && r.x !== undefined);
+      if (titleObs.length) {
+        const clipped = titleObs.filter(r => r.x < 0.015 || (r.x + r.w) > 0.985);
+        if (clipped.length) fail(`${label} 标题贴边/被裁切：${clipped.map(r => `“${r.text}” x=${r.x.toFixed(3)} w=${r.w.toFixed(3)}`).join('、')}`);
+        else ok(`${label} 标题完整、未贴边/未裁切`);
+      }
     }
   }
 

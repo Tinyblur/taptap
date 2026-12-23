@@ -32,3 +32,11 @@
 - 上线前自检：`node scripts/release-self-check.js` → `pass=15 fail=0`（日志 `receipts/release-self-check.txt`）。
 - 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（回执 `receipts/submit-review-2.json`）。
 - 当前状态：**审核中**；线上仍为 `V-20261221`（v1.1）与 `V-20261220`（旧版）。
+
+## 2026-12-23 第二次驳回与再次整改（11:15）
+
+- 第二次驳回：1:1 宣传图标题/徽标贴左边缘且 `EMBER VOW` 的 E 被裁切；主视觉使用了角色受击纯白闪白帧；16:9 审美排版仍不达标（原文见 `docs/v1.2/19-rejection-and-selfcheck.md` §5）。
+- 整改：重采集无白闪实机主视觉（`art/keyart-1920x1080.png`），修复 1:1 居中排版，重生成 16:9/1:1 宣传图并上传写回：`banner_4` assetId 1622268 / `487cf118…`、`square_promo_image` assetId 1622271 / `65bc6fd9…`；平台素材与本地逐像素一致。
+- 自检：`node scripts/release-self-check.js` → `pass=19 fail=0`（新增 OCR 标题相似度容错与贴边/裁切检测，日志 `receipts/release-self-check-3.txt`）。
+- 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（回执 `receipts/submit-review-3.json`）。
+- 当前状态：**审核中**；线上仍为 `V-20261221`。

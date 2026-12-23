@@ -1,0 +1,39 @@
+{
+  "ok": true,
+  "dry_run": true,
+  "data": {
+    "operationId": "submitAppReview",
+    "request": {
+      "method": "POST",
+      "url": "https://api.tapapis.cn/developer/app/v1/submit-review?app_id=1187769\u0026developer_id=590839",
+      "headers": {
+        "Accept-Language": [
+          "zh-CN"
+        ],
+        "Idempotency-Key": [
+          "\u003credacted\u003e"
+        ]
+      },
+      "body": {
+        "release_schedule": {
+          "kind": "immediate"
+        }
+      }
+    }
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

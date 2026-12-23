@@ -41,3 +41,11 @@
 - 上线前自检：`release-self-check.txt`（`pass=15 fail=0`，含 OCR、平台素材像素一致、历史驳回整改、预检、包体回读）。
 - 重新提审：`submit-review-2-preview.json`、`submit-review-2.json`（`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`）；读回 `versions-after-submit-2.json`、`version-detail-after-submit-2.json`。
 - 整改文档：`docs/v1.2/19-rejection-and-selfcheck.md`；自检脚本：`scripts/release-self-check.js` + `scripts/ocr-image.swift`；素材脚本：`scripts/capture-v12-store-art.js`、`scripts/build-v12-store-images.js`。
+
+## 2026-12-23 第二次驳回与整改回执
+
+- 驳回原因读取：`version-detail-after-submit-2.json` 中 `review_rejected`（`updated_time` 1797995704）。
+- 新素材：`upload-banner-v12-3.json`（assetId 1622268）、`upload-square-v12-3.json`（assetId 1622271）。
+- 写回：`save-promo-images-v12-3-data.json`、`save-promo-images-v12-3-preview.json`、`save-promo-images-v12-3.json`（`stale=[]`）。
+- 自检：`release-self-check-3.txt`（`pass=19 fail=0`，新增 OCR 标题相似度容错与贴边/裁切检测）。
+- 重新提审：`submit-review-3-preview.json`、`submit-review-3.json`（`status=reviewing`；`versions-after-submit-3.json`、`version-detail-after-submit-3.json`）。

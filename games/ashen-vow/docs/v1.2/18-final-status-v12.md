@@ -36,3 +36,8 @@
 - 整改：新主视觉（v1.2 第 6 章 Boss 实机、无 HUD/无飘字）+ 重新排版 16:9/1:1 宣传图，OCR 仅识别游戏标题/英文标题；已上传并写回平台（assetId 1620872 / 1620874）。
 - 自检：`node scripts/release-self-check.js` → `pass=15 fail=0`；已写入 `factory/release-gate.md` 作为后续提审强制步骤；复盘见 `19-rejection-and-selfcheck.md`。
 - 重新提审：`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`；线上仍为 `V-20261221`。
+
+## 5. 2026-12-23 第二次驳回与再次整改
+
+- 第二次驳回：1:1 标题/徽标贴边、EMBER VOW 左裁切、主视觉角色受击白闪；16:9 审美排版仍不达标。
+- 整改：无白闪主视觉重采集 + 1:1 显式居中排版；上传 assetId 1622268/1622271 并写回；自检升级为 `pass=19 fail=0` 后重新提审（`submit-review-3.json`，`status=reviewing`）。

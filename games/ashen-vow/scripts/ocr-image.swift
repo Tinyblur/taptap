@@ -21,11 +21,16 @@ for path in CommandLine.arguments.dropFirst() {
         try? handler.perform([req])
         for obs in (req.results ?? []) {
             if let c = obs.topCandidates(1).first {
+                let bb = obs.boundingBox
                 out.append([
                     "path": path,
                     "text": c.string,
                     "confidence": Double(c.confidence),
-                    "lang": lang.joined(separator: ",")
+                    "lang": lang.joined(separator: ","),
+                    "x": Double(bb.origin.x),
+                    "y": Double(bb.origin.y),
+                    "w": Double(bb.size.width),
+                    "h": Double(bb.size.height)
                 ])
             }
         }

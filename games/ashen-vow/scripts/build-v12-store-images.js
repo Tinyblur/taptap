@@ -61,7 +61,7 @@ const bannerHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 ${shared}
 html,body{width:1920px;height:1080px}
 .art{width:1920px;height:1080px}
-.shade{position:absolute;inset:0;background:linear-gradient(90deg, rgba(6,7,16,.94) 0%, rgba(6,7,16,.80) 20%, rgba(6,7,16,.36) 40%, rgba(6,7,16,0) 62%), linear-gradient(180deg, rgba(4,4,10,.28) 0%, transparent 22%, transparent 70%, rgba(4,4,10,.55) 100%);}
+.shade{position:absolute;inset:0;background:linear-gradient(90deg, rgba(6,7,16,.92) 0%, rgba(6,7,16,.76) 20%, rgba(6,7,16,.32) 40%, rgba(6,7,16,0) 62%), linear-gradient(180deg, rgba(4,4,10,.26) 0%, transparent 22%, transparent 70%, rgba(4,4,10,.55) 100%);}
 .lockup{left:112px;bottom:120px;}
 .emblem{width:92px;height:92px;margin-bottom:16px;}
 .cn{font-size:132px;}
@@ -78,11 +78,11 @@ ${shared}
 html,body{width:1440px;height:1440px}
 .art{width:1440px;height:1440px}
 .bg{background-position:60% center;background-size:cover;transform:scale(1.06);filter:saturate(1.2) contrast(1.07) brightness(1.16);}
-.shade{position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,4,10,.14) 0%, transparent 30%, rgba(6,7,16,.44) 58%, rgba(6,7,16,.94) 100%);}}
-.lockup{left:92px;right:92px;bottom:92px;align-items:center;}
-.emblem{width:104px;height:104px;margin-bottom:18px;}
-.cn{font-size:148px;letter-spacing:8px;}
-.en{font-size:38px;letter-spacing:17px;margin-top:22px;}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg, rgba(4,4,10,.14) 0%, transparent 30%, rgba(6,7,16,.44) 58%, rgba(6,7,16,.94) 100%);}
+.lockup{left:0;right:0;margin:0 auto;width:1180px;bottom:96px;align-items:center;}
+.emblem{width:96px;height:96px;margin-bottom:16px;}
+.cn{font-size:132px;letter-spacing:10px;}
+.en{font-size:34px;letter-spacing:14px;margin-top:20px;}
 .rule{width:600px;margin:30px auto 0;background:linear-gradient(90deg,transparent,rgba(255,209,102,.9),transparent);}
 </style></head><body><div class="art">
 <div class="bg"></div><div class="glow"></div><div class="grain"></div><div class="shade"></div>
