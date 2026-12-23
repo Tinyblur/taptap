@@ -1,0 +1,17 @@
+[
+  {
+    "version": "V-20261221-1",
+    "status": "reviewing",
+    "last_event": "review_submitted"
+  },
+  {
+    "version": "V-20261221",
+    "status": "online",
+    "last_event": "published"
+  },
+  {
+    "version": "V-20261220",
+    "status": "online",
+    "last_event": "published"
+  }
+]

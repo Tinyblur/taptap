@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><canvas></canvas><script src="../../../src/render/pixel-art.js"></script><script>
+// 同一世界坐标与镜头；方图仅收窄横向视野并延展天空/前景。
+const sq=location.search.includes('square'),w=sq?480:640,h=sq?480:360,dx=(w-640)/2,dy=(h-360)/2;
+const cv=document.querySelector('canvas');cv.width=w*3;cv.height=h*3;const c=cv.getContext('2d');c.scale(3,3);c.translate(dx,dy);
+let seed=1981;function r(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}function rand(a,b){return a+(b-a)*r()}function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h))}function poly(a,col){c.fillStyle=col;c.beginPath();a.forEach(([x,y],i)=>i?c.lineTo(Math.round(x),Math.round(y)):c.moveTo(Math.round(x),Math.round(y)));c.closePath();c.fill()}function line(x,y,xx,yy,col){const n=Math.max(Math.abs(xx-x),Math.abs(yy-y));for(let i=0;i<=n;i++)rect(x+(xx-x)*i/n,y+(yy-y)*i/n,1,1,col)}
+// Cold celadon heavens, torn cloud banks, and a copper solar halo.
+let gr=c.createLinearGradient(0,-55,0,303);for(const [k,col] of [[0,'#213f4b'],[.36,'#365960'],[.62,'#699596'],[.79,'#e3b98c'],[1,'#d57963']])gr.addColorStop(k,col);rect(0,-65,640,460,gr);
+for(let i=0;i<110;i++){let x=rand(-10,640),y=rand(-56,160);rect(x,y,1,1,'#9eb0a5')}
+for(let i=0;i<110;i++){let x=rand(-35,640),y=rand(90,230),l=rand(8,75);poly([[x,y],[x+l*.5,y-2],[x+l*.76,y-3],[x+l,y-3],[x+l*.55,y+1],[x+5,y+2]],i%3?'#ffffff12':'#233d4b20')}
+const sx=395,sy=185;for(const [radius,col] of [[71,'#ced7bd18'],[65,'#ced6c130'],[60,'#c3c9ac'],[59,'#b9c1a7']]){c.beginPath();c.arc(sx,sy,radius,0,7);c.fillStyle=col;c.fill()}
+function ridge(y,amp,base,hi){let a=[[-12,y]];for(let x=-12;x<655;){x+=rand(7,22);a.push([x,y+rand(-amp,amp)])}poly([...a,[660,360],[-12,360]],base);for(let i=1;i<a.length;i++){let [x,b]=a[i-1],[xx,bb]=a[i];if(bb>b)poly([[x,b],[xx,bb],[x+3,b+rand(8,24)]],hi)}}ridge(224,19,'#819899','#adc0ae');ridge(249,23,'#5e7d81','#859b96');
+// Ruined abbey: elevated buttresses, arrow slits, broken parapets.
+for(let side of [0,1]){for(let j=0;j<10;j++){let x=side?493+j*18:5+j*14,y=rand(162,228),ww=rand(8,16),col='#526e74';rect(x,y,ww,268-y,col);poly([[x-3,y+2],[x+ww*.45,y-rand(6,25)],[x+ww+2,y+2]],col);rect(x+ww*.64,y+7,2,7,'#8caaa1');if(j%3===0){rect(x+ww+2,y+23,10,3,col);rect(x+ww+9,y+23,2,35,col)}}}
+ridge(271,14,'#35565e','#628381');
+// Ash gusts pass behind the silhouettes.
+for(let i=0;i<88;i++){let x=rand(85,590),y=rand(125,297);if(y>187||x>450){rect(x,y,rand(1,3),1,i%4?'#ffe3a9':'#c77155')}}
+// Broken basalt shelf: fault lines and strata follow a single perspective.
+let edge=[[-5,285],[39,282],[71,284],[111,278],[156,279],[206,276],[247,277],[279,273],[316,274],[356,271],[403,272],[449,267],[496,268],[529,263],[585,263],[641,259]];
+poly([...edge,[652,430],[-5,430]],'#1d3441');for(let i=1;i<edge.length;i++){let [x,y]=edge[i-1],[xx,yy]=edge[i],dep=rand(16,49);poly([[x,y],[xx,yy],[xx-6,yy+dep],[x+3,y+dep+8]],i%3?'#37535b':'#48636a');poly([[x,y],[xx,yy],[xx-6,yy+4],[x+3,y+6]],'#a3aaa0');line(x+2,y+7,xx-8,yy+6,'#738980');for(let k=0;k<6;k++){let px=rand(x+1,xx-3),py=rand(y+9,y+dep);line(px,py,px+rand(1,6),py-1,'#526969')}}
+for(let i=0;i<320;i++){let x=rand(0,640),y=rand(310,427);rect(x,y,rand(1,14),1,i%4?'#2c444e':'#47606a')}
+// Original game sprites, no HUD, no damage text or hit flash.
+const PA=window.AV.PixelArt;function actor(x,y,s,fn){c.save();c.translate(x,y);c.scale(s,s);fn();c.restore()}
+actor(401,272,1.77,()=>{c.transform(1,0,.12,1,0,0);PA.drawBoss(c,{type:'boss',x:0,y:0,facing:-1,animT:.8,phase:2,hp:40,maxHp:100,encounterActive:true,state:'attack',attack:{kind:'slam',t:.674,hits:[{at:.6}]}},{})});
+// Bent rear and leading knees ground the player's lunge. Clip the native idle shins, not the sword.
+poly([[247,245],[263,248],[254,263],[236,267],[222,278],[211,278],[215,272],[228,256]],'#24273a');poly([[245,249],[252,252],[237,262],[225,265],[229,257]],'#515368');poly([[249,246],[262,248],[276,254],[277,260],[266,274],[273,277],[257,278],[258,273],[266,260],[249,258]],'#252738');poly([[259,249],[273,254],[274,259],[268,261],[266,256]],'#787586');line(269,257,274,256,'#e7b17a');
+actor(246,277,2.2,()=>{c.transform(1,0,-.24,1,0,0);c.beginPath();c.rect(-90,-120,190,108);c.clip();PA.drawPlayer(c,{x:0,y:0,facing:1,state:'skill',actionType:'skill',actionId:'ember_slash',actionT:.315,actionDur:1,animT:1.3,airOffset:0},{})});
+// Glancing sparks radiate from the actual blade intersection, not a detached halo.
+const ix=330,iy=203;for(const [xx,yy,sw] of [[-14,-25,2],[7,-26,2],[17,-12,2],[-12,-12,1],[-6,16,1],[17,9,1]]){poly([[ix,iy],[ix+xx*.43-sw,iy+yy*.44],[ix+xx,iy+yy],[ix+xx*.46+sw,iy+yy*.47]],'#ffd376');rect(ix+xx*1.12,iy+yy*1.12,2,2,'#ffeab0')}poly([[ix-7,iy],[ix-2,iy-2],[ix,iy-6],[ix+2,iy-2],[ix+7,iy],[ix+2,iy+2],[ix,iy+6],[ix-2,iy+2]],'#fff8cd');
+// Wind-blown cinders and grasses, framing rather than masking the duel.
+for(let i=0;i<90;i++){let x=r()<.5?rand(-8,135):rand(515,652),y=284-x*.039+rand(-2,7),l=rand(2,18);poly([[x,y],[x+2,y],[x+rand(2,10),y-l]],i%3?'#35535a':'#83918a')}
+const g=c;g.setTransform(1,0,0,1,cv.width/2,sq?270:190);g.font='900 '+(sq?166:172)+'px "Songti SC", "STSong",serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#18333e';g.fillText('余火誓约',0,4);g.fillStyle='#ffedc9';g.fillText('余火誓约',0,0);g.fillStyle='#dab083';g.fillRect(-46,sq?102:99,35,2);g.fillRect(11,sq?102:99,35,2);g.translate(0,sq?103:100);g.rotate(Math.PI/4);g.fillRect(-4,-4,8,8);document.body.textContent=cv.toDataURL('image/png');
+</script>

@@ -73,3 +73,8 @@
 - 官方校验与自检：`ai-image-validate-banner-7.json`、`ai-image-validate-square-7.json`（valid=true）；`release-self-check-7.txt`（pass=23 fail=0）。
 - 重新提审：`submit-review-7-preview.json`、`submit-review-7.json`（audit_id=1549178、status=reviewing）；`versions-after-submit-7.json`、`version-detail-after-submit-7.json`。
 
+## 2026-12-23 15:54 双宣传图整改重提
+
+- 15:34 平台再次驳回 Android 两张宣传图；按原生分辨率重绘，保留准确标题和原作角色，使用同一场兵器交锋适配两种画幅。最终视觉复核通过。
+- 横图素材 `1633568`、方图 `1633570`；仅更新 `banner_4` 和 `square_promo_image`。平台回读与本地像素一致，原包 `931067` 未变。
+- [自检](../review-8/self-check.txt) 23 项通过，预审 passed，没有新增警告或阻塞。[提审回执](../review-8/submission.json) 及[状态回读](../review-8/version-status.json)：`V-20261221-1` 审核中，并非已通过；过审立即上线。
