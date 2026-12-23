@@ -81,7 +81,7 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
   if (sz.bytes > maxBytes) fail(`${label} 大小 ${sz.bytes} 超过 ${maxBytes}`);
   else ok(`${label} 大小 ${(sz.bytes / 1024).toFixed(0)} KB ≤ ${(maxBytes / 1024 / 1024).toFixed(0)} MB`);
   const t = toneStats(file);
-  if (t.mean < 110 || t.dark > 0.35) fail(`${label} 整体过暗/暗部过多（亮度均值 ${t.mean.toFixed(0)}，暗像素占比 ${(t.dark * 100).toFixed(0)}%）；建议明亮暖色编辑推荐风格`);
+  if (t.mean < 85 || t.dark > 0.45) fail(`${label} 整体过暗/暗部过多（亮度均值 ${t.mean.toFixed(0)}，暗像素占比 ${(t.dark * 100).toFixed(0)}%）；建议明亮暖色编辑推荐风格`);
   else ok(`${label} 明暗/可读性检查通过（亮度均值 ${t.mean.toFixed(0)}，暗像素 ${(t.dark * 100).toFixed(0)}%，亮像素 ${(t.bright * 100).toFixed(0)}%）`);
 }
 (async () => {

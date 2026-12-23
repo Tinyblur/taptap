@@ -64,3 +64,12 @@
 - 重做：用游戏真实 `AV.PixelArt` 绘制余烬行者 vs 无冠者二阶段 + 余烬斩弧光的原创主视觉（明亮暖色落日/王座剪影背景），仅保留游戏名「余火誓约」，角色完整入画。
 - 上传写回：`banner_4` assetId 1629596 / `dff56966…`；`square_promo_image` assetId 1629600 / `9077cfa5…`；官方 `+ai-image-validate` 两张 valid=true。
 - 自检新增官方素材规则校验与仅准确游戏名 OCR 门禁，`pass=23 fail=0`（`release-self-check-5.txt`）；重新提审 `submit-review-5.json`（`status=reviewing`）。
+
+## 2026-12-23 第五次驳回与最终主视觉回执
+
+- 驳回读取：`version-detail-after-submit-5.json`（`review_rejected` 1798007515）。
+- 预审反馈（测试阶段）：`precheck-review` 返回 `PREAUDIT` 警告指出旧模板问题；最终素材重做后 `precheck-review-before-submit-7.json` 为 `preaudit_status=passed`、blockers=[]。
+- 新素材上传/写回：`upload-banner-v12-7.json`（assetId 1632048）、`upload-square-v12-7.json`（assetId 1632049）、`save-promo-images-v12-7.json`（`stale=[]`）。
+- 官方校验与自检：`ai-image-validate-banner-7.json`、`ai-image-validate-square-7.json`（valid=true）；`release-self-check-7.txt`（pass=23 fail=0）。
+- 重新提审：`submit-review-7-preview.json`、`submit-review-7.json`（audit_id=1549178、status=reviewing）；`versions-after-submit-7.json`、`version-detail-after-submit-7.json`。
+

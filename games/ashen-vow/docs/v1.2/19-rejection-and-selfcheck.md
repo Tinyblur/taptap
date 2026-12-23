@@ -104,3 +104,22 @@ node scripts/release-self-check.js
 - 素材校验：已上传写回 `banner_4` assetId `1629596` / `dff56966…`、`square_promo_image` assetId `1629600` / `9077cfa5…`；`taptap-cli asset-library +ai-image-validate` 两张均 `valid=true`（人工复核项 4/3 项）。
 - 自检增强：新增官方 `+ai-image-validate` 校验、OCR 仅允许准确游戏名（不再允许英文翻译）、亮度/暗像素门禁、完整单行标题与贴边裁切检测。最终自检 `pass=23 fail=0`（`receipts/release-self-check-5.txt`）。
 - 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（`receipts/submit-review-5.json`）。线上仍为 `V-20261221`。
+
+
+## 8. 第五次驳回后：预审 + 视觉双 Review 闭环与最终主视觉（2026-12-23）
+
+- 第五次驳回（14:31，`review_rejected`）仍为 16:9/1:1 宣传图审美不达标。
+- 本轮定位到两个之前没用上的关键手段：
+  1. `taptap-cli app precheck-review` 除 `AUDIT_REJECTED` 历史警告外，还会返回 `PREAUDIT` 级别的具体修改意见（如“背景单一渐变+橙色圆球、留白多、标题仅基础描边、白边截图简单拼贴”）；**提审前必须以 `preaudit_status=passed` 且无 `PREAUDIT` warnings 为门禁，不再带病提审**；
+  2. 用本机 Claude Code（多模态）对成图做独立视觉 review，逐轮定位标题字形、角色/武器、命中接触点、披风穿地、脚边疑似文字杂点等问题并修正。
+- 最终主视觉（`scripts/build-v12-store-images.js` 重写）：
+  - 用游戏真实 `AV.PixelArt` 在 320×180 / 240×240 像素画布上原创合成王座大殿：Bayer 抖动余烬天幕、远景残垣、尖刺王座、立柱/垂幡/火盆、赤毯与余烬反光、余烬行者（余烬斩 + 残影）与无冠者·厄瑞波斯（二阶段重劈），整数倍最近邻放大；
+  - 标题「余火誓约」改为高分辨率宋体渐字（金橙渐变 + 深色描边 + 余烬辉光），字形准确、单行居中；解决此前像素栅格化导致“誓”字失真问题；
+  - 角色绘制裁剪在红毯地面线，脚边疑似文字杂点用前景暗石/火星遮罩处理；命中弧光与 Boss 前缘重叠，撞击点设在 Boss 胸甲前方。
+- 校验结果：
+  - `precheck-review`：`preaudit_status=passed`、`blockers=[]`、仅保留历史 `AUDIT_REJECTED`；
+  - Claude 多模态视觉复核：**APPROVE**（无阻塞项）；
+  - 官方 `+ai-image-validate`：两张均 `valid=true`；
+  - 自检：`pass=23 fail=0`（`receipts/release-self-check-7.txt`）；
+  - 平台当前素材与本地图素一致；`banner_4` assetId `1632048`、`square_promo_image` assetId `1632049`。
+- 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（`receipts/submit-review-7.json`）。线上仍为 `V-20261221`。

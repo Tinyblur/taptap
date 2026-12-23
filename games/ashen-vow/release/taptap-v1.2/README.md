@@ -55,3 +55,10 @@
 - 重做：用游戏真实 `AV.PixelArt` 绘制余烬行者 vs 无冠者二阶段 + 余烬斩弧光的原创主视觉（明亮暖色落日/王座剪影背景），仅保留游戏名「余火誓约」，角色完整入画。
 - 上传写回：`banner_4` assetId 1629596 / `dff56966…`；`square_promo_image` assetId 1629600 / `9077cfa5…`；官方 `+ai-image-validate` 两张 valid=true。
 - 自检新增官方素材规则校验与仅准确游戏名 OCR 门禁，`pass=23 fail=0`（`release-self-check-5.txt`）；重新提审 `submit-review-5.json`（`status=reviewing`）。
+
+## 2026-12-23 第五次驳回与最终主视觉（预审 + 视觉双 Review）
+
+- 第五次驳回仍为宣传图审美不达标。改用 `precheck-review` 的 `PREAUDIT` 具体意见 + Claude 多模态视觉复核双闭环，不再带 `PREAUDIT` 警告提审。
+- 最终宣传图：游戏真实像素美术原创合成的王座大殿余烬主视觉（320×180/240×240 像素画布整数倍放大，余烬行者余烬斩 vs 无冠者二阶段；高分辨率宋体金橙标题「余火誓约」；无额外文字/HUD/截图拼贴）。
+- 上传写回：`banner_4` assetId 1632048、`square_promo_image` assetId 1632049；`precheck-review` preaudit=passed、Claude 视觉复核 APPROVE、官方校验 valid=true、自检 pass=23 fail=0（`receipts/release-self-check-7.txt`）。
+- 重新提审 `submit-review-7.json`（status=reviewing）；回执 `receipts/README.md`。

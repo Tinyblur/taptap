@@ -42,6 +42,8 @@
 ## F. 发布执行与留证
 - [ ] owner 明确授权本次发布；平台/渠道账号与开发者 scope 正确。
 - [ ] **上线前强制自检**：每次提审前运行 `cd games/ashen-vow && node scripts/release-self-check.js`（其他版本可设 `RELEASE_DIR`），必须 `fail=0`；并把日志归档到对应 `release/<版本>/receipts/`。
+- [ ] **提审前必须查看并满足 `precheck-review` 的 `PREAUDIT` 具体意见**：`preaudit_status` 必须为 `passed`，且不存在任何 `PREAUDIT` 警告（仅允许历史 `AUDIT_REJECTED` 提示）；被 `PREAUDIT` 指出问题的素材不得直接提审，必须按意见重做并重新预检至通过。
+- [ ] **视觉复核双保险**：素材成图必须经实际看图（人工或视觉模型）逐张复核标题字形/角色与命中动作/边界裁切/疑似文字杂点/构图明暗；给出明确 APPROVE 或修复后再提交，不能只依赖 OCR/规格脚本。
 - [ ] 每次审核驳回必须把平台原文与整改措施写入项目 `docs/.../rejection` 记录；同类原因的素材/字段在重新提审前必须已更换并经自检证据确认。
 - [ ] 上传包体 → 绑定主包位 → 保存资料/素材 → 生成复核快照 → 预检（blockers/warnings/preaudit 分开记录）→ 提交审核；每步记录真实 ID/状态/时间。
 - [ ] 审核状态只按平台回执写（草稿/审核中/通过/上线/驳回）；不提前宣布上线。

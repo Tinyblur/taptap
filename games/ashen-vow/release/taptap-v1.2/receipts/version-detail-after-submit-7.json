@@ -1,0 +1,132 @@
+{
+  "ok": true,
+  "data": {
+    "result": {
+      "logs": [
+        {
+          "action": 0,
+          "entry_type": 0,
+          "event": "draft_created",
+          "post_audit_status": 0,
+          "updated_time": 1797865335,
+          "version_code": 0
+        },
+        {
+          "action": 2,
+          "entry_type": 0,
+          "event": "review_submitted",
+          "post_audit_status": 0,
+          "updated_time": 1797942128,
+          "version_code": 0
+        },
+        {
+          "action": 5,
+          "entry_type": 0,
+          "event": "review_rejected",
+          "post_audit_status": 0,
+          "reason": "1. 您的宣传图（1:1）-android中包含游戏标题以外的文字“CRIT、45!”，请删除该内容，只保留游戏名。\n2. 您的宣传图（16:9）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。\n3. 您的宣传图（1:1）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。",
+          "updated_time": 1797948337,
+          "version_code": 0
+        },
+        {
+          "action": 2,
+          "entry_type": 0,
+          "event": "review_submitted",
+          "post_audit_status": 0,
+          "updated_time": 1797994278,
+          "version_code": 0
+        },
+        {
+          "action": 5,
+          "entry_type": 0,
+          "event": "review_rejected",
+          "post_audit_status": 0,
+          "reason": "1. 您的宣传图（16:9）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。\n2. 您的宣传图（1:1）-android中，标题下方的英文“EMBER VOW”最左侧字母“E”被图片左边界裁切导致显示不完整，“余火誓约”与盾形徽标紧贴左边缘，且右侧主视觉直接使用了角色受击纯白闪白帧导致主体细节丢失。请重新调整构图排版并替换为清晰的角色画面，确保标题完整展示。",
+          "updated_time": 1797995704,
+          "version_code": 0
+        },
+        {
+          "action": 2,
+          "entry_type": 0,
+          "event": "review_submitted",
+          "post_audit_status": 0,
+          "updated_time": 1797996178,
+          "version_code": 0
+        },
+        {
+          "action": 5,
+          "entry_type": 0,
+          "event": "review_rejected",
+          "post_audit_status": 0,
+          "reason": "1. 您的宣传图（16:9）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。\n2. 您的宣传图（1:1）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。",
+          "updated_time": 1798000080,
+          "version_code": 0
+        },
+        {
+          "action": 2,
+          "entry_type": 0,
+          "event": "review_submitted",
+          "post_audit_status": 0,
+          "updated_time": 1798000567,
+          "version_code": 0
+        },
+        {
+          "action": 5,
+          "entry_type": 0,
+          "event": "review_rejected",
+          "post_audit_status": 0,
+          "reason": "1. 您的宣传图（16:9）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。\n2. 您的宣传图（1:1）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。",
+          "updated_time": 1798005043,
+          "version_code": 0
+        },
+        {
+          "action": 2,
+          "entry_type": 0,
+          "event": "review_submitted",
+          "post_audit_status": 0,
+          "updated_time": 1798007085,
+          "version_code": 0
+        },
+        {
+          "action": 5,
+          "entry_type": 0,
+          "event": "review_rejected",
+          "post_audit_status": 0,
+          "reason": "1. 您的宣传图（16:9）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。\n2. 您的宣传图（1:1）-android目前暂不符合素材要求，宣传图应在原生高清图片素材的基础上，有清晰可辨识的游戏标题或LOGO以及能稳定传递游戏风格、玩法的元素，并且有符合TapTap标准的审美排版保证宣传图的精美观感，建议参考站内编辑推荐游戏，优化主体呈现、构图排版与整体美术表现。",
+          "updated_time": 1798007515,
+          "version_code": 0
+        },
+        {
+          "action": 2,
+          "entry_type": 0,
+          "event": "review_submitted",
+          "post_audit_status": 0,
+          "updated_time": 1798010275,
+          "version_code": 0
+        }
+      ],
+      "revision": 1549178,
+      "status": "reviewing",
+      "status_label": "审核中",
+      "status_value": 1,
+      "version": "V-20261221-1",
+      "version_id": "1549178"
+    },
+    "status": "completed"
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}
