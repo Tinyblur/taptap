@@ -87,3 +87,20 @@ node scripts/release-self-check.js
 - 上传写回：`banner_4` assetId `1625067` / `dbb57311…`；`square_promo_image` assetId `1625070` / `1c5dd89d…`；平台与本地逐像素一致。
 - 自检增强：新增亮度/暗像素占比门禁（亮度均值 ≥110、暗像素 ≤35%）、中文完整单行标题与贴边裁切检测；已提交审核时 READ_ONLY 自动识别为不重复提审。自检 `pass=21 fail=0`（`receipts/release-self-check-4.txt`）。
 - 已重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（`receipts/submit-review-4.json`）。线上仍为 `V-20261221`。
+
+
+## 7. 第四次驳回与按官方素材规则重做（2026-12-23 13:50）
+
+- 第四次 `review_rejected` 原文：16:9 与 1:1 宣传图均“暂不符合素材要求……符合 TapTap 标准的审美排版保证宣传图的精美观感”。
+- 为什么之前自检没识别：
+  1. 自检只覆盖了规格、OCR 多余文字、亮度、贴边/裁切和平台一致性，**没有按 TapTap 官方素材规则做语义复核**；
+  2. 对照 `taptap-cli asset-library +ai-image-rules` 才发现此前违反/踩线多项官方规则：宣传图只允许**准确游戏名**，不得自造英文翻译/Logo（此前加了 `EMBER VOW` 与自造盾形徽记）；不得把完整游戏截图放进相框当主视觉（规则要求以真实角色/场景重构“标题 + 可辨识主体特写 + 一个真实玩法瞬间”的完整主视觉）；整体要明亮、有主体层次与设计感；
+  3. 本机模型无图片输入能力，自动化脚本无法判断“审美”；此前未在提审前请 owner 人工看图，属于流程缺失。
+- 本轮重做（按官方规则逐条落实）：
+  1. 使用游戏内真实 `AV.PixelArt` 直接绘制余烬行者（余烬斩挥砍帧）与无冠者·厄瑞波斯（二阶段咆哮），在暖色落日/王座剪影背景上程序化绘制余烬斩弧光与余烬粒子，形成“标题 + 主体特写 + 真实玩法瞬间”的原创主视觉，**不再使用截图相框**；
+  2. 宣传图**只保留准确游戏名「余火誓约」**，删除 `EMBER VOW`、盾形徽记及一切额外文案/Logo；
+  3. 提高整体明亮度与活力：16:9 亮度均值 136 / 暗像素 28% / 亮像素 42%；1:1 亮度均值 141 / 暗像素 26% / 亮像素 49%；
+  4. 角色完整入画不裁切（玩家/ Boss 包围盒均在画布内），标题居中单行、清晰无裁切。
+- 素材校验：已上传写回 `banner_4` assetId `1629596` / `dff56966…`、`square_promo_image` assetId `1629600` / `9077cfa5…`；`taptap-cli asset-library +ai-image-validate` 两张均 `valid=true`（人工复核项 4/3 项）。
+- 自检增强：新增官方 `+ai-image-validate` 校验、OCR 仅允许准确游戏名（不再允许英文翻译）、亮度/暗像素门禁、完整单行标题与贴边裁切检测。最终自检 `pass=23 fail=0`（`receipts/release-self-check-5.txt`）。
+- 重新提审：`submit-review` 成功，`audit_id=1549178`、`status=reviewing`、`release_schedule=immediate`（`receipts/submit-review-5.json`）。线上仍为 `V-20261221`。

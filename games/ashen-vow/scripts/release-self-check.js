@@ -21,7 +21,8 @@ const DEV_ID = process.env.TAPTAP_DEV_ID || '590839';
 const APP_ID = process.env.TAPTAP_APP_ID || '1187769';
 const TITLE_CN = process.env.BOOK_TITLE || '余火誓约';
 const TITLE_EN = process.env.BOOK_TITLE_EN || 'EMBER VOW';
-const ALLOWED_TEXTS = new Set([TITLE_CN, TITLE_EN].map(norm));
+// TapTap 官方规则：宣传图只允许出现准确游戏名，不得自造英文翻译或额外 Logo
+const ALLOWED_TEXTS = new Set([norm(TITLE_CN)]);
 const fails = [];
 const passes = [];
 function norm(s) { return String(s || '').replace(/\s+/g, '').replace(/[，,。.、!！?？：:；;·\-—·]/g, '').toUpperCase(); }
@@ -91,7 +92,15 @@ function checkAsset(label, file, expectW, expectH, maxBytes) {
   checkAsset('16:9 宣传图', banner, 1920, 1080, 4 * 1024 * 1024);
   checkAsset('1:1 宣传图', square, 1440, 1440, 4 * 1024 * 1024);
 
-  console.log('\n== 2. 本地宣传图 OCR（仅允许游戏标题/英文标题） ==');
+  console.log('\n== 1b. TapTap 官方素材规则本地校验 ==');
+  for (const [file, rule, label] of [[banner, 'header_banner', '16:9 宣传图'], [square, 'square_promo_image', '1:1 宣传图']]) {
+    if (!fs.existsSync(file)) { fail(`${label} 不存在，无法做官方规则校验`); continue; }
+    const v = runCli(['asset-library', '+ai-image-validate', path.relative(ROOT, file), '--rule', rule, '--json'], true);
+    if (v && v.ok && v.data && v.data.valid === true) ok(`${label} 官方规则校验 valid=true（人工复核项：${(v.data.manual_checks || []).length} 项）`);
+    else fail(`${label} 官方规则校验失败：` + JSON.stringify(v && (v.data || v.error)).slice(0, 300));
+  }
+
+  console.log('\n== 2. 本地宣传图 OCR（仅允许准确游戏名） ==');
   const ocrFiles = [banner, square].filter(fs.existsSync);
   if (ocrFiles.length) {
     const rows = ocr(ocrFiles);

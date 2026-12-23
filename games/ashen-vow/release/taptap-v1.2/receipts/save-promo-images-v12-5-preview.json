@@ -1,0 +1,92 @@
+{
+  "ok": true,
+  "dry_run": true,
+  "data": {
+    "operationId": "saveChanges",
+    "request": {
+      "method": "POST",
+      "url": "https://api.tapapis.cn/developer/app/v1/save-changes?app_id=1187769\u0026developer_id=590839",
+      "headers": {
+        "Accept-Language": [
+          "zh-CN"
+        ],
+        "Idempotency-Key": [
+          "\u003credacted\u003e"
+        ]
+      },
+      "body": {
+        "changes": [
+          {
+            "expected": {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0xe0e0e0"
+                },
+                "size": 709346,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/dbb5731196df0953fd7ee83158b22e7f.png"
+            },
+            "field_id": "banner_4",
+            "value": {
+              "info": {
+                "format": "png",
+                "height": 1080,
+                "image_ave": {
+                  "rgb": "0xb69078"
+                },
+                "size": 1157418,
+                "width": 1920
+              },
+              "url": "https://img-tc.tapimg.com/market/images/dff56966e7fcc6aa17713e6fe71b7b67.png"
+            }
+          },
+          {
+            "expected": {
+              "info": {
+                "format": "png",
+                "height": 1440,
+                "image_ave": {
+                  "rgb": "0xe0e0e0"
+                },
+                "size": 611111,
+                "width": 1440
+              },
+              "url": "https://img-tc.tapimg.com/market/images/1c5dd89dd6a9a5b113eabc93650572c6.png"
+            },
+            "field_id": "square_promo_image",
+            "value": {
+              "info": {
+                "format": "png",
+                "height": 1440,
+                "image_ave": {
+                  "rgb": "0xb18c76"
+                },
+                "size": 1152292,
+                "width": 1440
+              },
+              "url": "https://img-tc.tapimg.com/market/images/9077cfa50ff720464e98b2666cc9f945.png"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "meta": {
+    "catalog": {
+      "source_version": "1.0.117",
+      "digest": "sha256:16f01a24be624d7db00edecf25a3261c19fe1ef4614738e6699214f24d763295",
+      "loaded_from": "cache"
+    }
+  },
+  "_notice": {
+    "update_check": {
+      "command": "taptap-cli update --check --json",
+      "message": "Automatic update check could not complete; run: taptap-cli update --check --json",
+      "reason": "timeout",
+      "status": "unavailable"
+    }
+  }
+}

@@ -57,3 +57,10 @@
 - 写回：`save-promo-images-v12-4-data.json`、`save-promo-images-v12-4-preview.json`、`save-promo-images-v12-4.json`（`stale=[]`）。
 - 自检：`release-self-check-4.txt`（`pass=21 fail=0`，新增亮度/暗像素门禁与完整单行标题检查）。
 - 重新提审：`submit-review-4-preview.json`、`submit-review-4.json`（`status=reviewing`；`versions-after-submit-4.json`、`version-detail-after-submit-4.json`）。
+
+## 2026-12-23 第四次驳回与按官方素材规则重做
+
+- 第四次驳回仍为宣传图审美/素材不达标；对照官方 `+ai-image-rules` 发现此前含自造英文翻译「EMBER VOW」/盾形徽记、采用完整截图相框，未按官方“仅准确游戏名 + 真实角色/玩法瞬间主视觉”要求设计。
+- 重做：用游戏真实 `AV.PixelArt` 绘制余烬行者 vs 无冠者二阶段 + 余烬斩弧光的原创主视觉（明亮暖色落日/王座剪影背景），仅保留游戏名「余火誓约」，角色完整入画。
+- 上传写回：`banner_4` assetId 1629596 / `dff56966…`；`square_promo_image` assetId 1629600 / `9077cfa5…`；官方 `+ai-image-validate` 两张 valid=true。
+- 自检新增官方素材规则校验与仅准确游戏名 OCR 门禁，`pass=23 fail=0`（`release-self-check-5.txt`）；重新提审 `submit-review-5.json`（`status=reviewing`）。
