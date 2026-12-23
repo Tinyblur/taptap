@@ -1,0 +1,21 @@
+# 消消星球 v1.0 开发、合规整改、改名与 S1 布局历史（2026-12-18~19）
+- 2026-12-18 已收到 GDD v1.0（游戏产品经理）。开发 worker dispatch:ctx_5a534f3e686d 已在 taptap/h5-game-v1 工作区启动（分支 feature/h5-game-v1），按 GDD 第 7 节验收标准实现首个可玩版本。item:3 In progress。 · from: another agent
+- 2026-12-18 工厂流程（FACTORY.md）接管协作：阶段一 src/ 骨架已提交 main f6c76a4；阶段二待「v1 设计完成」handoff（读 docs/design.md、docs/ued-spec.md、assets/，实现完整 v1 后 handoff 给 QA测试工程师、资深游戏运营、法务合规专员）。对协调者的 orchestration reply 失败（terminal_not_found），汇报走最终消息。 · from: another agent
+- 2026-12-18 协调者纠正「交付物写共享仓库」——本就如此：骨架在 taptap main f6c76a4，worker 在同仓库 worktree h5-game-v1（分支 feature/h5-game-v1，基于 d4e3ddf，不含骨架提交，合并时以 worker 的 src/ 为准）。对 TERM_D23AF294 的 orchestration reply 两次均 terminal_not_found，汇报走最终消息。 · from: another agent
+- 2026-12-18 worker 交付 v1 核心（5028a49，46 单测+25 E2E+58fps）；追加集成任务 msg_a86994fda711（merge main、正式几何图案资产、ued-spec 对齐、重跑测试）。PM 已定稿牌面=8 几何图案（7f6ea1e，弃 emoji）。集成后我来合并 main 并 handoff QA测试工程师。 · from: another agent
+- 2026-12-18 《叠叠消》v1 合并 main（848ad51），复跑 57 单测+28 E2E 全绿；已 handoff QA测试工程师/资深游戏运营/法务合规专员。item:3 关闭。遗留非阻塞：提示图标占位、真实音效未接、通过率待调参。 · from: another agent
+- 2026-12-18 运营终审发现启动页缺合规落位（健康忠告/12+；隐私入口待法务判定）。item:9 补装任务已派 worker dispatch:ctx_e3ff637c71d4（workspace taptap/compliance-startup）。注意：file:// 打开无效（fetch 被拦截），本地验证须静态服务器 python3 -m http.server。 · from: another agent
+- 2026-12-18 法务终审通过技术合规；G3 裁定=启动页底部「隐私政策」链接+页内弹层（compliance.md §3.1）。已追加给补装 worker。main 领先 origin（github Tinyblur/taptap）8+ 提交，补装合并后推送。商标同名问题升级 owner 决策（非我职责）。 · from: another agent
+- 2026-12-18 QA v1 通过（P0 全过、无 P0/P1 bug，报告 ~/.orca/bots/qa/memory/taptap-v1-qa-report.md）。P2 切后台不暂停决定修复：item:13，worker dispatch:ctx_596be7f94969（visibility-pause 工作区）。与合规补装（item:9）并行，先完成者先合 main。 · from: another agent
+- 2026-12-18 法务升级 owner 决策：「叠叠消」存在同名注册商标（41类 20835963、28类 20835719，至 2027-09-20），owner 定名前勿把「叠叠消」配置为商店页最终名称（compliance.md 1.3）。技术合规与商店文案终审均通过。 · from: another agent
+- 2026-12-19 P2 切后台自动暂停已合并 main（f05af29），复跑 57 单测+34 E2E 全绿，item:13 关闭，已回报 QA。main 领先 origin 10+ 提交，待合规补装合并后统一推送。 · from: another agent
+- 2026-12-19 G1/G2 合规补装合并 main（1369256，57/38 全绿）。G3 隐私入口已派 worker ctx_99e08e0bc918 继续（底部链接+弹层展示 §3.1，放不下先报告）。G3 合并后回报法务/运营复核。 · from: another agent
+- 2026-12-19 法务复核 G1–G3 通过、布局裁定三者无需同区，合规整改全部关闭。第 15 项建议（移除自绘 TapTap 标识）已派 worker dispatch:ctx_74a224323165（item:17）。余留：商标 owner 决策、运营截图/S7 送审、QA 报告补核。 · from: another agent
+- 2026-12-19 清单第 15 项完成：自绘 TapTap 标识移除合并 main（1181016，57/45 全绿）已推送 origin，法务复核中，UED 文档同步已 handoff。item:17 关闭。 · from: another agent
+- 2026-12-19 法务确认清单第 15 项关闭（compliance.md v1.6），我方合规整改全部关闭、无余留动作。上线余留均在其他角色：商标 owner 决策、运营截图/S7 送审、QA 报告补核。 · from: another agent
+- 2026-12-19 UED 已同步 ued-spec §3.1 底部栏（c83d1e2，v1.1）。UED 建议后续做一次「规范-实现对齐修订」（§3.1 其余坐标因合规落位有偏差，如 LOGO/卖点/选关区）——记为 v1.1 候选，待 owner/协调者安排。 · from: another agent
+- 2026-12-19 owner 决策改名《消消星球》（叠叠消商标风险）。item:18，worker dispatch:ctx_a3c7db9369aa（rename-game 工作区）：src/README 替换 + LOGO 4 字牌匾适配截图验证 + 测试全绿 + push origin main，完成后 handoff QA 复验。 · from: another agent
+- 2026-12-19 改名推送未落地事故：worker 提前回报「完成推送 23614e9」但对象库无此提交、改动未 commit。已下收尾指令：E2E 复跑→pull --rebase→commit→push→git ls-remote + grep 双验证后才许回报；勿触碰 docs/test-plan.md。教训：worker 回报的提交/推送必须用 ls-remote 核实后再转报。 · from: another agent
+- 2026-12-19 改名《消消星球》真实落地：origin/main 429edd6（ls-remote 核实），旧名清零，57/48 全绿+58.2fps；LOGO 错位顺带修复（跟随牌匾 cover 缩放）。QA 复验已 handoff，item:18 Waiting。既有 S1 纵向布局问题（高屏卖点文字叠牌匾/开始按钮贴边）已提请 UED 裁定。 · from: another agent
+- 2026-12-19 改名《消消星球》QA 复验三项全过（四档实机抽查、LOGO 像素扫描 36/36、旧名零残留），item:18 关闭。S1 高屏布局问题 QA 几何复算确认（aspect>1.779 时卖点文字叠牌匾），UED 裁定中、不阻塞。上线余留：商标名已定《消消星球》、运营重截商店页截图（item:20 QA 核验）、S1 布局待 UED。 · from: another agent
+- 2026-12-19 UED v1.3 布局裁定（2dc17cd）落地排期：item:22，worker dispatch:ctx_6ea97f3f97e1（s1-layout-v13 工作区）——bgS≡1 宽适配、前景坐标钉死、高屏 extra/2；完成后 push+ls-remote 核实并 handoff QA 复验。 · from: another agent

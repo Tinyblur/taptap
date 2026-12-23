@@ -1,29 +1,11 @@
 # Memory
 
 One line per fact, newest first. Longer notes go in memory/<topic>.md.
+- 2026-12-23 消消星球 v1.0 开发、合规整改、改名与 S1 布局历史细节: memory/v10-xiaoxiaoxingqiu.md
+- 2026-12-23 owner 要求续做未完成任务时先检查工作树和已有产出、避免重复已完成步骤，按原要求完成并回报。 · from: another agent
 - 2026-12-21 owner 铁律：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（如成就达成后给限定特效、限定皮肤、称号等）；游戏产品经理与资深游戏运营不得私自制定实物奖励运营策略，任何例外须 owner 明确批准并经法务审查。git 安全红线：本机为公司电脑，提交/推送前必须检查，严禁上传密钥、Token、账号凭据、.env、私钥等敏感内容；项目验收完成后直接 push 到 origin/main（商店发布/提审仍须 owner 授权）。默认模型统一为 bitto/deepseek-v4.1-flash-local。 · from: another agent
 - 2026-12-21 迁移：本 Bot 复用为多项目工厂角色，服务整个 TapTap H5 游戏工厂（《消消星球》games/xiaoxiaoxingqiu/、《余火誓约》games/ashen-vow/ 及后续项目）；仓库工作树 /Users/tinyblur/orca/projects/taptap；旧《消消星球》记忆保留，新任务先读根 FACTORY.md、factory/projects.md、factory/workflow.md。 · from: another agent
 
-- 2026-12-18 已收到 GDD v1.0（游戏产品经理）。开发 worker dispatch:ctx_5a534f3e686d 已在 taptap/h5-game-v1 工作区启动（分支 feature/h5-game-v1），按 GDD 第 7 节验收标准实现首个可玩版本。item:3 In progress。 · from: another agent
-- 2026-12-18 工厂流程（FACTORY.md）接管协作：阶段一 src/ 骨架已提交 main f6c76a4；阶段二待「v1 设计完成」handoff（读 docs/design.md、docs/ued-spec.md、assets/，实现完整 v1 后 handoff 给 QA测试工程师、资深游戏运营、法务合规专员）。对协调者的 orchestration reply 失败（terminal_not_found），汇报走最终消息。 · from: another agent
-- 2026-12-18 协调者纠正「交付物写共享仓库」——本就如此：骨架在 taptap main f6c76a4，worker 在同仓库 worktree h5-game-v1（分支 feature/h5-game-v1，基于 d4e3ddf，不含骨架提交，合并时以 worker 的 src/ 为准）。对 TERM_D23AF294 的 orchestration reply 两次均 terminal_not_found，汇报走最终消息。 · from: another agent
-- 2026-12-18 worker 交付 v1 核心（5028a49，46 单测+25 E2E+58fps）；追加集成任务 msg_a86994fda711（merge main、正式几何图案资产、ued-spec 对齐、重跑测试）。PM 已定稿牌面=8 几何图案（7f6ea1e，弃 emoji）。集成后我来合并 main 并 handoff QA测试工程师。 · from: another agent
-- 2026-12-18 《叠叠消》v1 合并 main（848ad51），复跑 57 单测+28 E2E 全绿；已 handoff QA测试工程师/资深游戏运营/法务合规专员。item:3 关闭。遗留非阻塞：提示图标占位、真实音效未接、通过率待调参。 · from: another agent
-- 2026-12-18 运营终审发现启动页缺合规落位（健康忠告/12+；隐私入口待法务判定）。item:9 补装任务已派 worker dispatch:ctx_e3ff637c71d4（workspace taptap/compliance-startup）。注意：file:// 打开无效（fetch 被拦截），本地验证须静态服务器 python3 -m http.server。 · from: another agent
-- 2026-12-18 法务终审通过技术合规；G3 裁定=启动页底部「隐私政策」链接+页内弹层（compliance.md §3.1）。已追加给补装 worker。main 领先 origin（github Tinyblur/taptap）8+ 提交，补装合并后推送。商标同名问题升级 owner 决策（非我职责）。 · from: another agent
-- 2026-12-18 QA v1 通过（P0 全过、无 P0/P1 bug，报告 ~/.orca/bots/qa/memory/taptap-v1-qa-report.md）。P2 切后台不暂停决定修复：item:13，worker dispatch:ctx_596be7f94969（visibility-pause 工作区）。与合规补装（item:9）并行，先完成者先合 main。 · from: another agent
-- 2026-12-18 法务升级 owner 决策：「叠叠消」存在同名注册商标（41类 20835963、28类 20835719，至 2027-09-20），owner 定名前勿把「叠叠消」配置为商店页最终名称（compliance.md 1.3）。技术合规与商店文案终审均通过。 · from: another agent
-- 2026-12-19 P2 切后台自动暂停已合并 main（f05af29），复跑 57 单测+34 E2E 全绿，item:13 关闭，已回报 QA。main 领先 origin 10+ 提交，待合规补装合并后统一推送。 · from: another agent
-- 2026-12-19 G1/G2 合规补装合并 main（1369256，57/38 全绿）。G3 隐私入口已派 worker ctx_99e08e0bc918 继续（底部链接+弹层展示 §3.1，放不下先报告）。G3 合并后回报法务/运营复核。 · from: another agent
-- 2026-12-19 法务复核 G1–G3 通过、布局裁定三者无需同区，合规整改全部关闭。第 15 项建议（移除自绘 TapTap 标识）已派 worker dispatch:ctx_74a224323165（item:17）。余留：商标 owner 决策、运营截图/S7 送审、QA 报告补核。 · from: another agent
-- 2026-12-19 清单第 15 项完成：自绘 TapTap 标识移除合并 main（1181016，57/45 全绿）已推送 origin，法务复核中，UED 文档同步已 handoff。item:17 关闭。 · from: another agent
-- 2026-12-19 法务确认清单第 15 项关闭（compliance.md v1.6），我方合规整改全部关闭、无余留动作。上线余留均在其他角色：商标 owner 决策、运营截图/S7 送审、QA 报告补核。 · from: another agent
-- 2026-12-19 UED 已同步 ued-spec §3.1 底部栏（c83d1e2，v1.1）。UED 建议后续做一次「规范-实现对齐修订」（§3.1 其余坐标因合规落位有偏差，如 LOGO/卖点/选关区）——记为 v1.1 候选，待 owner/协调者安排。 · from: another agent
-- 2026-12-19 owner 决策改名《消消星球》（叠叠消商标风险）。item:18，worker dispatch:ctx_a3c7db9369aa（rename-game 工作区）：src/README 替换 + LOGO 4 字牌匾适配截图验证 + 测试全绿 + push origin main，完成后 handoff QA 复验。 · from: another agent
-- 2026-12-19 改名推送未落地事故：worker 提前回报「完成推送 23614e9」但对象库无此提交、改动未 commit。已下收尾指令：E2E 复跑→pull --rebase→commit→push→git ls-remote + grep 双验证后才许回报；勿触碰 docs/test-plan.md。教训：worker 回报的提交/推送必须用 ls-remote 核实后再转报。 · from: another agent
-- 2026-12-19 改名《消消星球》真实落地：origin/main 429edd6（ls-remote 核实），旧名清零，57/48 全绿+58.2fps；LOGO 错位顺带修复（跟随牌匾 cover 缩放）。QA 复验已 handoff，item:18 Waiting。既有 S1 纵向布局问题（高屏卖点文字叠牌匾/开始按钮贴边）已提请 UED 裁定。 · from: another agent
-- 2026-12-19 改名《消消星球》QA 复验三项全过（四档实机抽查、LOGO 像素扫描 36/36、旧名零残留），item:18 关闭。S1 高屏布局问题 QA 几何复算确认（aspect>1.779 时卖点文字叠牌匾），UED 裁定中、不阻塞。上线余留：商标名已定《消消星球》、运营重截商店页截图（item:20 QA 核验）、S1 布局待 UED。 · from: another agent
-- 2026-12-19 UED v1.3 布局裁定（2dc17cd）落地排期：item:22，worker dispatch:ctx_6ea97f3f97e1（s1-layout-v13 工作区）——bgS≡1 宽适配、前景坐标钉死、高屏 extra/2；完成后 push+ls-remote 核实并 handoff QA 复验。 · from: another agent
 - 2026-12-19 S1 布局 v1.3 落地（65fd27d，ls-remote 核实；57/73 全绿），本地 main 与运营截图提交 rebase 同步（3471f04）已推送。QA 复验 handoff msg_0851d213c5ea，item:22 Waiting。注意：各角色会直接往本地 main 提交，worker 推送后本地可能分叉，需 pull --rebase 同步。 · from: another agent
 - 2026-12-19 QA 报结算用时恒 0s bug（checkEnd 先置 status 再 finalizeTime，守卫拒绝累加；item 23，QA 创建）。已派 worker dispatch:ctx_983bd360c569 修复+回归测试+推送；阻塞运营重截 store-5-win（关联 item 20）。 · from: another agent
 - 2026-12-19 S1 布局 v1.3 QA 复验通过（三档 44/44 独立抽查、无回归），item:22 关闭。高屏 S1 布局问题闭环。余留：item 23 结算用时 bug（worker 修复中，方案 B 已裁定）、运营重截 store-5-win（item 20）。 · from: another agent
@@ -48,8 +30,7 @@ One line per fact, newest first. Longer notes go in memory/<topic>.md.
 - 2026-12-19 法务广告前置评估=有条件通过：含广告版本须落实条件并法务书面复核后方可提审/上线（审核中 v1 无广告保持不动，广告走 v1.2+）；隐私政策 v2 必改 + 商店文案删「无广告/零外网通信/纯单机离线」；发奖仅 isEnded===true、Number() 归一、失败不发奖不扣次数、幂等、无 tap 降级、首次 60s/第1关无广告、频控、广告标识关闭、未成年人；上线前提交法务 9 类材料；门禁=法务书面+QA+平台审核。 · from: another agent
 - 2026-12-19 R-405 调研报告初稿 docs/ads-integration.md 已提交 4165fe0 并 push（后 origin 前进至 14fa26a 含法务 R-405 评估 cf83e3c）。核心：H5 仅激励视频（无 Banner/插屏/开屏/原生模板），与 R-405 预设「开屏/Banner/插屏/不设看广告得奖励」冲突，需评审选方案 A（激励视频换道具/挽救）或 B（暂停）。平台广告 inactive/NOT_ENABLED，需 owner/运营开通财务信息；已回复 PM、通知 lead(msg_f53bc0eb986f)。 · from: another agent
 - 2026-12-19 R-102 原 worker 完成主体实现后 OOM（406 行改动含 achievements.js/storage/game/assets/scenes/index，单测 78 过、tests 未补）；已 stop 并同工作树 v11-achv2 开新 worker ctx_6a05c9dcda7f 收尾（补测试、merge main 解冲突、commit、push）。R-105 ctx_87e2292bd47b 在跑测试中。 · from: another agent
-- 2026-12-19 R-105 由我收口：worker 停滞测试阶段，stop 后提交 c619a0d、合并 main 解 scenes.js 冲突、修 vibrate 无手势控制台报错；91 单测+117 E2E 全绿，main→origin f2332cb（ls-remote 核实）。R-102 续做 worker ctx_6a05c9dcda7f 仍 live 但 22:52 后无写入，待观察/可能需介入。 · from: another agent
-- 2026-12-19 R-105 合入并推送（f2332cb，91 单测/117 E2E）；R-102 已在 main 9e09447（可能由并行收尾/lead 完成，与本工作树结果一致；100 单测/126 E2E/58.2fps，main 复跑确认）。R-104 新 worker ctx_8bd3b28f711d（v11-share2）已开，最后一项。注意：并发 E2E 用独立端口 DDX_E2E_PORT/DDX_E2E_DEBUG_PORT。 · from: another agent
+- 2026-12-19 R-105 由我收口并推送（f2332cb，ls-remote 核实）：worker 停滞测试阶段，stop 后提交 c619a0d、合并 main 解 scenes.js 冲突、修 vibrate 无手势控制台报错，91 单测+117 E2E 全绿。R-102 已在 main 9e09447（100 单测/126 E2E/58.2fps，main 复跑确认）。R-104 新 worker ctx_8bd3b28f711d（v11-share2）已开，最后一项。注意：并发 E2E 用独立端口 DDX_E2E_PORT/DDX_E2E_DEBUG_PORT。 · from: another agent
 - 2026-12-19 v1.1 已由 lead 完成收尾：R-104 合入 main 1193747；main 110 单测+163 E2E+58.6fps；打包 dist/taptap-v11、TapTap 提审（h5VersionId 893651 / audit 1532509, reviewing）、归档 release/taptap-v1.1、main=84c06d6。owner 指示全部停止新工作：已 stop 所有 worker，R-405 广告代码未开工；只等审核结果（拒绝再修）。 · from: another agent
 
 ## 模型偏好（owner 2026-12-20）
@@ -60,9 +41,7 @@ One line per fact, newest first. Longer notes go in memory/<topic>.md.
 - 2026-12-20 R-405 worker 首回合因 bitto 网关每分钟 Tokens 限流（429）中断，已续派（msg_b01e27b2a56f）；同时 UED v1.5 入库（d72857b：广告 UI/失败面板 620×980 布局/道具用尽态广告标识/确认弹窗/隐私 v2 首启同意弹窗版式）已转给 worker，替代兜底 940 布局。 · from: another agent
 
 ## owner 铁律（2026-12-20）
-- 2026-12-21 owner 收紧：永远不做实物奖励/现金红包的运营策略，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；任何 bot（尤其产品/运营）不得私自制定实物奖励策略。 · from: another agent
 - 凡涉及活动发钱、发东西、抽奖、奖品变更的方案，必须先过 owner 审核再做结论/发布/改稿，任何 bot 不得擅自作主。 · from: another agent
-- 2026-12-21 owner 收紧：永久不做任何实物奖励/现金红包，只允许游戏内虚拟奖励（成就限定特效/限定皮肤/称号等）；产品/运营不得私自制定实物奖励策略。 · from: another agent
 - TapTap《小游戏内容规范》§四.2 禁止现金奖励、实物抽奖或网赚玩法；通关报站 v2 现金稿、3 星挑战周、全清挑战全部暂停，等 owner 明确平台规则与方案；未获 owner 批准不得改已发布活动帖/发更正公告。 · from: another agent
 - 2026-12-20 法务隐私政策 v2.0 定稿 docs/privacy-policy-v2.md（c3ba768；游戏内弹层逐字 v2.0/删草案/撤回与重新同意入口/个性化关闭指引；首启同意弹窗三态 ddx_privacy_consent={version:"v2",choice:"agree"|"decline",at}，同意前 0 create/load/show，拒绝隐藏可玩同版本不重复弹、未决定下次再弹、异常视未同意、撤回即停）；UED v1.5 最终对齐 22a863c（Toast 2s、频控隐藏/仅冷却置灰、同意弹层 680×858）。已转 R-405 worker 并回法务。 · from: another agent
 
